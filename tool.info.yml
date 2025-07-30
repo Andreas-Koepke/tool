@@ -1,0 +1,5 @@
+name: 'Tool'
+type: module
+description: 'Provides a tool plugin for executing and storing tasks.'
+package: Custom
+core_version_requirement: ^10 || ^11

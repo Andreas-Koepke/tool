@@ -1,0 +1,6 @@
+
+entity.tool.add_form:
+  route_name: 'entity.tool.add_form'
+  title: 'Add tool'
+  appears_on:
+    - entity.tool.collection

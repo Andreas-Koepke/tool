@@ -1,0 +1,16 @@
+services:
+  plugin.manager.tool:
+    class: Drupal\tool\Tool\ToolManager
+    parent: default_plugin_manager
+
+  plugin.manager.typed_data_schema_widget:
+    class: Drupal\tool\TypedData\SchemaWidget\TypedDataSchemaWidgetPluginManager
+    parent: default_plugin_manager
+
+  plugin.manager.context_definition_modifier:
+    class: Drupal\tool\ContextDefinitionModifier\ContextDefinitionModifierManager
+    parent: default_plugin_manager
+
+  typed.arguments:
+    class: Drupal\tool\TypedArguments
+    arguments: ['@plugin.manager.typed_data_schema_widget']

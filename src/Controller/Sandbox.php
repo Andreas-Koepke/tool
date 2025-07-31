@@ -131,39 +131,39 @@ final class Sandbox extends ControllerBase {
       ];
 //      $build['tool'][$id]['execute_form']['form'] = [];
 //      $subform_state = SubformState::createForSubform($build['tool'][$id]['execute_form']['form'], $build['tool'][$id]['execute_form'], new FormState());
-//
-//      $execute_form = [
-//        '#type' => 'details',
-//        '#title' => 'Execute Form',
-//        '#open' => FALSE,
-//      ];
-//      $class_name = $pluginInstance->getFormClass('execute');
-//      $execute_form['form']['#plugin_form'] = $this->classResolver->getInstanceFromDefinition($class_name);
-//      $execute_form['form']['#plugin_form']->setPlugin($pluginInstance);
-//      $execute_form['form'] += $execute_form['form']['#plugin_form']->buildConfigurationForm($execute_form['form'], $subform_state);
-//      $build['tool'][$id]['execute_form'] = $execute_form;
-//
-//      $configure_form = [
-//        '#type' => 'details',
-//        '#title' => 'Configure Form',
-//        '#open' => FALSE,
-//      ];
-//      $class_name = $pluginInstance->getFormClass('configure');
-//      $configure_form['form']['#plugin_form'] = $this->classResolver->getInstanceFromDefinition($class_name);
-//      $configure_form['form']['#plugin_form']->setPlugin($pluginInstance);
-//      $configure_form['form'] += $configure_form['form']['#plugin_form']->buildConfigurationForm($configure_form['form'], $subform_state);
-//      $build['tool'][$id]['configure_form'] = $configure_form;
-//
-//      $define_form = [
-//        '#type' => 'details',
-//        '#title' => 'Define Form',
-//        '#open' => TRUE,
-//      ];
-//      $class_name = $pluginInstance->getFormClass('define');
-//      $define_form['form']['#plugin_form'] = $this->classResolver->getInstanceFromDefinition($class_name);
-//      $define_form['form']['#plugin_form']->setPlugin($pluginInstance);
-//      $define_form['form'] += $define_form['form']['#plugin_form']->buildConfigurationForm($define_form['form'], $subform_state);
-//      $build['tool'][$id]['define_form'] = $define_form;
+
+      $execute_form = [
+        '#type' => 'details',
+        '#title' => 'Execute Form',
+        '#open' => FALSE,
+      ];
+      $class_name = $pluginInstance->getFormClass('execute');
+      $execute_form['form']['#plugin_form'] = $this->classResolver->getInstanceFromDefinition($class_name);
+      $execute_form['form']['#plugin_form']->setPlugin($pluginInstance);
+      $execute_form['form'] += $execute_form['form']['#plugin_form']->buildConfigurationForm($execute_form['form'], new FormState());
+      $build['tool'][$id]['execute_form'] = $execute_form;
+
+      $configure_form = [
+        '#type' => 'details',
+        '#title' => 'Configure Form',
+        '#open' => FALSE,
+      ];
+      $class_name = $pluginInstance->getFormClass('configure');
+      $configure_form['form']['#plugin_form'] = $this->classResolver->getInstanceFromDefinition($class_name);
+      $configure_form['form']['#plugin_form']->setPlugin($pluginInstance);
+      $configure_form['form'] += $configure_form['form']['#plugin_form']->buildConfigurationForm($configure_form['form'], new FormState());
+      $build['tool'][$id]['configure_form'] = $configure_form;
+
+      $define_form = [
+        '#type' => 'details',
+        '#title' => 'Define Form',
+        '#open' => FALSE,
+      ];
+      $class_name = $pluginInstance->getFormClass('define');
+      $define_form['form']['#plugin_form'] = $this->classResolver->getInstanceFromDefinition($class_name);
+      $define_form['form']['#plugin_form']->setPlugin($pluginInstance);
+      $define_form['form'] += $define_form['form']['#plugin_form']->buildConfigurationForm($define_form['form'], new FormState());
+      $build['tool'][$id]['define_form'] = $define_form;
 
 
 

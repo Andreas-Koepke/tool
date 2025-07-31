@@ -29,16 +29,14 @@ final class ToolManager extends DefaultPluginManager {
     public function processDefinition(&$definition, $plugin_id) {
       $arguments = [];
 
-      $arguments_handler = \Drupal::service('typed.arguments');
-      $argument_definitions = $definition['argument_definitions'] ?? [];
-      $arguments_handler->setArgumentDefinitions($argument_definitions);
-      $definition['context_definitions'] = $arguments_handler->getContextDefinitions();
 
       // Keep class definitions standard with no leading slash.
       if ($definition instanceof PluginDefinitionInterface) {
-        $arguments = $definition->getClass()::discoverArgumentDefinitions();
+        // todo: what to do here?
+//        $arguments = $definition->getClass()::discoverArgumentDefinitions();
       }
       elseif (is_array($definition) && isset($definition['class'])) {
+        $definition['context_definitions'] = $definition['class']::getContextDefinitionsFromArgumentDefinitions($definition['argument_definitions'] ?? []);
         if (!isset($definition['forms']['configure'])) {
           $definition['forms']['configure'] = 'Drupal\tool\Form\ConfigureToolPluginForm';
         }

@@ -36,31 +36,26 @@ class ConfigToolDeriver extends DeriverBase implements ContainerDeriverInterface
    */
   public function getDerivativeDefinitions($base_plugin_definition) {
     if (empty($this->derivatives)) {
-    $entities = \Drupal::entityTypeManager()->getStorage('tool')->loadMultiple();
-    foreach ($entities as $entity) {
-      $this->derivatives[$entity->id()] = $base_plugin_definition;
-      $this->derivatives[$entity->id()]['label'] = $entity->label();
-      $this->derivatives[$entity->id()]['description'] = $entity->getDescription();
+      $entities = \Drupal::entityTypeManager()->getStorage('tool')->loadMultiple();
+      foreach ($entities as $entity) {
 
-      $definition = $this->toolManager->getDefinition($entity->getBaseToolId());
-      foreach ($definition['argument_definitions'] as $name => $argument_definition) {
-        if (isset($entity->getSetting($name)['modifier']['plugin_id'])) {
-          $configuration = $entity->getSetting($name)['modifier']['settings'] ?? [];
-          $plugin = $this->contextDefinitionModifierManager->createInstance($entity->getSetting($name)['modifier']['plugin_id'], $configuration);
-          $plugin->alterArgumentDefinition($argument_definition);
-          $this->derivatives[$entity->id()]['argument_definitions'][$name] = $argument_definition;
+        $this->derivatives[$entity->id()] = $base_plugin_definition;
+        $this->derivatives[$entity->id()]['label'] = $entity->label();
+        $this->derivatives[$entity->id()]['description'] = $entity->getDescription();
+        // Called after initial derivative definitions are created to avoid infinite recursion.
+        $base_tool_definition = $this->toolManager->getDefinition($entity->getBaseToolId());
+
+        foreach ($base_tool_definition['argument_definitions'] as $name => $argument_definition) {
+          if (isset($entity->getSetting($name)['modifier']['plugin_id'])) {
+            $configuration = $entity->getSetting($name)['modifier']['settings'] ?? [];
+            $plugin = $this->contextDefinitionModifierManager->createInstance($entity->getSetting($name)['modifier']['plugin_id'], $configuration);
+            $plugin->alterArgumentDefinition($argument_definition);
+            $this->derivatives[$entity->id()]['argument_definitions'][$name] = $argument_definition;
+          }
         }
+        $this->derivatives[$entity->id()]['provides_definitions'] = $base_tool_definition['provides_definitions'];
+        $this->derivatives[$entity->id()]['forms'] = $base_tool_definition['forms'];
       }
-
-//      foreach($entity->getPluginInstance()->getPluginDefinition() as $name => $definition) {
-//        $x=1;
-//        if (isset($entity->getSetting($name)['modifier']['plugin_id'])) {
-//          $configuration = $entity->getSetting($name)['modifier']['settings'] ?? [];
-//          $plugin = $this->contextDefinitionModifierManager->createInstance($entity->getSetting($name)['modifier']['plugin_id'], $configuration);
-//          $this->derivatives[$entity->id()]['argument_definitions'][$name] = $plugin->alterContextDefinition($definition);
-//        }
-//      }
-    }
     }
     return $this->derivatives;
   }

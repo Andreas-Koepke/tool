@@ -42,6 +42,12 @@ final class Sandbox extends ControllerBase {
 
     $tools = $this->toolPluginManager->getDefinitions();
 
+//
+//    $send_email_tool = \Drupal::service('plugin.manager.tool')->createInstance('config_tool:override_send_email', ['subject' => 'Config subject']);
+////    $send_email_tool->setContextValue('subject', 'Context Subject');
+//    $send_email_tool->setContextValue('message', 'Context Body');
+//    $send_email_tool->execute();
+
     foreach($tools as $id => $tool) {
       $pluginInstance = $this->toolPluginManager->createInstance($id);
       $build['tool'][$id] = [

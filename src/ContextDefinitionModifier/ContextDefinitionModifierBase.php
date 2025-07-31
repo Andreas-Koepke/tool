@@ -38,4 +38,5 @@ abstract class ContextDefinitionModifierBase extends PluginBase implements Conte
   public function defaultConfiguration() {
     // TODO: Implement defaultConfiguration() method.
   }
+
 }

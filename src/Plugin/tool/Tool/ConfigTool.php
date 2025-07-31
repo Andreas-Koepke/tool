@@ -8,6 +8,7 @@ use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\tool\ArgumentDefinition;
 use Drupal\tool\Attribute\Tool;
+use Drupal\tool\Entity\Tool as ToolEntity;
 use Drupal\tool\Tool\ToolBase;
 
 /**
@@ -21,8 +22,22 @@ use Drupal\tool\Tool\ToolBase;
 )]
 final class ConfigTool extends ToolBase {
 
-  protected function doExecute($bar) {
+  protected ?ToolEntity $entity = NULL;
 
+  protected function doExecute(...$values) {
+    $entity =  $this->getConfigEntity();
+    $plugin = $entity->getPluginInstance();
+    foreach ($values as $name => $value) {
+      $plugin->setArgumentValue($name, $value);
+    }
+    $plugin->execute();
+    return $plugin->getResult();
   }
 
+  protected function getConfigEntity() {
+    if (!$this->entity) {
+      $this->entity = ToolEntity::load($this->getDerivativeId());
+    }
+    return $this->entity;
+  }
 }

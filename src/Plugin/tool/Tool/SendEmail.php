@@ -4,11 +4,18 @@ declare(strict_types=1);
 
 namespace Drupal\tool\Plugin\tool\Tool;
 
-use Drupal\Core\Plugin\Context\ContextDefinition;
+use Drupal\Component\Render\PlainTextOutput;
+use Drupal\Component\Utility\EmailValidatorInterface;
+use Drupal\Core\Language\LanguageManagerInterface;
+use Drupal\Core\Mail\MailManagerInterface;
+use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\Core\Utility\Token;
 use Drupal\tool\ArgumentDefinition;
 use Drupal\tool\Attribute\Tool;
+use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
+use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
  * Plugin implementation of the send email tool.
@@ -42,13 +49,83 @@ use Drupal\tool\Tool\ToolBase;
     ),
   ],
 )]
-final class SendEmail extends ToolBase {
-
-  protected function doExecute($subject, $message, $token_data = []) {
-    // Implementation for sending email would go here
-    // This could use Drupal's mail system or a third-party service
+final class SendEmail extends ToolBase  implements ContainerFactoryPluginInterface {
+  /**
+   * Constructs an EmailAction object.
+   *
+   * @param array $configuration
+   *   A configuration array containing information about the plugin instance.
+   * @param string $plugin_id
+   *   The plugin ID for the plugin instance.
+   * @param mixed $plugin_definition
+   *   The plugin implementation definition.
+   * @param \Drupal\Core\Utility\Token $token
+   *   The token service.
+   * @param \Drupal\Core\Mail\MailManagerInterface $mailManager
+   *   The mail manager.
+   * @param \Drupal\Core\Language\LanguageManagerInterface $languageManager
+   *   The language manager.
+   * @param \Drupal\Component\Utility\EmailValidatorInterface $emailValidator
+   *   The email validator.
+   */
+  public function __construct(
+    array $configuration,
+          $plugin_id,
+          $plugin_definition,
+    protected Token $token,
+    protected MailManagerInterface $mailManager,
+    protected LanguageManagerInterface $languageManager,
+    protected EmailValidatorInterface $emailValidator
+  ) {
+    parent::__construct($configuration, $plugin_id, $plugin_definition);
   }
 
+  /**
+   * {@inheritdoc}
+   */
+  public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
+    return new static($configuration, $plugin_id, $plugin_definition,
+      $container->get('token'),
+      $container->get('plugin.manager.mail'),
+      $container->get('language_manager'),
+      $container->get('email.validator')
+    );
+  }
 
+  /**
+   * Executes the 'send email' tool.
+   *
+   * @param $recipient
+   *   The email address of the recipient.
+   * @param $subject
+   *   The subject of the email.
+   * @param $message
+   *   The message body of the email.
+   * @param $token_data
+   *   An associative array of data for token replacements.
+   *
+   * @return ExecutableResult
+   */
+  protected function doExecute($recipient, $subject, $message, $token_data = []) {
+    $data = [
+      'subject' => $subject,
+      'message' => $message,
+    ] + (array) $token_data;
+
+    // Todo Token replacement prior to context validation or during set
+    $data['recipient'] = PlainTextOutput::renderFromHtml($this->token->replace($recipient, $data));
+    // If the recipient is a registered user with a language preference, use
+    // the recipient's preferred language. Otherwise, use the system default
+    // language.
+    $recipient_accounts = \Drupal::entityTypeManager()->getStorage('user')->loadByProperties(['mail' => $data['recipient']]);
+    $recipient_account = reset($recipient_accounts);
+    $langcode = $recipient_account ? $recipient_account->getPreferredLangcode() : $this->languageManager->getDefaultLanguage()->getId();
+    $message = $this->mailManager->mail('system', 'action_send_email', $data['recipient'], $langcode, ['context' => $data]);
+    // Error logging is handled by \Drupal\Core\Mail\MailManager::mail().
+    if ($message['result']) {
+      return ExecutableResult::success($this->t('Sent email to %recipient', ['%recipient' => $recipient]));
+    }
+    return ExecutableResult::failure($this->t('Failed to send email to %recipient', ['%recipient' => $recipient]));
+  }
 
 }

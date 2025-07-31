@@ -9,6 +9,8 @@ use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Plugin\PluginBase;
 use Drupal\Core\Plugin\PluginWithFormsTrait;
 use Drupal\Core\Session\AccountInterface;
+use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\tool\ContextProviderPluginTrait;
 use Drupal\tool\ExecutableResult;
 use Drupal\tool\TypedArgumentsTrait;
 
@@ -17,6 +19,7 @@ use Drupal\tool\TypedArgumentsTrait;
  */
 abstract class ToolBase extends PluginBase implements ToolInterface {
   use PluginWithFormsTrait;
+  use ContextProviderPluginTrait;
   use TypedArgumentsTrait;
 
   protected ?ExecutableResult $result;
@@ -32,8 +35,12 @@ abstract class ToolBase extends PluginBase implements ToolInterface {
   /**
    * {@inheritdoc}
    */
-  public function execute(): void {
-    $this->result = $this->doExecute($this->getExecutableValues());
+  public function execute() {
+    $this->result =  call_user_func_array([$this, 'doExecute'], $this->getExecutableValues());
+
+    // Confirm that the result is an instance of ExecutableResult.
+    assert($this->result instanceof ExecutableResult);
+
     // If the action provides context values, we need to set the values.
     if ($provided_definitions = $this->getProvidedContextDefinitions()) {
       $this->providedContext = [];
@@ -54,16 +61,16 @@ abstract class ToolBase extends PluginBase implements ToolInterface {
   }
 
   public function buildConfigurationForm(array $form, FormStateInterface $form_state) {
-    foreach ($this->getArgumentsHandler()->getArgumentDefinitions() as $name => $argument) {
+    foreach ($this->getArgumentDefinitions() as $name => $argument) {
       if(!$argument->isLocked()) {
-        $form[$name] = $this->getArgumentsHandler()->getFormElement($name, $form_state);
+        $form[$name] = $this->getFormElement($name, $form_state);
       }
     }
     return $form;
   }
 
   public function validateConfigurationForm(array &$form, FormStateInterface $form_state) {
-    foreach ($this->getArgumentsHandler()->getArgumentDefinitions() as $name => $argument) {
+    foreach ($this->getArgumentDefinitions() as $name => $argument) {
       if(!$argument->isLocked()) {
         $this->getFormWidgetInstance($name)->validateFormElement($form[$name], $this->getConfigurationValue($name), $form_state);
       }
@@ -72,12 +79,39 @@ abstract class ToolBase extends PluginBase implements ToolInterface {
 
 
   public function submitConfigurationForm(array &$form, FormStateInterface $form_state) {
-    foreach ($this->getArgumentsHandler()->getArgumentDefinitions() as $name => $argument) {
+    foreach ($this->getArgumentDefinitions() as $name => $argument) {
       if(!$argument->isLocked()) {
         $data = $this->getConfigurationValue($name);
         $this->getFormWidgetInstance($name)->extractFormValues($data, $form_state);
       }
     }
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function getResultMessage() : TranslatableMarkup {
+    if ($this->result === NULL) {
+      throw new \BadMethodCallException('The action message cannot be retrieved until the action ::execute() method has been called.');
+    }
+    return $this->result->getMessage();
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function getResultStatus() : bool {
+    if ($this->result === NULL) {
+      throw new \BadMethodCallException('The action status cannot be retrieved until the action ::execute() method has been called.');
+    }
+    return $this->result->isSuccess();
+  }
+
+  public function getResult() : ExecutableResult {
+    if ($this->result === NULL) {
+      throw new \BadMethodCallException('The action result cannot be retrieved until the action ::execute() method has been called.');
+    }
+    return $this->result;
   }
 
 }

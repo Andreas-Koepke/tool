@@ -31,6 +31,7 @@ final class SetValueModifier extends ContextDefinitionModifierBase {
   }
 
   public function alterArgumentDefinition(ArgumentDefinitionInterface $argument_definition): void {
+    // Test default value as entity.
     $argument_definition->setDefaultValue($this->configuration['value'] ?? NULL);
     $argument_definition->setLocked(TRUE);
   }

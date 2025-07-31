@@ -8,29 +8,7 @@ use Drupal\Core\TypedData\TypedDataInterface;
 use Drupal\tool\TypedData\SchemaWidget\TypedDataSchemaWidgetTrait;
 
 class ArgumentDefinition extends ContextDefinition implements ArgumentDefinitionInterface {
-
-  /**
-   * Determines whether the value is locked.
-   *
-   * @var bool
-   *   Whether a data value is locked.
-   */
-  protected $isLocked = FALSE;
-
-  /**
-   * The form alter values or callback.
-   *
-   * @var array
-   */
-  protected $formAlter;
-
-  /**
-   * The array of config schema definitions.
-   *
-   * @var array
-   */
-  protected $configSchemaOverride;
-
+  use ArgumentDefinitionTrait;
 
   /**
    * Constructs a new context definition object.
@@ -62,51 +40,6 @@ class ArgumentDefinition extends ContextDefinition implements ArgumentDefinition
     $this->isLocked = $locked;
     $this->formAlter = $form_alter;
     $this->configSchemaOverride = $config_schema_override;
-  }
-
-  /**
-   * {@inheritdoc}
-   */
-  public function isLocked(): bool {
-    return $this->isLocked;
-  }
-
-  /**
-   * {@inheritdoc}
-   */
-  public function setLocked($locked = TRUE): self {
-    $this->isLocked = $locked;
-    return $this;
-  }
-
-  /**
-   * {@inheritdoc}
-   */
-  public function getFormAlter(): array {
-    return $this->formAlter;
-  }
-
-  /**
-   * {@inheritdoc}
-   */
-  public function setFormAlter(array $form_alter): self {
-    $this->formAlter = $form_alter;
-    return $this;
-  }
-
-  /**
-   * {@inheritdoc}
-   */
-  public function getConfigSchemaOverride(): array {
-    return $this->configSchemaOverride;
-  }
-
-  /**
-   * {@inheritdoc}
-   */
-  public function setConfigSchemaOverride(array $config_schema_override): self {
-    $this->configSchemaOverride = $config_schema_override;
-    return $this;
   }
 
 }

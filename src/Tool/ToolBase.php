@@ -37,19 +37,22 @@ abstract class ToolBase extends PluginBase implements ToolInterface {
    */
   public function execute() {
     $this->result =  call_user_func_array([$this, 'doExecute'], $this->getExecutableValues());
-
     // Confirm that the result is an instance of ExecutableResult.
     assert($this->result instanceof ExecutableResult);
 
-    // If the action provides context values, we need to set the values.
-    if ($provided_definitions = $this->getProvidedContextDefinitions()) {
-      $this->providedContext = [];
-      foreach ($this->result->getContextValues() as $context_name => $value) {
-        if (isset($provided_definitions[$context_name])) {
-          $this->setProvidedContextValue($context_name, $value);
+    // If result is successful, we need to check for provided context values.
+    if ($this->result->isSuccess()) {
+      // If the action provides context values, we need to set the values.
+      if ($provided_definitions = $this->getProvidedContextDefinitions()) {
+        $this->providedContext = [];
+        foreach ($this->result->getContextValues() as $context_name => $value) {
+          if (isset($provided_definitions[$context_name])) {
+            $this->setProvidedContextValue($context_name, $value);
+          }
         }
       }
     }
+    return $this;
   }
 
   /**

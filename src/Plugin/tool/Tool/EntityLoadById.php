@@ -1,0 +1,117 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Drupal\tool\Plugin\tool\Tool;
+
+use Drupal\Core\Entity\ContentEntityInterface;
+use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
+use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\tool\ArgumentDefinition;
+use Drupal\tool\Attribute\Tool;
+use Drupal\tool\ExecutableResult;
+use Drupal\tool\Tool\ToolBase;
+use Symfony\Component\DependencyInjection\ContainerInterface;
+
+/**
+ * Plugin implementation of the entity load by ID tool.
+ */
+#[Tool(
+  id: 'entity_load_by_id',
+  label: new TranslatableMarkup('Entity Load By ID'),
+  description: new TranslatableMarkup('Load a content entity by its type and ID.'),
+  argument_definitions: [
+    'type' => new ArgumentDefinition(
+      data_type: 'string',
+      label: new TranslatableMarkup("Entity Type"),
+      description: new TranslatableMarkup("The entity type machine name (e.g., node, user, taxonomy_term)."),
+      constraints: [
+        "PluginExists" => [
+          "manager" => "entity_type.manager",
+          "interface" =>  ContentEntityInterface::class
+        ],
+      ],
+    ),
+    'id' => new ArgumentDefinition(
+      data_type: 'integer',
+      label: new TranslatableMarkup("Entity ID"),
+      description: new TranslatableMarkup("The numeric ID of the entity to load.")
+    ),
+  ],
+  provides_definitions: [
+    'loaded_entity' => new ArgumentDefinition(
+      data_type: 'entity',
+      label: new TranslatableMarkup("Entity"),
+      description: new TranslatableMarkup("The entity that was loaded.")
+    ),
+  ],
+)]
+final class EntityLoadById extends ToolBase implements ContainerFactoryPluginInterface {
+
+  /**
+   * Constructs an EntityLoadById object.
+   *
+   * @param array $configuration
+   *   A configuration array containing information about the plugin instance.
+   * @param string $plugin_id
+   *   The plugin ID for the plugin instance.
+   * @param mixed $plugin_definition
+   *   The plugin implementation definition.
+   * @param \Drupal\Core\Entity\EntityTypeManagerInterface $entityTypeManager
+   *   The entity type manager.
+   */
+  public function __construct(
+    array $configuration,
+          $plugin_id,
+          $plugin_definition,
+    protected EntityTypeManagerInterface $entityTypeManager
+  ) {
+    parent::__construct($configuration, $plugin_id, $plugin_definition);
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
+    return new static($configuration, $plugin_id, $plugin_definition,
+      $container->get('entity_type.manager')
+    );
+  }
+
+  /**
+   * Executes the 'entity load by ID' tool.
+   *
+   * @param string $type
+   *   The entity type machine name.
+   * @param int $id
+   *   The entity ID to load.
+   *
+   * @return ExecutableResult
+   */
+  protected function doExecute($type, $id) {
+    try {
+      $entity = $this->entityTypeManager->getStorage($type)->load($id);
+
+      if ($entity) {
+        return ExecutableResult::success($this->t('Successfully loaded @type entity with ID @id', [
+          '@type' => $type,
+          '@id' => $id
+        ]), ['loaded_entity' => $entity]);
+      }
+      else {
+        return ExecutableResult::failure($this->t('No @type entity found with ID @id', [
+          '@type' => $type,
+          '@id' => $id
+        ]));
+      }
+    } catch (\Exception $e) {
+      return ExecutableResult::failure($this->t('Error loading @type entity with ID @id: @message', [
+        '@type' => $type,
+        '@id' => $id,
+        '@message' => $e->getMessage()
+      ]));
+    }
+  }
+
+}

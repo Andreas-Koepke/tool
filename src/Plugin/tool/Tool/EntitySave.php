@@ -1,0 +1,84 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Drupal\tool\Plugin\tool\Tool;
+
+use Drupal\Core\Access\AccessResult;
+use Drupal\Core\Entity\ContentEntityInterface;
+use Drupal\Core\Session\AccountInterface;
+use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\tool\ArgumentDefinition;
+use Drupal\tool\Attribute\Tool;
+use Drupal\tool\ExecutableResult;
+use Drupal\tool\Tool\ToolBase;
+
+/**
+ * Plugin implementation of the entity save tool.
+ */
+#[Tool(
+  id: 'entity_save',
+  label: new TranslatableMarkup('Entity Save'),
+  description: new TranslatableMarkup('Save an entity.'),
+  argument_definitions: [
+    'entity' => new ArgumentDefinition(
+      data_type: 'entity',
+      label: new TranslatableMarkup("Entity"),
+      description: new TranslatableMarkup("The entity to save.")
+    ),
+  ],
+  provides_definitions: [
+    'saved_entity' => new ArgumentDefinition(
+      data_type: 'entity',
+      label: new TranslatableMarkup("Saved Entity"),
+      description: new TranslatableMarkup("The entity that was saved.")
+    ),
+  ],
+)]
+final class EntitySave extends ToolBase {
+
+  /**
+   * Executes the 'entity save' tool.
+   *
+   * @param object $entity
+   *   The entity to save.
+   *
+   * @return ExecutableResult
+   */
+  protected function doExecute($entity) {
+    try {
+      $op = $entity->isNew() ? $this->t('created') : $this->t('updated');
+      $entity->save();
+      return ExecutableResult::success($this->t('Successfully @op @type entity with ID @id', [
+        '@op' => $op,
+        '@type' => $entity->getEntityTypeId(),
+        '@id' => $entity->id()
+      ]), ['saved_entity' => $entity]);
+    } catch (\Exception $e) {
+      return ExecutableResult::failure($this->t('Error saving @type entity: @message', [
+        '@type' => $entity->getEntityTypeId(),
+        '@message' => $e->getMessage()
+      ]));
+    }
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function access(?AccountInterface $account = NULL, $return_as_object = FALSE) {
+    [$entity] = $this->getExecutableValues();
+    $account = $account ?? $this->currentUser;
+    if ($entity->isNew()) {
+      /**
+       * @var \Drupal\Core\Entity\EntityAccessControlHandlerInterface $access_handler
+       */
+      $access_handler = $this->entityTypeManager->getHandler($entity->getEntityTypeId(), 'access');
+      $access_result = $access_handler->createAccess($entity->bundle(), $account, [], TRUE);
+    }
+    else {
+      $access_result = $entity->access('update', $account, TRUE);
+    }
+    return $return_as_object ? $access_result : $access_result->isAllowed();
+  }
+
+}

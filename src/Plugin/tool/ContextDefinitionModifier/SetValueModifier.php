@@ -55,7 +55,7 @@ final class SetValueModifier extends ContextDefinitionModifierBase {
     $this->getWidgetInstance()->setConfiguration($this->configuration);
     $values = $complete_form_state->getValues();
     if ($values) {
-      $this->getWidgetInstance()->extractFormValues($data, $form_state);
+      $this->getWidgetInstance()->extractFormValues($data, $complete_form_state);
     }
     else {
       $this->getWidgetInstance()->extractConfigurationValues($data);

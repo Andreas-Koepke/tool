@@ -38,15 +38,4 @@ final class BooleanWidget extends TypedDataSchemaWidgetBase {
     return $form;
   }
 
-  /**
-   * {@inheritdoc}
-   */
-  public function extractFormValues(TypedDataInterface $data, SubformStateInterface $form_state): void {
-    // Ensure empty values correctly end up as NULL value.
-    $value = $form_state->getValue('value');
-    if ($value === '') {
-      $value = NULL;
-    }
-    $data->setValue($value);
-  }
 }

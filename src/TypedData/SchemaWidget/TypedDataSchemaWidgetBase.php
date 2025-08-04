@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\tool\TypedData\SchemaWidget;
 
+use Drupal\Component\Plugin\ConfigurableInterface;
 use Drupal\Component\Plugin\PluginBase;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Form\SubformStateInterface;
@@ -15,7 +16,7 @@ use Symfony\Component\Validator\ConstraintViolationInterface;
 /**
  * Base class for data_type_form_widget plugins.
  */
-abstract class TypedDataSchemaWidgetBase extends PluginBase implements TypedDataSchemaWidgetInterface {
+abstract class TypedDataSchemaWidgetBase extends PluginBase implements TypedDataSchemaWidgetInterface, ConfigurableInterface {
 
   use StringTranslationTrait;
 
@@ -47,11 +48,41 @@ abstract class TypedDataSchemaWidgetBase extends PluginBase implements TypedData
 
   }
 
+  public function extractConfigurationValues(TypedDataInterface $data): void {
+    if (isset($this->configuration['value'])) {
+      $data->setValue($this->configuration['value']);
+    }
+  }
+
   /**
    * {@inheritdoc}
    */
   public function errorElement(array $element, ConstraintViolationInterface $violation, FormStateInterface $form_state) {
     return $element['value'];
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function extractFormValues(TypedDataInterface $data, SubformStateInterface $form_state): void {
+    // Ensure empty values correctly end up as NULL value.
+    $value = $form_state->getValue('value');
+    if ($value === '') {
+      $value = NULL;
+    }
+    $data->setValue($value);
+  }
+
+  public function getConfiguration() {
+    return $this->configuration;
+  }
+
+  public function setConfiguration(array $configuration) {
+    $this->configuration = $configuration + $this->defaultConfiguration();
+  }
+
+  public function defaultConfiguration() {
+    return [];
   }
 
 }

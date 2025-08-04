@@ -51,10 +51,16 @@ final class SetValueModifier extends ContextDefinitionModifierBase {
 
   public function buildConfigurationForm(array $form, FormStateInterface $form_state) {
     $complete_form_state = $form_state instanceof SubformStateInterface ? $form_state->getCompleteFormState() : $form_state;
-    $values = !empty($complete_form_state->getValues()) ? $complete_form_state->getValues() : $this->getConfiguration();
-
-    $value = $this->getTypedDataManager()->create($this->getContextDefinition()->getDataDefinition(), $values['value'] ?? NULL);
-    $form += $this->getWidgetInstance()->formElement($value, $form_state);
+    $data = $this->getTypedDataManager()->create($this->getContextDefinition()->getDataDefinition(), null);
+    $this->getWidgetInstance()->setConfiguration($this->configuration);
+    $values = $complete_form_state->getValues();
+    if ($values) {
+      $this->getWidgetInstance()->extractFormValues($data, $form_state);
+    }
+    else {
+      $this->getWidgetInstance()->extractConfigurationValues($data);
+    }
+    $form += $this->getWidgetInstance()->formElement($data, $form_state);
     return $form;
   }
 

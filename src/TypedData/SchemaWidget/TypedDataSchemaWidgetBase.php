@@ -64,7 +64,7 @@ abstract class TypedDataSchemaWidgetBase extends PluginBase implements TypedData
   /**
    * {@inheritdoc}
    */
-  public function extractFormValues(TypedDataInterface $data, SubformStateInterface $form_state): void {
+  public function extractFormValues(TypedDataInterface $data, FormStateInterface $form_state): void {
     // Ensure empty values correctly end up as NULL value.
     $value = $form_state->getValue('value');
     if ($value === '') {

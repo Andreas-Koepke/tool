@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\tool\Plugin\tool\TypedData\SchemaWidget;
 
+use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Form\SubformState;
 use Drupal\Core\Form\SubformStateInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
@@ -139,7 +140,7 @@ final class ListWidget extends TypedDataSchemaWidgetBase {
   /**
    * {@inheritdoc}
    */
-  public function extractFormValues(TypedDataInterface $data, SubformStateInterface $form_state): void {
+  public function extractFormValues(TypedDataInterface $data, FormStateInterface $form_state): void {
     $items = $form_state->getValue('items', []);
 
     // Clear existing list

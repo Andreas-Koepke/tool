@@ -31,8 +31,12 @@ final class SetValueModifier extends ContextDefinitionModifierBase {
   }
 
   public function alterArgumentDefinition(ArgumentDefinitionInterface $argument_definition): void {
-    // Test default value as entity.
-    $argument_definition->setDefaultValue($this->configuration['value'] ?? NULL);
+    $typed_data = $this->getTypedDataManager()->create($argument_definition->getDataDefinition(), null);
+    $this->setContextDefinition($argument_definition);
+    $this->getWidgetInstance()->setConfiguration($this->configuration);
+    $this->getWidgetInstance()->extractConfigurationValues($typed_data);
+    // todo Test default value as entity.
+    $argument_definition->setDefaultValue($typed_data->getValue() ?? NULL);
     $argument_definition->setLocked(TRUE);
   }
 
@@ -42,26 +46,35 @@ final class SetValueModifier extends ContextDefinitionModifierBase {
   }
 
   public function setConfiguration(array $configuration) {
-    $this->configuration = $configuration;
+    $this->configuration = $configuration + $this->defaultConfiguration();
+    return $this;
   }
 
   public function defaultConfiguration() {
-    // TODO: Implement defaultConfiguration() method.
+    return [];
   }
 
   public function buildConfigurationForm(array $form, FormStateInterface $form_state) {
-    $complete_form_state = $form_state instanceof SubformStateInterface ? $form_state->getCompleteFormState() : $form_state;
-    $data = $this->getTypedDataManager()->create($this->getContextDefinition()->getDataDefinition(), null);
+    $form['#data_definition'] = $this->getContextDefinition()->getDataDefinition();
     $this->getWidgetInstance()->setConfiguration($this->configuration);
-    $values = $complete_form_state->getValues();
-    if ($values) {
-      $this->getWidgetInstance()->extractFormValues($data, $complete_form_state);
+    $form['#widget_instance'] = $this->getWidgetInstance();
+    $form['#process'][] = [$this, 'processDataSchemaWidget'];
+
+    return $form;
+  }
+  public function processDataSchemaWidget(&$element, FormStateInterface $form_state, array &$complete_form) {
+    $typed_data_manager = \Drupal::typedDataManager();
+    $widget_instance = $element['#widget_instance'];
+    $data = $typed_data_manager->create($element['#data_definition'], null);
+    $subform_state = SubformState::createForSubform($element, $form_state->getCompleteForm(), $form_state);
+    if ($subform_state->getValues()) {
+      $this->getWidgetInstance()->extractFormValues($data, $subform_state);
     }
     else {
       $this->getWidgetInstance()->extractConfigurationValues($data);
     }
-    $form += $this->getWidgetInstance()->formElement($data, $form_state);
-    return $form;
+    $element += $widget_instance->formElement($data, $element, $subform_state);
+    return $element;
   }
 
   public function validateConfigurationForm(array &$form, FormStateInterface $form_state) {

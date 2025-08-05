@@ -155,10 +155,10 @@ final class ToolForm extends EntityForm {
    * {@inheritdoc}
    */
   public function validateForm(array &$form, FormStateInterface $form_state) {
-    parent::validateForm($form, $form_state);
-    if (!empty($form['settings']['#plugin_form'])) {
-      $form['settings']['#plugin_form']->validateConfigurationForm($form['settings'], SubformState::createForSubform($form['settings'], $form, $form_state));
-    }
+//    parent::validateForm($form, $form_state);
+//    if (!empty($form['settings']['#plugin_form'])) {
+//      $form['settings']['#plugin_form']->validateConfigurationForm($form['settings'], SubformState::createForSubform($form['settings'], $form, $form_state));
+//    }
   }
 
   /**

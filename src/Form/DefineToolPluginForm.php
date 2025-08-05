@@ -9,6 +9,7 @@ use Drupal\Core\DependencyInjection\DependencySerializationTrait;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Form\SubformState;
 use Drupal\Core\Form\SubformStateInterface;
+use Drupal\Core\Render\Element;
 use Drupal\Core\TypedData\TypedDataTrait;
 use Drupal\tool\ContextDefinitionModifier\ContextDefinitionModifierManagerInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
@@ -43,7 +44,7 @@ class DefineToolPluginForm extends ToolPluginFormBase implements ContainerInject
    */
   public function buildConfigurationForm(array $form, FormStateInterface $form_state) {
     $complete_form_state = $form_state instanceof SubformStateInterface ? $form_state->getCompleteFormState() : $form_state;
-    $values = NestedArray::mergeDeep($this->getConfiguration(), $complete_form_state->getValue('settings', []));
+    $values = NestedArray::mergeDeep($this->getConfiguration(), $complete_form_state->getValue('configuration', []));
     foreach ($this->plugin->getArgumentDefinitions() as $name => $definition) {
       $form[$name] = [
         '#type' => 'details',
@@ -99,7 +100,7 @@ class DefineToolPluginForm extends ToolPluginFormBase implements ContainerInject
         ],
       ];
 
-      $form[$name]['modifier']['settings'] = [
+      $form[$name]['modifier']['configuration'] = [
         '#type' => 'container',
         '#attributes' => ['id' => $wrapper_id],
       ];
@@ -108,11 +109,10 @@ class DefineToolPluginForm extends ToolPluginFormBase implements ContainerInject
       // If the form is being rebuilt, we need to check if the modifier select has a value.
       if ($modifer_id) {
         $modifier_plugin = $this->contextDefinitionModifierManager->createInstance($modifer_id, [], $definition);
-        $settings = NestedArray::getValue($values, [$name, 'modifier', 'settings']) ?? [];
+        $settings = NestedArray::getValue($values, [$name, 'modifier', 'configuration']) ?? [];
         $modifier_plugin->setConfiguration($settings);
-        $subform_state = SubformState::createForSubform($form[$name]['modifier']['settings'], $form, $form_state);
-
-        $form[$name]['modifier']['settings'] += $modifier_plugin->buildConfigurationForm($form[$name]['modifier']['settings'], $subform_state);
+        $subform_state = SubformState::createForSubform($form[$name]['modifier']['configuration'], $form, $form_state);
+        $form[$name]['modifier']['configuration'] += $modifier_plugin->buildConfigurationForm($form[$name]['modifier']['configuration'], $subform_state);
       }
     }
     return $form;
@@ -152,7 +152,7 @@ class DefineToolPluginForm extends ToolPluginFormBase implements ContainerInject
     // Remove last 2 items from #array_parents array.
     $parents = array_slice($triggering_element['#array_parents'],0, -2);
     $parents[] = 'modifier';
-    $parents[] = 'settings';
+    $parents[] = 'configuration';
     return NestedArray::getValue($form, $parents);
   }
 
@@ -161,10 +161,10 @@ class DefineToolPluginForm extends ToolPluginFormBase implements ContainerInject
    */
   public function validateConfigurationForm(array &$form, FormStateInterface $form_state) {
     foreach ($this->plugin->getArgumentDefinitions() as $name => $definition) {
-      if (isset($form[$name]['modifier']['plugin_id']['#value']) && !empty($form[$name]['modifier']['plugin_id']['#value']) && isset($form[$name]['modifier']['settings'])) {
+      if (isset($form[$name]['modifier']['plugin_id']['#value']) && !empty($form[$name]['modifier']['plugin_id']['#value']) && isset($form[$name]['modifier']['configuration'])) {
         $modifier_plugin = $this->contextDefinitionModifierManager->createInstance($form[$name]['modifier']['plugin_id']['#value'], [], $definition);
-        $subform_state = SubformState::createForSubform($form[$name]['modifier']['settings'], $form, $form_state);
-        $modifier_plugin->validateConfigurationForm($form[$name]['modifier']['settings'], $subform_state);
+        $subform_state = SubformState::createForSubform($form[$name]['modifier']['configuration'], $form, $form_state);
+        $modifier_plugin->validateConfigurationForm($form[$name]['modifier']['configuration'], $subform_state);
       }
     }
   }
@@ -174,10 +174,10 @@ class DefineToolPluginForm extends ToolPluginFormBase implements ContainerInject
    */
   public function submitConfigurationForm(array &$form, FormStateInterface $form_state) {
     foreach ($this->plugin->getArgumentDefinitions() as $name => $definition) {
-      if (isset($form[$name]['modifier']['plugin_id']['#value']) && !empty($form[$name]['modifier']['plugin_id']['#value']) && isset($form[$name]['modifier']['settings'])) {
+      if (isset($form[$name]['modifier']['plugin_id']['#value']) && !empty($form[$name]['modifier']['plugin_id']['#value']) && isset($form[$name]['modifier']['configuration'])) {
         $modifier_plugin = $this->contextDefinitionModifierManager->createInstance($form[$name]['modifier']['plugin_id']['#value'], [], $definition);
-        $subform_state = SubformState::createForSubform($form[$name]['modifier']['settings'], $form, $form_state);
-        $modifier_plugin->submitConfigurationForm($form[$name]['modifier']['settings'], $subform_state);
+        $subform_state = SubformState::createForSubform($form[$name]['modifier']['configuration'], $form, $form_state);
+        $modifier_plugin->submitConfigurationForm($form[$name]['modifier']['configuration'], $subform_state);
       }
     }
   }

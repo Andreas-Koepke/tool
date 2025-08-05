@@ -115,9 +115,9 @@ trait TypedArgumentsTrait {
     }
     return $this->formWidgetInstances[$name];
   }
-  public function getFormElement($name, SubformStateInterface $subform_state) {
+  public function getFormElement($name, $element, SubformStateInterface $subform_state) {
     $typed_data = $this->getTypedDataManager()->create($this->getArgumentDefinition($name)->getDataDefinition(), $value = NULL, $name);
-    return $this->getFormWidgetInstance($name)->formElement($typed_data, $subform_state);
+    return $this->getFormWidgetInstance($name)->formElement($typed_data, $element, $subform_state);
   }
 
 

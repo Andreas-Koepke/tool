@@ -1,0 +1,164 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Drupal\tool\Plugin\tool\TypedData\SchemaWidget;
+
+use Drupal\Component\Utility\Html;
+use Drupal\Component\Utility\NestedArray;
+use Drupal\Core\Entity\ContentEntityInterface;
+use Drupal\Core\Form\FormStateInterface;
+use Drupal\Core\Form\SubformStateInterface;
+use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\Core\TypedData\TypedDataInterface;
+use Drupal\tool\TypedData\SchemaWidget\TypedDataSchemaWidgetBase;
+use Drupal\tool\Attribute\TypedDataSchemaWidget;
+use Symfony\Component\Validator\ConstraintViolationInterface;
+use Symfony\Component\Validator\ConstraintViolationListInterface;
+
+/**
+ * Plugin implementation of the data_type_form_widget.
+ */
+#[TypedDataSchemaWidget(
+  id: 'entity',
+  label: new TranslatableMarkup('Entity'),
+  description: new TranslatableMarkup('Entity input for entity data types.'),
+  data_types: ['entity'],
+)]
+final class EntityWidget extends TypedDataSchemaWidgetBase {
+
+  /**
+   * {@inheritdoc}
+   */
+  public function formElement(TypedDataInterface $data, array $element, FormStateInterface $form_state): array {
+    $entity_definitions = array_filter(\Drupal::entityTypeManager()
+      ->getDefinitions(), function ($definition) {
+      return $definition->getClass() && is_subclass_of($definition->getClass(), ContentEntityInterface::class);
+    });
+
+    foreach ($entity_definitions as $entity_definition) {
+      $options[$entity_definition->id()] = $entity_definition->getLabel();
+    }
+    // todo: handle target type when fixed value.
+    $target_type = $data->getValue()?->getEntityTypeId() ?? $form_state->getValue('entity_type_id', 'node');
+
+    if(!$id = $form_state->get('wrapper_id')) {
+      $id = Html::getId('wrapper__tool__entity_widget');
+      $form_state->set('wrapper_id', $id);
+    }
+
+    $element['entity_type_id'] = [
+      '#title' => $this->t('Entity type'),
+      '#type' => 'select',
+      '#options' => $options,
+      '#default_value' => $target_type,
+      '#ajax' => [
+        'callback' => [$this, 'setEntityTypeId'],
+        'wrapper' => $id,
+        'trigger_as' => [
+          'name' => 'wrapper__tool__entity_widget',
+        ]
+      ],
+    ];
+
+    $validation_parents = $element['#array_parents'];
+    $validation_parents[] = 'entity_type_id';
+    $element['entity_type_id_save'] = [
+      '#title' => $this->t('Entity type'),
+      '#type' => 'submit',
+      '#value' => $this->t('Set'),
+      '#options' => $options,
+      '#submit' => [[$this, 'setEntityTypeId']],
+      '#name' => 'wrapper__tool__entity_widget',
+      '#ajax' => [
+        'callback' => [static::class, 'setEntityTypeIdAjax'],
+        'wrapper' => $id,
+        'method' => 'replaceWith',
+        'trigger_key' => 'entity_type_id',
+      ],
+      '#limit_validation_errors' => [$validation_parents],
+      '#attributes' => [
+        'class' => ['js-hide'],
+      ],
+    ];
+    $element['entity_id'] = [
+      '#type' => 'entity_autocomplete',
+      '#target_type' => $target_type,
+      '#title' => $this->t('Select @type entity', ['@type' => $entity_definitions[$target_type]->getLabel()]),
+      '#default_value' => $data->getValue(),
+      '#description' => $data->getDataDefinition()->getDescription(),
+      '#required' => $data->getDataDefinition()->isRequired(),
+      '#description_display' => 'after',
+      '#disabled' => $data->getDataDefinition()->isReadOnly(),
+      '#prefix' => '<div id="' . $id . '">',
+      '#suffix' => '</div>',
+    ];
+
+    if ($form_state->getValue('entity_type_id') && !$form_state->getValue('entity_id')) {
+      $element['entity_id']['#value'] = NULL;
+    }
+
+    return $element;
+  }
+
+  /**
+   * Ajax callback to rebuild the form when the entity type is changed.
+   */
+  public static function setEntityTypeIdAjax(array $form, FormStateInterface $form_state) {
+//    $form_state->setRebuild(TRUE);
+    $triggering_element = $form_state->getTriggeringElement();
+    $parents = array_slice($triggering_element['#array_parents'],0, -1);
+    $parents[] = 'entity_id';
+    return NestedArray::getValue($form, $parents);
+  }
+
+  /**
+   * Handles switching the available regions based on the selected theme.
+   */
+  public function setEntityTypeId($form, FormStateInterface $form_state) {
+    $form_state->setRebuild(TRUE);
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function extractFormValues(TypedDataInterface $data, FormStateInterface $form_state): void {
+    // Ensure empty values correctly end up as NULL value.
+    $values = $form_state->getValues();
+    if (isset($values['entity_type_id'], $values['entity_id'])) {
+      $entity = \Drupal::entityTypeManager()->getStorage($values['entity_type_id'])->load($values['entity_id']);
+      if ($entity) {
+        $data->setValue($entity);
+      }
+      else {
+        $data->setValue(null);
+      }
+    }
+    else {
+      $data->setValue(null);
+    }
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function extractConfigurationValues(TypedDataInterface $data): void {
+    if (isset($this->configuration['entity_type_id'], $this->configuration['entity_id'])) {
+      $entity = \Drupal::entityTypeManager()->getStorage($this->configuration['entity_type_id'])->load($this->configuration['entity_id']);
+      if ($entity) {
+        $data->setValue($entity);
+      }
+      else {
+        $data->setValue(null);
+      }
+    }
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function errorElement(array $element, ConstraintViolationInterface $violation, FormStateInterface $form_state) {
+    return $element['entity_id'];
+  }
+
+}

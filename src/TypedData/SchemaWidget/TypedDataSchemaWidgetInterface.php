@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\tool\TypedData\SchemaWidget;
 
+use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Form\SubformStateInterface;
 use Drupal\Core\TypedData\DataDefinitionInterface;
 use Drupal\Core\TypedData\TypedDataInterface;
@@ -21,7 +22,7 @@ interface TypedDataSchemaWidgetInterface {
 
   public static function isApplicable(DataDefinitionInterface $data_definition): bool;
 
-  public function formElement(TypedDataInterface $data, SubformStateInterface $form_state): array;
+  public function formElement(TypedDataInterface $data, array $element, FormStateInterface $form_state): array;
 
 //  public function flagViolations(TypedDataInterface $data, ConstraintViolationListInterface $violations, SubformStateInterface $formState): void;
 

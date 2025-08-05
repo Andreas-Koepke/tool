@@ -10,7 +10,7 @@ class ExecuteToolPluginForm extends ToolPluginFormBase {
     foreach ($this->plugin->getContextDefinitions() as $name => $definition) {
       $form[$name] = [];
       $subform_state = SubformState::createForSubform($form[$name], $form, $form_state);
-      $form[$name] = $this->plugin->getFormElement($name, $subform_state);
+      $form[$name] = $this->plugin->getFormElement($name, $form[$name], $subform_state);
     }
     return $form;
     // TODO: Implement buildConfigurationForm() method.

@@ -66,7 +66,7 @@ abstract class ToolBase extends PluginBase implements ToolInterface {
   public function buildConfigurationForm(array $form, FormStateInterface $form_state) {
     foreach ($this->getArgumentDefinitions() as $name => $argument) {
       if(!$argument->isLocked()) {
-        $form[$name] = $this->getFormElement($name, $form_state);
+        $form[$name] = $this->getFormElement($name, $form[$name], $form_state);
       }
     }
     return $form;

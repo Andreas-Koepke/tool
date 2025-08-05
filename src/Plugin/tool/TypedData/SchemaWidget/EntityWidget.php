@@ -8,6 +8,7 @@ use Drupal\Component\Utility\Html;
 use Drupal\Component\Utility\NestedArray;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Form\FormStateInterface;
+use Drupal\Core\Form\SubformState;
 use Drupal\Core\Form\SubformStateInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\TypedData\TypedDataInterface;
@@ -30,7 +31,15 @@ final class EntityWidget extends TypedDataSchemaWidgetBase {
   /**
    * {@inheritdoc}
    */
-  public function formElement(TypedDataInterface $data, array $element, FormStateInterface $form_state): array {
+  public function formElement(TypedDataInterface $data, array $element, SubformStateInterface $form_state): array {
+    $element['#typed_data'] = $data;
+    $element['#process'][] = [$this, 'processEntityWidget'];
+    return $element;
+  }
+
+  public function processEntityWidget(array &$element, FormStateInterface $form_state, array &$complete_form) {
+    $subform_state = SubformState::createForSubform($element, $form_state->getCompleteForm(), $form_state);
+    $data = $element['#typed_data'];
     $entity_definitions = array_filter(\Drupal::entityTypeManager()
       ->getDefinitions(), function ($definition) {
       return $definition->getClass() && is_subclass_of($definition->getClass(), ContentEntityInterface::class);
@@ -40,11 +49,11 @@ final class EntityWidget extends TypedDataSchemaWidgetBase {
       $options[$entity_definition->id()] = $entity_definition->getLabel();
     }
     // todo: handle target type when fixed value.
-    $target_type = $data->getValue()?->getEntityTypeId() ?? $form_state->getValue('entity_type_id', 'node');
+    $target_type = $data->getValue()?->getEntityTypeId() ?? $subform_state->getValue('entity_type_id', 'node');
 
-    if(!$id = $form_state->get('wrapper_id')) {
+    if(!$id = $subform_state->get('wrapper_id')) {
       $id = Html::getId('wrapper__tool__entity_widget');
-      $form_state->set('wrapper_id', $id);
+      $subform_state->set('wrapper_id', $id);
     }
 
     $element['entity_type_id'] = [
@@ -94,10 +103,9 @@ final class EntityWidget extends TypedDataSchemaWidgetBase {
       '#suffix' => '</div>',
     ];
 
-    if ($form_state->getValue('entity_type_id') && !$form_state->getValue('entity_id')) {
+    if ($subform_state->getValue('entity_type_id') && !$subform_state->getValue('entity_id')) {
       $element['entity_id']['#value'] = NULL;
     }
-
     return $element;
   }
 

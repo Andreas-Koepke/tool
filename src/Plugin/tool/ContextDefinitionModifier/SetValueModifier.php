@@ -55,26 +55,17 @@ final class SetValueModifier extends ContextDefinitionModifierBase {
   }
 
   public function buildConfigurationForm(array $form, FormStateInterface $form_state) {
-    $form['#data_definition'] = $this->getContextDefinition()->getDataDefinition();
+    $complete_form_state = $form_state instanceof SubformStateInterface ? $form_state->getCompleteFormState() : $form_state;
     $this->getWidgetInstance()->setConfiguration($this->configuration);
-    $form['#widget_instance'] = $this->getWidgetInstance();
-    $form['#process'][] = [$this, 'processDataSchemaWidget'];
-
-    return $form;
-  }
-  public function processDataSchemaWidget(&$element, FormStateInterface $form_state, array &$complete_form) {
-    $typed_data_manager = \Drupal::typedDataManager();
-    $widget_instance = $element['#widget_instance'];
-    $data = $typed_data_manager->create($element['#data_definition'], null);
-    $subform_state = SubformState::createForSubform($element, $form_state->getCompleteForm(), $form_state);
-    if ($subform_state->getValues()) {
-      $this->getWidgetInstance()->extractFormValues($data, $subform_state);
+    $data = $this->getTypedDataManager()->create($this->getContextDefinition()->getDataDefinition(), null);
+    if ($complete_form_state->getValues()) {
+      $this->getWidgetInstance()->extractFormValues($data, $complete_form_state);
     }
     else {
       $this->getWidgetInstance()->extractConfigurationValues($data);
     }
-    $element += $widget_instance->formElement($data, $element, $subform_state);
-    return $element;
+    $form += $this->getWidgetInstance()->formElement($data, $form, $form_state);
+    return $form;
   }
 
   public function validateConfigurationForm(array &$form, FormStateInterface $form_state) {

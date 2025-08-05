@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\tool\Plugin\tool\TypedData\SchemaWidget;
 
 use Drupal\Core\Form\FormStateInterface;
+use Drupal\Core\Form\SubformStateInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\TypedData\TypedDataInterface;
 use Drupal\tool\TypedData\SchemaWidget\TypedDataSchemaWidgetBase;
@@ -24,7 +25,7 @@ final class UndefinedWidget extends TypedDataSchemaWidgetBase {
   /**
    * {@inheritdoc}
    */
-  public function formElement(TypedDataInterface $data, array $element, FormStateInterface $form_state): array {
+  public function formElement(TypedDataInterface $data, array $element, SubformStateInterface $form_state): array {
     $form['content'] = [
       '#type' => 'markup',
       '#markup' => $this->t('This data type "%type" is not defined.', ['%type' => $data->getDataDefinition()->getDataType()]),

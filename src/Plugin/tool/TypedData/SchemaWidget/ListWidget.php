@@ -33,7 +33,7 @@ final class ListWidget extends TypedDataSchemaWidgetBase {
   /**
    * {@inheritdoc}
    */
-  public function formElement(TypedDataInterface $data, array $element, FormStateInterface $form_state): array {
+  public function formElement(TypedDataInterface $data, array $element, SubformStateInterface $form_state): array {
     $form = [];
 //    $list_definition = $data->getDataDefinition();
 //    $item_definition = $list_definition->getItemDefinition();

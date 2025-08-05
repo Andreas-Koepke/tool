@@ -26,7 +26,7 @@ final class StringWidget extends TypedDataSchemaWidgetBase {
   /**
    * {@inheritdoc}
    */
-  public function formElement(TypedDataInterface $data, array $element, FormStateInterface $form_state): array {
+  public function formElement(TypedDataInterface $data, array $element, SubformStateInterface $form_state): array {
     $form['value'] = [
       '#type' => 'textfield',
       '#title' => $data->getDataDefinition()->getLabel(),

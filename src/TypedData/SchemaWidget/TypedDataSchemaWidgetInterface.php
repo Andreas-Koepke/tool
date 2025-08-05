@@ -22,7 +22,7 @@ interface TypedDataSchemaWidgetInterface {
 
   public static function isApplicable(DataDefinitionInterface $data_definition): bool;
 
-  public function formElement(TypedDataInterface $data, array $element, FormStateInterface $form_state): array;
+  public function formElement(TypedDataInterface $data, array $element, SubformStateInterface $form_state): array;
 
 //  public function flagViolations(TypedDataInterface $data, ConstraintViolationListInterface $violations, SubformStateInterface $formState): void;
 

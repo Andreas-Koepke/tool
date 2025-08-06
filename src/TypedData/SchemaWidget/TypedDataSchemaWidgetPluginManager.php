@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\tool\TypedData\SchemaWidget;
 
+use Drupal\Component\Utility\SortArray;
 use Drupal\Core\Cache\CacheBackendInterface;
 use Drupal\Core\Extension\ModuleHandlerInterface;
 use Drupal\Core\Plugin\DefaultPluginManager;
@@ -26,7 +27,9 @@ final class TypedDataSchemaWidgetPluginManager extends DefaultPluginManager {
   }
 
   public function getDefinitionFromDataType(DataDefinitionInterface $data_definition): ?array {
-    foreach ($this->getDefinitions() as $definition) {
+    $definitions = $this->getDefinitions();
+    uasort($definitions, [SortArray::class, 'sortByWeightElement']);
+    foreach ($definitions as $definition) {
       if($definition['class']::isApplicable($data_definition)) {
         return $definition;
       }

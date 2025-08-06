@@ -9,7 +9,7 @@ use Drupal\Core\Entity\Attribute\ConfigEntityType;
 use Drupal\Core\Entity\EntityDeleteForm;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\tool\Form\ToolForm;
-use Drupal\tool\ToolInterface;
+use Drupal\tool\Entity\ToolInterface;
 use Drupal\tool\ToolListBuilder;
 
 /**

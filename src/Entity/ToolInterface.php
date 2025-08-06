@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Drupal\tool;
+namespace Drupal\tool\Entity;
 
 use Drupal\Core\Config\Entity\ConfigEntityInterface;
 

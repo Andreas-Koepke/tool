@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\tool\Tool;
 
 use Drupal\Core\Access\AccessResult;
+use Drupal\Core\Cache\CacheableDependencyTrait;
 use Drupal\Core\Field\FieldTypePluginManagerInterface;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Plugin\PluginBase;
@@ -23,6 +24,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 abstract class ToolBase extends PluginBase implements ToolInterface {
   use PluginWithFormsTrait;
   use TypedArgumentsTrait;
+  use CacheableDependencyTrait;
 
   protected ?ExecutableResult $result;
 
@@ -129,28 +131,4 @@ abstract class ToolBase extends PluginBase implements ToolInterface {
     return $this->result;
   }
 
-  public function getCacheContexts() {
-    // TODO: Implement getCacheContexts() method.
-  }
-
-  public function getCacheTags() {
-    // TODO: Implement getCacheTags() method.
-  }
-
-  public function getCacheMaxAge() {
-    // TODO: Implement getCacheMaxAge() method.
-  }
-
-  public function getConfiguration() {
-    $this->typedArguments->getConfiguration();
-  }
-
-  public function setConfiguration(array $configuration) {
-    $this->typedArguments->setConfiguration($configuration);
-  }
-
-  public function defaultConfiguration() {
-    return $this->typedArguments->defaultConfiguration();
-    // TODO: Implement defaultConfiguration() method.
-  }
 }

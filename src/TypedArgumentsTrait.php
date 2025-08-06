@@ -39,4 +39,16 @@ trait TypedArgumentsTrait {
     $this->typedArguments->getArgumentDefinitions();
   }
 
+  public function getConfiguration() {
+    $this->typedArguments->getConfiguration();
+  }
+
+  public function setConfiguration(array $configuration) {
+    $this->typedArguments->setConfiguration($configuration);
+  }
+
+  public function defaultConfiguration() {
+    return $this->typedArguments->defaultConfiguration();
+  }
+
 }

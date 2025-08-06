@@ -2,37 +2,36 @@
 
 declare(strict_types=1);
 
-namespace Drupal\tool\Plugin\tool\ContextDefinitionModifier;
+namespace Drupal\tool\Plugin\tool\InputDefinitionModifier;
 
 use Drupal\Core\Form\FormStateInterface;
-use Drupal\Core\Form\SubformState;
 use Drupal\Core\Form\SubformStateInterface;
 use Drupal\Core\Render\Element;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\tool\InputDefinitionInterface;
-use Drupal\tool\Attribute\ContextDefinitionModifier;
-use Drupal\tool\ContextDefinitionModifier\ContextDefinitionModifierBase;
+use Drupal\tool\Attribute\InputDefinitionModifier;
+use Drupal\tool\InputDefinitionModifier\InputDefinitionModifierBase;
 use Drupal\tool\TypedData\SchemaWidget\TypedDataSchemaWidgetTrait;
 
 /**
- * Plugin implementation of the context_definition_modifier.
+ * Plugin implementation of the input_definition_modifier.
  */
-#[ContextDefinitionModifier(
+#[InputDefinitionModifier(
   id: 'set_value',
   label: new TranslatableMarkup('Set Value'),
-  description: new TranslatableMarkup('Explicitly set a value for a context definition.'),
+  description: new TranslatableMarkup('Explicitly set a value for a input definition.'),
   weight: -10,
 )]
-final class SetValueModifier extends ContextDefinitionModifierBase {
+final class SetValueModifier extends InputDefinitionModifierBase {
   use TypedDataSchemaWidgetTrait;
 
   public function getWidgetInstance() {
-    return $this->getSchemaWidgetInstance($this->getContextDefinition()->getDataDefinition(), 'value');
+    return $this->getSchemaWidgetInstance($this->getInputDefinition()->getDataDefinition(), 'value');
   }
 
   public function alterInputDefinition(InputDefinitionInterface $input_definition): void {
     $typed_data = $this->getTypedDataManager()->create($input_definition->getDataDefinition(), null);
-    $this->setContextDefinition($input_definition);
+    $this->setInputDefinition($input_definition);
     $this->getWidgetInstance()->setConfiguration($this->configuration);
     $this->getWidgetInstance()->extractConfigurationValues($typed_data);
     // todo Test default value as entity.
@@ -57,7 +56,7 @@ final class SetValueModifier extends ContextDefinitionModifierBase {
   public function buildConfigurationForm(array $form, FormStateInterface $form_state) {
     $complete_form_state = $form_state instanceof SubformStateInterface ? $form_state->getCompleteFormState() : $form_state;
     $this->getWidgetInstance()->setConfiguration($this->configuration);
-    $data = $this->getTypedDataManager()->create($this->getContextDefinition()->getDataDefinition(), null);
+    $data = $this->getTypedDataManager()->create($this->getInputDefinition()->getDataDefinition(), null);
     if ($complete_form_state->getValues()) {
       $this->getWidgetInstance()->extractFormValues($data, $complete_form_state);
     }
@@ -69,14 +68,14 @@ final class SetValueModifier extends ContextDefinitionModifierBase {
   }
 
   public function validateConfigurationForm(array &$form, FormStateInterface $form_state) {
-    $data = $this->getTypedDataManager()->create($this->getContextDefinition()->getDataDefinition(), null);
+    $data = $this->getTypedDataManager()->create($this->getInputDefinition()->getDataDefinition(), null);
     if (Element::getVisibleChildren($form)) {
       $this->getWidgetInstance()->validateElement($form, $data, $form_state);
     }
   }
 
   public function submitConfigurationForm(array &$form, FormStateInterface $form_state) {
-    $data = $this->getTypedDataManager()->create($this->getContextDefinition()->getDataDefinition(), null);
+    $data = $this->getTypedDataManager()->create($this->getInputDefinition()->getDataDefinition(), null);
     if (Element::getVisibleChildren($form)) {
       $this->getWidgetInstance()->extractFormValues($data, $form_state);
     }

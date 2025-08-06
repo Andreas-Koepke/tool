@@ -6,7 +6,7 @@ use Drupal\Component\Plugin\Derivative\DeriverBase;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Plugin\Context\EntityContextDefinition;
 use Drupal\Core\Plugin\Discovery\ContainerDeriverInterface;
-use Drupal\tool\ContextDefinitionModifier\ContextDefinitionModifierManagerInterface;
+use Drupal\tool\InputDefinitionModifier\InputDefinitionModifierManagerInterface;
 use Drupal\tool\Tool\ToolManager;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
@@ -16,7 +16,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 class ConfigToolDeriver extends DeriverBase implements ContainerDeriverInterface{
 
   public function __construct(
-    protected ContextDefinitionModifierManagerInterface $contextDefinitionModifierManager,
+    protected InputDefinitionModifierManagerInterface $inputDefinitionModifierManager,
     protected ToolManager $toolManager,
   ) {
   }
@@ -26,7 +26,7 @@ class ConfigToolDeriver extends DeriverBase implements ContainerDeriverInterface
    */
   public static function create(ContainerInterface $container, $base_plugin_id) {
     return new static(
-      $container->get('plugin.manager.context_definition_modifier'),
+      $container->get('plugin.manager.input_definition_modifier'),
       $container->get('plugin.manager.tool')
     );
   }
@@ -48,7 +48,7 @@ class ConfigToolDeriver extends DeriverBase implements ContainerDeriverInterface
         foreach ($base_tool_definition['input_definitions'] as $name => $input_definition) {
           if (isset($entity->getSetting($name)['modifier']['plugin_id'])) {
             $configuration = $entity->getSetting($name)['modifier']['configuration'] ?? [];
-            $plugin = $this->contextDefinitionModifierManager->createInstance($entity->getSetting($name)['modifier']['plugin_id'], $configuration);
+            $plugin = $this->inputDefinitionModifierManager->createInstance($entity->getSetting($name)['modifier']['plugin_id'], $configuration);
             $plugin->alterInputDefinition($input_definition);
             $this->derivatives[$entity->id()]['input_definitions'][$name] = $input_definition;
           }

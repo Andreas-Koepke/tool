@@ -44,7 +44,6 @@ abstract class ToolBase extends PluginBase implements ToolInterface {
     );
   }
 
-
   /**
    * {@inheritdoc}
    */

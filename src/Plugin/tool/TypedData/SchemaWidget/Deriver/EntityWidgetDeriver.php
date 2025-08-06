@@ -7,7 +7,7 @@ use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Plugin\Context\EntityContextDefinition;
 use Drupal\Core\Plugin\Discovery\ContainerDeriverInterface;
-use Drupal\tool\ContextDefinitionModifier\ContextDefinitionModifierManagerInterface;
+use Drupal\tool\InputDefinitionModifier\InputDefinitionModifierManagerInterface;
 use Drupal\tool\Tool\ToolManager;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
@@ -42,7 +42,7 @@ class EntityWidgetDeriver extends DeriverBase {
 //        foreach ($base_tool_definition['input_definitions'] as $name => $input_definition) {
 //          if (isset($entity->getSetting($name)['modifier']['plugin_id'])) {
 //            $configuration = $entity->getSetting($name)['modifier']['settings'] ?? [];
-//            $plugin = $this->contextDefinitionModifierManager->createInstance($entity->getSetting($name)['modifier']['plugin_id'], $configuration);
+//            $plugin = $this->inputDefinitionModifierManager->createInstance($entity->getSetting($name)['modifier']['plugin_id'], $configuration);
 //            $plugin->alterInputDefinition($input_definition);
 //            $this->derivatives[$entity->id()]['input_definitions'][$name] = $input_definition;
 //          }

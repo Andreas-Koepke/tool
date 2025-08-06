@@ -1,11 +1,3 @@
-tool.sandbox:
-  path: '/tool/sandbox'
-  defaults:
-    _title: 'Sandbox'
-    _controller: '\Drupal\tool\Controller\Sandbox'
-  requirements:
-    _permission: 'access content'
-
 entity.tool.collection:
   path: '/admin/structure/tool'
   defaults:

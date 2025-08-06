@@ -7,8 +7,8 @@ services:
     class: Drupal\tool\TypedData\SchemaWidget\TypedDataSchemaWidgetPluginManager
     parent: default_plugin_manager
 
-  plugin.manager.context_definition_modifier:
-    class: Drupal\tool\ContextDefinitionModifier\ContextDefinitionModifierManager
+  plugin.manager.input_definition_modifier:
+    class: Drupal\tool\InputDefinitionModifier\InputDefinitionModifierManager
     parent: default_plugin_manager
 
   typed.inputs:

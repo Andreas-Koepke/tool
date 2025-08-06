@@ -70,16 +70,26 @@ final class TypedInputs {
    * @return void
    */
   public function setConfiguration(array $configuration) {
+    $default_values = $this->defaultConfiguration();
     foreach (array_keys($this->getInputDefinitions()) as $name) {
       // todo: decide what to do here and with default values.
       if (array_key_exists($name, $configuration)) {
         $this->setConfigurationValue($name, $configuration[$name], TRUE);
+      }
+      else {
+        if (array_key_exists($name, $default_values)) {
+          $this->setConfigurationValue($name, $default_values[$name], TRUE);
+        }
       }
     }
   }
 
   public function defaultConfiguration() {
     $default_values = [];
+
+    foreach ($this->getInputDefinitions() as $name => $definition) {
+      $default_values[$name] = $definition->getDefaultValue();
+    }
     return $default_values;
   }
 

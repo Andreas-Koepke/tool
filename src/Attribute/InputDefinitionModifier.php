@@ -8,13 +8,13 @@ use Drupal\Component\Plugin\Attribute\AttributeBase;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 
 /**
- * The context_definition_modifier attribute.
+ * The input_definition_modifier attribute.
  */
 #[\Attribute(\Attribute::TARGET_CLASS)]
-final class ContextDefinitionModifier extends AttributeBase {
+final class InputDefinitionModifier extends AttributeBase {
 
   /**
-   * Constructs a new ContextDefinitionModifier instance.
+   * Constructs a new InputDefinitionModifier instance.
    *
    * @param string $id
    *   The plugin ID. There are some implementation bugs that make the plugin

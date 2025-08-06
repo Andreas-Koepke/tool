@@ -2,23 +2,23 @@
 
 declare(strict_types=1);
 
-namespace Drupal\tool\Plugin\tool\ContextDefinitionModifier;
+namespace Drupal\tool\Plugin\tool\InputDefinitionModifier;
 
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\tool\InputDefinitionInterface;
-use Drupal\tool\Attribute\ContextDefinitionModifier;
-use Drupal\tool\ContextDefinitionModifier\ContextDefinitionModifierBase;
+use Drupal\tool\Attribute\InputDefinitionModifier;
+use Drupal\tool\InputDefinitionModifier\InputDefinitionModifierBase;
 
 /**
- * Plugin implementation of the context_definition_modifier.
+ * Plugin implementation of the input_definition_modifier.
  */
-#[ContextDefinitionModifier(
+#[InputDefinitionModifier(
   id: 'unchanged',
   label: new TranslatableMarkup('None'),
-  description: new TranslatableMarkup('Keep the context definition unchanged.  No modifications will be applied from base Tool context definition.'),
+  description: new TranslatableMarkup('Keep the input definition unchanged.  No modifications will be applied from base Tool input definition.'),
 )]
-final class UnchangedModifier extends ContextDefinitionModifierBase {
+final class UnchangedModifier extends InputDefinitionModifierBase {
 
   public function getConfiguration() {
     // TODO: Implement getConfiguration() method.

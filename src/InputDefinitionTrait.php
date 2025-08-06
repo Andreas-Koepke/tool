@@ -2,7 +2,7 @@
 
 namespace Drupal\tool;
 
-trait ArgumentDefinitionTrait {
+trait InputDefinitionTrait {
 
   /**
    * Determines whether the value is locked.

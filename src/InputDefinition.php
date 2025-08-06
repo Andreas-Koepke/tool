@@ -7,8 +7,8 @@ use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\TypedData\TypedDataInterface;
 use Drupal\tool\TypedData\SchemaWidget\TypedDataSchemaWidgetTrait;
 
-class ArgumentDefinition extends ContextDefinition implements ArgumentDefinitionInterface {
-  use ArgumentDefinitionTrait;
+class InputDefinition extends ContextDefinition implements InputDefinitionInterface {
+  use InputDefinitionTrait;
 
   /**
    * Constructs a new context definition object.
@@ -29,11 +29,11 @@ class ArgumentDefinition extends ContextDefinition implements ArgumentDefinition
    *   An array of constraints keyed by the constraint name and a value of an
    *   array constraint options or a NULL.
    * @param bool $locked
-   *   Whether the argument is locked, meaning it cannot be changed by context or configuration.
+   *   Whether the input is locked, meaning it cannot be changed by context or configuration.
    * @param array $form_alter
    *   An array of form properties or a callback to alter the form element.
    * @param array $config_schema_override
-   *   An array of config schema definitions to override the default schema for this argument.
+   *   An array of config schema definitions to override the default schema for this input.
    */
   public function __construct($data_type = 'any', $label = NULL, $required = TRUE, $multiple = FALSE, $description = NULL, $default_value = NULL, array $constraints = [], $locked = FALSE, $form_alter = [], $config_schema_override = []) {
     parent::__construct($data_type, $label, $required, $multiple, $description, $default_value, $constraints);

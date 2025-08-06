@@ -9,7 +9,7 @@ use Drupal\Core\Form\SubformState;
 use Drupal\Core\Form\SubformStateInterface;
 use Drupal\Core\Render\Element;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
-use Drupal\tool\ArgumentDefinitionInterface;
+use Drupal\tool\InputDefinitionInterface;
 use Drupal\tool\Attribute\ContextDefinitionModifier;
 use Drupal\tool\ContextDefinitionModifier\ContextDefinitionModifierBase;
 use Drupal\tool\TypedData\SchemaWidget\TypedDataSchemaWidgetTrait;
@@ -30,14 +30,14 @@ final class SetValueModifier extends ContextDefinitionModifierBase {
     return $this->getSchemaWidgetInstance($this->getContextDefinition()->getDataDefinition(), 'value');
   }
 
-  public function alterArgumentDefinition(ArgumentDefinitionInterface $argument_definition): void {
-    $typed_data = $this->getTypedDataManager()->create($argument_definition->getDataDefinition(), null);
-    $this->setContextDefinition($argument_definition);
+  public function alterInputDefinition(InputDefinitionInterface $input_definition): void {
+    $typed_data = $this->getTypedDataManager()->create($input_definition->getDataDefinition(), null);
+    $this->setContextDefinition($input_definition);
     $this->getWidgetInstance()->setConfiguration($this->configuration);
     $this->getWidgetInstance()->extractConfigurationValues($typed_data);
     // todo Test default value as entity.
-    $argument_definition->setDefaultValue($typed_data->getValue() ?? NULL);
-    $argument_definition->setLocked(TRUE);
+    $input_definition->setDefaultValue($typed_data->getValue() ?? NULL);
+    $input_definition->setLocked(TRUE);
   }
 
   public function getConfiguration() {

@@ -8,11 +8,11 @@ use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
-use Drupal\tool\ArgumentDefinition;
+use Drupal\tool\InputDefinition;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
-use Drupal\tool\TypedArguments;
+use Drupal\tool\TypedInputs;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
@@ -22,8 +22,8 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
   id: 'entity_load_by_id',
   label: new TranslatableMarkup('Entity Load By ID'),
   description: new TranslatableMarkup('Load a content entity by its type and ID.'),
-  argument_definitions: [
-    'type' => new ArgumentDefinition(
+  input_definitions: [
+    'type' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup("Entity Type"),
       description: new TranslatableMarkup("The entity type machine name (e.g., node, user, taxonomy_term)."),
@@ -34,14 +34,14 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
         ],
       ],
     ),
-    'id' => new ArgumentDefinition(
+    'id' => new InputDefinition(
       data_type: 'integer',
       label: new TranslatableMarkup("Entity ID"),
       description: new TranslatableMarkup("The numeric ID of the entity to load.")
     ),
   ],
-  provides_definitions: [
-    'loaded_entity' => new ArgumentDefinition(
+  output_definitions: [
+    'loaded_entity' => new InputDefinition(
       data_type: 'entity',
       label: new TranslatableMarkup("Entity"),
       description: new TranslatableMarkup("The entity that was loaded.")
@@ -66,10 +66,10 @@ final class EntityLoadById extends ToolBase implements ContainerFactoryPluginInt
     array $configuration,
           $plugin_id,
           $plugin_definition,
-    TypedArguments $typed_arguments,
+    TypedInputs $typed_inputs,
     protected EntityTypeManagerInterface $entityTypeManager
   ) {
-    parent::__construct($configuration, $plugin_id, $plugin_definition, $typed_arguments);
+    parent::__construct($configuration, $plugin_id, $plugin_definition, $typed_inputs);
   }
 
   /**
@@ -77,7 +77,7 @@ final class EntityLoadById extends ToolBase implements ContainerFactoryPluginInt
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
     return new static($configuration, $plugin_id, $plugin_definition,
-      $container->get('typed.arguments'),
+      $container->get('typed.inputs'),
       $container->get('entity_type.manager')
     );
   }

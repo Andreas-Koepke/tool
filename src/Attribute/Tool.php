@@ -26,12 +26,12 @@ final class Tool extends AttributeBase {
    *   The human-readable name of the plugin.
    * @param \Drupal\Core\StringTranslation\TranslatableMarkup|null $description
    *   A brief description of the plugin.
-   * @param \Drupal\tool\ArgumentDefinitionInterface[] $argument_definitions
+   * @param \Drupal\tool\InputDefinitionInterface[] $input_definitions
    *    (optional) An array of context definitions describing the context used by
    * @param \Drupal\Core\Plugin\Context\ContextDefinitionInterface[] $context_definitions
-   *    (optional) Leave empty, will be auto filled by $argument_definitions.
-   * @param \Drupal\Core\Plugin\Context\ContextDefinitionInterface[] $provides_definitions
-   *    (optional) Leave empty, will be auto filled by $argument_definitions.
+   *    (optional) Leave empty, will be auto filled by $input_definitions.
+   * @param \Drupal\Core\Plugin\Context\ContextDefinitionInterface[] $output_definitions
+   *    (optional) Leave empty, will be auto filled by $input_definitions.
    * @param class-string|null $deriver
    *   (optional) The deriver class.
    * @param array<string, string|false> $forms
@@ -41,9 +41,9 @@ final class Tool extends AttributeBase {
     public readonly string $id,
     public readonly TranslatableMarkup $label,
     public readonly TranslatableMarkup $description,
-    public readonly ?array $argument_definitions = [],
+    public readonly ?array $input_definitions = [],
     public readonly ?array $context_definitions = [],
-    public readonly ?array $provides_definitions = [],
+    public readonly ?array $output_definitions = [],
     public readonly ?string $deriver = NULL,
     public readonly ?array $forms = [],
   ) {}

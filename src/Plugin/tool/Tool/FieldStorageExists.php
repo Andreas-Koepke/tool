@@ -9,7 +9,7 @@ use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\field\Entity\FieldStorageConfig;
-use Drupal\tool\ArgumentDefinition;
+use Drupal\tool\InputDefinition;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
@@ -22,8 +22,8 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
   id: 'field_storage_exists',
   label: new TranslatableMarkup('Field Storage Exists'),
   description: new TranslatableMarkup('Check if a field storage exists for an entity type.'),
-  argument_definitions: [
-    'entity_type' => new ArgumentDefinition(
+  input_definitions: [
+    'entity_type' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup("Entity Type"),
       description: new TranslatableMarkup("The entity type machine name."),
@@ -34,14 +34,14 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
         ],
       ],
     ),
-    'field_name' => new ArgumentDefinition(
+    'field_name' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup("Field Name"),
       description: new TranslatableMarkup("The field machine name.")
     ),
   ],
-  provides_definitions: [
-    'exists' => new ArgumentDefinition(
+  output_definitions: [
+    'exists' => new InputDefinition(
       data_type: 'boolean',
       label: new TranslatableMarkup("Exists"),
       description: new TranslatableMarkup("Whether the field storage exists.")

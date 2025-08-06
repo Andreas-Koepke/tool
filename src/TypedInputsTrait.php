@@ -15,40 +15,40 @@ use Drupal\Core\Plugin\Context\ContextInterface;
 use Drupal\Core\Plugin\ContextAwarePluginTrait;
 use Drupal\Core\TypedData\TypedData;
 use Drupal\Core\TypedData\TypedDataTrait;
-use Drupal\tool\Exception\ArgumentException;
+use Drupal\tool\Exception\InputException;
 use Drupal\tool\TypedData\SchemaWidget\TypedDataSchemaWidgetPluginManager;
 use Symfony\Component\Validator\ConstraintViolationList;
 
-trait TypedArgumentsTrait {
+trait TypedInputsTrait {
   use DependencySerializationTrait;
   use TypedDataTrait;
 
+  public function getInputDefinitions(): array {
+    return $this->typedInputs->getInputDefinitions();
+  }
+
   public function getExecutableValues() {
-    return $this->typedArguments->getExecutableValues();
+    return $this->typedInputs->getExecutableValues();
   }
 
   public function getContextDefinitions(): array {
-    return $this->typedArguments->getContextDefinitions();
-  }
-
-  public function getArgumentDefinitions(): array {
-    return $this->typedArguments->getArgumentDefinitions();
+    return $this->typedInputs->getContextDefinitions();
   }
 
   public function getFormElement($name, $element, SubformStateInterface $subform_state) {
-    $this->typedArguments->getArgumentDefinitions();
+    $this->typedInputs->getInputDefinitions();
   }
 
   public function getConfiguration() {
-    $this->typedArguments->getConfiguration();
+    $this->typedInputs->getConfiguration();
   }
 
   public function setConfiguration(array $configuration) {
-    $this->typedArguments->setConfiguration($configuration);
+    $this->typedInputs->setConfiguration($configuration);
   }
 
   public function defaultConfiguration() {
-    return $this->typedArguments->defaultConfiguration();
+    return $this->typedInputs->defaultConfiguration();
   }
 
 }

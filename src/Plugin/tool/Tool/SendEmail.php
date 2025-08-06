@@ -11,11 +11,11 @@ use Drupal\Core\Mail\MailManagerInterface;
 use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\Utility\Token;
-use Drupal\tool\ArgumentDefinition;
+use Drupal\tool\InputDefinition;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
-use Drupal\tool\TypedArguments;
+use Drupal\tool\TypedInputs;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
@@ -25,23 +25,23 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
   id: 'send_email',
   label: new TranslatableMarkup('Send Email'),
   description: new TranslatableMarkup('Send an email with specified recipient, subject and body.'),
-  argument_definitions: [
-    'recipient' => new ArgumentDefinition(
+  input_definitions: [
+    'recipient' => new InputDefinition(
       data_type: 'email',
       label: new TranslatableMarkup("Recipient"),
       description: new TranslatableMarkup("The email address of the recipient.")
     ),
-    'subject' => new ArgumentDefinition(
+    'subject' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup("Subject"),
       description: new TranslatableMarkup("The subject of the message.")
     ),
-    'message' => new ArgumentDefinition(
+    'message' => new InputDefinition(
       data_type: 'text',
       label: new TranslatableMarkup("Message"),
       description: new TranslatableMarkup("The message that should be sent.")
     ),
-    'token_data' => new ArgumentDefinition(
+    'token_data' => new InputDefinition(
       data_type: 'entity', // todo: Create a token data type?
       label: new TranslatableMarkup("Token Data"),
       required: FALSE,
@@ -73,13 +73,13 @@ final class SendEmail extends ToolBase  implements ContainerFactoryPluginInterfa
     array $configuration,
           $plugin_id,
           $plugin_definition,
-    TypedArguments $typed_arguments,
+    TypedInputs $typed_inputs,
     protected Token $token,
     protected MailManagerInterface $mailManager,
     protected LanguageManagerInterface $languageManager,
     protected EmailValidatorInterface $emailValidator
   ) {
-    parent::__construct($configuration, $plugin_id, $plugin_definition, $typed_arguments);
+    parent::__construct($configuration, $plugin_id, $plugin_definition, $typed_inputs);
   }
 
   /**
@@ -87,7 +87,7 @@ final class SendEmail extends ToolBase  implements ContainerFactoryPluginInterfa
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
     return new static($configuration, $plugin_id, $plugin_definition,
-      $container->get('typed.arguments'),
+      $container->get('typed.inputs'),
       $container->get('token'),
       $container->get('plugin.manager.mail'),
       $container->get('language_manager'),

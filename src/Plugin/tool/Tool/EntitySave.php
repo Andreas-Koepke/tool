@@ -8,7 +8,7 @@ use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
-use Drupal\tool\ArgumentDefinition;
+use Drupal\tool\InputDefinition;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
@@ -20,15 +20,15 @@ use Drupal\tool\Tool\ToolBase;
   id: 'entity_save',
   label: new TranslatableMarkup('Entity Save'),
   description: new TranslatableMarkup('Save an entity.'),
-  argument_definitions: [
-    'entity' => new ArgumentDefinition(
+  input_definitions: [
+    'entity' => new InputDefinition(
       data_type: 'entity',
       label: new TranslatableMarkup("Entity"),
       description: new TranslatableMarkup("The entity to save.")
     ),
   ],
-  provides_definitions: [
-    'saved_entity' => new ArgumentDefinition(
+  output_definitions: [
+    'saved_entity' => new InputDefinition(
       data_type: 'entity',
       label: new TranslatableMarkup("Saved Entity"),
       description: new TranslatableMarkup("The entity that was saved.")

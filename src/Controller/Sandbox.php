@@ -62,29 +62,29 @@ final class Sandbox extends ControllerBase {
       ];
 
 
-      $build['tool'][$id]['argument_definitions'] = [
+      $build['tool'][$id]['input_definitions'] = [
         '#type' => 'details',
-        '#title' => 'Argument Definitions',
+        '#title' => 'Input Definitions',
         '#open' => TRUE,
       ];
 
-      foreach  ($tool['argument_definitions'] as $key => $argument_definition) {
-        $build['tool'][$id]['argument_definitions'][$key] = [
+      foreach  ($tool['input_definitions'] as $key => $input_definition) {
+        $build['tool'][$id]['input_definitions'][$key] = [
           '#type' => 'details',
-          '#title' => $this->t('@label (@id)', ['@label' => $argument_definition->getLabel(), '@id' => $key]),
+          '#title' => $this->t('@label (@id)', ['@label' => $input_definition->getLabel(), '@id' => $key]),
           '#open' => TRUE,
         ];
-        $build['tool'][$id]['argument_definitions'][$key]['table'] = [
+        $build['tool'][$id]['input_definitions'][$key]['table'] = [
           '#type' => 'table',
           '#rows' => [
             ['Key: ', $key],
-            ['Label: ', $argument_definition->getLabel()],
-            ['Type: ', $argument_definition->getDataType()],
-            ['Description: ', $argument_definition->getDescription()],
-            ['Required: ', $argument_definition->isRequired()],
-            ['Multiple: ', $argument_definition->isMultiple()],
-            ['Locked: ', $argument_definition->isLocked()],
-            ['Default: ', print_r($argument_definition->getDefaultValue(), TRUE)],
+            ['Label: ', $input_definition->getLabel()],
+            ['Type: ', $input_definition->getDataType()],
+            ['Description: ', $input_definition->getDescription()],
+            ['Required: ', $input_definition->isRequired()],
+            ['Multiple: ', $input_definition->isMultiple()],
+            ['Locked: ', $input_definition->isLocked()],
+            ['Default: ', print_r($input_definition->getDefaultValue(), TRUE)],
           ]
         ];
       }
@@ -109,7 +109,7 @@ final class Sandbox extends ControllerBase {
             ['Description: ', $context_definition->getDescription()],
             ['Required: ', $context_definition->isRequired()],
             ['Multiple: ', $context_definition->isMultiple()],
-            ['Default: ', '<pre>'. print_r($argument_definition->getDefaultValue(), TRUE) . '</pre>'],
+            ['Default: ', '<pre>'. print_r($input_definition->getDefaultValue(), TRUE) . '</pre>'],
           ]
         ];
       }

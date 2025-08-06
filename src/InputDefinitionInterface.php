@@ -6,13 +6,13 @@ use Drupal\Core\Form\SubformStateInterface;
 use Drupal\Core\Plugin\Context\ContextDefinitionInterface;
 use Drupal\Core\TypedData\TypedDataInterface;
 
-interface ArgumentDefinitionInterface extends ContextDefinitionInterface {
+interface InputDefinitionInterface extends ContextDefinitionInterface {
 
   /**
-   * Returns if the argument is locked.
+   * Returns if the input is locked.
    *
    * @return bool
-   *   Returns TRUE if the argument is locked, FALSE otherwise.
+   *   Returns TRUE if the input is locked, FALSE otherwise.
    */
   public function isLocked(): bool;
 
@@ -48,7 +48,7 @@ interface ArgumentDefinitionInterface extends ContextDefinitionInterface {
    * Returns the config schema override definitions.
    *
    * @return array
-   *   An array of config schema definitions to override the default schema for this argument.
+   *   An array of config schema definitions to override the default schema for this input.
    */
   public function getConfigSchemaOverride(): array;
 
@@ -56,7 +56,7 @@ interface ArgumentDefinitionInterface extends ContextDefinitionInterface {
    * Sets the config schema override definitions.
    *
    * @param array $config_schema_override
-   *   An array of config schema definitions to override the default schema for this argument.
+   *   An array of config schema definitions to override the default schema for this input.
    *
    * @return $this
    */

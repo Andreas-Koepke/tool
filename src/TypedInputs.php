@@ -11,7 +11,7 @@ use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\Plugin\ContextAwarePluginTrait;
 use Drupal\Core\TypedData\TypedData;
 use Drupal\Core\TypedData\TypedDataTrait;
-use Drupal\tool\Exception\ArgumentException;
+use Drupal\tool\Exception\InputException;
 use Drupal\tool\TypedData\SchemaWidget\TypedDataSchemaWidgetPluginManager;
 use Drupal\Component\Plugin\ConfigurableInterface;
 use Drupal\Component\Plugin\Context\ContextInterface as ComponentContextInterface;
@@ -24,7 +24,7 @@ use Symfony\Component\Validator\ConstraintViolationList;
 /**
  * @todo Add class description.
  */
-final class TypedArguments {
+final class TypedInputs {
 
   use ContextAwarePluginTrait;
   use DependencySerializationTrait;
@@ -32,16 +32,16 @@ final class TypedArguments {
 
   const STORAGE_CONTEXT = 'context';
   const STORAGE_CONFIGURATION = 'config';
-  const STORAGE_ARGUMENT = 'argument';
+  const STORAGE_INPUT = 'input';
 
-  protected array $argumentDefinitions = [];
+  protected array $inputDefinitions = [];
 
   protected array $storage = [];
 
   protected ?array $formWidgetInstances = null;
 
   /**
-   * Constructs an ArgumentHandler object.
+   * Constructs an InputHandler object.
    */
   public function __construct(
     private readonly TypedDataSchemaWidgetPluginManager $schemaWidgetManager,
@@ -54,7 +54,7 @@ final class TypedArguments {
    */
   public function getConfiguration() {
     $configuration = [];
-    foreach (array_keys($this->getArgumentDefinitions()) as $name) {
+    foreach (array_keys($this->getInputDefinitions()) as $name) {
       $configuration[$name] = $this->getConfigurationValue($name);
     }
     return $configuration;
@@ -70,7 +70,7 @@ final class TypedArguments {
    * @return void
    */
   public function setConfiguration(array $configuration) {
-    foreach (array_keys($this->getArgumentDefinitions()) as $name) {
+    foreach (array_keys($this->getInputDefinitions()) as $name) {
       // todo: decide what to do here and with default values.
       if (array_key_exists($name, $configuration)) {
         $this->setConfigurationValue($name, $configuration[$name], TRUE);
@@ -84,26 +84,26 @@ final class TypedArguments {
   }
 
   public function getExecutableValues() {
-    foreach ($this->getArgumentDefinitions() as $name => $definition) {
+    foreach ($this->getInputDefinitions() as $name => $definition) {
       if ($definition->isLocked()) {
         $definition->setLocked(FALSE);
         // todo: test default value across all types(entity, field_definition, etc).
-        $this->setArgumentValue($name, $definition->getDefaultValue());
+        $this->setInputValue($name, $definition->getDefaultValue());
         $definition->setLocked(TRUE);
       }
       elseif (isset($this->context[$name])) {
-        $this->setArgumentValue($name, $this->getContextValue($name));
+        $this->setInputValue($name, $this->getContextValue($name));
       }
       elseif($this->hasConfigurationValue($name)) {
-        $this->setArgumentValue($name, $this->getConfigurationValue($name)->getValue());
+        $this->setInputValue($name, $this->getConfigurationValue($name)->getValue());
       }
     }
-    return $this->getArgumentValues();
+    return $this->getInputValues();
   }
 
   public function getFormWidgetInstance($name) {
     if (!isset($this->formWidgetInstances[$name])) {
-      $data_definition = $this->getArgumentDefinition($name)->getDataDefinition();
+      $data_definition = $this->getInputDefinition($name)->getDataDefinition();
       $schema_widget_definition = $this->schemaWidgetManager->getDefinitionFromDataType($data_definition);
       // todo add formAlter behavior.
       $this->formWidgetInstances[$name] = $this->schemaWidgetManager->createInstance($schema_widget_definition['id']);
@@ -111,32 +111,32 @@ final class TypedArguments {
     return $this->formWidgetInstances[$name];
   }
   public function getFormElement($name, $element, SubformStateInterface $subform_state) {
-    $typed_data = $this->getTypedDataManager()->create($this->getArgumentDefinition($name)->getDataDefinition(), $value = NULL, $name);
+    $typed_data = $this->getTypedDataManager()->create($this->getInputDefinition($name)->getDataDefinition(), $value = NULL, $name);
     return $this->getFormWidgetInstance($name)->formElement($typed_data, $element, $subform_state);
   }
 
-  public function setArgumentDefinitions(array $argument_definitions): void {
-    // Validate each argument definition.
-    foreach ($argument_definitions as $name => $definition) {
-      if (!$definition instanceof ArgumentDefinitionInterface) {
-        throw new \InvalidArgumentException(sprintf('Argument definition for "%s" must implement ArgumentDefinitionInterface.', $name));
+  public function setInputDefinitions(array $input_definitions): void {
+    // Validate each input definition.
+    foreach ($input_definitions as $name => $definition) {
+      if (!$definition instanceof InputDefinitionInterface) {
+        throw new \InvalidInputException(sprintf('Input definition for "%s" must implement InputDefinitionInterface.', $name));
       }
     }
-    $this->argumentDefinitions = $argument_definitions;
+    $this->inputDefinitions = $input_definitions;
   }
 
   /**
    * {@inheritdoc}
    *
-   * @return \Drupal\tool\ArgumentDefinitionInterface[]
-   *   The array of argument definitions, keyed by argument name.
+   * @return \Drupal\tool\InputDefinitionInterface[]
+   *   The array of input definitions, keyed by input name.
    */
-  public function getArgumentDefinitions() {
-    if (!isset($this->argumentDefinitions)) {
-      throw new \LogicException('Argument definitions are not set. Set them using setArgumentDefinitions() before calling this method.');
+  public function getInputDefinitions() {
+    if (!isset($this->inputDefinitions)) {
+      throw new \LogicException('Input definitions are not set. Set them using setInputDefinitions() before calling this method.');
     }
 
-    return $this->argumentDefinitions;
+    return $this->inputDefinitions;
   }
   /**
    * {@inheritdoc}
@@ -144,63 +144,63 @@ final class TypedArguments {
    * @return \Drupal\Core\Plugin\Context\ContextDefinitionInterface
    *   The definition against which the context value must validate.
    */
-  public function getArgumentDefinition($name) {
-    $arguments = $this->getArgumentDefinitions();
-    if (isset($arguments[$name])) {
-      return $arguments[$name];
+  public function getInputDefinition($name) {
+    $inputs = $this->getInputDefinitions();
+    if (isset($inputs[$name])) {
+      return $inputs[$name];
     }
-    throw new ArgumentException(sprintf("The %s context is not a valid context.", $name));
+    throw new InputException(sprintf("The %s context is not a valid context.", $name));
   }
   /**
-   * The data objects representing the argument of this plugin.
+   * The data objects representing the input of this plugin.
    *
    * @var \Drupal\Core\Plugin\Context\ContextInterface[]
    */
-  protected $argument = [];
+  protected $input = [];
 
   /**
    * {@inheritdoc}
    */
-  public function getArguments() {
-    // Make sure all argument objects are initialized.
-    foreach ($this->getArgumentDefinitions() as $name => $definition) {
-      $this->getArgument($name);
+  public function getInputs() {
+    // Make sure all input objects are initialized.
+    foreach ($this->getInputDefinitions() as $name => $definition) {
+      $this->getInput($name);
     }
-    return $this->storage[self::STORAGE_ARGUMENT];
+    return $this->storage[self::STORAGE_INPUT];
   }
 
   /**
    * {@inheritdoc}
    *
    * @return \Drupal\Core\Plugin\Context\ContextInterface
-   *   The argument object.
+   *   The input object.
    */
-  public function getArgument($name) {
-    // Check for a valid argument value.
-    if (!isset($this->storage[self::STORAGE_ARGUMENT][$name])) {
-      $this->storage[self::STORAGE_ARGUMENT][$name] = new Context($this->getArgumentDefinition($name));
+  public function getInput($name) {
+    // Check for a valid input value.
+    if (!isset($this->storage[self::STORAGE_INPUT][$name])) {
+      $this->storage[self::STORAGE_INPUT][$name] = new Context($this->getInputDefinition($name));
     }
-    return $this->storage[self::STORAGE_ARGUMENT][$name];
+    return $this->storage[self::STORAGE_INPUT][$name];
   }
 
   /**
    * {@inheritdoc}
    */
-  public function setArgument($name, ComponentContextInterface $argument) {
-    // Check that the argument passed is an instance of our extended interface.
-    if (!$argument instanceof ContextInterface) {
-      throw new ArgumentException("Passed $name argument must be an instance of \\Drupal\\Core\\Plugin\\Argument\\ContextInterface");
+  public function setInput($name, ComponentContextInterface $input) {
+    // Check that the input passed is an instance of our extended interface.
+    if (!$input instanceof ContextInterface) {
+      throw new InputException("Passed $name input must be an instance of \\Drupal\\Core\\Plugin\\Input\\ContextInterface");
     }
-    $this->storage[self::STORAGE_ARGUMENT][$name] = $argument;
+    $this->storage[self::STORAGE_INPUT][$name] = $input;
   }
 
   /**
    * {@inheritdoc}
    */
-  public function getArgumentValues() {
+  public function getInputValues() {
     $values = [];
-    foreach ($this->getArgumentDefinitions() as $name => $definition) {
-      $values[$name] = isset($this->storage[self::STORAGE_ARGUMENT][$name]) ? $this->storage[self::STORAGE_ARGUMENT][$name]->getContextValue() : NULL;
+    foreach ($this->getInputDefinitions() as $name => $definition) {
+      $values[$name] = isset($this->storage[self::STORAGE_INPUT][$name]) ? $this->storage[self::STORAGE_INPUT][$name]->getContextValue() : NULL;
     }
     return $values;
   }
@@ -208,44 +208,44 @@ final class TypedArguments {
   /**
    * {@inheritdoc}
    */
-  public function getArgumentValue($name) {
-    return $this->getArgument($name)->getContextValue();
+  public function getInputValue($name) {
+    return $this->getInput($name)->getContextValue();
   }
 
-  public function hasArgumentValue($name) {
-    return isset($this->storage[self::STORAGE_ARGUMENT][$name]) && $this->storage[self::STORAGE_ARGUMENT][$name] instanceof ContextInterface;
+  public function hasInputValue($name) {
+    return isset($this->storage[self::STORAGE_INPUT][$name]) && $this->storage[self::STORAGE_INPUT][$name] instanceof ContextInterface;
   }
 
   /**
    * {@inheritdoc}
    */
-  public function setArgumentValue($name, $value) {
-    if ($this->getArgumentDefinition($name)->isLocked()) {
-      throw new ArgumentException(sprintf("The %s argument is locked and cannot be changed.", $name));
+  public function setInputValue($name, $value) {
+    if ($this->getInputDefinition($name)->isLocked()) {
+      throw new InputException(sprintf("The %s input is locked and cannot be changed.", $name));
     }
-    $this->setArgument($name, Context::createFromContext($this->getArgument($name), $value));
+    $this->setInput($name, Context::createFromContext($this->getInput($name), $value));
     return $this;
   }
 
   /**
    * {@inheritdoc}
    */
-  public function getArgumentMapping() {
+  public function getInputMapping() {
     $configuration = $this instanceof ConfigurableInterface ? $this->getConfiguration() : $this->configuration;
-    return $configuration['argument_mapping'] ?? [];
+    return $configuration['input_mapping'] ?? [];
   }
 
   /**
    * {@inheritdoc}
    */
-  public function setArgumentMapping(array $argument_mapping) {
+  public function setInputMapping(array $input_mapping) {
     if ($this instanceof ConfigurableInterface) {
       $configuration = $this->getConfiguration();
-      $configuration['argument_mapping'] = array_filter($argument_mapping);
+      $configuration['input_mapping'] = array_filter($input_mapping);
       $this->setConfiguration($configuration);
     }
     else {
-      $this->configuration['argument_mapping'] = $argument_mapping;
+      $this->configuration['input_mapping'] = $input_mapping;
     }
     return $this;
   }
@@ -253,13 +253,13 @@ final class TypedArguments {
   /**
    * {@inheritdoc}
    */
-  public function validateArguments() {
+  public function validateInputs() {
     $violations = new ConstraintViolationList();
     // @todo Implement the Symfony Validator component to let the validator
     //   traverse and set property paths accordingly.
     //   See https://www.drupal.org/project/drupal/issues/3153847.
-    foreach ($this->getArguments() as $argument) {
-      $violations->addAll($argument->validate());
+    foreach ($this->getInputs() as $input) {
+      $violations->addAll($input->validate());
     }
     return $violations;
   }
@@ -267,17 +267,17 @@ final class TypedArguments {
   /**
    * {@inheritdoc}
    */
-  public function getCacheArguments() {
-    $cache_arguments = [];
-    // Applied arguments can affect the cache arguments when this plugin is
+  public function getCacheInputs() {
+    $cache_inputs = [];
+    // Applied inputs can affect the cache inputs when this plugin is
     // involved in caching, collect and return them.
-    foreach ($this->getArguments() as $argument) {
-      /** @var \Drupal\Core\Cache\CacheableDependencyInterface $argument */
-      if ($argument instanceof CacheableDependencyInterface) {
-        $cache_arguments = Cache::mergeContexts($cache_arguments, $argument->getCacheContexts());
+    foreach ($this->getInputs() as $input) {
+      /** @var \Drupal\Core\Cache\CacheableDependencyInterface $input */
+      if ($input instanceof CacheableDependencyInterface) {
+        $cache_inputs = Cache::mergeContexts($cache_inputs, $input->getCacheContexts());
       }
     }
-    return $cache_arguments;
+    return $cache_inputs;
   }
 
   /**
@@ -285,12 +285,12 @@ final class TypedArguments {
    */
   public function getCacheTags() {
     $tags = [];
-    // Applied arguments can affect the cache tags when this plugin is
+    // Applied inputs can affect the cache tags when this plugin is
     // involved in caching, collect and return them.
-    foreach ($this->getArguments() as $argument) {
-      /** @var \Drupal\Core\Cache\CacheableDependencyInterface $argument */
-      if ($argument instanceof CacheableDependencyInterface) {
-        $tags = Cache::mergeTags($tags, $argument->getCacheTags());
+    foreach ($this->getInputs() as $input) {
+      /** @var \Drupal\Core\Cache\CacheableDependencyInterface $input */
+      if ($input instanceof CacheableDependencyInterface) {
+        $tags = Cache::mergeTags($tags, $input->getCacheTags());
       }
     }
     return $tags;
@@ -301,24 +301,24 @@ final class TypedArguments {
    */
   public function getCacheMaxAge() {
     $max_age = Cache::PERMANENT;
-    // Applied arguments can affect the cache max age when this plugin is
+    // Applied inputs can affect the cache max age when this plugin is
     // involved in caching, collect and return them.
-    foreach ($this->getArguments() as $argument) {
-      /** @var \Drupal\Core\Cache\CacheableDependencyInterface $argument */
-      if ($argument instanceof CacheableDependencyInterface) {
-        $max_age = Cache::mergeMaxAges($max_age, $argument->getCacheMaxAge());
+    foreach ($this->getInputs() as $input) {
+      /** @var \Drupal\Core\Cache\CacheableDependencyInterface $input */
+      if ($input instanceof CacheableDependencyInterface) {
+        $max_age = Cache::mergeMaxAges($max_age, $input->getCacheMaxAge());
       }
     }
     return $max_age;
   }
 
   public function getContextDefinitions() {
-    return self::extractContextDefinitions($this->getArgumentDefinitions());
+    return self::extractContextDefinitions($this->getInputDefinitions());
   }
 
-  public static function extractContextDefinitions($argument_definitions) {
+  public static function extractContextDefinitions($input_definitions) {
     $context_definitions = [];
-    foreach ($argument_definitions as $name => $definition) {
+    foreach ($input_definitions as $name => $definition) {
       if (!$definition->isLocked()) {
         $context_definitions[$name] = new ContextDefinition(
           data_type: $definition->getDataType(),
@@ -336,9 +336,9 @@ final class TypedArguments {
 
   public function validateConfigurationValue($name, $value) {
     // Validate the configuration value against its context definition.
-    $argument_definition = $this->getArgumentDefinition($name);
-    if ($argument_definition) {
-      $typed_data = $this->getTypedDataManager()->create($argument_definition->getDataDefinition(), $value, $name);
+    $input_definition = $this->getInputDefinition($name);
+    if ($input_definition) {
+      $typed_data = $this->getTypedDataManager()->create($input_definition->getDataDefinition(), $value, $name);
       return $typed_data->validate();
     }
     throw new PluginException("No context definition found for key: $name");
@@ -353,7 +353,7 @@ final class TypedArguments {
   }
 
   public function setConfigurationValue($name, $value, $skip_validation = FALSE) {
-    // If isset in getArgumentDefinitions(), validate constraints.
+    // If isset in getInputDefinitions(), validate constraints.
     if (!$skip_validation) {
       $violations = $this->validateConfigurationValue($name, $value);
       if ($violations->count() > 0) {
@@ -367,7 +367,7 @@ final class TypedArguments {
       $this->storage[self::STORAGE_CONFIGURATION][$name]->setValue($value);
     }
     else {
-      $data_definition = $this->getArgumentDefinition($name)->getDataDefinition();
+      $data_definition = $this->getInputDefinition($name)->getDataDefinition();
       $this->storage[self::STORAGE_CONFIGURATION][$name] = $this->getTypedDataManager()->create($data_definition, $value, $name);
     }
     return $this;

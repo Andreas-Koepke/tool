@@ -7,4 +7,4 @@ use Drupal\Component\Plugin\Exception\ExceptionInterface;
 /**
  * An exception class to be thrown for context plugin exceptions.
  */
-class ArgumentException extends \Exception implements ExceptionInterface {}
+class InputException extends \Exception implements ExceptionInterface {}

@@ -8,11 +8,11 @@ use Drupal\Core\Entity\EntityTypeBundleInfoInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
-use Drupal\tool\ArgumentDefinition;
+use Drupal\tool\InputDefinition;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
-use Drupal\tool\TypedArguments;
+use Drupal\tool\TypedInputs;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
@@ -22,20 +22,20 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
   id: 'entity_bundle_exists',
   label: new TranslatableMarkup('Entity Bundle Exists'),
   description: new TranslatableMarkup('Check if an entity type and bundle combination exists.'),
-  argument_definitions: [
-    'entity_type' => new ArgumentDefinition(
+  input_definitions: [
+    'entity_type' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup("Entity Type"),
       description: new TranslatableMarkup("The entity type machine name (e.g., node, user, taxonomy_term).")
     ),
-    'bundle' => new ArgumentDefinition(
+    'bundle' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup("Bundle"),
       description: new TranslatableMarkup("The bundle machine name (e.g., article, page).")
     ),
   ],
-  provides_definitions: [
-    'exists' => new ArgumentDefinition(
+  output_definitions: [
+    'exists' => new InputDefinition(
       data_type: 'boolean',
       label: new TranslatableMarkup("Exists"),
       description: new TranslatableMarkup("Whether the entity type/bundle combination exists.")
@@ -48,16 +48,16 @@ final class EntityBundleExists extends ToolBase implements ContainerFactoryPlugi
     array $configuration,
           $plugin_id,
           $plugin_definition,
-    TypedArguments $typed_arguments,
+    TypedInputs $typed_inputs,
     protected EntityTypeManagerInterface $entityTypeManager,
     protected EntityTypeBundleInfoInterface $bundleInfo
   ) {
-    parent::__construct($configuration, $plugin_id, $plugin_definition, $typed_arguments);
+    parent::__construct($configuration, $plugin_id, $plugin_definition, $typed_inputs);
   }
 
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
     return new static($configuration, $plugin_id, $plugin_definition,
-      $container->get('typed.arguments'),
+      $container->get('typed.inputs'),
       $container->get('entity_type.manager'),
       $container->get('entity_type.bundle.info')
     );

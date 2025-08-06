@@ -10,7 +10,7 @@ use Drupal\Core\Cache\CacheBackendInterface;
 use Drupal\Core\Extension\ModuleHandlerInterface;
 use Drupal\Core\Plugin\DefaultPluginManager;
 use Drupal\tool\Attribute\Tool;
-use Drupal\tool\TypedArguments;
+use Drupal\tool\TypedInputs;
 
 /**
  * Tool plugin manager.
@@ -27,16 +27,16 @@ final class ToolManager extends DefaultPluginManager {
   }
 
     public function processDefinition(&$definition, $plugin_id) {
-      $arguments = [];
+      $inputs = [];
 
 
       // Keep class definitions standard with no leading slash.
       if ($definition instanceof PluginDefinitionInterface) {
         // todo: what to do here?
-//        $arguments = $definition->getClass()::discoverArgumentDefinitions();
+//        $inputs = $definition->getClass()::discoverInputDefinitions();
       }
       elseif (is_array($definition) && isset($definition['class'])) {
-        $definition['context_definitions'] = TypedArguments::extractContextDefinitions($definition['argument_definitions'] ?? []);
+        $definition['context_definitions'] = TypedInputs::extractContextDefinitions($definition['input_definitions'] ?? []);
         if (!isset($definition['forms']['configure'])) {
           $definition['forms']['configure'] = 'Drupal\tool\Form\ConfigureToolPluginForm';
         }

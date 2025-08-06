@@ -12,10 +12,10 @@ use Drupal\Core\Plugin\PluginBase;
 use Drupal\Core\Plugin\PluginWithFormsTrait;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
-use Drupal\tool\ContextProviderPluginTrait;
+use Drupal\tool\TypedOutputsTrait;
 use Drupal\tool\ExecutableResult;
-use Drupal\tool\TypedArguments;
-use Drupal\tool\TypedArgumentsTrait;
+use Drupal\tool\TypedInputs;
+use Drupal\tool\TypedInputsTrait;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
@@ -23,7 +23,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  */
 abstract class ToolBase extends PluginBase implements ToolInterface {
   use PluginWithFormsTrait;
-  use TypedArgumentsTrait;
+  use TypedInputsTrait;
   use CacheableDependencyTrait;
 
   protected ?ExecutableResult $result;
@@ -32,15 +32,15 @@ abstract class ToolBase extends PluginBase implements ToolInterface {
     array $configuration,
           $plugin_id,
           $plugin_definition,
-    protected TypedArguments $typedArguments
+    protected TypedInputs $typedInputs
   ) {
     parent::__construct($configuration, $plugin_id, $plugin_definition);
-    $this->typedArguments->setArgumentDefinitions($this->getPluginDefinition()['argument_definitions'] ?? []);
+    $this->typedInputs->setInputDefinitions($this->getPluginDefinition()['input_definitions'] ?? []);
   }
 
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
     return new static($configuration, $plugin_id, $plugin_definition,
-      $container->get('typed.arguments')
+      $container->get('typed.inputs')
     );
   }
 
@@ -56,11 +56,11 @@ abstract class ToolBase extends PluginBase implements ToolInterface {
     // If result is successful, we need to check for provided context values.
     if ($this->result->isSuccess()) {
       // If the action provides context values, we need to set the values.
-      if ($provided_definitions = $this->getProvidedContextDefinitions()) {
-        $this->providedContext = [];
+      if ($provided_definitions = $this->getOutputDefinitions()) {
+        $this->outputs = [];
         foreach ($this->result->getContextValues() as $context_name => $value) {
           if (isset($provided_definitions[$context_name])) {
-            $this->setProvidedContextValue($context_name, $value);
+            $this->setOutputValue($context_name, $value);
           }
         }
       }
@@ -77,29 +77,29 @@ abstract class ToolBase extends PluginBase implements ToolInterface {
   }
 
   public function buildConfigurationForm(array $form, FormStateInterface $form_state) {
-    foreach ($this->typedArguments->getArgumentDefinitions() as $name => $argument) {
-      if(!$argument->isLocked()) {
+    foreach ($this->typedInputs->getInputDefinitions() as $name => $input) {
+      if(!$input->isLocked()) {
         $form[$name] = [];
-        $form[$name] = $this->typedArguments->getFormElement($name, $form[$name], $form_state);
+        $form[$name] = $this->typedInputs->getFormElement($name, $form[$name], $form_state);
       }
     }
     return $form;
   }
 
   public function validateConfigurationForm(array &$form, FormStateInterface $form_state) {
-    foreach ($this->typedArguments->getArgumentDefinitions() as $name => $argument) {
-      if(!$argument->isLocked()) {
-        $this->typedArguments->getFormWidgetInstance($name)->validateFormElement($form[$name], $this->getConfigurationValue($name), $form_state);
+    foreach ($this->typedInputs->getInputDefinitions() as $name => $input) {
+      if(!$input->isLocked()) {
+        $this->typedInputs->getFormWidgetInstance($name)->validateFormElement($form[$name], $this->getConfigurationValue($name), $form_state);
       }
     }
   }
 
 
   public function submitConfigurationForm(array &$form, FormStateInterface $form_state) {
-    foreach ($this->typedArguments->getArgumentDefinitions() as $name => $argument) {
-      if(!$argument->isLocked()) {
-        $data = $this->typedArguments->getConfigurationValue($name);
-        $this->typedArguments->getFormWidgetInstance($name)->extractFormValues($data, $form_state);
+    foreach ($this->typedInputs->getInputDefinitions() as $name => $input) {
+      if(!$input->isLocked()) {
+        $data = $this->typedInputs->getConfigurationValue($name);
+        $this->typedInputs->getFormWidgetInstance($name)->extractFormValues($data, $form_state);
       }
     }
   }

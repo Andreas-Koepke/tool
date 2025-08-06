@@ -6,7 +6,7 @@ namespace Drupal\tool\Plugin\tool\Tool;
 
 use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
-use Drupal\tool\ArgumentDefinition;
+use Drupal\tool\InputDefinition;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\Entity\Tool as ToolEntity;
 use Drupal\tool\Tool\ToolBase;
@@ -28,7 +28,7 @@ final class ConfigTool extends ToolBase {
     $entity =  $this->getConfigEntity();
     $plugin = $entity->getPluginInstance();
     foreach ($values as $name => $value) {
-      $plugin->setArgumentValue($name, $value);
+      $plugin->setInputValue($name, $value);
     }
     $plugin->execute();
     return $plugin->getResult();

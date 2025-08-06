@@ -11,7 +11,7 @@ services:
     class: Drupal\tool\ContextDefinitionModifier\ContextDefinitionModifierManager
     parent: default_plugin_manager
 
-  typed.arguments:
-    class: Drupal\tool\TypedArguments
+  typed.inputs:
+    class: Drupal\tool\TypedInputs
     arguments: ['@plugin.manager.typed_data_schema_widget']
     shared: false

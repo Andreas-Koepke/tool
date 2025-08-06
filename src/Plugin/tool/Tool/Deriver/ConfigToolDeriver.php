@@ -45,15 +45,15 @@ class ConfigToolDeriver extends DeriverBase implements ContainerDeriverInterface
         // Called after initial derivative definitions are created to avoid infinite recursion.
         $base_tool_definition = $this->toolManager->getDefinition($entity->getBaseToolId());
 
-        foreach ($base_tool_definition['argument_definitions'] as $name => $argument_definition) {
+        foreach ($base_tool_definition['input_definitions'] as $name => $input_definition) {
           if (isset($entity->getSetting($name)['modifier']['plugin_id'])) {
             $configuration = $entity->getSetting($name)['modifier']['configuration'] ?? [];
             $plugin = $this->contextDefinitionModifierManager->createInstance($entity->getSetting($name)['modifier']['plugin_id'], $configuration);
-            $plugin->alterArgumentDefinition($argument_definition);
-            $this->derivatives[$entity->id()]['argument_definitions'][$name] = $argument_definition;
+            $plugin->alterInputDefinition($input_definition);
+            $this->derivatives[$entity->id()]['input_definitions'][$name] = $input_definition;
           }
         }
-        $this->derivatives[$entity->id()]['provides_definitions'] = $base_tool_definition['provides_definitions'];
+        $this->derivatives[$entity->id()]['output_definitions'] = $base_tool_definition['output_definitions'];
         $this->derivatives[$entity->id()]['forms'] = $base_tool_definition['forms'];
       }
     }

@@ -45,7 +45,7 @@ class DefineToolPluginForm extends ToolPluginFormBase implements ContainerInject
   public function buildConfigurationForm(array $form, FormStateInterface $form_state) {
     $complete_form_state = $form_state instanceof SubformStateInterface ? $form_state->getCompleteFormState() : $form_state;
     $values = NestedArray::mergeDeep($this->getConfiguration(), $complete_form_state->getValue('configuration', []));
-    foreach ($this->plugin->getArgumentDefinitions() as $name => $definition) {
+    foreach ($this->plugin->getInputDefinitions() as $name => $definition) {
       $form[$name] = [
         '#type' => 'details',
         '#title' => $definition->getLabel(),
@@ -160,7 +160,7 @@ class DefineToolPluginForm extends ToolPluginFormBase implements ContainerInject
    * {@inheritdoc}
    */
   public function validateConfigurationForm(array &$form, FormStateInterface $form_state) {
-    foreach ($this->plugin->getArgumentDefinitions() as $name => $definition) {
+    foreach ($this->plugin->getInputDefinitions() as $name => $definition) {
       if (isset($form[$name]['modifier']['plugin_id']['#value']) && !empty($form[$name]['modifier']['plugin_id']['#value']) && isset($form[$name]['modifier']['configuration'])) {
         $modifier_plugin = $this->contextDefinitionModifierManager->createInstance($form[$name]['modifier']['plugin_id']['#value'], [], $definition);
         $subform_state = SubformState::createForSubform($form[$name]['modifier']['configuration'], $form, $form_state);
@@ -173,7 +173,7 @@ class DefineToolPluginForm extends ToolPluginFormBase implements ContainerInject
    * {@inheritdoc}
    */
   public function submitConfigurationForm(array &$form, FormStateInterface $form_state) {
-    foreach ($this->plugin->getArgumentDefinitions() as $name => $definition) {
+    foreach ($this->plugin->getInputDefinitions() as $name => $definition) {
       if (isset($form[$name]['modifier']['plugin_id']['#value']) && !empty($form[$name]['modifier']['plugin_id']['#value']) && isset($form[$name]['modifier']['configuration'])) {
         $modifier_plugin = $this->contextDefinitionModifierManager->createInstance($form[$name]['modifier']['plugin_id']['#value'], [], $definition);
         $subform_state = SubformState::createForSubform($form[$name]['modifier']['configuration'], $form, $form_state);

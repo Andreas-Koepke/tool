@@ -6,7 +6,7 @@ namespace Drupal\tool\Plugin\tool\ContextDefinitionModifier;
 
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
-use Drupal\tool\ArgumentDefinitionInterface;
+use Drupal\tool\InputDefinitionInterface;
 use Drupal\tool\Attribute\ContextDefinitionModifier;
 use Drupal\tool\ContextDefinitionModifier\ContextDefinitionModifierBase;
 
@@ -45,7 +45,7 @@ final class UnchangedModifier extends ContextDefinitionModifierBase {
     // TODO: Implement submitConfigurationForm() method.
   }
 
-  public function alterArgumentDefinition(ArgumentDefinitionInterface $argument_definition): void {
+  public function alterInputDefinition(InputDefinitionInterface $input_definition): void {
 
   }
 }

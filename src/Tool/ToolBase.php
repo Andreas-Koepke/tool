@@ -24,6 +24,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 abstract class ToolBase extends PluginBase implements ToolInterface {
   use PluginWithFormsTrait;
   use TypedInputsTrait;
+  use TypedOutputsTrait;
   use CacheableDependencyTrait;
 
   protected ?ExecutableResult $result;

@@ -107,6 +107,9 @@ final class TypedInputs {
       elseif($this->hasConfigurationValue($name)) {
         $this->setInputValue($name, $this->getConfigurationValue($name)->getValue());
       }
+      else {
+        $this->setInputValue($name, $definition->getDefaultValue());
+      }
     }
     return $this->getInputValues();
   }
@@ -320,6 +323,11 @@ final class TypedInputs {
       }
     }
     return $max_age;
+  }
+
+  public function getContextDefinition($name) {
+    $definitions = $this->getContextDefinitions();
+    return $definitions[$name] ?? NULL;
   }
 
   public function getContextDefinitions() {

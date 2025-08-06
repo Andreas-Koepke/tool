@@ -35,8 +35,11 @@ trait TypedInputsTrait {
     return $this->typedInputs->getContextDefinitions();
   }
 
+  public function getFormWidgetInstance($name) {
+    return $this->typedInputs->getFormWidgetInstance($name);
+  }
   public function getFormElement($name, $element, SubformStateInterface $subform_state) {
-    $this->typedInputs->getInputDefinitions();
+    return $this->typedInputs->getFormElement($name, $element, $subform_state);
   }
 
   public function getConfiguration() {
@@ -45,10 +48,14 @@ trait TypedInputsTrait {
 
   public function setConfiguration(array $configuration) {
     $this->typedInputs->setConfiguration($configuration);
+    return $this;
   }
 
   public function defaultConfiguration() {
     return $this->typedInputs->defaultConfiguration();
   }
 
+  public function setContextValue($name, $value) {
+    return $this->typedInputs->setContextValue($name, $value);
+  }
 }

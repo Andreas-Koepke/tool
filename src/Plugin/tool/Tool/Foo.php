@@ -6,6 +6,7 @@ namespace Drupal\tool\Plugin\tool\Tool;
 
 use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\tool\ExecutableResult;
 use Drupal\tool\InputDefinition;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\Tool\ToolBase;
@@ -34,7 +35,7 @@ use Drupal\tool\Tool\ToolBase;
 final class Foo extends ToolBase {
 
   protected function doExecute($bar) {
-
+    return ExecutableResult::success($this->t('Foo executed with bar: @bar', ['@bar' => $bar]));
   }
 
 }

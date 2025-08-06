@@ -21,7 +21,13 @@ use Drupal\tool\Tool\ToolBase;
     'bar' => new ArgumentDefinition(
       data_type: 'string',
       label: new TranslatableMarkup("Bar"),
-      description: new TranslatableMarkup("The bar of the message.")
+      description: new TranslatableMarkup("The bar of the message."),
+      constraints: [
+        'Choice' => [
+          'choices' => ['foo', 'bar', 'baz'],
+          'message' => new TranslatableMarkup('The value must be one of: @choices.', ['@choices' => 'foo, bar, baz']),
+        ],
+      ],
     ),
   ],
 )]

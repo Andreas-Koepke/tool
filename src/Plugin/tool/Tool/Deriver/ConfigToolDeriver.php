@@ -47,7 +47,7 @@ class ConfigToolDeriver extends DeriverBase implements ContainerDeriverInterface
 
         foreach ($base_tool_definition['argument_definitions'] as $name => $argument_definition) {
           if (isset($entity->getSetting($name)['modifier']['plugin_id'])) {
-            $configuration = $entity->getSetting($name)['modifier']['settings'] ?? [];
+            $configuration = $entity->getSetting($name)['modifier']['configuration'] ?? [];
             $plugin = $this->contextDefinitionModifierManager->createInstance($entity->getSetting($name)['modifier']['plugin_id'], $configuration);
             $plugin->alterArgumentDefinition($argument_definition);
             $this->derivatives[$entity->id()]['argument_definitions'][$name] = $argument_definition;

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\tool\Tool;
 
 use Drupal\Core\Access\AccessResult;
+use Drupal\Core\Field\FieldTypePluginManagerInterface;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Plugin\PluginBase;
 use Drupal\Core\Plugin\PluginWithFormsTrait;
@@ -12,25 +13,35 @@ use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\tool\ContextProviderPluginTrait;
 use Drupal\tool\ExecutableResult;
+use Drupal\tool\TypedArguments;
 use Drupal\tool\TypedArgumentsTrait;
+use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
  * Base class for tool plugins.
  */
 abstract class ToolBase extends PluginBase implements ToolInterface {
   use PluginWithFormsTrait;
-  use ContextProviderPluginTrait;
   use TypedArgumentsTrait;
 
   protected ?ExecutableResult $result;
 
-  /**
-   * {@inheritdoc}
-   */
-  public function __construct(array $configuration, $plugin_id, $plugin_definition) {
-    parent::__construct([], $plugin_id, $plugin_definition);
-    $this->setConfiguration($configuration + $this->defaultConfiguration());
+  public function __construct(
+    array $configuration,
+          $plugin_id,
+          $plugin_definition,
+    protected TypedArguments $typedArguments
+  ) {
+    parent::__construct($configuration, $plugin_id, $plugin_definition);
+    $this->typedArguments->setArgumentDefinitions($this->getPluginDefinition()['argument_definitions'] ?? []);
   }
+
+  public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
+    return new static($configuration, $plugin_id, $plugin_definition,
+      $container->get('typed.arguments')
+    );
+  }
+
 
   /**
    * {@inheritdoc}
@@ -64,28 +75,29 @@ abstract class ToolBase extends PluginBase implements ToolInterface {
   }
 
   public function buildConfigurationForm(array $form, FormStateInterface $form_state) {
-    foreach ($this->getArgumentDefinitions() as $name => $argument) {
+    foreach ($this->typedArguments->getArgumentDefinitions() as $name => $argument) {
       if(!$argument->isLocked()) {
-        $form[$name] = $this->getFormElement($name, $form[$name], $form_state);
+        $form[$name] = [];
+        $form[$name] = $this->typedArguments->getFormElement($name, $form[$name], $form_state);
       }
     }
     return $form;
   }
 
   public function validateConfigurationForm(array &$form, FormStateInterface $form_state) {
-    foreach ($this->getArgumentDefinitions() as $name => $argument) {
+    foreach ($this->typedArguments->getArgumentDefinitions() as $name => $argument) {
       if(!$argument->isLocked()) {
-        $this->getFormWidgetInstance($name)->validateFormElement($form[$name], $this->getConfigurationValue($name), $form_state);
+        $this->typedArguments->getFormWidgetInstance($name)->validateFormElement($form[$name], $this->getConfigurationValue($name), $form_state);
       }
     }
   }
 
 
   public function submitConfigurationForm(array &$form, FormStateInterface $form_state) {
-    foreach ($this->getArgumentDefinitions() as $name => $argument) {
+    foreach ($this->typedArguments->getArgumentDefinitions() as $name => $argument) {
       if(!$argument->isLocked()) {
-        $data = $this->getConfigurationValue($name);
-        $this->getFormWidgetInstance($name)->extractFormValues($data, $form_state);
+        $data = $this->typedArguments->getConfigurationValue($name);
+        $this->typedArguments->getFormWidgetInstance($name)->extractFormValues($data, $form_state);
       }
     }
   }
@@ -117,4 +129,28 @@ abstract class ToolBase extends PluginBase implements ToolInterface {
     return $this->result;
   }
 
+  public function getCacheContexts() {
+    // TODO: Implement getCacheContexts() method.
+  }
+
+  public function getCacheTags() {
+    // TODO: Implement getCacheTags() method.
+  }
+
+  public function getCacheMaxAge() {
+    // TODO: Implement getCacheMaxAge() method.
+  }
+
+  public function getConfiguration() {
+    $this->typedArguments->getConfiguration();
+  }
+
+  public function setConfiguration(array $configuration) {
+    $this->typedArguments->setConfiguration($configuration);
+  }
+
+  public function defaultConfiguration() {
+    return $this->typedArguments->defaultConfiguration();
+    // TODO: Implement defaultConfiguration() method.
+  }
 }

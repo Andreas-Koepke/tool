@@ -12,6 +12,7 @@ use Drupal\tool\ArgumentDefinition;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
+use Drupal\tool\TypedArguments;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
@@ -47,14 +48,16 @@ final class EntityBundleExists extends ToolBase implements ContainerFactoryPlugi
     array $configuration,
           $plugin_id,
           $plugin_definition,
+    TypedArguments $typed_arguments,
     protected EntityTypeManagerInterface $entityTypeManager,
     protected EntityTypeBundleInfoInterface $bundleInfo
   ) {
-    parent::__construct($configuration, $plugin_id, $plugin_definition);
+    parent::__construct($configuration, $plugin_id, $plugin_definition, $typed_arguments);
   }
 
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
     return new static($configuration, $plugin_id, $plugin_definition,
+      $container->get('typed.arguments'),
       $container->get('entity_type.manager'),
       $container->get('entity_type.bundle.info')
     );

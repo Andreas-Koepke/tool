@@ -53,7 +53,7 @@ final class Sandbox extends ControllerBase {
       $build['tool'][$id] = [
         '#type' => 'details',
         '#title' => $this->t('@tool (@id)', ['@tool' => $tool['label'], '@id' => $id]),
-        '#open' => TRUE,
+        '#open' => FALSE,
       ];
       // Create a 2 column table to show description, required, multiple, etc.
       $build['tool'][$id]['description'] = [
@@ -84,7 +84,7 @@ final class Sandbox extends ControllerBase {
             ['Required: ', $argument_definition->isRequired()],
             ['Multiple: ', $argument_definition->isMultiple()],
             ['Locked: ', $argument_definition->isLocked()],
-            ['Default: ', $argument_definition->getDefaultValue()],
+            ['Default: ', print_r($argument_definition->getDefaultValue(), TRUE)],
           ]
         ];
       }
@@ -109,7 +109,7 @@ final class Sandbox extends ControllerBase {
             ['Description: ', $context_definition->getDescription()],
             ['Required: ', $context_definition->isRequired()],
             ['Multiple: ', $context_definition->isMultiple()],
-            ['Default: ', $argument_definition->getDefaultValue()],
+            ['Default: ', '<pre>'. print_r($argument_definition->getDefaultValue(), TRUE) . '</pre>'],
           ]
         ];
       }

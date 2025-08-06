@@ -10,7 +10,7 @@ use Drupal\Core\Cache\CacheBackendInterface;
 use Drupal\Core\Extension\ModuleHandlerInterface;
 use Drupal\Core\Plugin\DefaultPluginManager;
 use Drupal\tool\Attribute\Tool;
-use Drupal\Core\Plugin\Context\ContextDefinition;
+use Drupal\tool\TypedArguments;
 
 /**
  * Tool plugin manager.
@@ -36,7 +36,7 @@ final class ToolManager extends DefaultPluginManager {
 //        $arguments = $definition->getClass()::discoverArgumentDefinitions();
       }
       elseif (is_array($definition) && isset($definition['class'])) {
-        $definition['context_definitions'] = $definition['class']::getContextDefinitionsFromArgumentDefinitions($definition['argument_definitions'] ?? []);
+        $definition['context_definitions'] = TypedArguments::extractContextDefinitions($definition['argument_definitions'] ?? []);
         if (!isset($definition['forms']['configure'])) {
           $definition['forms']['configure'] = 'Drupal\tool\Form\ConfigureToolPluginForm';
         }

@@ -15,6 +15,7 @@ use Drupal\tool\ArgumentDefinition;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
+use Drupal\tool\TypedArguments;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
@@ -72,12 +73,13 @@ final class SendEmail extends ToolBase  implements ContainerFactoryPluginInterfa
     array $configuration,
           $plugin_id,
           $plugin_definition,
+    TypedArguments $typed_arguments,
     protected Token $token,
     protected MailManagerInterface $mailManager,
     protected LanguageManagerInterface $languageManager,
     protected EmailValidatorInterface $emailValidator
   ) {
-    parent::__construct($configuration, $plugin_id, $plugin_definition);
+    parent::__construct($configuration, $plugin_id, $plugin_definition, $typed_arguments);
   }
 
   /**
@@ -85,6 +87,7 @@ final class SendEmail extends ToolBase  implements ContainerFactoryPluginInterfa
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
     return new static($configuration, $plugin_id, $plugin_definition,
+      $container->get('typed.arguments'),
       $container->get('token'),
       $container->get('plugin.manager.mail'),
       $container->get('language_manager'),

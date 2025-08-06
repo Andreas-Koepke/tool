@@ -12,6 +12,7 @@ use Drupal\tool\ArgumentDefinition;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
+use Drupal\tool\TypedArguments;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
@@ -58,13 +59,15 @@ class FieldExists extends ToolBase implements ContainerFactoryPluginInterface {
     array $configuration,
           $plugin_id,
           $plugin_definition,
+    TypedArguments $typed_arguments,
     protected EntityFieldManagerInterface $fieldManager
   ) {
-    parent::__construct($configuration, $plugin_id, $plugin_definition);
+    parent::__construct($configuration, $plugin_id, $plugin_definition, $typed_arguments);
   }
 
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
     return new static($configuration, $plugin_id, $plugin_definition,
+      $container->get('typed.arguments'),
       $container->get('entity_field.manager')
     );
   }

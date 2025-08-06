@@ -10,3 +10,8 @@ services:
   plugin.manager.context_definition_modifier:
     class: Drupal\tool\ContextDefinitionModifier\ContextDefinitionModifierManager
     parent: default_plugin_manager
+
+  typed.arguments:
+    class: Drupal\tool\TypedArguments
+    arguments: ['@plugin.manager.typed_data_schema_widget']
+    shared: false

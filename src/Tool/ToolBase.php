@@ -76,34 +76,6 @@ abstract class ToolBase extends PluginBase implements ToolInterface {
     return $return_as_object ? $result : $result->isForbidden();
   }
 
-  public function buildConfigurationForm(array $form, FormStateInterface $form_state) {
-    foreach ($this->typedInputs->getInputDefinitions() as $name => $input) {
-      if(!$input->isLocked()) {
-        $form[$name] = [];
-        $form[$name] = $this->typedInputs->getFormElement($name, $form[$name], $form_state);
-      }
-    }
-    return $form;
-  }
-
-  public function validateConfigurationForm(array &$form, FormStateInterface $form_state) {
-    foreach ($this->typedInputs->getInputDefinitions() as $name => $input) {
-      if(!$input->isLocked()) {
-        $this->typedInputs->getFormWidgetInstance($name)->validateFormElement($form[$name], $this->getConfigurationValue($name), $form_state);
-      }
-    }
-  }
-
-
-  public function submitConfigurationForm(array &$form, FormStateInterface $form_state) {
-    foreach ($this->typedInputs->getInputDefinitions() as $name => $input) {
-      if(!$input->isLocked()) {
-        $data = $this->typedInputs->getConfigurationValue($name);
-        $this->typedInputs->getFormWidgetInstance($name)->extractFormValues($data, $form_state);
-      }
-    }
-  }
-
   /**
    * {@inheritdoc}
    */

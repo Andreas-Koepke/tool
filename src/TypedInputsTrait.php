@@ -27,6 +27,10 @@ trait TypedInputsTrait {
     return $this->typedInputs->getInputDefinitions();
   }
 
+  public function getInputDefinition($name): ?InputDefinitionInterface {
+    return $this->typedInputs->getInputDefinition($name);
+  }
+
   public function getExecutableValues() {
     return $this->typedInputs->getExecutableValues();
   }
@@ -35,9 +39,20 @@ trait TypedInputsTrait {
     return $this->typedInputs->getContextDefinitions();
   }
 
+  public function setContextValue($name, $value) {
+    return $this->typedInputs->setContextValue($name, $value);
+  }
+
+  /**
+   * @deprecated
+   */
   public function getFormWidgetInstance($name) {
     return $this->typedInputs->getFormWidgetInstance($name);
   }
+
+  /**
+   * @deprecated
+   */
   public function getFormElement($name, $element, SubformStateInterface $subform_state) {
     return $this->typedInputs->getFormElement($name, $element, $subform_state);
   }
@@ -53,9 +68,5 @@ trait TypedInputsTrait {
 
   public function defaultConfiguration() {
     return $this->typedInputs->defaultConfiguration();
-  }
-
-  public function setContextValue($name, $value) {
-    return $this->typedInputs->setContextValue($name, $value);
   }
 }

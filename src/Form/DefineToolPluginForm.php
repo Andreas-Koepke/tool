@@ -108,7 +108,8 @@ class DefineToolPluginForm extends ToolPluginFormBase implements ContainerInject
       // Load modifier settings if a modifier is selected.
       // If the form is being rebuilt, we need to check if the modifier select has a value.
       if ($modifer_id) {
-        $modifier_plugin = $this->inputDefinitionModifierManager->createInstance($modifer_id, [], $definition);
+        // @var \Drupal\tool\InputDefinitionModifier\InputDefinitionModifierInterface $modifier_plugin
+        $modifier_plugin = $this->inputDefinitionModifierManager->createInstance($modifer_id, [], $this->plugin, $name);
         $settings = NestedArray::getValue($values, [$name, 'modifier', 'configuration']) ?? [];
         $modifier_plugin->setConfiguration($settings);
         $subform_state = SubformState::createForSubform($form[$name]['modifier']['configuration'], $form, $form_state);
@@ -162,7 +163,7 @@ class DefineToolPluginForm extends ToolPluginFormBase implements ContainerInject
   public function validateConfigurationForm(array &$form, FormStateInterface $form_state) {
     foreach ($this->plugin->getInputDefinitions() as $name => $definition) {
       if (isset($form[$name]['modifier']['plugin_id']['#value']) && !empty($form[$name]['modifier']['plugin_id']['#value']) && isset($form[$name]['modifier']['configuration'])) {
-        $modifier_plugin = $this->inputDefinitionModifierManager->createInstance($form[$name]['modifier']['plugin_id']['#value'], [], $definition);
+        $modifier_plugin = $this->inputDefinitionModifierManager->createInstance($form[$name]['modifier']['plugin_id']['#value'], [], $this->plugin, $name);
         $subform_state = SubformState::createForSubform($form[$name]['modifier']['configuration'], $form, $form_state);
         $modifier_plugin->validateConfigurationForm($form[$name]['modifier']['configuration'], $subform_state);
       }
@@ -175,7 +176,7 @@ class DefineToolPluginForm extends ToolPluginFormBase implements ContainerInject
   public function submitConfigurationForm(array &$form, FormStateInterface $form_state) {
     foreach ($this->plugin->getInputDefinitions() as $name => $definition) {
       if (isset($form[$name]['modifier']['plugin_id']['#value']) && !empty($form[$name]['modifier']['plugin_id']['#value']) && isset($form[$name]['modifier']['configuration'])) {
-        $modifier_plugin = $this->inputDefinitionModifierManager->createInstance($form[$name]['modifier']['plugin_id']['#value'], [], $definition);
+        $modifier_plugin = $this->inputDefinitionModifierManager->createInstance($form[$name]['modifier']['plugin_id']['#value'], [], $this->plugin, $name);
         $subform_state = SubformState::createForSubform($form[$name]['modifier']['configuration'], $form, $form_state);
         $modifier_plugin->submitConfigurationForm($form[$name]['modifier']['configuration'], $subform_state);
       }

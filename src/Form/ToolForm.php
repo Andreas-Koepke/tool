@@ -81,39 +81,46 @@ final class ToolForm extends EntityForm {
     $base_tool = $this->entity->getBaseToolId();
     $wrapper_id = 'base-tool-settings-wrapper';
 
-    $form['base_tool'] = [
-      '#type' => 'select',
-      '#title' => $this->t('Tool'),
-      '#options' => $options,
-      '#default_value' => $base_tool,
-      '#disabled' => !$this->entity->isNew(),
-      '#required' => TRUE,
-      '#description' => $this->t('Select the tool to be preconfigured.'),
-      '#empty_value' => '',
-      '#empty_option' => $this->t('- Select a tool -'),
-      '#ajax' => [
-        'callback' => [static::class, 'setBaseToolAjax'],
-        'wrapper' => $wrapper_id,
-        'trigger_as' =>
-          ['name' => 'base_tool_save'],
-      ],
-    ];
+    if ($this->entity->isNew()) {
+      $form['base_tool'] = [
+        '#type' => 'select',
+        '#title' => $this->t('Tool'),
+        '#options' => $options,
+        '#default_value' => $base_tool,
+        '#required' => TRUE,
+        '#description' => $this->t('Select the tool to be preconfigured.'),
+        '#empty_value' => '',
+        '#empty_option' => $this->t('- Select a tool -'),
+        '#ajax' => [
+          'callback' => [static::class, 'setBaseToolAjax'],
+          'wrapper' => $wrapper_id,
+          'trigger_as' =>
+            ['name' => 'base_tool_save'],
+        ],
+      ];
 
-    $form['base_tool_save'] = [
-      '#type' => 'submit',
-      '#value' => $this->t('Update tool'),
-      '#name' => 'base_tool_save',
-      '#submit' => ['::setBaseTool'],
-      '#limit_validation_errors' => [['base_tool']],
-      '#attributes' => [
-        'class' => ['js-hide'],
-      ],
-      '#ajax' => [
-        'callback' => [static::class, 'setBaseToolAjax'],
-        'wrapper' => $wrapper_id,
-        'effect' => 'fade',
-      ],
-    ];
+      $form['base_tool_save'] = [
+        '#type' => 'submit',
+        '#value' => $this->t('Update tool'),
+        '#name' => 'base_tool_save',
+        '#submit' => ['::setBaseTool'],
+        '#limit_validation_errors' => [['base_tool']],
+        '#attributes' => [
+          'class' => ['js-hide'],
+        ],
+        '#ajax' => [
+          'callback' => [static::class, 'setBaseToolAjax'],
+          'wrapper' => $wrapper_id,
+          'effect' => 'fade',
+        ],
+      ];
+    }
+    else {
+      $form['base_tool'] = [
+        '#type' => 'value',
+        '#value' => $base_tool,
+      ];
+    }
 
     if ($base_tool) {
       $form['settings'] = $this->getPluginForm();

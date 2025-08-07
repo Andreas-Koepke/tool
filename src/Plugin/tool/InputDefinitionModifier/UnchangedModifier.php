@@ -45,7 +45,7 @@ final class UnchangedModifier extends InputDefinitionModifierBase {
     // TODO: Implement submitConfigurationForm() method.
   }
 
-  public function alterInputDefinition(InputDefinitionInterface $input_definition): void {
+  public static function alterInputDefinition(InputDefinitionInterface $input_definition): void {
 
   }
 }

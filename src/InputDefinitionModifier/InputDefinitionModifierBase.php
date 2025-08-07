@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\tool\InputDefinitionModifier;
 
 use Drupal\Core\Plugin\PluginBase;
+use Drupal\tool\InputAwareInterface;
 use Drupal\tool\InputDefinitionInterface;
 
 /**
@@ -14,13 +15,26 @@ abstract class InputDefinitionModifierBase extends PluginBase implements InputDe
 
   protected ?InputDefinitionInterface $inputDefinition = null;
 
-  public function setInputDefinition(InputDefinitionInterface $input_definition): void {
-    $this->inputDefinition = $input_definition;
+  protected ?InputAwareInterface $targetPluginInstance = null;
+
+  public function setTargetPlugin(InputAwareInterface $tool_plugin_instance): void {
+    $this->targetPluginInstance = $tool_plugin_instance;
+  }
+
+  public function getTargetPlugin(): InputAwareInterface {
+    if (!$this->targetPluginInstance) {
+      throw new \LogicException('Target plugin instance is not set.');
+    }
+    return $this->targetPluginInstance;
+  }
+
+  public function setInputDefinitionId($name): void {
+    $this->inputDefinition = $this->getTargetPlugin()->getInputDefinition($name);
   }
 
   public function getInputDefinition(): InputDefinitionInterface {
-    if (!$this->inputDefinition) {
-      throw new \LogicException('Context definition is not set.');
+    if (!isset($this->inputDefinition)) {
+      throw new \LogicException('Input definition is not set.');
     }
     return $this->inputDefinition;
   }

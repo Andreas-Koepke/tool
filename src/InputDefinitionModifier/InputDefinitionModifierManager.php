@@ -8,6 +8,7 @@ use Drupal\Core\Cache\CacheBackendInterface;
 use Drupal\Core\Extension\ModuleHandlerInterface;
 use Drupal\Core\Plugin\DefaultPluginManager;
 use Drupal\tool\Attribute\InputDefinitionModifier;
+use Drupal\tool\InputAwareInterface;
 use Drupal\tool\InputDefinitionInterface;
 
 /**
@@ -27,11 +28,13 @@ final class InputDefinitionModifierManager extends DefaultPluginManager implemen
   /**
    * {@inheritdoc}
    */
-   public function createInstance($plugin_id, array $configuration = [], ?InputDefinitionInterface $input_definition = null): InputDefinitionModifierInterface {
+   public function createInstance($plugin_id, array $configuration = [], ?InputAwareInterface $plugin = null, $name = null): InputDefinitionModifierInterface {
      $instance = parent::createInstance($plugin_id, $configuration);
-
-     if ($input_definition) {
-       $instance->setInputDefinition($input_definition);
+     if ($plugin) {
+       $instance->setTargetPlugin($plugin);
+       if ($name) {
+         $instance->setInputDefinitionId($name);
+       }
      }
      return $instance;
    }

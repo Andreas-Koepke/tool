@@ -157,7 +157,7 @@ final class TypedInputs {
    * @return \Drupal\Core\Plugin\Context\ContextDefinitionInterface
    *   The definition against which the context value must validate.
    */
-  public function getInputDefinition($name) {
+  public function getInputDefinition(string $name): ?InputDefinitionInterface {
     $inputs = $this->getInputDefinitions();
     if (isset($inputs[$name])) {
       return $inputs[$name];

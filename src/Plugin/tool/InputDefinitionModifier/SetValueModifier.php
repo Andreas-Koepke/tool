@@ -29,11 +29,13 @@ final class SetValueModifier extends InputDefinitionModifierBase {
     return $this->getSchemaWidgetInstance($this->getInputDefinition()->getDataDefinition(), 'value');
   }
 
-  public function alterInputDefinition(InputDefinitionInterface $input_definition): void {
-    $typed_data = $this->getTypedDataManager()->create($input_definition->getDataDefinition(), null);
-    $this->setInputDefinition($input_definition);
-    $this->getWidgetInstance()->setConfiguration($this->configuration);
-    $this->getWidgetInstance()->extractConfigurationValues($typed_data);
+  public static function alterInputDefinition(InputDefinitionInterface $input_definition, $configuration): void {
+    $typed_data = \Drupal::typedDataManager()->create($input_definition->getDataDefinition(), null);
+    $widget_manager = \Drupal::service('plugin.manager.typed_data_schema_widget');
+    $schema_widget_definition = $widget_manager->getDefinitionFromDataType($input_definition->getDataDefinition());
+    $widget_instance = $widget_manager->createInstance($schema_widget_definition['id']);
+    $widget_instance->setConfiguration($configuration);
+    $widget_instance->extractConfigurationValues($typed_data);
     // todo Test default value as entity.
     $input_definition->setDefaultValue($typed_data->getValue() ?? NULL);
     $input_definition->setLocked(TRUE);

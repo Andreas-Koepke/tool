@@ -7,6 +7,7 @@ namespace Drupal\tool\Plugin\tool\Tool;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
+use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\tool\InputDefinition;
 use Drupal\tool\Attribute\Tool;
@@ -41,7 +42,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     ),
   ],
   output_definitions: [
-    'loaded_entity' => new InputDefinition(
+    'loaded_entity' => new ContextDefinition(
       data_type: 'entity',
       label: new TranslatableMarkup("Entity"),
       description: new TranslatableMarkup("The entity that was loaded.")

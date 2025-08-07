@@ -6,6 +6,7 @@ namespace Drupal\tool\Plugin\tool\Tool;
 
 use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Entity\ContentEntityInterface;
+use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\tool\InputDefinition;
@@ -28,7 +29,7 @@ use Drupal\tool\Tool\ToolBase;
     ),
   ],
   output_definitions: [
-    'saved_entity' => new InputDefinition(
+    'saved_entity' => new ContextDefinition(
       data_type: 'entity',
       label: new TranslatableMarkup("Saved Entity"),
       description: new TranslatableMarkup("The entity that was saved.")

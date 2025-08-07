@@ -7,6 +7,7 @@ namespace Drupal\tool\Plugin\tool\Tool;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
+use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\tool\InputDefinition;
@@ -41,7 +42,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     ),
   ],
   output_definitions: [
-    'exists' => new InputDefinition(
+    'exists' => new ContextDefinition(
       data_type: 'boolean',
       label: new TranslatableMarkup("Exists"),
       description: new TranslatableMarkup("Whether the field storage exists.")

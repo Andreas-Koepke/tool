@@ -51,7 +51,8 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 )]
 class FieldStorageExists extends ToolBase {
 
-  protected function doExecute(string $entity_type, string $field_name) {
+  protected function doExecute(array $values): ExecutableResult {
+    ['entity_type' => $entity_type, 'field_name' => $field_name] = $values;
     try {
       $field_storage = FieldStorageConfig::loadByName($entity_type, $field_name);
       $exists = $field_storage !== NULL;

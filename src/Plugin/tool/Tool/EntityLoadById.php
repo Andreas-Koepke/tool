@@ -49,7 +49,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     ),
   ],
 )]
-final class EntityLoadById extends ToolBase implements ContainerFactoryPluginInterface {
+class EntityLoadById extends ToolBase {
 
   /**
    * Constructs an EntityLoadById object.
@@ -93,7 +93,8 @@ final class EntityLoadById extends ToolBase implements ContainerFactoryPluginInt
    *
    * @return ExecutableResult
    */
-  protected function doExecute($type, $id) {
+  protected function doExecute(array $values): ExecutableResult {
+    ['type' => $type, 'id' => $id] = $values;
     try {
       $entity = $this->entityTypeManager->getStorage($type)->load($id);
 

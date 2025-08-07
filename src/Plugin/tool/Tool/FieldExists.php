@@ -54,7 +54,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     ),
   ],
 )]
-class FieldExists extends ToolBase implements ContainerFactoryPluginInterface {
+class FieldExists extends ToolBase {
 
   public function __construct(
     array $configuration,
@@ -73,7 +73,8 @@ class FieldExists extends ToolBase implements ContainerFactoryPluginInterface {
     );
   }
 
-  protected function doExecute($entity_type, $bundle, $field_name) {
+  protected function doExecute(array $values): ExecutableResult {
+    ['entity_type' => $entity_type, 'bundle' => $bundle, 'field_name' => $field_name] = $values;
     try {
       $field_definitions = $this->fieldManager->getFieldDefinitions($entity_type, $bundle);
       $exists = isset($field_definitions[$field_name]);

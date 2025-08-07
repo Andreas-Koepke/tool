@@ -36,7 +36,7 @@ use Drupal\tool\Tool\ToolBase;
     ),
   ],
 )]
-final class EntitySave extends ToolBase {
+class EntitySave extends ToolBase {
 
   /**
    * Executes the 'entity save' tool.
@@ -46,7 +46,9 @@ final class EntitySave extends ToolBase {
    *
    * @return ExecutableResult
    */
-  protected function doExecute($entity) {
+  protected function doExecute(array $values): ExecutableResult {
+    // @var ContentEntityInterface $entity
+    ['entity' => $entity] = $values;
     try {
       $op = $entity->isNew() ? $this->t('created') : $this->t('updated');
       $entity->save();

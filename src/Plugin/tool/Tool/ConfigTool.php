@@ -10,6 +10,7 @@ use Drupal\tool\InputDefinition;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\Entity\Tool as ToolEntity;
 use Drupal\tool\Tool\ToolBase;
+use Drupal\tool\ExecutableResult;
 
 /**
  * Plugin implementation of the tool.
@@ -20,11 +21,11 @@ use Drupal\tool\Tool\ToolBase;
   description: new TranslatableMarkup('Tools defined in configuration'),
   deriver: 'Drupal\tool\Plugin\tool\Tool\Deriver\ConfigToolDeriver',
 )]
-final class ConfigTool extends ToolBase {
+class ConfigTool extends ToolBase {
 
   protected ?ToolEntity $entity = NULL;
 
-  protected function doExecute(...$values) {
+  protected function doExecute(array $values): ExecutableResult {
     $entity =  $this->getConfigEntity();
     $plugin = $entity->getPluginInstance();
     foreach ($values as $name => $value) {

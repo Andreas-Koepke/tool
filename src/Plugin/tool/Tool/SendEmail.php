@@ -50,7 +50,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     ),
   ],
 )]
-final class SendEmail extends ToolBase  implements ContainerFactoryPluginInterface {
+class SendEmail extends ToolBase {
   /**
    * Constructs an EmailAction object.
    *
@@ -109,7 +109,8 @@ final class SendEmail extends ToolBase  implements ContainerFactoryPluginInterfa
    *
    * @return ExecutableResult
    */
-  protected function doExecute($recipient, $subject, $message, $token_data = []) {
+  protected function doExecute(array $values): ExecutableResult {
+    ['recipient' => $recipient, 'subject' => $subject, 'message' => $message, 'token_data' => $token_data] = $values;
     $data = [
       'subject' => $subject,
       'message' => $message,

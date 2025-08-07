@@ -32,9 +32,10 @@ use Drupal\tool\Tool\ToolBase;
     ),
   ],
 )]
-final class Foo extends ToolBase {
+class Foo extends ToolBase {
 
-  protected function doExecute($bar) {
+  protected function doExecute(array $values): ExecutableResult {
+    ['bar' => $bar] = $values;
     return ExecutableResult::success($this->t('Foo executed with bar: @bar', ['@bar' => $bar]));
   }
 

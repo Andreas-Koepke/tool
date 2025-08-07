@@ -49,10 +49,7 @@ abstract class ToolBase extends PluginBase implements ToolInterface {
    * {@inheritdoc}
    */
   public function execute() {
-    $this->result =  call_user_func_array([$this, 'doExecute'], $this->getExecutableValues());
-    // Confirm that the result is an instance of ExecutableResult.
-    assert($this->result instanceof ExecutableResult);
-
+    $this->result = $this->doExecute($this->getExecutableValues());
     // If result is successful, we need to check for provided context values.
     if ($this->result->isSuccess()) {
       // If the action provides context values, we need to set the values.
@@ -68,10 +65,16 @@ abstract class ToolBase extends PluginBase implements ToolInterface {
     return $this;
   }
 
+  abstract protected function doExecute(array $values): ExecutableResult;
+
   /**
    * {@inheritdoc}
    */
   public function access(?AccountInterface $account = NULL, $return_as_object = FALSE) {
+    return $this->checkAccess($this->getExecutableValues(), $account, $return_as_object);
+  }
+
+  protected function checkAccess(array $values, ?AccountInterface $account = NULL, $return_as_object = FALSE) {
     $result = AccessResult::forbidden();
     return $return_as_object ? $result : $result->isForbidden();
   }

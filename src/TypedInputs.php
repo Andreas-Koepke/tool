@@ -111,7 +111,7 @@ final class TypedInputs {
         $this->setInputValue($name, $definition->getDefaultValue());
       }
     }
-    return $this->getInputValues();
+    return $this->getInputValues() ?? [];
   }
 
   public function getFormWidgetInstance($name) {

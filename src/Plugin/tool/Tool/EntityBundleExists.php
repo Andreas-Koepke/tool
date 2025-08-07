@@ -43,7 +43,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     ),
   ],
 )]
-final class EntityBundleExists extends ToolBase implements ContainerFactoryPluginInterface {
+class EntityBundleExists extends ToolBase {
 
   public function __construct(
     array $configuration,
@@ -64,7 +64,8 @@ final class EntityBundleExists extends ToolBase implements ContainerFactoryPlugi
     );
   }
 
-  protected function doExecute(string $entity_type, string $bundle) {
+  protected function doExecute(array $values): ExecutableResult {
+    ['entity_type' => $entity_type, 'bundle' => $bundle] = $values;
     try {
       $entity_type_definition = $this->entityTypeManager->getDefinition($entity_type, FALSE);
       if (!$entity_type_definition) {

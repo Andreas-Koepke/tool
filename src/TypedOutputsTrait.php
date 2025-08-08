@@ -48,6 +48,13 @@ trait TypedOutputsTrait {
     return $this->outputs[$name];
   }
 
+  public function getOutputValue(string $name): mixed {
+    if (!isset($this->outputs[$name])) {
+      throw new ContextException(sprintf("The provided context '%s' is not valid.", $name));
+    }
+    return $this->outputs[$name]->getContextValue();
+  }
+
   /**
    * {@inheritdoc}
    */

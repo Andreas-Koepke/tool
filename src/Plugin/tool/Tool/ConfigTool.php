@@ -29,7 +29,7 @@ class ConfigTool extends ToolBase {
     $entity =  $this->getConfigEntity();
     $plugin = $entity->getPluginInstance();
     foreach ($values as $name => $value) {
-      $plugin->setInputValue($name, $value);
+      $plugin->setContextValue($name, $value);
     }
     $plugin->execute();
     return $plugin->getResult();

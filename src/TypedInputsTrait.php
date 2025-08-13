@@ -69,4 +69,11 @@ trait TypedInputsTrait {
   public function defaultConfiguration() {
     return $this->typedInputs->defaultConfiguration();
   }
+
+  /**
+   * @deprecated
+   */
+  public function setInputValue($name, $value) {
+    return $this->typedInputs->setInputValue($name, $value);
+  }
 }

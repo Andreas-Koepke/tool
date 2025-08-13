@@ -49,7 +49,8 @@ abstract class ToolBase extends PluginBase implements ToolInterface {
    * {@inheritdoc}
    */
   public function execute() {
-    $this->result = $this->doExecute($this->getExecutableValues());
+    $args = $this->getExecutableValues();
+    $this->result = $this->doExecute($args);
     // If result is successful, we need to check for provided context values.
     if ($this->result->isSuccess()) {
       // If the action provides context values, we need to set the values.

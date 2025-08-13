@@ -111,6 +111,10 @@ final class TypedInputs {
         $this->setInputValue($name, $definition->getDefaultValue());
       }
     }
+    $violations = $this->validateInputs();
+    if ($this->validateInputs()->count() > 0) {
+      throw new InputException('Input values are not valid.');
+    }
     return $this->getInputValues() ?? [];
   }
 

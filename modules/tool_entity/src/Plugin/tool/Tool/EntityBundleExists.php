@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Drupal\tool\Plugin\tool\Tool;
+namespace Drupal\tool_entity\Plugin\tool\Tool;
 
 use Drupal\Core\Entity\EntityTypeBundleInfoInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
@@ -12,10 +12,12 @@ use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\tool\InputDefinition;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
+use Drupal\tool\Tool\ConditionToolBase;
 use Drupal\tool\Tool\ToolBase;
 use Drupal\tool\TypedInputs;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
+// @todo: Tools that check conditions may utilize an interface to allow automatically generating conditions.
 /**
  * Plugin implementation of the entity bundle exists tool.
  */
@@ -35,15 +37,9 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
       description: new TranslatableMarkup("The bundle machine name (e.g., article, page).")
     ),
   ],
-  output_definitions: [
-    'exists' => new ContextDefinition(
-      data_type: 'boolean',
-      label: new TranslatableMarkup("Exists"),
-      description: new TranslatableMarkup("Whether the entity type/bundle combination exists.")
-    ),
-  ],
+  // output_definitions automatically inherited from ConditionToolBase
 )]
-class EntityBundleExists extends ToolBase {
+class EntityBundleExists extends ConditionToolBase {
 
   public function __construct(
     array $configuration,
@@ -71,7 +67,7 @@ class EntityBundleExists extends ToolBase {
       if (!$entity_type_definition) {
         return ExecutableResult::success($this->t('Entity type @type does not exist', [
           '@type' => $entity_type
-        ]), ['exists' => FALSE]);
+        ]), ['result' => FALSE]);
       }
 
       $bundles = $this->bundleInfo->getBundleInfo($entity_type);
@@ -81,7 +77,7 @@ class EntityBundleExists extends ToolBase {
         '@type' => $entity_type,
         '@bundle' => $bundle,
         '@status' => $exists ? 'exists' : 'does not exist'
-      ]), ['exists' => $exists]);
+      ]), ['result' => $exists]);
     } catch (\Exception $e) {
       return ExecutableResult::failure($this->t('Error checking entity/bundle: @message', [
         '@message' => $e->getMessage()

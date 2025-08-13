@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Drupal\tool\Plugin\tool\Tool;
+namespace Drupal\tool_content\Plugin\tool\Tool;
 
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
@@ -24,9 +24,9 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
   label: new TranslatableMarkup('Entity Load By ID'),
   description: new TranslatableMarkup('Load a content entity by its type and ID.'),
   input_definitions: [
-    'type' => new InputDefinition(
+    'entity_type_id' => new InputDefinition(
       data_type: 'string',
-      label: new TranslatableMarkup("Entity Type"),
+      label: new TranslatableMarkup("Entity Type ID"),
       description: new TranslatableMarkup("The entity type machine name (e.g., node, user, taxonomy_term)."),
       constraints: [
         "PluginExists" => [
@@ -35,7 +35,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
         ],
       ],
     ),
-    'id' => new InputDefinition(
+    'entity_id' => new InputDefinition(
       data_type: 'integer',
       label: new TranslatableMarkup("Entity ID"),
       description: new TranslatableMarkup("The numeric ID of the entity to load.")
@@ -94,26 +94,26 @@ class EntityLoadById extends ToolBase {
    * @return ExecutableResult
    */
   protected function doExecute(array $values): ExecutableResult {
-    ['type' => $type, 'id' => $id] = $values;
+    ['entity_type_id' => $entity_type_id, 'entity_id' => $entity_id] = $values;
     try {
-      $entity = $this->entityTypeManager->getStorage($type)->load($id);
+      $entity = $this->entityTypeManager->getStorage($entity_type_id)->load($entity_id);
 
       if ($entity) {
         return ExecutableResult::success($this->t('Successfully loaded @type entity with ID @id', [
-          '@type' => $type,
-          '@id' => $id
+          '@type' => $entity_type_id,
+          '@id' => $entity_id
         ]), ['loaded_entity' => $entity]);
       }
       else {
         return ExecutableResult::failure($this->t('No @type entity found with ID @id', [
-          '@type' => $type,
-          '@id' => $id
+          '@type' => $entity_type_id,
+          '@id' => $entity_id
         ]));
       }
     } catch (\Exception $e) {
       return ExecutableResult::failure($this->t('Error loading @type entity with ID @id: @message', [
-        '@type' => $type,
-        '@id' => $id,
+        '@type' => $entity_type_id,
+        '@id' => $entity_id,
         '@message' => $e->getMessage()
       ]));
     }

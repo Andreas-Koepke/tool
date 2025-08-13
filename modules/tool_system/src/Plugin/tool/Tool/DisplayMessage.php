@@ -1,0 +1,90 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Drupal\tool_system\Plugin\tool\Tool;
+
+use Drupal\Core\Messenger\MessengerInterface;
+use Drupal\Core\Plugin\Context\ContextDefinition;
+use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\tool\InputDefinition;
+use Drupal\tool\Attribute\Tool;
+use Drupal\tool\ExecutableResult;
+use Drupal\tool\Tool\ToolBase;
+use Symfony\Component\DependencyInjection\ContainerInterface;
+use Drupal\tool\TypedInputs;
+
+/**
+ * Plugin implementation of the display message tool.
+ */
+#[Tool(
+  id: 'display_message',
+  label: new TranslatableMarkup('Display Message'),
+  description: new TranslatableMarkup('Display a message to the user via Drupal\'s messenger system.'),
+  input_definitions: [
+    'message' => new InputDefinition(
+      data_type: 'string',
+      label: new TranslatableMarkup("Message"),
+      description: new TranslatableMarkup("The message to display to the user.")
+    ),
+    'type' => new InputDefinition(
+      data_type: 'string',
+      label: new TranslatableMarkup("Message Type"),
+      description: new TranslatableMarkup("The type of message (status, warning, error)."),
+      default_value: 'status',
+      constraints: [
+        'Choice' => [
+          'choices' => ['status', 'warning', 'error'],
+          'message' => new TranslatableMarkup('The message type must be one of: status, warning, error.'),
+        ],
+      ],
+    ),
+    'repeat' => new InputDefinition(
+      data_type: 'boolean',
+      label: new TranslatableMarkup("Allow Repeat"),
+      description: new TranslatableMarkup("Whether to allow duplicate messages to be displayed."),
+      default_value: false,
+      required: false,
+    ),
+  ],
+  output_definitions: [
+    'displayed' => new ContextDefinition(
+      data_type: 'boolean',
+      label: new TranslatableMarkup("Displayed"),
+      description: new TranslatableMarkup("Whether the message was successfully displayed.")
+    ),
+  ],
+)]
+final class DisplayMessage extends ToolBase {
+
+  protected function doExecute(array $values): ExecutableResult {
+    ['message' => $message, 'type' => $type, 'repeat' => $repeat] = $values + ['repeat' => false];
+    $messenger = \Drupal::messenger();
+    try {
+      // Display the message using the appropriate method
+      switch ($type) {
+        case 'status':
+          $messenger->addStatus($message, $repeat);
+          break;
+        case 'warning':
+          $messenger->addWarning($message, $repeat);
+          break;
+        case 'error':
+          $messenger->addError($message, $repeat);
+          break;
+        default:
+          $messenger->addStatus($message, $repeat);
+      }
+
+      return ExecutableResult::success($this->t('Successfully displayed @type message.', [
+        '@type' => $type
+      ]), ['displayed' => true]);
+
+    } catch (\Exception $e) {
+      return ExecutableResult::failure($this->t('Error displaying message: @error', [
+        '@error' => $e->getMessage()
+      ]), ['displayed' => false]);
+    }
+  }
+
+}

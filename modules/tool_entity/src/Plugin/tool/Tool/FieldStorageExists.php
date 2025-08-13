@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Drupal\tool\Plugin\tool\Tool;
+namespace Drupal\tool_entity\Plugin\tool\Tool;
 
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
@@ -13,16 +13,17 @@ use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\tool\InputDefinition;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
+use Drupal\tool\Tool\ConditionToolBase;
 use Drupal\tool\Tool\ToolBase;
 use Symfony\Component\DependencyInjection\ContainerInterface;
-
+// @todo: Tools that check conditions may utilize an interface to allow automatically generating conditions.
 /**
- * Plugin implementation of the field storage exists tool.
+ * Plugin implementation of the field storage result tool.
  */
 #[Tool(
-  id: 'field_storage_exists',
+  id: 'field_storage_result',
   label: new TranslatableMarkup('Field Storage Exists'),
-  description: new TranslatableMarkup('Check if a field storage exists for an entity type.'),
+  description: new TranslatableMarkup('Check if a field storage result for an entity type.'),
   input_definitions: [
     'entity_type' => new InputDefinition(
       data_type: 'string',
@@ -41,27 +42,21 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
       description: new TranslatableMarkup("The field machine name.")
     ),
   ],
-  output_definitions: [
-    'exists' => new ContextDefinition(
-      data_type: 'boolean',
-      label: new TranslatableMarkup("Exists"),
-      description: new TranslatableMarkup("Whether the field storage exists.")
-    ),
-  ],
+  // output_definitions automatically inherited from ConditionToolBase
 )]
-class FieldStorageExists extends ToolBase {
+class FieldStorageExists extends ConditionToolBase {
 
   protected function doExecute(array $values): ExecutableResult {
     ['entity_type' => $entity_type, 'field_name' => $field_name] = $values;
     try {
       $field_storage = FieldStorageConfig::loadByName($entity_type, $field_name);
-      $exists = $field_storage !== NULL;
+      $result = $field_storage !== NULL;
 
       return ExecutableResult::success($this->t('Field storage @field for @type @status', [
         '@field' => $field_name,
         '@type' => $entity_type,
-        '@status' => $exists ? 'exists' : 'does not exist'
-      ]), ['exists' => $exists]);
+        '@status' => $result ? 'result' : 'does not exist'
+      ]), ['result' => $result]);
     } catch (\Exception $e) {
       return ExecutableResult::failure($this->t('Error checking field storage: @message', [
         '@message' => $e->getMessage()

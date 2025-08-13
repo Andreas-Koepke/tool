@@ -1,0 +1,7 @@
+name: 'Tool - Entity'
+type: module
+description: 'Provides tools for creating, modifying and decribing content entity and field definitions.'
+package: Tool
+core_version_requirement: ^10 || ^11
+dependencies:
+  - tool:tool

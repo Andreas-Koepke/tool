@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Drupal\tool\Plugin\tool\Tool;
+namespace Drupal\tool_entity\Plugin\tool\Tool;
 
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\EntityFieldManagerInterface;
@@ -12,10 +12,12 @@ use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\tool\InputDefinition;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
+use Drupal\tool\Tool\ConditionToolBase;
 use Drupal\tool\Tool\ToolBase;
 use Drupal\tool\TypedInputs;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
+// @todo: Tools that check conditions may utilize an interface to allow automatically generating conditions.
 /**
  * Plugin implementation of the field exists tool.
  */
@@ -46,15 +48,9 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
       description: new TranslatableMarkup("The field machine name.")
     ),
   ],
-  output_definitions: [
-    'exists' => new ContextDefinition(
-      data_type: 'boolean',
-      label: new TranslatableMarkup("Exists"),
-      description: new TranslatableMarkup("Whether the field exists on the bundle.")
-    ),
-  ],
+  // output_definitions automatically inherited from ConditionToolBase
 )]
-class FieldExists extends ToolBase {
+class FieldExists extends ConditionToolBase {
 
   public function __construct(
     array $configuration,
@@ -77,14 +73,14 @@ class FieldExists extends ToolBase {
     ['entity_type' => $entity_type, 'bundle' => $bundle, 'field_name' => $field_name] = $values;
     try {
       $field_definitions = $this->fieldManager->getFieldDefinitions($entity_type, $bundle);
-      $exists = isset($field_definitions[$field_name]);
+      $result = isset($field_definitions[$field_name]);
 
       return ExecutableResult::success($this->t('Field @field on @type:@bundle @status', [
         '@field' => $field_name,
         '@type' => $entity_type,
         '@bundle' => $bundle,
-        '@status' => $exists ? 'exists' : 'does not exist'
-      ]), ['exists' => $exists]);
+        '@status' => $result ? 'result' : 'does not exist'
+      ]), ['result' => $result]);
     } catch (\Exception $e) {
       return ExecutableResult::failure($this->t('Error checking field: @message', [
         '@message' => $e->getMessage()

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Drupal\tool\Plugin\tool\Tool;
+namespace Drupal\tool_content\Plugin\tool\Tool;
 
 use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Entity\ContentEntityInterface;

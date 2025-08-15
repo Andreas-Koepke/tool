@@ -96,9 +96,11 @@ class EntityFieldDefinitions extends ToolBase {
       $field_definitions = $this->entityFieldManager->getFieldDefinitions($entity_type_id, $bundle);
 
       $field_data = [];
+      $label_key = $this->entityTypeManager->getDefinition($entity_type_id)->getKey('label');
 
       foreach ($field_definitions as $field_name => $field_definition) {
-        if (!$field_definition instanceof FieldConfigInterface) {
+
+        if (!$field_definition instanceof FieldConfigInterface && $field_name !== $label_key) {
           continue; // Skip if not a valid field definition
         }
         $field_data[$field_name] = $this->getFieldInfo($field_definition);

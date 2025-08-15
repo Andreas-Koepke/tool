@@ -76,4 +76,9 @@ trait TypedInputsTrait {
   public function setInputValue($name, $value) {
     return $this->typedInputs->setInputValue($name, $value);
   }
+
+  public function validateInputs(): ConstraintViolationList {
+    return $this->typedInputs->validateInputs();
+  }
+
 }

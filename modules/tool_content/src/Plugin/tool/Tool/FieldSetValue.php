@@ -33,7 +33,7 @@ use Drupal\tool\Tool\ToolBase;
     'value' => new InputDefinition(
       data_type: 'any',
       label: new TranslatableMarkup("Value"),
-      description: new TranslatableMarkup("The value(s) to set for the field. Can be a single value or multiple values for multi-value fields.")
+      description: new TranslatableMarkup("The value(s) to set for the field. Can be a single value or multiple values for multi-value fields."),
     ),
   ],
   output_definitions: [
@@ -60,13 +60,14 @@ final class FieldSetValue extends ToolBase {
 
       // Get the field definition to understand the field structure
       $field_definition = $entity->getFieldDefinition($field_name);
+
       $cardinality = $field_definition->getFieldStorageDefinition()->getCardinality();
 
       // Todo: Deal with values as single value, single complex value, multiple values, etc.
       // Todo: Determine what to do with base fields.
 
       // Validate cardinality
-      if ($cardinality !== -1 && is_array($value) && count($value) > $cardinality) {
+      if ($cardinality !== -1 && is_array($value) && isset($value[0]) && count($value) > $cardinality) {
         return ExecutableResult::failure($this->t('Field "@field" accepts maximum @max values, @count provided.', [
           '@field' => $field_name,
           '@max' => $cardinality,

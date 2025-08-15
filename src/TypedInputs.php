@@ -6,6 +6,7 @@ namespace Drupal\tool;
 
 use Drupal\Component\Plugin\Exception\PluginException;
 use Drupal\Core\DependencyInjection\DependencySerializationTrait;
+use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Form\SubformStateInterface;
 use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\Plugin\ContextAwarePluginTrait;
@@ -275,8 +276,16 @@ final class TypedInputs {
     // @todo Implement the Symfony Validator component to let the validator
     //   traverse and set property paths accordingly.
     //   See https://www.drupal.org/project/drupal/issues/3153847.
-    foreach ($this->getInputs() as $input) {
-      $violations->addAll($input->validate());
+    foreach ($this->getInputs() as $name => $input) {
+      // todo Test for entity:*
+      if ($input->getContextData()->getDataDefinition()->getDataType() === 'entity') {
+        if (!$input->getContextData()->getValue() instanceof ContentEntityInterface) {
+          $violations->addAll($input->validate());
+        }
+      }
+      else {
+        $violations->addAll($input->validate());
+      }
     }
     return $violations;
   }

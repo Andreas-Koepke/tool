@@ -36,6 +36,22 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 )]
 class EntityCreate extends ToolBase {
 
+  /**
+   * Constructs a new EntityCreate instance.
+   *
+   * @param array $configuration
+   *   The plugin configuration.
+   * @param string $plugin_id
+   *   The plugin ID.
+   * @param array $plugin_definition
+   *   The plugin definition.
+   * @param TypedInputs $typed_inputs
+   *   The typed inputs service.
+   * @param EntityTypeManagerInterface $entityTypeManager
+   *   The entity type manager service.
+   * @param EntityFieldManagerInterface $entityFieldManager
+   *   The entity field manager service.
+   */
   public function __construct(
     array $configuration,
           $plugin_id,
@@ -47,6 +63,9 @@ class EntityCreate extends ToolBase {
     parent::__construct($configuration, $plugin_id, $plugin_definition, $typed_inputs);
   }
 
+  /**
+   * {@inheritdoc}
+   */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
     return new static(
       $configuration,

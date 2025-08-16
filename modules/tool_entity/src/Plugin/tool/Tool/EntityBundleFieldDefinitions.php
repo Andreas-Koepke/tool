@@ -26,8 +26,8 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  * Plugin implementation of the entity field definitions tool.
  */
 #[Tool(
-  id: 'entity_field_definitions',
-  label: new TranslatableMarkup('Entity Field Definitions'),
+  id: 'entity_bundle_field_definitions',
+  label: new TranslatableMarkup('Entity Bundle Field Definitions'),
   description: new TranslatableMarkup('Get field definitions and value schema for a given entity type and bundle.'),
   input_definitions: [
     'entity_type_id' => new InputDefinition(
@@ -49,8 +49,26 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     ),
   ],
 )]
-class EntityFieldDefinitions extends ToolBase {
+class EntityBundleFieldDefinitions extends ToolBase {
 
+  /**
+   * Constructs a new EntityBundleFieldDefinitions instance.
+   *
+   * @param array $configuration
+   *   The plugin configuration.
+   * @param string $plugin_id
+   *   The plugin ID.
+   * @param array $plugin_definition
+   *   The plugin definition.
+   * @param TypedInputs $typed_inputs
+   *   The typed inputs service.
+   * @param EntityFieldManagerInterface $entityFieldManager
+   *   The entity field manager service.
+   * @param EntityTypeManagerInterface $entityTypeManager
+   *   The entity type manager service.
+   * @param EntityTypeBundleInfoInterface $entityTypeBundleInfo
+   *   The entity type bundle info service.
+   */
   public function __construct(
     array $configuration,
           $plugin_id,
@@ -63,6 +81,9 @@ class EntityFieldDefinitions extends ToolBase {
     parent::__construct($configuration, $plugin_id, $plugin_definition, $typed_inputs);
   }
 
+  /**
+   * {@inheritdoc}
+   */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
     return new static(
       $configuration,
@@ -75,6 +96,9 @@ class EntityFieldDefinitions extends ToolBase {
     );
   }
 
+  /**
+   * {@inheritdoc}
+   */
   protected function doExecute(array $values): ExecutableResult {
     ['entity_type_id' => $entity_type_id, 'bundle' => $bundle] = $values;
 
@@ -140,14 +164,6 @@ class EntityFieldDefinitions extends ToolBase {
       'value_schema' => $this->getFieldSchema($field_definition),
     ];
 
-    // // Add target type for entity reference fields
-    // if ($field_type === 'entity_reference') {
-    //   $info['target_type'] = $settings['target_type'] ?? null;
-    //   if (isset($settings['handler_settings']['target_bundles'])) {
-    //     $info['target_bundles'] = $settings['handler_settings']['target_bundles'];
-    //   }
-    // }
-
     return $info;
   }
 
@@ -193,9 +209,12 @@ class EntityFieldDefinitions extends ToolBase {
     }
   }
 
+  /**
+   * {@inheritdoc}
+   */
   protected function checkAccess(array $values, ?AccountInterface $account = NULL, $return_as_object = FALSE): bool|AccessResultInterface {
     // todo Come back to.
-    return $return_as_object ? AccessResult::allowed() : AccessResult::allowed();
+    return $return_as_object ? AccessResult::allowed() : AccessResult::allowed()->isAllowed();
   }
 
 }

@@ -6,7 +6,6 @@ namespace Drupal\tool_system\Plugin\tool\Tool;
 
 use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Access\AccessResultInterface;
-use Drupal\Core\Messenger\MessengerInterface;
 use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
@@ -14,8 +13,6 @@ use Drupal\tool\InputDefinition;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
-use Symfony\Component\DependencyInjection\ContainerInterface;
-use Drupal\tool\TypedInputs;
 
 /**
  * Plugin implementation of the display message tool.
@@ -60,6 +57,9 @@ use Drupal\tool\TypedInputs;
 )]
 final class DisplayMessage extends ToolBase {
 
+  /**
+   * {@inheritdoc}
+   */
   protected function doExecute(array $values): ExecutableResult {
     ['message' => $message, 'type' => $type, 'repeat' => $repeat] = $values + ['repeat' => false];
     $messenger = \Drupal::messenger();
@@ -90,9 +90,12 @@ final class DisplayMessage extends ToolBase {
     }
   }
 
+  /**
+   * {@inheritdoc}
+   */
   protected function checkAccess(array $values, ?AccountInterface $account = NULL, $return_as_object = FALSE): bool|AccessResultInterface {
     // todo Come back to.
-    return $return_as_object ? AccessResult::allowed() : AccessResult::allowed();
+    return $return_as_object ? AccessResult::allowed() : AccessResult::allowed()->isAllowed();
   }
 
 }

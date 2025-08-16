@@ -122,6 +122,9 @@ class EntityLoadById extends ToolBase {
     }
   }
 
+  /**
+   * {@inheritdoc}
+   */
   protected function checkAccess(array $values, ?AccountInterface $account = NULL, $return_as_object = FALSE): bool|AccessResultInterface {
     $account = $account ?? \Drupal::currentUser();
     // Check if the user has access to view the entity.
@@ -131,10 +134,10 @@ class EntityLoadById extends ToolBase {
     if ($entity_type_id && $entity_id) {
       $entity = $this->entityTypeManager->getStorage($entity_type_id)->load($entity_id);
       if ($entity && $entity->access('view', $account, TRUE)) {
-        return $return_as_object ? AccessResult::allowed() : AccessResult::allowed();
+        return $return_as_object ? AccessResult::allowed() : AccessResult::allowed()->isAllowed();
       }
     }
-    return $return_as_object ? AccessResult::forbidden() : AccessResult::forbidden();
+    return $return_as_object ? AccessResult::forbidden() : AccessResult::forbidden()->isForbidden();
   }
 
 }

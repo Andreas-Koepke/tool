@@ -75,6 +75,9 @@ final class LogMessage extends ToolBase {
     parent::__construct($configuration, $plugin_id, $plugin_definition, $typedInputs);
   }
 
+  /**
+   * {@inheritdoc}
+   */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
     return new static(
       $configuration,
@@ -85,6 +88,9 @@ final class LogMessage extends ToolBase {
     );
   }
 
+  /**
+   * {@inheritdoc}
+   */
   protected function doExecute(array $values): ExecutableResult {
     [
       'message' => $message,
@@ -148,9 +154,12 @@ final class LogMessage extends ToolBase {
     }
   }
 
+  /**
+   * {@inheritdoc}
+   */
   protected function checkAccess(array $values, ?AccountInterface $account = NULL, $return_as_object = FALSE): bool|AccessResultInterface {
     // todo Come back to.
-    return $return_as_object ? AccessResult::allowed() : AccessResult::allowed();
+    return $return_as_object ? AccessResult::allowed() : AccessResult::allowed()->isAllowed();
   }
 
 }

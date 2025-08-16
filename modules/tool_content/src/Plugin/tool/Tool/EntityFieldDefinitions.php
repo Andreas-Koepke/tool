@@ -11,14 +11,14 @@ use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\tool\InputDefinition;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
-use Drupal\tool_entity\Plugin\tool\Tool\EntityFieldDefinitions;
+use Drupal\tool_entity\Plugin\tool\Tool\EntityBundleFieldDefinitions;
 
 /**
  * Plugin implementation of the field definitions by entity tool.
  */
 #[Tool(
-  id: 'field_definitions_by_entity',
-  label: new TranslatableMarkup('Field Definitions by Entity'),
+  id: 'entity_field_definitions',
+  label: new TranslatableMarkup('Entity Field Definitions'),
   description: new TranslatableMarkup('Get field definitions and value schema for a given entity.'),
   input_definitions: [
     'entity' => new InputDefinition(
@@ -35,8 +35,11 @@ use Drupal\tool_entity\Plugin\tool\Tool\EntityFieldDefinitions;
     ),
   ],
 )]
-final class FieldDefinitionsByEntity extends EntityFieldDefinitions {
+final class EntityFieldDefinitions extends EntityBundleFieldDefinitions {
 
+  /**
+   * {@inheritdoc}
+   */
   protected function doExecute(array $values): ExecutableResult {
     ['entity' => $entity] = $values;
     return parent::doExecute([
@@ -45,6 +48,9 @@ final class FieldDefinitionsByEntity extends EntityFieldDefinitions {
     ]);
   }
 
+  /**
+   * {@inheritdoc}
+   */
   public function checkAccess(array $values, ?AccountInterface $account = NULL, $return_as_object = FALSE): bool|AccessResultInterface {
     ['entity' => $entity] = $values;
     return parent::checkAccess([

@@ -44,6 +44,22 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 )]
 class EntityBundleExists extends ConditionToolBase {
 
+  /**
+   * Constructs a new EntityBundleExists instance.
+   *
+   * @param array $configuration
+   *  The plugin configuration.
+   * @param $plugin_id
+   *  The plugin ID.
+   * @param $plugin_definition
+   *  The plugin definition.
+   * @param \Drupal\tool\TypedInputs $typed_inputs
+   *  The typed inputs service.
+   * @param \Drupal\Core\Entity\EntityTypeManagerInterface $entityTypeManager
+   *  The entity type manager service.
+   * @param \Drupal\Core\Entity\EntityTypeBundleInfoInterface $bundleInfo
+   *  The entity type bundle info service.
+   */
   public function __construct(
     array $configuration,
           $plugin_id,
@@ -55,6 +71,9 @@ class EntityBundleExists extends ConditionToolBase {
     parent::__construct($configuration, $plugin_id, $plugin_definition, $typed_inputs);
   }
 
+  /**
+   * {@inheritdoc}
+   */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
     return new static($configuration, $plugin_id, $plugin_definition,
       $container->get('typed.inputs'),
@@ -63,6 +82,9 @@ class EntityBundleExists extends ConditionToolBase {
     );
   }
 
+  /**
+   * {@inheritdoc}
+   */
   protected function doExecute(array $values): ExecutableResult {
     ['entity_type' => $entity_type, 'bundle' => $bundle] = $values;
     try {
@@ -88,9 +110,12 @@ class EntityBundleExists extends ConditionToolBase {
     }
   }
 
+  /**
+   * {@inheritdoc}
+   */
   protected function checkAccess(array $values, ?AccountInterface $account = NULL, $return_as_object = FALSE): bool|AccessResultInterface {
     // todo Come back to.
-    return $return_as_object ? AccessResult::allowed() : AccessResult::allowed();
+    return $return_as_object ? AccessResult::allowed() : AccessResult::allowed()->isAllowed();
   }
 
 }

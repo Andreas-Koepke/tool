@@ -88,9 +88,9 @@ final class EntityUrlLinks extends ToolBase {
     // Check if the user has access to view the entity.
     $entity = $values['entity'] ?? NULL;
     if ($entity && $entity->access('view', $account, TRUE)) {
-      return $return_as_object ? AccessResult::allowed() : AccessResult::allowed();
+      return $return_as_object ? AccessResult::allowed() : AccessResult::allowed()->isAllowed();
     }
-    return $return_as_object ? AccessResult::forbidden() : AccessResult::forbidden();
+    return $return_as_object ? AccessResult::forbidden() : AccessResult::forbidden()->isForbidden();
   }
 
 }

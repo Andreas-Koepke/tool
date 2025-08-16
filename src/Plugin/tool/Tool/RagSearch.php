@@ -142,7 +142,7 @@ class RagSearch extends ToolBase implements ContainerFactoryPluginInterface {
   }
 
   protected function checkAccess(array $values, ?AccountInterface $account = NULL, $return_as_object = FALSE): bool|AccessResultInterface {
-    return $return_as_object ? AccessResult::allowed() : AccessResult::allowed();
+    return $return_as_object ? AccessResult::allowed() : AccessResult::allowed()->isAllowed();
   }
 
 }

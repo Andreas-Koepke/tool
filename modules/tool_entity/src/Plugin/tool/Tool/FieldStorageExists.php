@@ -7,9 +7,6 @@ namespace Drupal\tool_entity\Plugin\tool\Tool;
 use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Entity\ContentEntityInterface;
-use Drupal\Core\Entity\EntityTypeManagerInterface;
-use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
-use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\field\Entity\FieldStorageConfig;
@@ -17,8 +14,6 @@ use Drupal\tool\InputDefinition;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ConditionToolBase;
-use Drupal\tool\Tool\ToolBase;
-use Symfony\Component\DependencyInjection\ContainerInterface;
 // @todo: Tools that check conditions may utilize an interface to allow automatically generating conditions.
 /**
  * Plugin implementation of the field storage result tool.
@@ -49,6 +44,9 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 )]
 class FieldStorageExists extends ConditionToolBase {
 
+  /**
+   * {@inheritdoc}
+   */
   protected function doExecute(array $values): ExecutableResult {
     ['entity_type' => $entity_type, 'field_name' => $field_name] = $values;
     try {
@@ -67,9 +65,12 @@ class FieldStorageExists extends ConditionToolBase {
     }
   }
 
+  /**
+   * {@inheritdoc}
+   */
   protected function checkAccess(array $values, ?AccountInterface $account = NULL, $return_as_object = FALSE): bool|AccessResultInterface {
     // todo Come back to.
-    return $return_as_object ? AccessResult::allowed() : AccessResult::allowed();
+    return $return_as_object ? AccessResult::allowed() : AccessResult::allowed()->isAllowed();
   }
 
 }

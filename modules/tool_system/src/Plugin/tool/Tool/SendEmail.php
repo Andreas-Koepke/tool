@@ -53,6 +53,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
   ],
 )]
 class SendEmail extends ToolBase {
+
   /**
    * Constructs an EmailAction object.
    *
@@ -134,9 +135,12 @@ class SendEmail extends ToolBase {
     return ExecutableResult::failure($this->t('Failed to send email to %recipient', ['%recipient' => $recipient]));
   }
 
+  /**
+   * {@inheritdoc}
+   */
   protected function checkAccess(array $values, ?AccountInterface $account = NULL, $return_as_object = FALSE): bool|AccessResultInterface {
     // todo Come back to.
-    return $return_as_object ? AccessResult::allowed() : AccessResult::allowed();
+    return $return_as_object ? AccessResult::allowed() : AccessResult::allowed()->isAllowed();
   }
 
 }

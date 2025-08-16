@@ -40,12 +40,7 @@ use Drupal\tool\Tool\ToolBase;
 class EntitySave extends ToolBase {
 
   /**
-   * Executes the 'entity save' tool.
-   *
-   * @param object $entity
-   *   The entity to save.
-   *
-   * @return ExecutableResult
+   * {@inheritdoc}
    */
   protected function doExecute(array $values): ExecutableResult {
     // @var ContentEntityInterface $entity

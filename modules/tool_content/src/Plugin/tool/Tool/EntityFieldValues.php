@@ -45,6 +45,9 @@ use Drupal\tool\Tool\ToolBase;
 )]
 class EntityFieldValues extends ToolBase {
 
+  /**
+   * {@inheritdoc}
+   */
   protected function doExecute(array $values): ExecutableResult {
     ['entity' => $entity, 'fields' => $fields] = $values + ['fields' => []];
 
@@ -67,6 +70,7 @@ class EntityFieldValues extends ToolBase {
       $access_denied_fields = [];
 
       foreach ($fields_to_process as $field_name => $field_definition) {
+        // todo: deal with potential mismatch if account is passed to checkAccess
         // Check field-level access
         if (!$entity->get($field_name)->access('view')) {
           $access_denied_fields[] = $field_name;

@@ -29,53 +29,53 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     'entity_type_id' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup("Entity Type"),
-      description: new TranslatableMarkup("The data name of the entity type you are trying to fetch entities for."),
-      required: true
+      required: true,
+      description: new TranslatableMarkup("The data name of the entity type you are trying to fetch entities for.")
     ),
     'bundle' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup("Bundle"),
-      description: new TranslatableMarkup("The data name of the bundle type you want to get values for."),
-      required: false
+      required: false,
+      description: new TranslatableMarkup("The data name of the bundle type you want to get values for.")
     ),
     'entity_id' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup("Entity ID"),
-      description: new TranslatableMarkup("The entity id to load a specific entity for."),
-      required: false
+      required: false,
+      description: new TranslatableMarkup("The entity id to load a specific entity for.")
     ),
     'amount' => new InputDefinition(
       data_type: 'integer',
       label: new TranslatableMarkup("Amount"),
-      description: new TranslatableMarkup("The amount of entities to fetch. 0 means all."),
       required: false,
+      description: new TranslatableMarkup("The amount of entities to fetch. 0 means all."),
       default_value: 10
     ),
     'offset' => new InputDefinition(
       data_type: 'integer',
       label: new TranslatableMarkup("Offset"),
-      description: new TranslatableMarkup("The offset of entities to fetch."),
       required: false,
+      description: new TranslatableMarkup("The offset of entities to fetch."),
       default_value: 0
     ),
     'fields' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup("Fields"),
-      description: new TranslatableMarkup("The fields to include in the output. Leave empty to include all fields."),
       required: false,
-      multiple: true
+      multiple: true,
+      description: new TranslatableMarkup("The fields to include in the output. Leave empty to include all fields."),
     ),
     'sort_field' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup("Sort Field"),
-      description: new TranslatableMarkup("The field to sort by."),
-      required: false
+      required: false,
+      description: new TranslatableMarkup("The field to sort by.")
     ),
     'sort_order' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup("Sort Order"),
-      description: new TranslatableMarkup("The sort order (ASC or DESC)."),
       required: false,
+      description: new TranslatableMarkup("The sort order (ASC or DESC)."),
       default_value: 'DESC'
     ),
   ],
@@ -89,6 +89,20 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 )]
 class EntityList extends ToolBase {
 
+  /**
+   * Constructor for the EntityList tool.
+   *
+   * @param array $configuration
+   *  The configuration array.
+   * @param $plugin_id
+   *  The plugin ID.
+   * @param $plugin_definition
+   *  The plugin definition.
+   * @param \Drupal\tool\TypedInputs $typed_inputs
+   *  The typed inputs service.
+   * @param \Drupal\Core\Entity\EntityTypeManagerInterface $entityTypeManager
+   *  The entity type manager service.
+   */
   public function __construct(
     array $configuration,
           $plugin_id,
@@ -99,6 +113,9 @@ class EntityList extends ToolBase {
     parent::__construct($configuration, $plugin_id, $plugin_definition, $typed_inputs);
   }
 
+  /**
+   * {@inheritdoc}
+   */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
     return new static(
       $configuration,
@@ -109,6 +126,9 @@ class EntityList extends ToolBase {
     );
   }
 
+  /**
+   * {@inheritdoc}
+   */
   protected function doExecute(array $values): ExecutableResult {
     [
       'entity_type_id' => $entity_type_id,
@@ -121,8 +141,6 @@ class EntityList extends ToolBase {
       'sort_order' => $sort_order,
     ] = $values;
 
-    // todo: remove
-    $fields = ['id', 'label'];
     try {
       // Validate entity type exists
       if (!$this->entityTypeManager->hasDefinition($entity_type_id)) {
@@ -134,6 +152,18 @@ class EntityList extends ToolBase {
       $storage = $this->entityTypeManager->getStorage($entity_type_id);
       $entity_type_info = $this->entityTypeManager->getDefinition($entity_type_id);
       $bundle_key = $entity_type_info->getKey('bundle');
+
+      // If in fields array 'label', replace with label for entity type.
+      $key = array_search('label', $fields, true);
+      if ($key !== false) {
+        $fields[$key] =  $entity_type_info->getKey('label');
+      }
+
+      // If in fields array 'label', replace with label for entity type.
+      $key = array_search('id', $fields, true);
+      if ($key !== false) {
+        $fields[$key] =  $entity_type_info->getKey('id');
+      }
 
       // Build the query
       $query = $storage->getQuery();
@@ -219,7 +249,19 @@ class EntityList extends ToolBase {
         $entity_list[] = $entity_data;
       }
 
-      $message = $this->t('Found @count entities', ['@count' => count($entity_list)]);
+      $total_count =  $this->entityTypeManager
+        ->getStorage($entity_type_id)
+        ->getQuery()
+        ->count()
+        ->accessCheck(FALSE)
+        ->execute();
+
+      $message = $this->t('Returned @count %entity_type_label(%entity_type_id) entities out of a total @total', [
+          '@count' => count($entity_list),
+          '%entity_type_label' => $entity_type_info->getLabel(),
+          '%entity_type_id' => $entity_type_id,
+          '@total' => $total_count
+        ]);
 
       if ($access_denied_count > 0) {
         $message .= $this->t(' (@denied entities denied access)', [

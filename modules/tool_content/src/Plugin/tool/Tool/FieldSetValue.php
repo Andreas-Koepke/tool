@@ -36,6 +36,7 @@ use Drupal\tool\Tool\ToolBase;
     'value' => new InputDefinition(
       data_type: 'any',
       label: new TranslatableMarkup("Value"),
+      required: FALSE,
       description: new TranslatableMarkup("The value(s) to set for the field. Can be a single value or multiple values for multi-value fields."),
     ),
   ],
@@ -49,6 +50,9 @@ use Drupal\tool\Tool\ToolBase;
 )]
 final class FieldSetValue extends ToolBase {
 
+  /**
+   * {@inheritdoc}
+   */
   protected function doExecute(array $values): ExecutableResult {
     ['entity' => $entity, 'field_name' => $field_name, 'value' => $value] = $values;
 
@@ -106,14 +110,17 @@ final class FieldSetValue extends ToolBase {
     }
   }
 
+  /**
+   * {@inheritdoc}
+   */
   protected function checkAccess(array $values, ?AccountInterface $account = NULL, $return_as_object = FALSE): bool|AccessResultInterface {
     $account = $account ?? \Drupal::currentUser();
     ['entity' => $entity, 'field_name' => $field_name, 'value' => $value] = $values;
 
-    if (!$entity->get($field_name)->access('edit')) {
-      return $return_as_object ? AccessResult::forbidden() : AccessResult::forbidden();
+    if (!$entity->get($field_name)->access('edit', $account)) {
+      return $return_as_object ? AccessResult::forbidden() : AccessResult::forbidden()->isForbidden();
     }
-    return $return_as_object ? AccessResult::allowed() : AccessResult::allowed();
+    return $return_as_object ? AccessResult::allowed() : AccessResult::allowed()->isAllowed();
   }
 
 }

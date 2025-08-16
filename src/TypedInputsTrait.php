@@ -16,67 +16,98 @@ use Drupal\Core\Plugin\ContextAwarePluginTrait;
 use Drupal\Core\TypedData\TypedData;
 use Drupal\Core\TypedData\TypedDataTrait;
 use Drupal\tool\Exception\InputException;
+use Drupal\tool\TypedData\SchemaWidget\TypedDataSchemaWidgetInterface;
 use Drupal\tool\TypedData\SchemaWidget\TypedDataSchemaWidgetPluginManager;
 use Symfony\Component\Validator\ConstraintViolationList;
 
 trait TypedInputsTrait {
+
   use DependencySerializationTrait;
   use TypedDataTrait;
 
+  /**
+   * @inheritdoc
+   */
   public function getInputDefinitions(): array {
     return $this->typedInputs->getInputDefinitions();
   }
 
-  public function getInputDefinition($name): ?InputDefinitionInterface {
+  /**
+   * @inheritdoc
+   */
+  public function getInputDefinition($name): InputDefinitionInterface|InputException {
     return $this->typedInputs->getInputDefinition($name);
   }
 
-  public function getExecutableValues() {
+  /**
+   * @inheritdoc
+   */
+  public function getExecutableValues(): array {
     return $this->typedInputs->getExecutableValues();
   }
 
+  /**
+   * @inheritdoc
+   */
   public function getContextDefinitions(): array {
     return $this->typedInputs->getContextDefinitions();
   }
 
-  public function setContextValue($name, $value) {
-    return $this->typedInputs->setContextValue($name, $value);
+  /**
+   * @inheritdoc
+   */
+  public function setContextValue($name, $value): self {
+    $this->typedInputs->setContextValue($name, $value);
+    return $this;
   }
 
   /**
    * @deprecated
    */
-  public function getFormWidgetInstance($name) {
+  public function getFormWidgetInstance(string $name): TypedDataSchemaWidgetInterface {
     return $this->typedInputs->getFormWidgetInstance($name);
   }
 
   /**
    * @deprecated
    */
-  public function getFormElement($name, $element, SubformStateInterface $subform_state) {
+  public function getFormElement(string $name, &$element, SubformStateInterface $subform_state): array {
     return $this->typedInputs->getFormElement($name, $element, $subform_state);
   }
 
-  public function getConfiguration() {
-    $this->typedInputs->getConfiguration();
+  /**
+   * @inheritdoc
+   */
+  public function getConfiguration(): array {
+    return $this->typedInputs->getConfiguration();
   }
 
-  public function setConfiguration(array $configuration) {
+  /**
+   * @inheritdoc
+   */
+  public function setConfiguration(array $configuration): self {
     $this->typedInputs->setConfiguration($configuration);
     return $this;
   }
 
-  public function defaultConfiguration() {
+  /**
+   * @inheritdoc
+   */
+  public function defaultConfiguration(): array {
     return $this->typedInputs->defaultConfiguration();
   }
 
   /**
    * @deprecated
    */
-  public function setInputValue($name, $value) {
-    return $this->typedInputs->setInputValue($name, $value);
+  public function setInputValue($name, $value): self {
+    $this->typedInputs->setInputValue($name, $value);
+    return $this;
   }
 
+  /**
+   * @inheritdoc
+   */
   public function validateInputs(): ConstraintViolationList {
     return $this->typedInputs->validateInputs();
   }

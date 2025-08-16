@@ -6,9 +6,11 @@ namespace Drupal\tool_system\Plugin\tool\Tool;
 
 use Drupal\Component\Render\PlainTextOutput;
 use Drupal\Component\Utility\EmailValidatorInterface;
+use Drupal\Core\Access\AccessResult;
+use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Language\LanguageManagerInterface;
 use Drupal\Core\Mail\MailManagerInterface;
-use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
+use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\Utility\Token;
 use Drupal\tool\InputDefinition;
@@ -130,6 +132,11 @@ class SendEmail extends ToolBase {
       return ExecutableResult::success($this->t('Sent email to %recipient', ['%recipient' => $recipient]));
     }
     return ExecutableResult::failure($this->t('Failed to send email to %recipient', ['%recipient' => $recipient]));
+  }
+
+  protected function checkAccess(array $values, ?AccountInterface $account = NULL, $return_as_object = FALSE): bool|AccessResultInterface {
+    // todo Come back to.
+    return $return_as_object ? AccessResult::allowed() : AccessResult::allowed();
   }
 
 }

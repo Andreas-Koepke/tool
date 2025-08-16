@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\tool_content\Plugin\tool\Tool;
 
+use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\Session\AccountInterface;
@@ -29,9 +30,9 @@ use Drupal\tool\Tool\ToolBase;
     'fields' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup("Fields"),
-      description: new TranslatableMarkup("Array of field names to retrieve. Leave empty to get all fields."),
       required: false,
-      multiple: true
+      multiple: true,
+      description: new TranslatableMarkup("Array of field names to retrieve. Leave empty to get all fields.")
     ),
   ],
   output_definitions: [
@@ -154,7 +155,7 @@ class EntityFieldValues extends ToolBase {
   /**
    * {@inheritdoc}
    */
-  protected function checkAccess(array $values, ?AccountInterface $account = NULL, $return_as_object = FALSE) {
+  protected function checkAccess(array $values, ?AccountInterface $account = NULL, $return_as_object = FALSE): bool|AccessResultInterface {
     $account = $account ?? \Drupal::currentUser();
     $access_result = $values['entity']->access('view', $account, TRUE);
     return $return_as_object ? $access_result : $access_result->isAllowed();

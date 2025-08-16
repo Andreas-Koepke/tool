@@ -8,14 +8,28 @@ use Drupal\Component\Plugin\ConfigurableInterface;
 use Drupal\Core\Cache\CacheableDependencyInterface;
 use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
 use Drupal\Core\Executable\ExecutableInterface;
-use Drupal\Core\Plugin\PluginFormInterface;
 use Drupal\Core\Plugin\PluginWithFormsInterface;
-use Drupal\tool\ExecutableResult;
-use Drupal\tool\InputAwareInterface;
+use Drupal\Core\Session\AccountInterface;
+use Drupal\tool\ExecutableResultInterface;
+use Drupal\tool\TypedInputsInterface;
+use Drupal\tool\TypedOutputsInterface;
 
 /**
  * Interface for tool plugins.
  */
-interface ToolInterface extends ExecutableInterface, InputAwareInterface, ConfigurableInterface, CacheableDependencyInterface, ContainerFactoryPluginInterface, PluginWithFormsInterface{
+interface ToolInterface extends ExecutableResultInterface, TypedInputsInterface, TypedOutputsInterface, CacheableDependencyInterface, ContainerFactoryPluginInterface, PluginWithFormsInterface {
+
+  /**
+   * Checks access for the tool.
+   *
+   * @param \Drupal\Core\Session\AccountInterface|null $account
+   *  The account to check access for. If NULL, current user should be used.
+   * @param $return_as_object
+   *  Whether to return the access result as an object.
+   *
+   * @return bool|\Drupal\Core\Access\AccessResultInterface
+   *  The Result.
+   */
+  public function access(?AccountInterface $account = NULL, $return_as_object = FALSE): bool|\Drupal\Core\Access\AccessResultInterface;
 
 }

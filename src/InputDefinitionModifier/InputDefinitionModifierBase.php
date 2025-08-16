@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Drupal\tool\InputDefinitionModifier;
 
 use Drupal\Core\Plugin\PluginBase;
-use Drupal\tool\InputAwareInterface;
+use Drupal\tool\TypedInputsInterface;
 use Drupal\tool\InputDefinitionInterface;
 
 /**
@@ -15,13 +15,13 @@ abstract class InputDefinitionModifierBase extends PluginBase implements InputDe
 
   protected ?InputDefinitionInterface $inputDefinition = null;
 
-  protected ?InputAwareInterface $targetPluginInstance = null;
+  protected ?TypedInputsInterface $targetPluginInstance = null;
 
-  public function setTargetPlugin(InputAwareInterface $tool_plugin_instance): void {
+  public function setTargetPlugin(TypedInputsInterface $tool_plugin_instance): void {
     $this->targetPluginInstance = $tool_plugin_instance;
   }
 
-  public function getTargetPlugin(): InputAwareInterface {
+  public function getTargetPlugin(): TypedInputsInterface {
     if (!$this->targetPluginInstance) {
       throw new \LogicException('Target plugin instance is not set.');
     }

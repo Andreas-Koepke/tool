@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace Drupal\tool_content\Plugin\tool\Tool;
 
+use Drupal\Core\Access\AccessResult;
+use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
 use Drupal\Core\Plugin\Context\ContextDefinition;
+use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\tool\InputDefinition;
 use Drupal\tool\Attribute\Tool;
@@ -117,6 +120,21 @@ class EntityLoadById extends ToolBase {
         '@message' => $e->getMessage()
       ]));
     }
+  }
+
+  protected function checkAccess(array $values, ?AccountInterface $account = NULL, $return_as_object = FALSE): bool|AccessResultInterface {
+    $account = $account ?? \Drupal::currentUser();
+    // Check if the user has access to view the entity.
+    $entity_type_id = $values['entity_type_id'] ?? NULL;
+    $entity_id = $values['entity_id'] ?? NULL;
+
+    if ($entity_type_id && $entity_id) {
+      $entity = $this->entityTypeManager->getStorage($entity_type_id)->load($entity_id);
+      if ($entity && $entity->access('view', $account, TRUE)) {
+        return $return_as_object ? AccessResult::allowed() : AccessResult::allowed();
+      }
+    }
+    return $return_as_object ? AccessResult::forbidden() : AccessResult::forbidden();
   }
 
 }

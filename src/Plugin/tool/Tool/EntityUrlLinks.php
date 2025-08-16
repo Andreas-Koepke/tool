@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace Drupal\tool\Plugin\tool\Tool;
 
+use Drupal\Core\Access\AccessResult;
+use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Plugin\Context\ContextDefinition;
+use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\tool\InputDefinition;
 use Drupal\tool\Attribute\Tool;
@@ -35,6 +38,9 @@ use Drupal\tool\Tool\ToolBase;
 )]
 final class EntityUrlLinks extends ToolBase {
 
+  /**
+   * {@inheritdoc}
+   */
   protected function doExecute(array $values): ExecutableResult {
     ['entity' => $entity] = $values;
 
@@ -72,6 +78,19 @@ final class EntityUrlLinks extends ToolBase {
         '@message' => $e->getMessage()
       ]));
     }
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  protected function checkAccess(array $values, ?AccountInterface $account = NULL, $return_as_object = FALSE): bool|AccessResultInterface {
+    $account = $account ?? \Drupal::currentUser();
+    // Check if the user has access to view the entity.
+    $entity = $values['entity'] ?? NULL;
+    if ($entity && $entity->access('view', $account, TRUE)) {
+      return $return_as_object ? AccessResult::allowed() : AccessResult::allowed();
+    }
+    return $return_as_object ? AccessResult::forbidden() : AccessResult::forbidden();
   }
 
 }

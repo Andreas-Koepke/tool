@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\tool_content\Plugin\tool\Tool;
 
 use Drupal\Core\Access\AccessResult;
+use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\Session\AccountInterface;
@@ -68,8 +69,8 @@ class EntitySave extends ToolBase {
   /**
    * {@inheritdoc}
    */
-  public function access(?AccountInterface $account = NULL, $return_as_object = FALSE) {
-    [$entity] = $this->getExecutableValues();
+  public function checkAccess(array $values, ?AccountInterface $account = NULL, $return_as_object = FALSE): bool|AccessResultInterface {
+    [$entity] = $values;
     $account = $account ?? $this->currentUser;
     if ($entity->isNew()) {
       /**

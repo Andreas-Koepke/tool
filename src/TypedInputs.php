@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\tool;
 
+use Drupal\Component\Plugin\Exception\ContextException;
 use Drupal\Component\Plugin\Exception\PluginException;
 use Drupal\Core\DependencyInjection\DependencySerializationTrait;
 use Drupal\Core\Entity\ContentEntityInterface;
@@ -13,6 +14,7 @@ use Drupal\Core\Plugin\ContextAwarePluginTrait;
 use Drupal\Core\TypedData\TypedData;
 use Drupal\Core\TypedData\TypedDataTrait;
 use Drupal\tool\Exception\InputException;
+use Drupal\tool\TypedData\SchemaWidget\TypedDataSchemaWidgetInterface;
 use Drupal\tool\TypedData\SchemaWidget\TypedDataSchemaWidgetPluginManager;
 use Drupal\Component\Plugin\ConfigurableInterface;
 use Drupal\Component\Plugin\Context\ContextInterface as ComponentContextInterface;
@@ -22,10 +24,12 @@ use Drupal\Core\Plugin\Context\Context;
 use Drupal\Core\Plugin\Context\ContextInterface;
 use Drupal\tool\TypedData\SchemaWidget\TypedDataSchemaWidgetTrait;
 use Symfony\Component\Validator\ConstraintViolationList;
+use Symfony\Component\Validator\ConstraintViolationListInterface;
+
 /**
  * @todo Add class description.
  */
-final class TypedInputs {
+final class TypedInputs implements TypedInputsInterface {
 
   use ContextAwarePluginTrait;
   use DependencySerializationTrait;
@@ -35,10 +39,25 @@ final class TypedInputs {
   const STORAGE_CONFIGURATION = 'config';
   const STORAGE_INPUT = 'input';
 
+  /**
+   * The input definitions for this plugin.
+   *
+   * @var \Drupal\tool\InputDefinitionInterface[]
+   */
   protected array $inputDefinitions = [];
 
+  /**
+   * The storage for input and configuration values.
+   *
+   * @var array
+   */
   protected array $storage = [];
 
+  /**
+   * The form widget instances for the input definitions.
+   *
+   * @var \Drupal\tool\TypedData\SchemaWidget\TypedDataSchemaWidgetInterface[]|null
+   */
   protected ?array $formWidgetInstances = null;
 
   /**
@@ -48,12 +67,10 @@ final class TypedInputs {
     private readonly TypedDataSchemaWidgetPluginManager $schemaWidgetManager,
   ) {}
 
-
   /**
-   * Get the configuration in schema valid array.
-   * @return void
+   * {@inheritdoc}
    */
-  public function getConfiguration() {
+  public function getConfiguration(): array {
     $configuration = [];
     foreach (array_keys($this->getInputDefinitions()) as $name) {
       $configuration[$name] = $this->getConfigurationValue($name);
@@ -62,15 +79,9 @@ final class TypedInputs {
   }
 
   /**
-   * Set the schema valid configuration to configuration instances.
-   *
-   * todo: give example.
-   *
-   * @param array $configuration
-   *
-   * @return void
+   * {@inheritdoc}
    */
-  public function setConfiguration(array $configuration) {
+  public function setConfiguration(array $configuration): self {
     $default_values = $this->defaultConfiguration();
     foreach (array_keys($this->getInputDefinitions()) as $name) {
       // todo: decide what to do here and with default values.
@@ -83,9 +94,13 @@ final class TypedInputs {
         }
       }
     }
+    return $this;
   }
 
-  public function defaultConfiguration() {
+  /**
+   * {@inheritdoc}
+   */
+  public function defaultConfiguration(): array {
     $default_values = [];
 
     foreach ($this->getInputDefinitions() as $name => $definition) {
@@ -94,7 +109,10 @@ final class TypedInputs {
     return $default_values;
   }
 
-  public function getExecutableValues() {
+  /**
+   * {@inheritdoc}
+   */
+  public function getExecutableValues(): array {
     foreach ($this->getInputDefinitions() as $name => $definition) {
       if ($definition->isLocked()) {
         $definition->setLocked(FALSE);
@@ -119,7 +137,10 @@ final class TypedInputs {
     return $this->getInputValues() ?? [];
   }
 
-  public function getFormWidgetInstance($name) {
+  /**
+   * {@inheritdoc}
+   */
+  public function getFormWidgetInstance(string $name): TypedDataSchemaWidgetInterface {
     if (!isset($this->formWidgetInstances[$name])) {
       $data_definition = $this->getInputDefinition($name)->getDataDefinition();
       $schema_widget_definition = $this->schemaWidgetManager->getDefinitionFromDataType($data_definition);
@@ -128,12 +149,19 @@ final class TypedInputs {
     }
     return $this->formWidgetInstances[$name];
   }
-  public function getFormElement($name, $element, SubformStateInterface $subform_state) {
+
+  /**
+   * {@inheritdoc}
+   */
+  public function getFormElement(string $name, array &$element, SubformStateInterface $subform_state): array {
     $typed_data = $this->getTypedDataManager()->create($this->getInputDefinition($name)->getDataDefinition(), $value = NULL, $name);
     return $this->getFormWidgetInstance($name)->formElement($typed_data, $element, $subform_state);
   }
 
-  public function setInputDefinitions(array $input_definitions): void {
+  /**
+   * {@inheritdoc}
+   */
+  public function setInputDefinitions(array $input_definitions): self {
     // Validate each input definition.
     foreach ($input_definitions as $name => $definition) {
       if (!$definition instanceof InputDefinitionInterface) {
@@ -141,28 +169,23 @@ final class TypedInputs {
       }
     }
     $this->inputDefinitions = $input_definitions;
+    return $this;
   }
 
   /**
    * {@inheritdoc}
-   *
-   * @return \Drupal\tool\InputDefinitionInterface[]
-   *   The array of input definitions, keyed by input name.
    */
-  public function getInputDefinitions() {
+  public function getInputDefinitions(): array {
     if (!isset($this->inputDefinitions)) {
       throw new \LogicException('Input definitions are not set. Set them using setInputDefinitions() before calling this method.');
     }
-
     return $this->inputDefinitions;
   }
+
   /**
    * {@inheritdoc}
-   *
-   * @return \Drupal\Core\Plugin\Context\ContextDefinitionInterface
-   *   The definition against which the context value must validate.
    */
-  public function getInputDefinition(string $name): ?InputDefinitionInterface {
+  public function getInputDefinition(string $name): InputDefinitionInterface|InputException {
     $inputs = $this->getInputDefinitions();
     if (isset($inputs[$name])) {
       return $inputs[$name];
@@ -179,7 +202,7 @@ final class TypedInputs {
   /**
    * {@inheritdoc}
    */
-  public function getInputs() {
+  public function getInputs(): array {
     // Make sure all input objects are initialized.
     foreach ($this->getInputDefinitions() as $name => $definition) {
       $this->getInput($name);
@@ -189,11 +212,8 @@ final class TypedInputs {
 
   /**
    * {@inheritdoc}
-   *
-   * @return \Drupal\Core\Plugin\Context\ContextInterface
-   *   The input object.
    */
-  public function getInput($name) {
+  public function getInput(string $name): ComponentContextInterface {
     // Check for a valid input value.
     if (!isset($this->storage[self::STORAGE_INPUT][$name])) {
       $this->storage[self::STORAGE_INPUT][$name] = new Context($this->getInputDefinition($name));
@@ -204,7 +224,7 @@ final class TypedInputs {
   /**
    * {@inheritdoc}
    */
-  public function setInput($name, ComponentContextInterface $input) {
+  public function setInput(string $name, ComponentContextInterface $input) {
     // Check that the input passed is an instance of our extended interface.
     if (!$input instanceof ContextInterface) {
       throw new InputException("Passed $name input must be an instance of \\Drupal\\Core\\Plugin\\Input\\ContextInterface");
@@ -215,7 +235,7 @@ final class TypedInputs {
   /**
    * {@inheritdoc}
    */
-  public function getInputValues() {
+  public function getInputValues(): array {
     $values = [];
     foreach ($this->getInputDefinitions() as $name => $definition) {
       $values[$name] = isset($this->storage[self::STORAGE_INPUT][$name]) ? $this->storage[self::STORAGE_INPUT][$name]->getContextValue() : NULL;
@@ -226,18 +246,14 @@ final class TypedInputs {
   /**
    * {@inheritdoc}
    */
-  public function getInputValue($name) {
+  public function getInputValue(string $name): mixed {
     return $this->getInput($name)->getContextValue();
-  }
-
-  public function hasInputValue($name) {
-    return isset($this->storage[self::STORAGE_INPUT][$name]) && $this->storage[self::STORAGE_INPUT][$name] instanceof ContextInterface;
   }
 
   /**
    * {@inheritdoc}
    */
-  public function setInputValue($name, $value) {
+  public function setInputValue(string $name, $value): self {
     if ($this->getInputDefinition($name)->isLocked()) {
       throw new InputException(sprintf("The %s input is locked and cannot be changed.", $name));
     }
@@ -248,7 +264,7 @@ final class TypedInputs {
   /**
    * {@inheritdoc}
    */
-  public function getInputMapping() {
+  public function getInputMapping(): array {
     $configuration = $this instanceof ConfigurableInterface ? $this->getConfiguration() : $this->configuration;
     return $configuration['input_mapping'] ?? [];
   }
@@ -256,7 +272,7 @@ final class TypedInputs {
   /**
    * {@inheritdoc}
    */
-  public function setInputMapping(array $input_mapping) {
+  public function setInputMapping(array $input_mapping): self {
     if ($this instanceof ConfigurableInterface) {
       $configuration = $this->getConfiguration();
       $configuration['input_mapping'] = array_filter($input_mapping);
@@ -271,7 +287,7 @@ final class TypedInputs {
   /**
    * {@inheritdoc}
    */
-  public function validateInputs() {
+  public function validateInputs(): ConstraintViolationList {
     $violations = new ConstraintViolationList();
     // @todo Implement the Symfony Validator component to let the validator
     //   traverse and set property paths accordingly.
@@ -293,7 +309,7 @@ final class TypedInputs {
   /**
    * {@inheritdoc}
    */
-  public function getCacheInputs() {
+  public function getCacheInputs(): array {
     $cache_inputs = [];
     // Applied inputs can affect the cache inputs when this plugin is
     // involved in caching, collect and return them.
@@ -309,7 +325,7 @@ final class TypedInputs {
   /**
    * {@inheritdoc}
    */
-  public function getCacheTags() {
+  public function getCacheTags(): array {
     $tags = [];
     // Applied inputs can affect the cache tags when this plugin is
     // involved in caching, collect and return them.
@@ -325,7 +341,7 @@ final class TypedInputs {
   /**
    * {@inheritdoc}
    */
-  public function getCacheMaxAge() {
+  public function getCacheMaxAge(): int {
     $max_age = Cache::PERMANENT;
     // Applied inputs can affect the cache max age when this plugin is
     // involved in caching, collect and return them.
@@ -338,16 +354,35 @@ final class TypedInputs {
     return $max_age;
   }
 
-  public function getContextDefinition($name) {
+  /**
+   * {@inheritdoc}
+   */
+  public function getContextDefinition($name): ContextDefinition|ContextException {
     $definitions = $this->getContextDefinitions();
-    return $definitions[$name] ?? NULL;
+    if (!isset($definitions[$name])) {
+      throw new ContextException(sprintf("The %s context is not a valid context.", $name));
+    }
+    return $definitions[$name];
+
   }
 
-  public function getContextDefinitions() {
+  /**
+   * {@inheritdoc}
+   */
+  public function getContextDefinitions(): array {
     return self::extractContextDefinitions($this->getInputDefinitions());
   }
 
-  public static function extractContextDefinitions($input_definitions) {
+  /**
+   * Extracts context definitions from input definitions.
+   *
+   * @param \Drupal\tool\InputDefinitionInterface[] $input_definitions
+   *   The input definitions to extract context definitions from.
+   *
+   * @return \Drupal\Core\Plugin\Context\ContextDefinition[]
+   *   An array of context definitions.
+   */
+  public static function extractContextDefinitions(array $input_definitions): array {
     $context_definitions = [];
     foreach ($input_definitions as $name => $definition) {
       if (!$definition->isLocked()) {
@@ -365,17 +400,36 @@ final class TypedInputs {
     return $context_definitions;
   }
 
-  public function validateConfigurationValue($name, $value) {
+  /**
+   * Validates a configuration value against its definition and constraints.
+   *
+   * @param string $name
+   *   The name of the configuration value to validate.
+   * @param mixed $value
+   *   The value to validate.
+   *
+   * @return \Symfony\Component\Validator\ConstraintViolationListInterface
+   *   A list of constraint violations, if any.
+   */
+  public function validateConfigurationValue(string $name, mixed $value): ConstraintViolationListInterface {
     // Validate the configuration value against its context definition.
     $input_definition = $this->getInputDefinition($name);
-    if ($input_definition) {
-      $typed_data = $this->getTypedDataManager()->create($input_definition->getDataDefinition(), $value, $name);
-      return $typed_data->validate();
-    }
-    throw new PluginException("No context definition found for key: $name");
+    $typed_data = $this->getTypedDataManager()->create($input_definition->getDataDefinition(), $value, $name);
+    return $typed_data->validate();
   }
 
-  public function getConfigurationValue($name, $return_typed_data = FALSE) {
+  /**
+   * Gets a specific configuration value by name.
+   *
+   * @param string $name
+   *   The name of the configuration value.
+   * @param bool $return_typed_data
+   *   Whether to return the value as typed data.
+   *
+   * @return mixed
+   *   The configuration value, or NULL if not set.
+   */
+  public function getConfigurationValue(string $name, bool $return_typed_data = FALSE): mixed {
     // Get the configuration value for the given name.
     if (isset($this->storage[self::STORAGE_CONFIGURATION][$name])) {
       return $return_typed_data ? $this->storage[self::STORAGE_CONFIGURATION][$name]->getContextValue() : $this->storage[self::STORAGE_CONFIGURATION][$name];
@@ -383,7 +437,20 @@ final class TypedInputs {
     throw new PluginException("Configuration value not set for key: $name");
   }
 
-  public function setConfigurationValue($name, $value, $skip_validation = FALSE) {
+  /**
+   * Sets a configuration value.
+   *
+   * @param string $name
+   *   The name of the configuration value.
+   * @param mixed $value
+   *   The value to set for the configuration.
+   * @param bool $skip_validation
+   *   Whether to skip validation for this value.
+   *
+   * @return $this
+   *   The current instance for method chaining.
+   */
+  public function setConfigurationValue(string $name, mixed $value, $skip_validation = FALSE): self {
     // If isset in getInputDefinitions(), validate constraints.
     if (!$skip_validation) {
       $violations = $this->validateConfigurationValue($name, $value);
@@ -404,10 +471,22 @@ final class TypedInputs {
     return $this;
   }
 
-  public function hasConfigurationValue($name) {
+  /**
+   * Checks if a configuration value exists.
+   *
+   * @param string $name
+   *   The name of the configuration value to check.
+   *
+   * @return bool
+   *   TRUE if the configuration value exists, FALSE otherwise.
+   */
+  public function hasConfigurationValue(string $name): bool {
     return isset($this->storage[self::STORAGE_CONFIGURATION][$name]) && $this->storage[self::STORAGE_CONFIGURATION][$name] instanceof TypedData;
   }
 
+  /**
+   * {@inheritdoc}
+   */
   public function getPluginDefinition() {
     // TODO: Implement getPluginDefinition() method.
   }

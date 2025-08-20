@@ -66,7 +66,7 @@ class EntitySave extends ToolBase {
    */
   public function checkAccess(array $values, ?AccountInterface $account = NULL, $return_as_object = FALSE): bool|AccessResultInterface {
     [$entity] = $values;
-    $account = $account ?? $this->currentUser;
+    $account = $account ?? \Drupal::currentUser();
     if ($entity->isNew()) {
       /**
        * @var \Drupal\Core\Entity\EntityAccessControlHandlerInterface $access_handler

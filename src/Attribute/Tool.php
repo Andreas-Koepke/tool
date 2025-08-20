@@ -36,6 +36,8 @@ final class Tool extends AttributeBase {
    *   (optional) The deriver class.
    * @param array<string, string|false> $forms
    *    (optional) An array of form class names or FALSE, keyed by a string.
+   * @param bool $destructive
+   *    (optional) Whether the tool is destructive. Encourage confirmation.
    */
   public function __construct(
     public readonly string $id,
@@ -46,6 +48,7 @@ final class Tool extends AttributeBase {
     public readonly ?array $output_definitions = [],
     public readonly ?string $deriver = NULL,
     public readonly ?array $forms = [],
+    public readonly bool $destructive = false,
   ) {}
 
 }

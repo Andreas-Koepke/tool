@@ -1,13 +1,10 @@
 <?php
 
-namespace Drupal\tool;
+namespace Drupal\tool\TypedData;
 
-use Drupal\Core\Form\SubformStateInterface;
-use Drupal\Core\Plugin\Context\ContextDefinition;
-use Drupal\Core\TypedData\TypedDataInterface;
-use Drupal\tool\TypedData\SchemaWidget\TypedDataSchemaWidgetTrait;
+use Drupal\Core\Plugin\Context\EntityContextDefinition;
 
-class InputDefinition extends ContextDefinition implements InputDefinitionInterface {
+class EntityInputDefinition extends EntityContextDefinition implements InputDefinitionInterface {
   use InputDefinitionTrait;
 
   /**

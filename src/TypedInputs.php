@@ -14,6 +14,7 @@ use Drupal\Core\Plugin\ContextAwarePluginTrait;
 use Drupal\Core\TypedData\TypedData;
 use Drupal\Core\TypedData\TypedDataTrait;
 use Drupal\tool\Exception\InputException;
+use Drupal\tool\TypedData\InputDefinitionInterface;
 use Drupal\tool\TypedData\SchemaWidget\TypedDataSchemaWidgetInterface;
 use Drupal\tool\TypedData\SchemaWidget\TypedDataSchemaWidgetPluginManager;
 use Drupal\Component\Plugin\ConfigurableInterface;
@@ -22,7 +23,6 @@ use Drupal\Core\Cache\Cache;
 use Drupal\Core\Cache\CacheableDependencyInterface;
 use Drupal\Core\Plugin\Context\Context;
 use Drupal\Core\Plugin\Context\ContextInterface;
-use Drupal\tool\TypedData\SchemaWidget\TypedDataSchemaWidgetTrait;
 use Symfony\Component\Validator\ConstraintViolationList;
 use Symfony\Component\Validator\ConstraintViolationListInterface;
 
@@ -42,7 +42,7 @@ final class TypedInputs implements TypedInputsInterface {
   /**
    * The input definitions for this plugin.
    *
-   * @var \Drupal\tool\InputDefinitionInterface[]
+   * @var \Drupal\tool\TypedData\InputDefinitionInterface[]
    */
   protected array $inputDefinitions = [];
 
@@ -376,7 +376,7 @@ final class TypedInputs implements TypedInputsInterface {
   /**
    * Extracts context definitions from input definitions.
    *
-   * @param \Drupal\tool\InputDefinitionInterface[] $input_definitions
+   * @param \Drupal\tool\TypedData\InputDefinitionInterface[] $input_definitions
    *   The input definitions to extract context definitions from.
    *
    * @return \Drupal\Core\Plugin\Context\ContextDefinition[]

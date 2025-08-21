@@ -1,10 +1,8 @@
 <?php
 
-namespace Drupal\tool;
+namespace Drupal\tool\TypedData;
 
-use Drupal\Core\Form\SubformStateInterface;
 use Drupal\Core\Plugin\Context\ContextDefinitionInterface;
-use Drupal\Core\TypedData\TypedDataInterface;
 
 interface InputDefinitionInterface extends ContextDefinitionInterface {
 

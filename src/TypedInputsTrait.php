@@ -16,6 +16,7 @@ use Drupal\Core\Plugin\ContextAwarePluginTrait;
 use Drupal\Core\TypedData\TypedData;
 use Drupal\Core\TypedData\TypedDataTrait;
 use Drupal\tool\Exception\InputException;
+use Drupal\tool\TypedData\InputDefinitionInterface;
 use Drupal\tool\TypedData\SchemaWidget\TypedDataSchemaWidgetInterface;
 use Drupal\tool\TypedData\SchemaWidget\TypedDataSchemaWidgetPluginManager;
 use Symfony\Component\Validator\ConstraintViolationList;

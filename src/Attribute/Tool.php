@@ -26,7 +26,7 @@ final class Tool extends AttributeBase {
    *   The human-readable name of the plugin.
    * @param \Drupal\Core\StringTranslation\TranslatableMarkup|null $description
    *   A brief description of the plugin.
-   * @param \Drupal\tool\InputDefinitionInterface[] $input_definitions
+   * @param \Drupal\tool\TypedData\InputDefinitionInterface[] $input_definitions
    *    (optional) An array of context definitions describing the context used by
    * @param \Drupal\Core\Plugin\Context\ContextDefinitionInterface[] $context_definitions
    *    (optional) Leave empty, will be auto filled by $input_definitions.

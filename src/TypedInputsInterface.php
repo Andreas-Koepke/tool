@@ -5,6 +5,7 @@ namespace Drupal\tool;
 use Drupal\Component\Plugin\ConfigurableInterface;
 use Drupal\Core\Form\SubformStateInterface;
 use Drupal\tool\Exception\InputException;
+use Drupal\tool\TypedData\InputDefinitionInterface;
 use Drupal\tool\TypedData\SchemaWidget\TypedDataSchemaWidgetInterface;
 use Symfony\Component\Validator\ConstraintViolationList;
 use Symfony\Component\Validator\ConstraintViolationListInterface;
@@ -14,7 +15,7 @@ interface TypedInputsInterface extends ConfigurableInterface {
   /**
    * Gets the input definitions.
    *
-   * @return \Drupal\tool\InputDefinitionInterface[]
+   * @return \Drupal\tool\TypedData\InputDefinitionInterface[]
    *   An array of input definitions keyed by their names.
    */
   public function getInputDefinitions(): array;
@@ -25,7 +26,7 @@ interface TypedInputsInterface extends ConfigurableInterface {
    * @param string $name
    *   The name of the input definition.
    *
-   * @return \Drupal\tool\InputDefinitionInterface|InputException
+   * @return \Drupal\tool\TypedData\InputDefinitionInterface|InputException
    *  The input definition object or an InputException if not found.
    */
   public function getInputDefinition(string $name): InputDefinitionInterface|InputException;

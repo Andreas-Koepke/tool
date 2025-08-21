@@ -1,6 +1,6 @@
 <?php
 
-namespace Drupal\tool;
+namespace Drupal\tool\TypedData;
 
 trait InputDefinitionTrait {
 

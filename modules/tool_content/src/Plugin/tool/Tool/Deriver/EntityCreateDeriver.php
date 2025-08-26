@@ -110,15 +110,17 @@ class EntityCreateDeriver extends DeriverBase implements ContainerDeriverInterfa
           }
         }
 
-        $this->derivatives[$derivative_id] = $base_plugin_definition;
-        $this->derivatives[$derivative_id]['id'] = $base_plugin_definition['id'] . ':' . $derivative_id;
-        $this->derivatives[$derivative_id]['label'] = new TranslatableMarkup('Create @entity_type', [
+        $this->derivatives[$derivative_id] = clone $base_plugin_definition;
+        $this->derivatives[$derivative_id]->set('id', $base_plugin_definition->id() . ':' . $derivative_id);
+        $this->derivatives[$derivative_id]->setLabel(new TranslatableMarkup('Create @entity_type', [
           '@entity_type' => $entity_type->getLabel()
-        ]);
-        $this->derivatives[$derivative_id]['description'] = new TranslatableMarkup('Create a new @entity_type with base properties.', [
+        ]));
+        $this->derivatives[$derivative_id]->setDescription(new TranslatableMarkup('Create a new @entity_type with base properties.', [
           '@entity_type' => $entity_type->getLabel()
-        ]);
-        $this->derivatives[$derivative_id]['input_definitions'] = $input_definitions;
+        ]));
+        foreach ($input_definitions as $name => $input_definition) {
+          $this->derivatives[$derivative_id]->addInputDefinition($name, $input_definition);
+        }
       }
     }
 

@@ -27,30 +27,35 @@ final class ToolManager extends DefaultPluginManager {
   }
 
     public function processDefinition(&$definition, $plugin_id) {
-      $inputs = [];
+      parent::processDefinition($definition, $plugin_id);
 
-
-      // Keep class definitions standard with no leading slash.
-      if ($definition instanceof PluginDefinitionInterface) {
-        // todo: what to do here?
-//        $inputs = $definition->getClass()::discoverInputDefinitions();
+      if ($definition instanceof ToolDefinition) {
+        $forms = $definition->getForms();
+        if (!isset($forms['configure'])) {
+          $definition->addForm('configure', 'Drupal\tool\Form\ConfigureToolPluginForm');
+        }
+        if (!isset($forms['execute'])) {
+          $definition->addForm('configure', 'Drupal\tool\Form\ExecuteToolPluginForm');
+        }
+        if (is_subclass_of($definition->getClass(), ConditionToolInterface::class)) {
+          foreach ($definition->getClass()::defineOutputDefinitions() as $name => $output_definition) {
+            $definition->addOutputDefinition($name, $output_definition);
+          }
+        }
       }
       elseif (is_array($definition) && isset($definition['class'])) {
-        $definition['context_definitions'] = TypedInputs::extractContextDefinitions($definition['input_definitions'] ?? []);
         if (!isset($definition['forms']['configure'])) {
           $definition['forms']['configure'] = 'Drupal\tool\Form\ConfigureToolPluginForm';
-        }
-        if (!isset($definition['forms']['define'])) {
-          $definition['forms']['define'] = 'Drupal\tool\Form\DefineToolPluginForm';
         }
         if (!isset($definition['forms']['execute'])) {
           $definition['forms']['execute'] = 'Drupal\tool\Form\ExecuteToolPluginForm';
         }
         if (is_subclass_of($definition['class'], ConditionToolInterface::class)) {
-          $definition['output_definitions'] = $definition['class']::defineOutputDefinitions();
+          foreach ($definition->getClass()::defineOutputDefinitions() as $name => $output_definition) {
+            $definition['output_definitions'][$name] = $output_definition;
+          }
         }
       }
-      parent::processDefinition($definition, $plugin_id);
     }
 
 }

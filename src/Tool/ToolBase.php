@@ -6,6 +6,7 @@ namespace Drupal\tool\Tool;
 
 use Drupal\Core\Cache\CacheableDependencyTrait;
 use Drupal\Core\Plugin\PluginBase;
+use Drupal\Core\Plugin\PluginFormInterface;
 use Drupal\Core\Plugin\PluginWithFormsTrait;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
@@ -51,7 +52,7 @@ abstract class ToolBase extends PluginBase implements ToolInterface {
     protected TypedInputs $typedInputs
   ) {
     parent::__construct($configuration, $plugin_id, $plugin_definition);
-    $this->typedInputs->setInputDefinitions($this->getPluginDefinition()['input_definitions'] ?? []);
+    $this->typedInputs->setInputDefinitions($this->getPluginDefinition()->getInputDefinitions(TRUE) ?? []);
   }
 
   /**
@@ -163,6 +164,16 @@ abstract class ToolBase extends PluginBase implements ToolInterface {
       throw new \BadMethodCallException('The action result cannot be retrieved until the action ::execute() method has been called.');
     }
     return $this->result;
+  }
+
+  public function getFormClass($operation) {
+    if ($this->getPluginDefinition()->getForm($operation)) {
+      return $this->getPluginDefinition()->getForm($operation);
+    }
+    elseif ($operation === 'configure' && $this instanceof PluginFormInterface) {
+      return static::class;
+    }
+    return NULL;
   }
 
 }

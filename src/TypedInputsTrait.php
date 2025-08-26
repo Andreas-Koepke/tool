@@ -29,8 +29,15 @@ trait TypedInputsTrait {
   /**
    * @inheritdoc
    */
-  public function getInputDefinitions(): array {
-    return $this->typedInputs->getInputDefinitions();
+  public function getExecutableValues(): array {
+    return $this->typedInputs->getExecutableValues();
+  }
+
+  /**
+   * @inheritdoc
+   */
+  public function getInputDefinitions($include_locked = FALSE): array {
+    return $this->typedInputs->getInputDefinitions($include_locked);
   }
 
   /**
@@ -43,23 +50,16 @@ trait TypedInputsTrait {
   /**
    * @inheritdoc
    */
-  public function getExecutableValues(): array {
-    return $this->typedInputs->getExecutableValues();
-  }
-
-  /**
-   * @inheritdoc
-   */
-  public function getContextDefinitions(): array {
-    return $this->typedInputs->getContextDefinitions();
-  }
-
-  /**
-   * @inheritdoc
-   */
-  public function setContextValue($name, $value): self {
-    $this->typedInputs->setContextValue($name, $value);
+  public function setInputValue($name, $value): self {
+    $this->typedInputs->setInputValue($name, $value);
     return $this;
+  }
+
+  /**
+   * @inheritdoc
+   */
+  public function validateInputs(): ConstraintViolationList {
+    return $this->typedInputs->validateInputs();
   }
 
   /**
@@ -96,21 +96,6 @@ trait TypedInputsTrait {
    */
   public function defaultConfiguration(): array {
     return $this->typedInputs->defaultConfiguration();
-  }
-
-  /**
-   * @deprecated
-   */
-  public function setInputValue($name, $value): self {
-    $this->typedInputs->setInputValue($name, $value);
-    return $this;
-  }
-
-  /**
-   * @inheritdoc
-   */
-  public function validateInputs(): ConstraintViolationList {
-    return $this->typedInputs->validateInputs();
   }
 
 }

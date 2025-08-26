@@ -70,19 +70,14 @@ trait TypedOutputsTrait {
    * {@inheritdoc}
    */
   public function getOutputDefinition(string $name): ContextDefinitionInterface {
-    $definition = $this->getPluginDefinition();
-    if (empty($definition['output_definitions'][$name])) {
-      throw new ContextException(sprintf("The provided context '%s' is not valid.", $name));
-    }
-    return $definition['output_definitions'][$name];
+    return $this->getPluginDefinition()->getOutputDefinition($name);
   }
 
   /**
    * {@inheritdoc}
    */
   public function getOutputDefinitions(): array {
-    $definition = $this->getPluginDefinition();
-    return !empty($definition['output_definitions']) ? $definition['output_definitions'] : [];
+    return $this->getPluginDefinition()->getOutputDefinitions();
   }
 
   /**

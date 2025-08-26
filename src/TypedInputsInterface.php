@@ -18,7 +18,7 @@ interface TypedInputsInterface extends ConfigurableInterface {
    * @return \Drupal\tool\TypedData\InputDefinitionInterface[]
    *   An array of input definitions keyed by their names.
    */
-  public function getInputDefinitions(): array;
+  public function getInputDefinitions($include_locked = FALSE): array;
 
   /**
    * Gets a specific input definition by name.
@@ -38,14 +38,6 @@ interface TypedInputsInterface extends ConfigurableInterface {
    *   An array of executable values.
    */
   public function getExecutableValues(): array;
-
-  /**
-   * Gets the context definitions.
-   *
-   * @return \Drupal\Core\Plugin\Context\ContextDefinition[]
-   *   An array of context definitions keyed by their names.
-   */
-  public function getContextDefinitions(): array;
 
 //  /**
 //   * Sets a context value by name.

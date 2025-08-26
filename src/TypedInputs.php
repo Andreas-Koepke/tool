@@ -31,11 +31,9 @@ use Symfony\Component\Validator\ConstraintViolationListInterface;
  */
 final class TypedInputs implements TypedInputsInterface {
 
-  use ContextAwarePluginTrait;
   use DependencySerializationTrait;
   use TypedDataTrait;
 
-  const STORAGE_CONTEXT = 'context';
   const STORAGE_CONFIGURATION = 'config';
   const STORAGE_INPUT = 'input';
 
@@ -113,15 +111,16 @@ final class TypedInputs implements TypedInputsInterface {
    * {@inheritdoc}
    */
   public function getExecutableValues(): array {
-    foreach ($this->getInputDefinitions() as $name => $definition) {
+    foreach ($this->getInputDefinitions(TRUE) as $name => $definition) {
       if ($definition->isLocked()) {
         $definition->setLocked(FALSE);
         // todo: test default value across all types(entity, field_definition, etc).
         $this->setInputValue($name, $definition->getDefaultValue());
         $definition->setLocked(TRUE);
       }
-      elseif (isset($this->context[$name])) {
-        $this->setInputValue($name, $this->getContextValue($name));
+      elseif (isset($this->storage[self::STORAGE_INPUT][$name])) {
+        // Input value already set, do nothing.
+        continue;
       }
       elseif($this->hasConfigurationValue($name)) {
         $this->setInputValue($name, $this->getConfigurationValue($name)->getValue());
@@ -175,9 +174,14 @@ final class TypedInputs implements TypedInputsInterface {
   /**
    * {@inheritdoc}
    */
-  public function getInputDefinitions(): array {
+  public function getInputDefinitions($include_locked = FALSE): array {
     if (!isset($this->inputDefinitions)) {
       throw new \LogicException('Input definitions are not set. Set them using setInputDefinitions() before calling this method.');
+    }
+    if (!$include_locked) {
+      return array_filter($this->inputDefinitions, function ($definition) {
+        return !$definition->isLocked();
+      });
     }
     return $this->inputDefinitions;
   }
@@ -186,7 +190,7 @@ final class TypedInputs implements TypedInputsInterface {
    * {@inheritdoc}
    */
   public function getInputDefinition(string $name): InputDefinitionInterface|InputException {
-    $inputs = $this->getInputDefinitions();
+    $inputs = $this->getInputDefinitions(TRUE);
     if (isset($inputs[$name])) {
       return $inputs[$name];
     }
@@ -265,22 +269,15 @@ final class TypedInputs implements TypedInputsInterface {
    * {@inheritdoc}
    */
   public function getInputMapping(): array {
-    $configuration = $this instanceof ConfigurableInterface ? $this->getConfiguration() : $this->configuration;
-    return $configuration['input_mapping'] ?? [];
+    // Determine how to work with auto schema mapping.
+   return [];
   }
 
   /**
    * {@inheritdoc}
    */
   public function setInputMapping(array $input_mapping): self {
-    if ($this instanceof ConfigurableInterface) {
-      $configuration = $this->getConfiguration();
-      $configuration['input_mapping'] = array_filter($input_mapping);
-      $this->setConfiguration($configuration);
-    }
-    else {
-      $this->configuration['input_mapping'] = $input_mapping;
-    }
+    // Determine how to work with auto schema mapping.
     return $this;
   }
 
@@ -354,51 +351,6 @@ final class TypedInputs implements TypedInputsInterface {
     return $max_age;
   }
 
-  /**
-   * {@inheritdoc}
-   */
-  public function getContextDefinition($name): ContextDefinition|ContextException {
-    $definitions = $this->getContextDefinitions();
-    if (!isset($definitions[$name])) {
-      throw new ContextException(sprintf("The %s context is not a valid context.", $name));
-    }
-    return $definitions[$name];
-
-  }
-
-  /**
-   * {@inheritdoc}
-   */
-  public function getContextDefinitions(): array {
-    return self::extractContextDefinitions($this->getInputDefinitions());
-  }
-
-  /**
-   * Extracts context definitions from input definitions.
-   *
-   * @param \Drupal\tool\TypedData\InputDefinitionInterface[] $input_definitions
-   *   The input definitions to extract context definitions from.
-   *
-   * @return \Drupal\Core\Plugin\Context\ContextDefinition[]
-   *   An array of context definitions.
-   */
-  public static function extractContextDefinitions(array $input_definitions): array {
-    $context_definitions = [];
-    foreach ($input_definitions as $name => $definition) {
-      if (!$definition->isLocked()) {
-        $context_definitions[$name] = new ContextDefinition(
-          data_type: $definition->getDataType(),
-          label: $definition->getLabel(),
-          required: $definition->isRequired(),
-          multiple: $definition->isMultiple(),
-          description: $definition->getDescription(),
-          default_value: $definition->getDefaultValue(),
-          constraints: $definition->getConstraints(),
-        );
-      }
-    }
-    return $context_definitions;
-  }
 
   /**
    * Validates a configuration value against its definition and constraints.

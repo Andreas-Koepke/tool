@@ -15,6 +15,7 @@ use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\TypedData\TypedDataManagerInterface;
 use Drupal\field\FieldConfigInterface;
+use Drupal\tool\Tool\ExplainerToolInterface;
 use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
@@ -49,7 +50,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     ),
   ],
 )]
-class EntityBundleFieldDefinitions extends ToolBase {
+class EntityBundleFieldDefinitions extends ToolBase implements ExplainerToolInterface {
 
   /**
    * Constructs a new EntityBundleFieldDefinitions instance.

@@ -95,7 +95,14 @@ class ToolPluginBase extends FunctionCallBase implements ExecutableFunctionCallI
       }
       $this->getPluginInstance()->setInputValue($key, $value);
     }
-    $this->getPluginInstance()->execute();
+    // Check access before executing.
+    if ($this->getPluginInstance()->access()) {
+      $this->getPluginInstance()->execute();
+    }
+    else {
+      $this->executionStatus = 'error';
+      $this->errorMessage = 'Access denied to execute tool plugin.';
+    }
   }
 
   /**

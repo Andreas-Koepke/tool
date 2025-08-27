@@ -117,11 +117,14 @@ class EntityCreate extends ToolBase {
   protected function checkAccess(array $values, ?AccountInterface $account = NULL, $return_as_object = FALSE): bool|AccessResultInterface {
     $entity_type_id = $this->getDerivativeId();
     $account = $account ?? \Drupal::currentUser();
+    // Get entity type definition
+    $entity_type = $this->entityTypeManager->getDefinition($entity_type_id);
+    $bundle_key = $entity_type->getKey('bundle');
     /**
      * @var \Drupal\Core\Entity\EntityAccessControlHandlerInterface $access_handler
      */
     $access_handler = $this->entityTypeManager->getHandler($entity_type_id, 'access');
-    $access_result = $access_handler->createAccess($values['bundle'], $account, [], TRUE);
+    $access_result = $access_handler->createAccess($values[$bundle_key], $account, [], TRUE);
 
     return $return_as_object ? $access_result : $access_result->isAllowed();
   }

@@ -37,7 +37,7 @@ use Drupal\tool\Tool\ToolBase;
       data_type: 'any',
       label: new TranslatableMarkup("Value"),
       required: FALSE,
-      description: new TranslatableMarkup("The value(s) to set for the field. Can be a single value or multiple values for multi-value fields."),
+      description: new TranslatableMarkup("The value(s) to set for the field. Can be a single value or multiple values for multi-value fields. Should follow accepted field definition schema."),
     ),
   ],
   output_definitions: [

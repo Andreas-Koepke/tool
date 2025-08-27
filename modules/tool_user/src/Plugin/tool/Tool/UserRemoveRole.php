@@ -8,8 +8,10 @@ use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Plugin\Context\ContextDefinition;
+use Drupal\Core\Plugin\Context\EntityContextDefinition;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\tool\TypedData\EntityInputDefinition;
 use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
@@ -26,7 +28,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
   label: new TranslatableMarkup('User Remove Role'),
   description: new TranslatableMarkup('Remove a role from a user account.'),
   input_definitions: [
-    'user' => new InputDefinition(
+    'user' => new EntityInputDefinition(
       data_type: 'entity:user',
       label: new TranslatableMarkup("User"),
       required: TRUE,
@@ -40,7 +42,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     ),
   ],
   output_definitions: [
-    'user' => new ContextDefinition(
+    'user' => new EntityContextDefinition(
       data_type: 'entity:user',
       label: new TranslatableMarkup("User"),
       description: new TranslatableMarkup("The updated user entity.")

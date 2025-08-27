@@ -7,8 +7,10 @@ namespace Drupal\tool_user\Plugin\tool\Tool;
 use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Plugin\Context\ContextDefinition;
+use Drupal\Core\Plugin\Context\EntityContextDefinition;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\tool\TypedData\EntityInputDefinition;
 use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
@@ -23,7 +25,7 @@ use Drupal\user\UserInterface;
   label: new TranslatableMarkup('User Unblock'),
   description: new TranslatableMarkup('Unblock a user account.'),
   input_definitions: [
-    'user' => new InputDefinition(
+    'user' => new EntityInputDefinition(
       data_type: 'entity:user',
       label: new TranslatableMarkup("User"),
       required: TRUE,
@@ -31,7 +33,7 @@ use Drupal\user\UserInterface;
     ),
   ],
   output_definitions: [
-    'user' => new ContextDefinition(
+    'user' => new EntityContextDefinition(
       data_type: 'entity:user',
       label: new TranslatableMarkup("User"),
       description: new TranslatableMarkup("The unblocked user entity.")

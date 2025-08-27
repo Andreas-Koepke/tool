@@ -159,7 +159,8 @@ final class LogMessage extends ToolBase {
    */
   protected function checkAccess(array $values, ?AccountInterface $account = NULL, $return_as_object = FALSE): bool|AccessResultInterface {
     $account = $account ?? \Drupal::currentUser();
-    return $return_as_object ? AccessResult::allowed() : AccessResult::allowed()->isAllowed();
+    $access = AccessResult::allowedIfHasPermission($account, 'use log_message tool');
+    return $return_as_object ? $access : $access->isAllowed();
   }
 
 }

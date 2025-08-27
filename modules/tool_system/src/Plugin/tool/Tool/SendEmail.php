@@ -139,8 +139,9 @@ class SendEmail extends ToolBase {
    * {@inheritdoc}
    */
   protected function checkAccess(array $values, ?AccountInterface $account = NULL, $return_as_object = FALSE): bool|AccessResultInterface {
-    // todo Come back to.
-    return $return_as_object ? AccessResult::allowed() : AccessResult::allowed()->isAllowed();
+    $account = $account ?? \Drupal::currentUser();
+    $access = AccessResult::allowedIfHasPermission($account, 'use send_email tool');
+    return $return_as_object ? $access : $access->isAllowed();
   }
 
 }

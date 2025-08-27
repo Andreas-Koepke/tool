@@ -1,7 +1,7 @@
 name: 'Tool - System'
 type: module
 description: 'Miscellaneous system tools.'
-package: Tool
+package: Tools
 core_version_requirement: ^10 || ^11
 dependencies:
   - tool:tool

@@ -133,7 +133,12 @@ final class TypedInputs implements TypedInputsInterface {
     if ($this->validateInputs()->count() > 0) {
       throw new InputException('Input values are not valid.');
     }
-    return $this->getInputValues() ?? [];
+    // Return all values for execute.
+    $values = [];
+    foreach ($this->getInputDefinitions(TRUE) as $name => $definition) {
+      $values[$name] = isset($this->storage[self::STORAGE_INPUT][$name]) ? $this->storage[self::STORAGE_INPUT][$name]->getContextValue() : NULL;
+    }
+    return $values;
   }
 
   /**
@@ -211,7 +216,7 @@ final class TypedInputs implements TypedInputsInterface {
     foreach ($this->getInputDefinitions() as $name => $definition) {
       $this->getInput($name);
     }
-    return $this->storage[self::STORAGE_INPUT];
+    return $this->storage[self::STORAGE_INPUT] ?? [];
   }
 
   /**

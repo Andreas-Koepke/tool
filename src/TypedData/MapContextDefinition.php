@@ -55,7 +55,7 @@ class MapContextDefinition extends ContextDefinition {
     return $this;
   }
 
-  public function getValueDefinition(): array {
+  public function getValueDefinitions(): array {
     return $this->value_definitions;
   }
 

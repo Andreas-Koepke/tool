@@ -80,7 +80,13 @@ abstract class ToolBase extends PluginBase implements ToolInterface {
    * {@inheritdoc}
    */
   public function execute(): self {
-    $args = $this->getExecutableValues();
+    try {
+      $args = $this->getExecutableValues();
+    }
+    catch (\InvalidArgumentException $e) {
+      $this->result = ExecutableResult::failure(new TranslatableMarkup('Tool execution failed due to invalid input: @message', ['@message' => $e->getMessage()]));
+      return $this;
+    }
     $this->result = $this->doExecute($args);
     // If result is successful, we need to check for provided context values.
     if ($this->result->isSuccess()) {

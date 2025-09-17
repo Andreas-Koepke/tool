@@ -59,9 +59,18 @@ final class FieldSetValue extends ToolBase {
     try {
       // Check if the field exists on the entity
       if (!$entity->hasField($field_name)) {
-        return ExecutableResult::failure($this->t('Field "@field" does not exist on @type entity.', [
+        // Provide a list of available fields for better error messaging
+        $available_fields = array_filter(array_map(function($field) {
+          if ($field->isComputed() || $field->isReadOnly() || !$field->isDisplayConfigurable('form')) {
+            return; // Skip computed fields
+          }
+          return $field->getName();
+        }, $entity->getFieldDefinitions()));
+
+        return ExecutableResult::failure($this->t('Field "@field" does not exist on @type entity.  Field should be one of @available_fields', [
           '@field' => $field_name,
-          '@type' => $entity->getEntityTypeId()
+          '@type' => $entity->getEntityTypeId(),
+          '@available_fields' => implode(', ', $available_fields),
         ]));
       }
 

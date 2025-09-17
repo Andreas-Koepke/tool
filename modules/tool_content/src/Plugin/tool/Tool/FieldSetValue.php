@@ -6,14 +6,14 @@ namespace Drupal\tool_content\Plugin\tool\Tool;
 
 use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Access\AccessResultInterface;
-use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\tool\Tool\DynamicToolBase;
 use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
-use Drupal\tool\Tool\ToolBase;
+use Drupal\tool\TypedData\MapInputDefinition;
 
 /**
  * Plugin implementation of the field set value tool.
@@ -48,7 +48,7 @@ use Drupal\tool\Tool\ToolBase;
     ),
   ],
 )]
-final class FieldSetValue extends ToolBase {
+class FieldSetValue extends DynamicToolBase {
 
   /**
    * {@inheritdoc}
@@ -121,6 +121,42 @@ final class FieldSetValue extends ToolBase {
       return $return_as_object ? AccessResult::forbidden() : AccessResult::forbidden()->isForbidden();
     }
     return $return_as_object ? AccessResult::allowed() : AccessResult::allowed()->isAllowed();
+  }
+
+  public function refineInputDefinitions(): self {
+
+    if ($this->typedInputs->hasInputValue('entity') && $this->typedInputs->hasInputValue('field_name')) {
+      $entity = $this->typedInputs->getInputValue('entity');
+      $field_name = $this->typedInputs->getInputValue('field_name');
+      $input_definitions = $this->typedInputs->getInputDefinitions(TRUE);
+      if ($entity && $entity->hasField($field_name)) {
+        $field_definition = $entity->getFieldDefinition($field_name);
+        $value_definitions = [];
+        foreach ($field_definition->getItemDefinition()->getPropertyDefinitions() as $property_name => $property_definition) {
+          if ($property_definition->isComputed()) {
+            continue; // Skip computed properties
+          }
+          $value_definitions[$property_name] = new InputDefinition(
+            data_type: $property_definition->getDataType(),
+            label: $property_definition->getLabel(),
+            required: $property_definition->isRequired(),
+            description: $property_definition->getDescription(),
+            constraints: $property_definition->getConstraints()
+          );
+        }
+        $input_definitions['value'] =  new MapInputDefinition(
+          data_type: 'map',
+          label: new TranslatableMarkup('Value'),
+          required: $field_definition->isRequired(),
+          multiple: $field_definition->getFieldStorageDefinition()->getCardinality() !== 1,
+          description: new TranslatableMarkup('The value(s) to set for the field "@field". Should follow accepted field definition schema.', ['@field' => $field_name]),
+          value_definitions: $value_definitions
+        );
+      }
+      $this->typedInputs->setInputDefinitions($input_definitions);
+    }
+
+    return $this;
   }
 
 }

@@ -103,6 +103,17 @@ interface TypedInputsInterface extends ConfigurableInterface {
   public function setInputValue(string $name, $value): self;
 
   /**
+   * Gets the value of a specific input by name.
+   *
+   * @param string $name
+   *   The name of the input.
+   *
+   * @return mixed
+   *   The value of the input.
+   */
+  public function getInputValue($name): mixed;
+
+  /**
    * Validates the inputs against their definitions and constraints.
    *
    * @return \Symfony\Component\Validator\ConstraintViolationList

@@ -58,6 +58,13 @@ trait TypedInputsTrait {
   /**
    * @inheritdoc
    */
+  public function getInputValue($name): mixed {
+    return $this->typedInputs->getInputValue($name);
+  }
+
+  /**
+   * @inheritdoc
+   */
   public function validateInputs(): ConstraintViolationList {
     return $this->typedInputs->validateInputs();
   }

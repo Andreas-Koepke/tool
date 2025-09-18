@@ -23,6 +23,7 @@ use Drupal\Core\Cache\Cache;
 use Drupal\Core\Cache\CacheableDependencyInterface;
 use Drupal\Core\Plugin\Context\Context;
 use Drupal\Core\Plugin\Context\ContextInterface;
+use Symfony\Component\Validator\ConstraintViolation;
 use Symfony\Component\Validator\ConstraintViolationList;
 use Symfony\Component\Validator\ConstraintViolationListInterface;
 
@@ -307,8 +308,18 @@ final class TypedInputs implements TypedInputsInterface {
     foreach ($this->getInputs() as $name => $input) {
       // todo Test for entity:*
       if ($input->getContextData()->getDataDefinition()->getDataType() === 'entity') {
+        // The default validation for entities validates the entire entity. We
+        // only want to validate that we have an entity object here.
+        // @todo Determine if this is an issue that needs to be fixed in core.
         if (!$input->getContextData()->getValue() instanceof ContentEntityInterface) {
-          $violations->addAll($input->validate());
+          $violations->add( new ConstraintViolation(
+            sprintf('The %s input must be an entity.', $name),
+            '',
+            [],
+            null,
+            '',
+            null
+          ));
         }
       }
       else {

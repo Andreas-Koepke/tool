@@ -2,6 +2,7 @@
 
 namespace Drupal\tool_ai_connector\Plugin\AiFunctionCall;
 
+use Drupal\ai\Exception\AiFunctionCallingExecutionError;
 use Drupal\Core\Plugin\Context\EntityContextDefinition;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\ai\Attribute\FunctionCall;
@@ -84,26 +85,28 @@ class ToolPluginBase extends FunctionCallBase implements ExecutableFunctionCallI
    * {@inheritdoc}
    */
   public function execute() {
-    foreach ($this->getContextValues() as $key => $value) {
-      if (is_array($value)) {
-        foreach ($value as $i => $item) {
-          $value[$i] = $this->handleArtifactConversion($item);
+    try {
+      foreach ($this->getContextValues() as $key => $value) {
+        if (is_array($value)) {
+          foreach ($value as $i => $item) {
+            $value[$i] = $this->handleArtifactConversion($item);
+          }
         }
+        else {
+          $value = $this->handleArtifactConversion($value);
+        }
+        $this->getPluginInstance()->setInputValue($key, $value);
+      }
+      if ($this->getPluginInstance()->access()) {
+        $this->getPluginInstance()->execute();
       }
       else {
-        $value = $this->handleArtifactConversion($value);
+        $this->errorMessage = 'Tool plugin access denied.';
       }
-      $this->getPluginInstance()->setInputValue($key, $value);
     }
-    // Check access before executing.
-    // @todo: Fix this failure as the violations during access ends up hiding the error message from AI.
-//    if ($this->getPluginInstance()->access()) {
-      $this->getPluginInstance()->execute();
-//    }
-//    else {
-//      $this->executionStatus = 'error';
-//      $this->errorMessage = 'Access denied to execute tool plugin.';
-//    }
+    catch (\Exception $e) {
+      $this->errorMessage = 'Tool plugin execution failed: ' . $e->getMessage();
+    }
   }
 
   /**
@@ -133,61 +136,97 @@ class ToolPluginBase extends FunctionCallBase implements ExecutableFunctionCallI
   public function getReadableOutput(): string {
     // todo move to unified artifact solution.
     $tempstore = \Drupal::service('tempstore.private')->get('ai_tool_artifacts');
-    // Get the action ID (derivative ID).
-      if ($this->getPluginInstance()?->getResult()?->isSuccess()) {
-        $output = (string) $this->t('Tool Plugin executed successfully: @result',
-          [
-            '@result' => (string) $this->getPluginInstance()->getResult()->getMessage(),
-          ]);
-        foreach ($this->getPluginInstance()->getOutputDefinitions() as $key => $definition) {
-          if ($definition instanceof EntityContextDefinition || $definition->getDataType() === 'entity') {
-            // If the output is an entity, we can provide a link to it.
-            $entity = $this->getPluginInstance()->getOutputValue($key);
-            $output .= "\n";
-            if ($entity->isNew()) {
-              if (!isset($entity->ai_hash)) {
-                $hash = substr(md5(serialize($entity)), 0, 6);
-                $entity->ai_hash = $hash;
-              }
-              $artifact_key = "{{entity:" . $entity->getEntityTypeId() . ":new:" . $entity->ai_hash . "}}";
-              $output .= "An artifact has been created for the returned " . $key . " output.  To use this new entity for subsequent tool input arguments, pass the artifact reference " . $artifact_key . " for entity inputs.\n";
-            }
-            else {
-              $artifact_key = "{{entity:" . $entity->getEntityTypeId() . ":" . $entity->id() . "}}";
-              $output .= "An artifact has been created for the returned " . $key . " output.  To use this entity for subsequent tool input arguments, pass the artifact reference " . $artifact_key . " for entity inputs.\n";
-              $output .= "The artifact entity(" . $entity->getEntityTypeId() . ") id(" . $entity->id() . ") and revision id(" . $entity->getRevisionId() . ")\n";
 
+    if (isset($this->errorMessage)) {
+      $output = $this->errorMessage;
+    }
+    else if ($this->getPluginInstance()?->getResult()?->isSuccess()) {
+      $output = (string) $this->t('Tool Plugin executed successfully: @result',
+        [
+          '@result' => (string) $this->getPluginInstance()->getResult()->getMessage(),
+        ]);
+      foreach ($this->getPluginInstance()->getOutputDefinitions() as $key => $definition) {
+        if ($definition instanceof EntityContextDefinition || $definition->getDataType() === 'entity') {
+          // If the output is an entity, we can provide a link to it.
+          $entity = $this->getPluginInstance()->getOutputValue($key);
+          $output .= "\n";
+          if ($entity->isNew()) {
+            if (!isset($entity->ai_hash)) {
+              $hash = substr(md5(serialize($entity)), 0, 6);
+              $entity->ai_hash = $hash;
             }
-
-            $artifact_key = str_replace('{{', 'artifact__', $artifact_key);
-            $artifact_key = str_replace('}}', '', $artifact_key);
-            $tempstore->delete($artifact_key);
-            $tempstore->set($artifact_key, $entity);
+            $artifact_key = "{{entity:" . $entity->getEntityTypeId() . ":new:" . $entity->ai_hash . "}}";
+            $output .= "An artifact has been created for the returned " . $key . " output.  To use this new entity for subsequent tool input arguments, pass the artifact reference " . $artifact_key . " for entity inputs.\n";
           }
           else {
-            $value = $this->getPluginInstance()->getOutputValue($key);
-            $output .= "\n";
-            $output .= "Output for " . $key . ": " . (is_array($value) ? json_encode($value) : $value);
+            $artifact_key = "{{entity:" . $entity->getEntityTypeId() . ":" . $entity->id() . "}}";
+            $output .= "An artifact has been created for the returned " . $key . " output.  To use this entity for subsequent tool input arguments, pass the artifact reference " . $artifact_key . " for entity inputs.\n";
+            $output .= "The artifact entity(" . $entity->getEntityTypeId() . ") id(" . $entity->id() . ") and revision id(" . $entity->getRevisionId() . ")\n";
           }
+
+          $artifact_key = str_replace('{{', 'artifact__', $artifact_key);
+          $artifact_key = str_replace('}}', '', $artifact_key);
+          $tempstore->delete($artifact_key);
+          $tempstore->set($artifact_key, $entity);
+        }
+        else {
+          $value = $this->getPluginInstance()->getOutputValue($key);
+          $output .= "\n";
+          $output .= "Output for " . $key . ": " . (is_array($value) ? json_encode($value) : $value);
         }
       }
-      else {
-        $output = (string) $this->t('Tool Plugin executed unsuccessfully: @result',
-          [
-            '@result' => (string) $this->getPluginInstance()->getResult()->getMessage(),
-          ]);
-      }
-
-
+    }
+    else {
+      $output = (string) $this->t('Tool Plugin executed unsuccessfully: @result',
+        [
+          '@result' => (string) $this->getPluginInstance()->getResult()->getMessage(),
+        ]);
+    }
     return $output;
   }
 
   /**
    * {@inheritdoc}
    */
+  public function getContextDefinitions() {
+    return $this->getPluginInstance()->getInputDefinitions();
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function getContextDefinition($name) {
+    return $this->getPluginInstance()->getInputDefinition($name);
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function getContextValues() {
+    $values = [];
+    foreach ($this->getContextDefinitions() as $name => $definition) {
+      $values[$name] = $this->getPluginInstance()->getInputValue($name);
+    }
+    return $values;
+  }
+
+  // todo potentially override every method from ContextAwarePluginInterface.
+
+  /**
+   * {@inheritdoc}
+   */
   public function setContextValue($name, $value) {
-     parent::setContextValue($name, $value);
-     $this->getPluginInstance()->setInputValue($name, $this->getContextValue($name));
+    // If multiple, convert the value based on list, then convert each item.
+    if ($this->getContextDefinition($name)->isMultiple()) {
+      $value = $this->dataTypeConverterManager()->convert('list', $value);
+      foreach ($value as $delta => $item) {
+        $value[$delta] = $this->dataTypeConverterManager()->convert($this->getContextDefinition($name)->getDataType(), $item);
+      }
+    }
+    else {
+      $value = $this->dataTypeConverterManager()->convert($this->getContextDefinition($name)->getDataType(), $value);
+    }
+    $this->getPluginInstance()->setInputValue($name, $value);
   }
 
   public function getPluginInstance() {

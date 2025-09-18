@@ -34,7 +34,7 @@ use Drupal\tool\TypedData\MapInputDefinition;
       description: new TranslatableMarkup("The machine name of the field to set.")
     ),
     'value' => new InputDefinition(
-      data_type: 'any',
+      data_type: 'map',
       label: new TranslatableMarkup("Value"),
       required: FALSE,
       description: new TranslatableMarkup("The value(s) to set for the field. Can be a single value or multiple values for multi-value fields. Should follow accepted field definition schema."),
@@ -136,13 +136,34 @@ class FieldSetValue extends DynamicToolBase {
 
     if ($this->typedInputs->hasInputValue('entity') && $this->typedInputs->hasInputValue('field_name')) {
       $entity = $this->typedInputs->getInputValue('entity');
+      // Just for testing.
+      if (is_string($entity) && str_starts_with($entity, '{{') && str_ends_with($entity, '}}')) {
+        if (preg_match('/{{(.*?)}}/', $entity, $matches)) {
+          $artifact_id = trim($matches[1]);
+
+          $tempstore = \Drupal::service('tempstore.private')
+            ->get('ai_tool_artifacts');
+          // Load the artifact from the temp store.
+          $entity = $tempstore->get('artifact__' . $artifact_id);
+        }
+      }
+
       $field_name = $this->typedInputs->getInputValue('field_name');
       $input_definitions = $this->typedInputs->getInputDefinitions(TRUE);
       if ($entity && $entity->hasField($field_name)) {
         $field_definition = $entity->getFieldDefinition($field_name);
+
         $value_definitions = [];
+        $typed_data_manager = \Drupal::service('typed_data_manager');
+
+        // Create a detached item (not bound to an entity).
+        $field_item = $typed_data_manager->create(
+          $field_definition->getItemDefinition()
+        );
+
+        $item_properties = $field_item->getProperties();
         foreach ($field_definition->getItemDefinition()->getPropertyDefinitions() as $property_name => $property_definition) {
-          if ($property_definition->isComputed()) {
+          if ($property_definition->isComputed() || !isset($item_properties[$property_name])) {
             continue; // Skip computed properties
           }
           $value_definitions[$property_name] = new InputDefinition(
@@ -153,12 +174,19 @@ class FieldSetValue extends DynamicToolBase {
             constraints: $property_definition->getConstraints()
           );
         }
+
+        $properties = [];
+
+        foreach (\Drupal::service('ai.context_definition_normalizer')->normalize($value_definitions) as $property) {
+          $properties[$property->getName()] = $property->renderPropertyArray();
+        }
+
         $input_definitions['value'] =  new MapInputDefinition(
           data_type: 'map',
           label: new TranslatableMarkup('Value'),
           required: $field_definition->isRequired(),
           multiple: $field_definition->getFieldStorageDefinition()->getCardinality() !== 1,
-          description: new TranslatableMarkup('The value(s) to set for the field "@field". Should follow accepted field definition schema.', ['@field' => $field_name]),
+          description: new TranslatableMarkup('The value(s) to set for the field "@field". Should follow accepted field definition schema: @schema', ['@field' => $field_name, '@schema' => json_encode($properties)]),
           value_definitions: $value_definitions
         );
       }

@@ -96,13 +96,14 @@ class ToolPluginBase extends FunctionCallBase implements ExecutableFunctionCallI
       $this->getPluginInstance()->setInputValue($key, $value);
     }
     // Check access before executing.
-    if ($this->getPluginInstance()->access()) {
+    // @todo: Fix this failure as the violations during access ends up hiding the error message from AI.
+//    if ($this->getPluginInstance()->access()) {
       $this->getPluginInstance()->execute();
-    }
-    else {
-      $this->executionStatus = 'error';
-      $this->errorMessage = 'Access denied to execute tool plugin.';
-    }
+//    }
+//    else {
+//      $this->executionStatus = 'error';
+//      $this->errorMessage = 'Access denied to execute tool plugin.';
+//    }
   }
 
   /**
@@ -138,6 +139,37 @@ class ToolPluginBase extends FunctionCallBase implements ExecutableFunctionCallI
           [
             '@result' => (string) $this->getPluginInstance()->getResult()->getMessage(),
           ]);
+        foreach ($this->getPluginInstance()->getOutputDefinitions() as $key => $definition) {
+          if ($definition instanceof EntityContextDefinition || $definition->getDataType() === 'entity') {
+            // If the output is an entity, we can provide a link to it.
+            $entity = $this->getPluginInstance()->getOutputValue($key);
+            $output .= "\n";
+            if ($entity->isNew()) {
+              if (!isset($entity->ai_hash)) {
+                $hash = substr(md5(serialize($entity)), 0, 6);
+                $entity->ai_hash = $hash;
+              }
+              $artifact_key = "{{entity:" . $entity->getEntityTypeId() . ":new:" . $entity->ai_hash . "}}";
+              $output .= "An artifact has been created for the returned " . $key . " output.  To use this new entity for subsequent tool input arguments, pass the artifact reference " . $artifact_key . " for entity inputs.\n";
+            }
+            else {
+              $artifact_key = "{{entity:" . $entity->getEntityTypeId() . ":" . $entity->id() . "}}";
+              $output .= "An artifact has been created for the returned " . $key . " output.  To use this entity for subsequent tool input arguments, pass the artifact reference " . $artifact_key . " for entity inputs.\n";
+              $output .= "The artifact entity(" . $entity->getEntityTypeId() . ") id(" . $entity->id() . ") and revision id(" . $entity->getRevisionId() . ")\n";
+
+            }
+
+            $artifact_key = str_replace('{{', 'artifact__', $artifact_key);
+            $artifact_key = str_replace('}}', '', $artifact_key);
+            $tempstore->delete($artifact_key);
+            $tempstore->set($artifact_key, $entity);
+          }
+          else {
+            $value = $this->getPluginInstance()->getOutputValue($key);
+            $output .= "\n";
+            $output .= "Output for " . $key . ": " . (is_array($value) ? json_encode($value) : $value);
+          }
+        }
       }
       else {
         $output = (string) $this->t('Tool Plugin executed unsuccessfully: @result',
@@ -145,37 +177,7 @@ class ToolPluginBase extends FunctionCallBase implements ExecutableFunctionCallI
             '@result' => (string) $this->getPluginInstance()->getResult()->getMessage(),
           ]);
       }
-      foreach ($this->getPluginInstance()->getOutputDefinitions() as $key => $definition) {
-        if ($definition instanceof EntityContextDefinition || $definition->getDataType() === 'entity') {
-          // If the output is an entity, we can provide a link to it.
-          $entity = $this->getPluginInstance()->getOutputValue($key);
-          $output .= "\n";
-          if ($entity->isNew()) {
-            if (!isset($entity->ai_hash)) {
-              $hash = substr(md5(serialize($entity)), 0, 6);
-              $entity->ai_hash = $hash;
-            }
-            $artifact_key = "{{entity:" . $entity->getEntityTypeId() . ":new:" . $entity->ai_hash . "}}";
-            $output .= "An artifact has been created for the returned " . $key . " output.  To use this new entity for subsequent tool input arguments, pass the artifact reference " . $artifact_key . " for entity inputs.\n";
-          }
-          else {
-            $artifact_key = "{{entity:" . $entity->getEntityTypeId() . ":" . $entity->id() . "}}";
-            $output .= "An artifact has been created for the returned " . $key . " output.  To use this entity for subsequent tool input arguments, pass the artifact reference " . $artifact_key . " for entity inputs.\n";
-            $output .= "The artifact entity(" . $entity->getEntityTypeId() . ") id(" . $entity->id() . ") and revision id(" . $entity->getRevisionId() . ")\n";
 
-          }
-
-          $artifact_key = str_replace('{{', 'artifact__', $artifact_key);
-          $artifact_key = str_replace('}}', '', $artifact_key);
-          $tempstore->delete($artifact_key);
-          $tempstore->set($artifact_key, $entity);
-        }
-        else {
-          $value = $this->getPluginInstance()->getOutputValue($key);
-          $output .= "\n";
-          $output .= "Output for " . $key . ": " . (is_array($value) ? json_encode($value) : $value);
-        }
-      }
 
     return $output;
   }

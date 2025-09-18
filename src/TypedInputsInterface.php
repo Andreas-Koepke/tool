@@ -111,7 +111,7 @@ interface TypedInputsInterface extends ConfigurableInterface {
    * @return mixed
    *   The value of the input.
    */
-  public function getInputValue($name): mixed;
+  public function getInputValue(string $name): mixed;
 
   /**
    * Validates the inputs against their definitions and constraints.

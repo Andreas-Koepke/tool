@@ -13,6 +13,7 @@ use Drupal\tool\Tool\DynamicToolBase;
 use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
+use Drupal\tool\TypedData\MapContextDefinition;
 use Drupal\tool\TypedData\MapInputDefinition;
 
 /**
@@ -132,6 +133,34 @@ class FieldSetValue extends DynamicToolBase {
     return $return_as_object ? AccessResult::allowed() : AccessResult::allowed()->isAllowed();
   }
 
+  public function setInputValue($name, $value): self {
+    // @todo Move to unified place.
+    if ($name == 'value') {
+      $definition = $this->getInputDefinition('value');
+      if ($definition instanceof MapContextDefinition) {
+        $value_definitions = $definition->getValueDefinitions();
+        if (count($value_definitions) === 1) {
+          $first_key = array_key_first($value_definitions);
+          if(!is_array($value)) {
+            // Wrap the value with first key of value definitions.
+            $value = [$first_key => $value];
+          }
+          if (is_array($value) && !array_key_exists($first_key, $value)) {
+            foreach ($value as $i => $item) {
+              if (is_array($item) && array_key_exists($first_key, $item)) {
+                continue;
+              }
+              // Wrap the value with first key of value definitions.
+              $value[$i] = [$first_key => $item];
+            }
+
+          }
+        }
+      }
+    }
+    return parent::setInputValue($name, $value);
+  }
+
   public function refineInputDefinitions(): self {
 
     if ($this->typedInputs->hasInputValue('entity') && $this->typedInputs->hasInputValue('field_name')) {
@@ -181,12 +210,17 @@ class FieldSetValue extends DynamicToolBase {
           $properties[$property->getName()] = $property->renderPropertyArray();
         }
 
+        $object = [
+          'type' => 'object',
+          'properties' => $properties,
+        ];
+
         $input_definitions['value'] =  new MapInputDefinition(
           data_type: 'map',
           label: new TranslatableMarkup('Value'),
           required: $field_definition->isRequired(),
           multiple: $field_definition->getFieldStorageDefinition()->getCardinality() !== 1,
-          description: new TranslatableMarkup('The value(s) to set for the field "@field". Should follow accepted field definition schema: @schema', ['@field' => $field_name, '@schema' => json_encode($properties)]),
+          description: new TranslatableMarkup('The value(s) to set for the field "@field". Should follow accepted field definition schema: @schema', ['@field' => $field_name, '@schema' => json_encode($object)]),
           value_definitions: $value_definitions
         );
       }

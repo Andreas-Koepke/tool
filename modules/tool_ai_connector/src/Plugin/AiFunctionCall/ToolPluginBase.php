@@ -139,6 +139,17 @@ class ToolPluginBase extends FunctionCallBase implements ExecutableFunctionCallI
 
     if (isset($this->errorMessage)) {
       $output = $this->errorMessage;
+      $properties = [];
+
+      foreach (\Drupal::service('ai.context_definition_normalizer')->normalize($this->getPluginInstance()->getInputDefinitions()) as $property) {
+        $properties[$property->getName()] = $property->renderPropertyArray();
+      }
+
+      $object = [
+        'type' => 'object',
+        'properties' => $properties,
+      ];
+      $output .= "\nThe tool input schema is: " . json_encode($object);
     }
     else if ($this->getPluginInstance()?->getResult()?->isSuccess()) {
       $output = (string) $this->t('Tool Plugin executed successfully: @result',
@@ -162,7 +173,6 @@ class ToolPluginBase extends FunctionCallBase implements ExecutableFunctionCallI
             $artifact_key = "{{entity:" . $entity->getEntityTypeId() . ":" . $entity->id() . "}}";
             $output .= "An artifact has been created for the returned " . $key . " output.  To use this entity for subsequent tool input arguments, pass the artifact reference " . $artifact_key . " for entity inputs.\n";
             $output .= "The artifact entity(" . $entity->getEntityTypeId() . ") id(" . $entity->id() . ") and revision id(" . $entity->getRevisionId() . ")\n";
-
           }
 
           $artifact_key = str_replace('{{', 'artifact__', $artifact_key);

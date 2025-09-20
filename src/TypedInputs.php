@@ -167,6 +167,7 @@ final class TypedInputs implements TypedInputsInterface {
    * {@inheritdoc}
    */
   public function setInputDefinitions(array $input_definitions): self {
+    $old_input_definitions = $this->inputDefinitions ?? [];
     // Validate each input definition.
     foreach ($input_definitions as $name => $definition) {
       if (!$definition instanceof InputDefinitionInterface) {
@@ -174,6 +175,12 @@ final class TypedInputs implements TypedInputsInterface {
       }
     }
     $this->inputDefinitions = $input_definitions;
+    foreach ($input_definitions as $name => $definition) {
+      if (isset($old_input_definitions[$name]) && $old_input_definitions[$name] !== $definition && $this->hasInputValue($name)) {
+        $value = $this->getInputValue($name);
+        $this->setInput($name, new Context($definition, $value));
+      }
+    }
     return $this;
   }
 
@@ -242,6 +249,9 @@ final class TypedInputs implements TypedInputsInterface {
     $this->storage[self::STORAGE_INPUT][$name] = $input;
   }
 
+  public function hasInputValue(string $name): bool {
+    return isset($this->storage[self::STORAGE_INPUT][$name]) && $this->storage[self::STORAGE_INPUT][$name] instanceof ContextInterface;
+  }
   /**
    * {@inheritdoc}
    */

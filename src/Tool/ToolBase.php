@@ -84,6 +84,7 @@ abstract class ToolBase extends PluginBase implements ToolInterface {
       $args = $this->getExecutableValues();
     }
     catch (\InvalidArgumentException $e) {
+      // todo Get the entire schema here and return it, also check if 'map' is working.
       $this->result = ExecutableResult::failure(new TranslatableMarkup('Tool execution failed due to invalid input: @message', ['@message' => $e->getMessage()]));
       return $this;
     }

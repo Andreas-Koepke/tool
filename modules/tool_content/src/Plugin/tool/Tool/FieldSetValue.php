@@ -204,23 +204,12 @@ class FieldSetValue extends DynamicToolBase {
           );
         }
 
-        $properties = [];
-
-        foreach (\Drupal::service('ai.context_definition_normalizer')->normalize($property_definitions) as $property) {
-          $properties[$property->getName()] = $property->renderPropertyArray();
-        }
-
-        $object = [
-          'type' => 'object',
-          'properties' => $properties,
-        ];
-
         $input_definitions['value'] =  new MapInputDefinition(
           data_type: 'map',
           label: new TranslatableMarkup('Value'),
           required: $field_definition->isRequired(),
           multiple: $field_definition->getFieldStorageDefinition()->getCardinality() !== 1,
-          description: new TranslatableMarkup('The value(s) to set for the field "@field". Should follow accepted field definition schema: @schema', ['@field' => $field_name, '@schema' => json_encode($object)]),
+          description: new TranslatableMarkup('The value(s) to set for the field "@field".', ['@field' => $field_name]),
           property_definitions: $property_definitions
         );
       }

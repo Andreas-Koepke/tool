@@ -139,6 +139,17 @@ class ToolPluginBase extends FunctionCallBase implements ExecutableFunctionCallI
 
     if (isset($this->errorMessage)) {
       $output = $this->errorMessage;
+      $properties = [];
+
+      foreach (\Drupal::service('ai.context_definition_normalizer')->normalize($this->getPluginInstance()->getInputDefinitions()) as $property) {
+        $properties[$property->getName()] = $property->renderPropertyArray();
+      }
+
+      $object = [
+        'type' => 'object',
+        'properties' => $properties,
+      ];
+      $output .= "\nThe tool input schema is: " . json_encode($object);
     }
     else if ($this->getPluginInstance()?->getResult()?->isSuccess()) {
       $output = (string) $this->t('Tool Plugin executed successfully: @result',

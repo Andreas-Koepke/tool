@@ -138,9 +138,9 @@ class FieldSetValue extends DynamicToolBase {
     if ($name == 'value') {
       $definition = $this->getInputDefinition('value');
       if ($definition instanceof MapContextDefinition) {
-        $value_definitions = $definition->getValueDefinitions();
-        if (count($value_definitions) === 1) {
-          $first_key = array_key_first($value_definitions);
+        $property_definitions = $definition->getPropertyDefinitions();
+        if (count($property_definitions) === 1) {
+          $first_key = array_key_first($property_definitions);
           if(!is_array($value)) {
             // Wrap the value with first key of value definitions.
             $value = [$first_key => $value];
@@ -182,7 +182,7 @@ class FieldSetValue extends DynamicToolBase {
       if ($entity && $entity->hasField($field_name)) {
         $field_definition = $entity->getFieldDefinition($field_name);
 
-        $value_definitions = [];
+        $property_definitions = [];
         $typed_data_manager = \Drupal::service('typed_data_manager');
 
         // Create a detached item (not bound to an entity).
@@ -195,7 +195,7 @@ class FieldSetValue extends DynamicToolBase {
           if ($property_definition->isComputed() || !isset($item_properties[$property_name])) {
             continue; // Skip computed properties
           }
-          $value_definitions[$property_name] = new InputDefinition(
+          $property_definitions[$property_name] = new InputDefinition(
             data_type: $property_definition->getDataType(),
             label: $property_definition->getLabel(),
             required: $property_definition->isRequired(),
@@ -206,7 +206,7 @@ class FieldSetValue extends DynamicToolBase {
 
         $properties = [];
 
-        foreach (\Drupal::service('ai.context_definition_normalizer')->normalize($value_definitions) as $property) {
+        foreach (\Drupal::service('ai.context_definition_normalizer')->normalize($property_definitions) as $property) {
           $properties[$property->getName()] = $property->renderPropertyArray();
         }
 
@@ -221,7 +221,7 @@ class FieldSetValue extends DynamicToolBase {
           required: $field_definition->isRequired(),
           multiple: $field_definition->getFieldStorageDefinition()->getCardinality() !== 1,
           description: new TranslatableMarkup('The value(s) to set for the field "@field". Should follow accepted field definition schema: @schema', ['@field' => $field_name, '@schema' => json_encode($object)]),
-          value_definitions: $value_definitions
+          property_definitions: $property_definitions
         );
       }
       $this->typedInputs->setInputDefinitions($input_definitions);

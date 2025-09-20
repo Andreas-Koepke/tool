@@ -17,7 +17,7 @@ final class AiToolsPropertyAlter {
   #[Hook('ai_tools_property_alter')]
   public function __invoke(ToolsPropertyInputInterface $property, ContextDefinitionInterface $definition): void {
     if($definition instanceof MapContextDefinition) {
-      $properties = \Drupal::service('ai.context_definition_normalizer')->normalize($definition->getValueDefinitions());
+      $properties = \Drupal::service('ai.context_definition_normalizer')->normalize($definition->getPropertyDefinitions());
       $property->setType('object');
       $property->setProperties($properties);
     }

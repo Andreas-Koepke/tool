@@ -8,13 +8,14 @@ use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\EntityFieldManagerInterface;
+use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ConditionToolBase;
-use Drupal\tool\TypedInputs;
+
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 // @todo: Tools that check conditions may utilize an interface to allow automatically generating conditions.
@@ -50,16 +51,15 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
   ],
   // output_definitions automatically inherited from ConditionToolBase
 )]
-class FieldExists extends ConditionToolBase {
+class FieldExists extends ConditionToolBase implements ContainerFactoryPluginInterface {
 
   public function __construct(
     array $configuration,
           $plugin_id,
           $plugin_definition,
-    TypedInputs $typed_inputs,
     protected EntityFieldManagerInterface $fieldManager
   ) {
-    parent::__construct($configuration, $plugin_id, $plugin_definition, $typed_inputs);
+    parent::__construct($configuration, $plugin_id, $plugin_definition);
   }
 
   /**
@@ -67,7 +67,6 @@ class FieldExists extends ConditionToolBase {
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
     return new static($configuration, $plugin_id, $plugin_definition,
-      $container->get('typed.inputs'),
       $container->get('entity_field.manager')
     );
   }

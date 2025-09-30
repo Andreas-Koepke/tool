@@ -17,7 +17,7 @@ use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ConditionToolBase;
 use Drupal\tool\Tool\ToolBase;
-use Drupal\tool\TypedInputs;
+
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 // @todo: Tools that check conditions may utilize an interface to allow automatically generating conditions.
@@ -42,7 +42,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
   ],
   // output_definitions automatically inherited from ConditionToolBase
 )]
-class EntityBundleExists extends ConditionToolBase {
+class EntityBundleExists extends ConditionToolBase implements ContainerFactoryPluginInterface {
 
   /**
    * Constructs a new EntityBundleExists instance.
@@ -64,11 +64,10 @@ class EntityBundleExists extends ConditionToolBase {
     array $configuration,
           $plugin_id,
           $plugin_definition,
-    TypedInputs $typed_inputs,
     protected EntityTypeManagerInterface $entityTypeManager,
     protected EntityTypeBundleInfoInterface $bundleInfo
   ) {
-    parent::__construct($configuration, $plugin_id, $plugin_definition, $typed_inputs);
+    parent::__construct($configuration, $plugin_id, $plugin_definition);
   }
 
   /**
@@ -76,7 +75,6 @@ class EntityBundleExists extends ConditionToolBase {
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
     return new static($configuration, $plugin_id, $plugin_definition,
-      $container->get('typed.inputs'),
       $container->get('entity_type.manager'),
       $container->get('entity_type.bundle.info')
     );

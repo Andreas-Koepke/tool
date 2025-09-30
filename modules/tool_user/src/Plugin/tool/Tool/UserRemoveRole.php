@@ -7,6 +7,7 @@ namespace Drupal\tool_user\Plugin\tool\Tool;
 use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
 use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\Plugin\Context\EntityContextDefinition;
 use Drupal\Core\Session\AccountInterface;
@@ -16,7 +17,7 @@ use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
-use Drupal\tool\TypedInputs;
+
 use Drupal\user\UserInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
@@ -49,7 +50,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     ),
   ],
 )]
-class UserRemoveRole extends ToolBase {
+class UserRemoveRole extends ToolBase implements ContainerFactoryPluginInterface {
 
   /**
    * Constructs a UserRemoveRole object.
@@ -69,10 +70,9 @@ class UserRemoveRole extends ToolBase {
     array $configuration,
           $plugin_id,
           $plugin_definition,
-    TypedInputs $typed_inputs,
     protected EntityTypeManagerInterface $entityTypeManager
   ) {
-    parent::__construct($configuration, $plugin_id, $plugin_definition, $typed_inputs);
+    parent::__construct($configuration, $plugin_id, $plugin_definition);
   }
 
   /**
@@ -83,7 +83,6 @@ class UserRemoveRole extends ToolBase {
       $configuration,
       $plugin_id,
       $plugin_definition,
-      $container->get('typed.inputs'),
       $container->get('entity_type.manager')
     );
   }

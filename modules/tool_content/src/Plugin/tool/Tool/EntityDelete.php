@@ -8,6 +8,7 @@ use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
 use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
@@ -15,7 +16,7 @@ use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
-use Drupal\tool\TypedInputs;
+
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
@@ -41,7 +42,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
   ],
   destructive: TRUE,
 )]
-class EntityDelete extends ToolBase {
+class EntityDelete extends ToolBase implements ContainerFactoryPluginInterface {
 
   /**
    * Constructs an EntityDelete object.
@@ -61,10 +62,9 @@ class EntityDelete extends ToolBase {
     array $configuration,
           $plugin_id,
           $plugin_definition,
-    TypedInputs $typed_inputs,
     protected EntityTypeManagerInterface $entityTypeManager
   ) {
-    parent::__construct($configuration, $plugin_id, $plugin_definition, $typed_inputs);
+    parent::__construct($configuration, $plugin_id, $plugin_definition);
   }
 
   /**
@@ -75,7 +75,6 @@ class EntityDelete extends ToolBase {
       $configuration,
       $plugin_id,
       $plugin_definition,
-      $container->get('typed.inputs'),
       $container->get('entity_type.manager')
     );
   }

@@ -52,17 +52,17 @@ interface TypedInputsInterface extends ConfigurableInterface {
 //   */
 //  public function setContextValue(string $name, mixed $value): self;
 
-  /**
-   * todo TBD.
-   * @deprecated
-   */
-  public function getFormWidgetInstance(string $name): TypedDataSchemaWidgetInterface;
-
-  /**
-   * todo TBD.
-   * @deprecated
-   */
-  public function getFormElement(string $name, array &$element, SubformStateInterface $subform_state): array;
+//  /**
+//   * todo TBD.
+//   * @deprecated
+//   */
+//  public function getFormWidgetInstance(string $name): TypedDataSchemaWidgetInterface;
+//
+//  /**
+//   * todo TBD.
+//   * @deprecated
+//   */
+//  public function getFormElement(string $name, array &$element, SubformStateInterface $subform_state): array;
 
   /**
    * Gets the configuration for the typed inputs.

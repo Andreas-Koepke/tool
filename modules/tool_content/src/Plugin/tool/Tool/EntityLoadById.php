@@ -16,7 +16,7 @@ use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
-use Drupal\tool\TypedInputs;
+
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
@@ -52,7 +52,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     ),
   ],
 )]
-class EntityLoadById extends ToolBase {
+class EntityLoadById extends ToolBase implements ContainerFactoryPluginInterface {
 
   /**
    * Constructs an EntityLoadById object.
@@ -70,10 +70,9 @@ class EntityLoadById extends ToolBase {
     array $configuration,
           $plugin_id,
           $plugin_definition,
-    TypedInputs $typed_inputs,
     protected EntityTypeManagerInterface $entityTypeManager
   ) {
-    parent::__construct($configuration, $plugin_id, $plugin_definition, $typed_inputs);
+    parent::__construct($configuration, $plugin_id, $plugin_definition);
   }
 
   /**
@@ -81,7 +80,6 @@ class EntityLoadById extends ToolBase {
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
     return new static($configuration, $plugin_id, $plugin_definition,
-      $container->get('typed.inputs'),
       $container->get('entity_type.manager')
     );
   }

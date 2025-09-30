@@ -6,7 +6,6 @@ namespace Drupal\tool_content\Plugin\tool\Tool;
 
 use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Access\AccessResultInterface;
-use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
@@ -14,6 +13,8 @@ use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
+use Drupal\tool\TypedData\InputDefinitionInterface;
+use Drupal\tool\TypedData\MapInputDefinition;
 
 /**
  * Plugin implementation of the field set value tool.
@@ -34,7 +35,7 @@ use Drupal\tool\Tool\ToolBase;
       description: new TranslatableMarkup("The machine name of the field to set.")
     ),
     'value' => new InputDefinition(
-      data_type: 'any',
+      data_type: 'map',
       label: new TranslatableMarkup("Value"),
       required: FALSE,
       description: new TranslatableMarkup("The value(s) to set for the field. Can be a single value or multiple values for multi-value fields. Should follow accepted field definition schema."),
@@ -130,6 +131,62 @@ final class FieldSetValue extends ToolBase {
       return $return_as_object ? AccessResult::forbidden() : AccessResult::forbidden()->isForbidden();
     }
     return $return_as_object ? AccessResult::allowed() : AccessResult::allowed()->isAllowed();
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function prepareExecutableValue(string $name, InputDefinitionInterface $definition, mixed $value, $source): mixed {
+    $value = parent::prepareExecutableValue($name, $definition, $value, $source);
+    if ($name === 'value' && $source === self::INPUT_SOURCE_INPUT && $this->hasInputValue('entity') && $this->hasInputValue('field_name')) {
+      $entity = $this->getInputValue('entity');
+
+      $field_name = $this->getInputValue('field_name');
+      $entity = self::handleArtifactConversion($entity);
+      $field_definition = $entity->getFieldDefinition($field_name);
+      $typed_data_manager = \Drupal::service('typed_data_manager');
+      // Create a detached item (not bound to an entity).
+      $field_item = $typed_data_manager->create(
+        $field_definition->getItemDefinition()
+      );
+      try {
+        $field_item->setValue($value);
+        $value = $field_item->getValue();
+      }
+      catch (\Exception $e) {
+        if ($definition instanceof MapInputDefinition) {
+          $definitions = $definition->getPropertyDefinitions();
+          if (count($definitions) === 1) {
+            $first_key = array_key_first($definitions);
+            if (!is_array($value)) {
+              // Wrap the value with first key of value definitions.
+              $value = [$first_key => $value];
+            }
+            if (is_array($value) && !array_key_exists($first_key, $value)) {
+              foreach ($value as $i => $item) {
+                if (is_array($item) && array_key_exists($first_key, $item)) {
+                  continue;
+                }
+                // Wrap the value with first key of value definitions.
+                $value[$i] = [$first_key => $item];
+              }
+            }
+          }
+        }
+      }
+    }
+    return $value;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function setInputValue($name, $value): self {
+    //    // @todo Move to unified place.
+    if ($name === 'value') {
+      $value = $this->prepareExecutableValue($name, $this->getInputDefinition($name), $value, SELF::INPUT_SOURCE_INPUT);
+    }
+    return parent::setInputValue($name, $value);
   }
 
 }

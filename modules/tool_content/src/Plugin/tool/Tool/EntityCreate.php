@@ -8,13 +8,14 @@ use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Entity\EntityFieldManagerInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
 use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
-use Drupal\tool\TypedInputs;
+
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
@@ -34,7 +35,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
   ],
   deriver: 'Drupal\tool_content\Plugin\tool\Tool\Deriver\EntityCreateDeriver',
 )]
-class EntityCreate extends ToolBase {
+class EntityCreate extends ToolBase implements ContainerFactoryPluginInterface {
 
   /**
    * Constructs a new EntityCreate instance.
@@ -44,8 +45,6 @@ class EntityCreate extends ToolBase {
    * @param string $plugin_id
    *   The plugin ID.
    * @param array $plugin_definition
-   *   The plugin definition.
-   * @param TypedInputs $typed_inputs
    *   The typed inputs service.
    * @param EntityTypeManagerInterface $entityTypeManager
    *   The entity type manager service.
@@ -56,11 +55,10 @@ class EntityCreate extends ToolBase {
     array $configuration,
           $plugin_id,
           $plugin_definition,
-          TypedInputs $typed_inputs,
     protected EntityTypeManagerInterface $entityTypeManager,
     protected EntityFieldManagerInterface $entityFieldManager,
   ) {
-    parent::__construct($configuration, $plugin_id, $plugin_definition, $typed_inputs);
+    parent::__construct($configuration, $plugin_id, $plugin_definition);
   }
 
   /**
@@ -71,7 +69,6 @@ class EntityCreate extends ToolBase {
       $configuration,
       $plugin_id,
       $plugin_definition,
-      $container->get('typed.inputs'),
       $container->get('entity_type.manager'),
       $container->get('entity_field.manager')
     );

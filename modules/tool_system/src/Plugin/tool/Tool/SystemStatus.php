@@ -6,6 +6,7 @@ namespace Drupal\tool_system\Plugin\tool\Tool;
 
 use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Access\AccessResultInterface;
+use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
 use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
@@ -13,7 +14,7 @@ use Drupal\system\SystemManager;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
-use Drupal\tool\TypedInputs;
+
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
@@ -47,16 +48,15 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     ),
   ],
 )]
-final class SystemStatus extends ToolBase {
+final class SystemStatus extends ToolBase implements ContainerFactoryPluginInterface {
 
   public function __construct(
     array $configuration,
           $plugin_id,
           $plugin_definition,
-    protected TypedInputs $typedInputs,
     protected SystemManager $systemManager,
   ) {
-    parent::__construct($configuration, $plugin_id, $plugin_definition, $typedInputs);
+    parent::__construct($configuration, $plugin_id, $plugin_definition);
   }
 
   /**
@@ -67,7 +67,6 @@ final class SystemStatus extends ToolBase {
       $configuration,
       $plugin_id,
       $plugin_definition,
-      $container->get('typed.inputs'),
       $container->get('system.manager'),
     );
   }

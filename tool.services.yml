@@ -6,8 +6,3 @@ services:
   plugin.manager.typed_data_schema_widget:
     class: Drupal\tool\TypedData\SchemaWidget\TypedDataSchemaWidgetPluginManager
     parent: default_plugin_manager
-
-  typed.inputs:
-    class: Drupal\tool\TypedInputs
-    arguments: ['@plugin.manager.typed_data_schema_widget']
-    shared: false

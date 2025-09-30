@@ -17,7 +17,7 @@ use Drupal\tool\TypedOutputsInterface;
 /**
  * Interface for tool plugins.
  */
-interface ToolInterface extends ExecutableResultInterface, TypedInputsInterface, TypedOutputsInterface, CacheableDependencyInterface, ContainerFactoryPluginInterface, PluginWithFormsInterface {
+interface ToolInterface extends ExecutableResultInterface, TypedInputsInterface, TypedOutputsInterface, CacheableDependencyInterface, PluginWithFormsInterface {
 
   /**
    * Checks access for the tool.

@@ -30,7 +30,7 @@ class MapInputDefinition extends MapContextDefinition implements InputDefinition
    * @param array $config_schema_override
    *   An array of config schema definitions to override the default schema for this input.
    */
-  public function __construct($data_type = 'any', $label = NULL, $required = TRUE, $multiple = FALSE, $description = NULL, $default_value = NULL, array $constraints = [],  $property_definitions = null, $locked = FALSE, $form_alter = [], $config_schema_override = []) {
+  public function __construct($data_type = 'any', $label = NULL, $required = TRUE, $multiple = FALSE, $description = NULL, $default_value = NULL, array $constraints = [], array $property_definitions = [], $locked = FALSE, $form_alter = [], $config_schema_override = []) {
     parent::__construct($data_type, $label, $required, $multiple, $description, $default_value, $constraints, $property_definitions);
     $this->isLocked = $locked;
     $this->formAlter = $form_alter;

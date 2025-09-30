@@ -6,6 +6,7 @@ namespace Drupal\tool_system\Plugin\tool\Tool;
 
 use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Access\AccessResultInterface;
+use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
 use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
@@ -63,16 +64,15 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     ),
   ],
 )]
-final class LogMessage extends ToolBase {
+final class LogMessage extends ToolBase implements ContainerFactoryPluginInterface {
 
   public function __construct(
     array $configuration,
           $plugin_id,
           $plugin_definition,
-    protected \Drupal\tool\TypedInputs $typedInputs,
     protected LoggerInterface $logger
   ) {
-    parent::__construct($configuration, $plugin_id, $plugin_definition, $typedInputs);
+    parent::__construct($configuration, $plugin_id, $plugin_definition);
   }
 
   /**
@@ -83,7 +83,6 @@ final class LogMessage extends ToolBase {
       $configuration,
       $plugin_id,
       $plugin_definition,
-      $container->get('typed.inputs'),
       $container->get('logger.factory')->get('tool')
     );
   }

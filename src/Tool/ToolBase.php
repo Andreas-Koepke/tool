@@ -10,9 +10,11 @@ use Drupal\Core\Plugin\PluginFormInterface;
 use Drupal\Core\Plugin\PluginWithFormsTrait;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\tool\TypedData\InputDefinitionInterface;
+use Drupal\tool\TypedInputsInterface;
 use Drupal\tool\TypedOutputsTrait;
 use Drupal\tool\ExecutableResult;
-use Drupal\tool\TypedInputs;
+
 use Drupal\tool\TypedInputsTrait;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
@@ -22,9 +24,10 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 abstract class ToolBase extends PluginBase implements ToolInterface {
 
   use PluginWithFormsTrait;
-  use TypedInputsTrait;
+  use TypedInputsTrait {
+    prepareExecutableValue as traitPrepareExecutableValue;
+  }
   use TypedOutputsTrait;
-  use CacheableDependencyTrait;
 
   /**
    * The result of the tool execution.
@@ -33,48 +36,6 @@ abstract class ToolBase extends PluginBase implements ToolInterface {
    */
   protected ?ExecutableResult $result;
 
-  /**
-   * Constructs a ToolBase object.
-   *
-   * @param array $configuration
-   *   The configuration for the plugin instance.
-   * @param string $plugin_id
-   *   The plugin ID.
-   * @param array $plugin_definition
-   *   The plugin definition.
-   * @param \Drupal\tool\TypedInputs $typedInputs
-   *   The typed inputs service.
-   */
-  public function __construct(
-    array                 $configuration,
-                          $plugin_id,
-                          $plugin_definition,
-    protected TypedInputs $typedInputs
-  ) {
-    parent::__construct($configuration, $plugin_id, $plugin_definition);
-    $this->typedInputs->setInputDefinitions($this->getPluginDefinition()->getInputDefinitions(TRUE) ?? []);
-  }
-
-  /**
-   * Creates a new instance of the tool.
-   *
-   * @param \Symfony\Component\DependencyInjection\ContainerInterface $container
-   *   The service container.
-   * @param array $configuration
-   *   The configuration for the plugin instance.
-   * @param string $plugin_id
-   *   The plugin ID.
-   * @param array $plugin_definition
-   *   The plugin definition.
-   *
-   * @return static
-   *   A new instance of the tool.
-   */
-  public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
-    return new static($configuration, $plugin_id, $plugin_definition,
-      $container->get('typed.inputs')
-    );
-  }
 
   /**
    * {@inheritdoc}
@@ -172,6 +133,9 @@ abstract class ToolBase extends PluginBase implements ToolInterface {
     return $this->result;
   }
 
+  /**
+   * {@inheritdoc}
+   */
   public function getFormClass($operation) {
     if ($this->getPluginDefinition()->getForm($operation)) {
       return $this->getPluginDefinition()->getForm($operation);
@@ -182,4 +146,42 @@ abstract class ToolBase extends PluginBase implements ToolInterface {
     return NULL;
   }
 
+  /**
+   * {@inheritdoc}
+   */
+  public function getCacheContexts() {
+    // TODO: Implement getCacheContexts() method.
+  }
+
+  /** {@inheritdoc}
+   *
+   *  todo move to unified solution.
+   */
+  public function prepareExecutableValue(string $name, InputDefinitionInterface $definition, mixed $value, $source): mixed {
+    $value = $this->traitPrepareExecutableValue($name, $definition, $value, $source);
+    // Handle artifact conversion.
+    $value = static::handleArtifactConversion($value);
+    return $value;
+  }
+
+  /**
+   * A short term solution to handle artifact conversion for tool inputs.
+   *
+   * todo move to unified solution.
+   *
+   * @param $value
+   */
+  public static function handleArtifactConversion($value) {
+    if (is_string($value) && str_starts_with($value, '{{') && str_ends_with($value, '}}')) {
+      if (preg_match('/{{(.*?)}}/', $value, $matches)) {
+        $artifact_id = trim($matches[1]);
+
+        $tempstore = \Drupal::service('tempstore.private')
+          ->get('ai_tool_artifacts');
+        // Load the artifact from the temp store.
+        $value = $tempstore->get('artifact__' . $artifact_id);
+      }
+    }
+    return $value;
+  }
 }

@@ -86,17 +86,6 @@ class ToolPluginBase extends FunctionCallBase implements ExecutableFunctionCallI
    */
   public function execute() {
     try {
-      foreach ($this->getContextValues() as $key => $value) {
-        if (is_array($value)) {
-          foreach ($value as $i => $item) {
-            $value[$i] = $this->handleArtifactConversion($item);
-          }
-        }
-        else {
-          $value = $this->handleArtifactConversion($value);
-        }
-        $this->getPluginInstance()->setInputValue($key, $value);
-      }
       if ($this->getPluginInstance()->access()) {
         $this->getPluginInstance()->execute();
       }
@@ -110,27 +99,6 @@ class ToolPluginBase extends FunctionCallBase implements ExecutableFunctionCallI
   }
 
   /**
-   * A short term solution to handle artifact conversion for tool inputs.
-   *
-   * todo move to unified solution.
-   *
-   * @param $value
-   */
-  public function handleArtifactConversion($value) {
-    if (is_string($value) && str_starts_with($value, '{{') && str_ends_with($value, '}}')) {
-      if (preg_match('/{{(.*?)}}/', $value, $matches)) {
-        $artifact_id = trim($matches[1]);
-
-        $tempstore = \Drupal::service('tempstore.private')
-          ->get('ai_tool_artifacts');
-        // Load the artifact from the temp store.
-        $value = $tempstore->get('artifact__' . $artifact_id);
-      }
-    }
-    return $value;
-  }
-
-  /**
    * {@inheritdoc}
    */
   public function getReadableOutput(): string {
@@ -139,6 +107,17 @@ class ToolPluginBase extends FunctionCallBase implements ExecutableFunctionCallI
 
     if (isset($this->errorMessage)) {
       $output = $this->errorMessage;
+      $properties = [];
+
+      foreach (\Drupal::service('ai.context_definition_normalizer')->normalize($this->getPluginInstance()->getInputDefinitions()) as $property) {
+        $properties[$property->getName()] = $property->renderPropertyArray();
+      }
+
+      $object = [
+        'type' => 'object',
+        'properties' => $properties,
+      ];
+      $output .= "\nThe tool input schema is: " . json_encode($object);
     }
     else if ($this->getPluginInstance()?->getResult()?->isSuccess()) {
       $output = (string) $this->t('Tool Plugin executed successfully: @result',
@@ -150,19 +129,25 @@ class ToolPluginBase extends FunctionCallBase implements ExecutableFunctionCallI
           // If the output is an entity, we can provide a link to it.
           $entity = $this->getPluginInstance()->getOutputValue($key);
           $output .= "\n";
+
+          // Get the entity's langcode for the artifact
+          $langcode = 'und'; // Default to 'undefined' if no language
+          if (method_exists($entity, 'language')) {
+            $langcode = $entity->language()->getId();
+          }
+
           if ($entity->isNew()) {
             if (!isset($entity->ai_hash)) {
               $hash = substr(md5(serialize($entity)), 0, 6);
               $entity->ai_hash = $hash;
             }
-            $artifact_key = "{{entity:" . $entity->getEntityTypeId() . ":new:" . $entity->ai_hash . "}}";
-            $output .= "An artifact has been created for the returned " . $key . " output.  To use this new entity for subsequent tool input arguments, pass the artifact reference " . $artifact_key . " for entity inputs.\n";
+            $artifact_key = "{{entity:" . $entity->getEntityTypeId() . ":new:" . $entity->ai_hash . ":" . $langcode . "}}";
+            $output .= "An artifact has been created for the returned " . $key . " output.  To use this new entity for subsequent tool input arguments, pass the artifact string '" . $artifact_key . "' for entity inputs.\n";
           }
           else {
-            $artifact_key = "{{entity:" . $entity->getEntityTypeId() . ":" . $entity->id() . "}}";
-            $output .= "An artifact has been created for the returned " . $key . " output.  To use this entity for subsequent tool input arguments, pass the artifact reference " . $artifact_key . " for entity inputs.\n";
-            $output .= "The artifact entity(" . $entity->getEntityTypeId() . ") id(" . $entity->id() . ") and revision id(" . $entity->getRevisionId() . ")\n";
-
+            $artifact_key = "{{entity:" . $entity->getEntityTypeId() . ":" . $entity->id() . ":" . $langcode . "}}";
+            $output .= "An artifact has been created for the returned " . $key . " output.  To use this entity for subsequent tool input arguments, pass the artifact string '" . $artifact_key . "' for entity inputs.\n";
+            $output .= "The artifact entity(" . $entity->getEntityTypeId() . ") id(" . $entity->id() . ") langcode(" . $langcode . ") and revision id(" . $entity->getRevisionId() . ")\n";
           }
 
           $artifact_key = str_replace('{{', 'artifact__', $artifact_key);

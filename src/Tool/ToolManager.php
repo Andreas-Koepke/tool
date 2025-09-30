@@ -10,7 +10,7 @@ use Drupal\Core\Cache\CacheBackendInterface;
 use Drupal\Core\Extension\ModuleHandlerInterface;
 use Drupal\Core\Plugin\DefaultPluginManager;
 use Drupal\tool\Attribute\Tool;
-use Drupal\tool\TypedInputs;
+
 
 /**
  * Tool plugin manager.

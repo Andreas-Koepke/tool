@@ -37,7 +37,7 @@ interface TypedInputsInterface extends ConfigurableInterface {
    * @return array
    *   An array of executable values.
    */
-  public function getExecutableValues(): array;
+  public function getExecutableValues($skip_validation = FALSE): array;
 
 //  /**
 //   * Sets a context value by name.
@@ -114,11 +114,27 @@ interface TypedInputsInterface extends ConfigurableInterface {
   public function getInputValue(string $name): mixed;
 
   /**
-   * Validates the inputs against their definitions and constraints.
+   * Checks if a specific input value is valid.
    *
-   * @return \Symfony\Component\Validator\ConstraintViolationList
+   * @param string $name
+   *   The name of the input.
+   *
+   * @return bool
+   *   TRUE if the input value is valid, FALSE otherwise.
+   */
+  public function validateInputValues($values): ConstraintViolationListInterface;
+
+  /**
+   * Validates a specific input value by name.
+   *
+   * @param string $name
+   *   The name of the input.
+   * @param mixed $value
+   *   The value to validate.
+   *
+   * @return \Symfony\Component\Validator\ConstraintViolationListInterface
    *   A list of constraint violations, if any.
    */
-  public function validateInputs(): ConstraintViolationList;
+  public function validateInputValue($name, $value): ConstraintViolationListInterface;
 
 }

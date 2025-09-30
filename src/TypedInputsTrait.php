@@ -103,40 +103,36 @@ trait TypedInputsTrait {
   /**
    * {@inheritdoc}
    */
-  public function getExecutableValues(): array {
+  public function getExecutableValues($skip_validation = FALSE): array {
+    $values = [];
     foreach ($this->getInputDefinitions(TRUE) as $name => $definition) {
       // Determine the source of the value: locked, input, config, default.
       // Locked values cannot be changed, so we set them first.
       if ($definition->isLocked()) {
-        $definition->setLocked(FALSE);
         $value = $this->prepareExecutableValue($name, $definition, $definition->getDefaultValue(), self::INPUT_SOURCE_LOCKED);
-        $this->setInputValue($name, $value);
-        $definition->setLocked(TRUE);
+        $values[$name] = $value;
       }
       // Next, check if an input value has been set.
       elseif (isset($this->storage[self::STORAGE_INPUT][$name])) {
         $value = $this->prepareExecutableValue($name, $definition, $this->storage[self::STORAGE_INPUT][$name]->getContextValue(), self::INPUT_SOURCE_INPUT);
-        $this->setInputValue($name, $value);
+        $values[$name] = $value;
       }
       // Next, check if a configuration value has been set.
       elseif($this->hasConfigurationValue($name)) {
         $value = $this->prepareExecutableValue($name, $definition, $this->getConfigurationValue($name)->getValue(), self::INPUT_SOURCE_CONFIG);
-        $this->setInputValue($name, $value);
+        $values[$name] = $value;
       }
       // Finally, use the default value.
       else {
         $value = $this->prepareExecutableValue($name, $definition, $definition->getDefaultValue(), self::INPUT_SOURCE_DEFAULT);
-        $this->setInputValue($name, $value);
+        $values[$name] = $value;
       }
     }
-    $violations = $this->validateInputs();
-    if ($this->validateInputs()->count() > 0) {
-      throw new InputException('Invalid inputs: @messages', ['@messages' => (string) $violations]);
-    }
-    // Return all values for execute.
-    $values = [];
-    foreach ($this->getInputDefinitions(TRUE) as $name => $definition) {
-      $values[$name] = isset($this->storage[self::STORAGE_INPUT][$name]) ? $this->storage[self::STORAGE_INPUT][$name]->getContextValue() : NULL;
+    if (!$skip_validation) {
+      $violations = $this->validateInputValues($values);
+      if ($violations->count() > 0) {
+        throw new \InvalidArgumentException((string) $violations);
+      }
     }
     return $values;
   }
@@ -307,31 +303,50 @@ trait TypedInputsTrait {
   /**
    * {@inheritdoc}
    */
-  public function validateInputs(): ConstraintViolationList {
+  public function validateInputValues($values): ConstraintViolationListInterface {
     $violations = new ConstraintViolationList();
-    // @todo Implement the Symfony Validator component to let the validator
-    //   traverse and set property paths accordingly.
-    //   See https://www.drupal.org/project/drupal/issues/3153847.
-    foreach ($this->getInputs() as $name => $input) {
-      // todo Test for entity:*
-      if ($input->getContextData()->getDataDefinition()->getDataType() === 'entity') {
-        // The default validation for entities validates the entire entity. We
-        // only want to validate that we have an entity object here.
-        // @todo Determine if this is an issue that needs to be fixed in core.
-        if (!$input->getContextData()->getValue() instanceof ContentEntityInterface) {
-          $violations->add( new ConstraintViolation(
-            sprintf('The %s input must be an entity.', $name),
-            '',
-            [],
-            null,
-            '',
-            null
-          ));
+    foreach ($values as $name => $value) {
+      $input_violations = $this->validateInputValue($name, $value);
+      if ($input_violations->count() > 0) {
+        foreach ($input_violations as $key => $violation) {
+          $input_violations[$key] = new ConstraintViolation(
+            sprintf('Input %s: %s', $name, $violation->getMessage()),
+            $violation->getMessageTemplate(),
+            $violation->getParameters(),
+            $violation->getRoot(),
+            $violation->getPropertyPath(),
+            $violation->getInvalidValue(),
+            $violation->getPlural(),
+            $violation->getCode(),
+            $violation->getCause()
+          );
         }
+        $violations->addAll($input_violations);
       }
-      else {
-        $violations->addAll($input->validate());
+    }
+    return $violations;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function validateInputValue($name, $value): ConstraintViolationListInterface {
+    $violations = new ConstraintViolationList();
+    $context = new Context($this->getInputDefinition($name), $value);
+    if ($context->getContextData()->getDataDefinition()->getDataType() === 'entity') {
+      if (!$context->getContextData()->getValue() instanceof ContentEntityInterface) {
+        $violations->add( new ConstraintViolation(
+          sprintf('The %s input must be an entity.', $name),
+          '',
+          [],
+          null,
+          '',
+          null
+        ));
       }
+    }
+    else {
+      $violations->addAll($context->validate());
     }
     return $violations;
   }

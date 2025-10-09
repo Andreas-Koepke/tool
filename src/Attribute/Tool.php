@@ -8,6 +8,7 @@ use Drupal\Component\Plugin\Attribute\AttributeBase;
 use Drupal\Component\Plugin\Attribute\Plugin;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\tool\Tool\ToolDefinition;
+use Drupal\tool\TypedData\InputDefinitionRefinerInterface;
 
 /**
  * The tool attribute.
@@ -37,6 +38,8 @@ final class Tool extends Plugin {
    *    (optional) An array of form class names or FALSE, keyed by a string.
    * @param bool $destructive
    *    (optional) Whether the tool is destructive. Encourage confirmation.
+   * @param array $input_definition_refiners
+   *    (optional) Input definition refiners configuration for dynamic input refinement.
    */
   public function __construct(
     public readonly string $id,
@@ -47,13 +50,26 @@ final class Tool extends Plugin {
     public readonly ?string $deriver = NULL,
     public readonly ?array $forms = [],
     public readonly bool $destructive = false,
+    public readonly array $input_definition_refiners = [],
   ) {}
 
   /**
    * {@inheritdoc}
    */
   public function get(): ToolDefinition {
-    return new ToolDefinition(parent::get());
+    $definition_array = parent::get();
+
+    // If input definition refiners are specified, assert that the plugin class implements InputDefinitionRefinerInterface
+    if (!empty($this->input_definition_refiners) && isset($definition_array['class'])) {
+      $class = $definition_array['class'];
+      if (!is_subclass_of($class, InputDefinitionRefinerInterface::class)) {
+        throw new \InvalidArgumentException(
+          "Plugin class '{$class}' must implement InputDefinitionRefinerInterface when input_definition_refiners are defined."
+        );
+      }
+    }
+
+    return new ToolDefinition($definition_array);
   }
 
 }

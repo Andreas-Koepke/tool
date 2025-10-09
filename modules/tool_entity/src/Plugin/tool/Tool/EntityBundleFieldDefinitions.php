@@ -33,7 +33,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 #[Tool(
   id: 'entity_bundle_field_definitions',
   label: new TranslatableMarkup('Entity Bundle Field Definitions'),
-  description: new TranslatableMarkup('Get field definitions and value schema for a given entity type and bundle.'),
+  description: new TranslatableMarkup('Get field definitions entity type and bundle.  Usually used before entity type and bundle tools.'),
   input_definitions: [
     'entity_type_id' => new InputDefinition(
       data_type: 'string',
@@ -50,7 +50,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     'field_definitions' => new ContextDefinition(
       data_type: 'map',
       label: new TranslatableMarkup("Field Definitions"),
-      description: new TranslatableMarkup("Array of field definitions with metadata and example values.")
+      description: new TranslatableMarkup("Array of field definitions")
     ),
   ],
 )]
@@ -170,7 +170,6 @@ class EntityBundleFieldDefinitions extends ToolBase implements ExplainerToolInte
       'required' => $field_definition->isRequired(),
       'cardinality' => $field_definition->getFieldStorageDefinition()->getCardinality(),
       'settings' => $settings,
-      'value_schema' => $this->getFieldSchema($field_definition),
     ];
 
     // Add translatable information if content translation is enabled.
@@ -192,51 +191,6 @@ class EntityBundleFieldDefinitions extends ToolBase implements ExplainerToolInte
 
     // Check if the field is translatable.
     return $field_definition->isTranslatable();
-  }
-
-  /**
-   * Get the field schema from the field item definition.
-   */
-  private function getFieldSchema(FieldDefinitionInterface $field_definition): array {
-    try {
-
-      $property_definitions = [];
-      $typed_data_manager = \Drupal::service('typed_data_manager');
-
-      // Create a detached item (not bound to an entity).
-      $field_item = $typed_data_manager->create(
-        $field_definition->getItemDefinition()
-      );
-
-      $item_properties = $field_item->getProperties();
-      foreach ($field_definition->getItemDefinition()->getPropertyDefinitions() as $property_name => $property_definition) {
-        if ($property_definition->isComputed() || !isset($item_properties[$property_name])) {
-          continue; // Skip computed properties
-        }
-        $property_definitions[$property_name] = new InputDefinition(
-          data_type: $property_definition->getDataType(),
-          label: $property_definition->getLabel(),
-          required: $property_definition->isRequired(),
-          description: $property_definition->getDescription(),
-          constraints: $property_definition->getConstraints()
-        );
-      }
-
-      $input_definition =  new MapInputDefinition(
-        data_type: 'map',
-        label: new TranslatableMarkup('Value'),
-        required: $field_definition->isRequired(),
-        multiple: $field_definition->getFieldStorageDefinition()->getCardinality() !== 1,
-        description: new TranslatableMarkup('The value(s) to set for the field "@field".', ['@field' => $field_definition->getName()]),
-        property_definitions: $property_definitions
-      );
-      $results = \Drupal::service('ai.context_definition_normalizer')->normalize([$input_definition]);
-      $schema = $results[0]->renderPropertyArray();
-
-      return $schema;
-    } catch (\Exception $e) {
-      return ['error' => 'Could not retrieve field schema: ' . $e->getMessage()];
-    }
   }
 
   /**

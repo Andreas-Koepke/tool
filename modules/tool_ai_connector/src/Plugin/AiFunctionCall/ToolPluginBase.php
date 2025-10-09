@@ -28,6 +28,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 class ToolPluginBase extends FunctionCallBase implements ExecutableFunctionCallInterface {
 
 
+  protected array $values = [];
   /**
    * The status of the action execution.
    *
@@ -86,6 +87,11 @@ class ToolPluginBase extends FunctionCallBase implements ExecutableFunctionCallI
    */
   public function execute() {
     try {
+      foreach ($this->getPluginInstance()->getInputDefinitions() as $name => $definition) {
+        if (isset($this->values[$name])) {
+          $this->getPluginInstance()->setInputValue($name, $this->values[$name]);
+        }
+      }
       if ($this->getPluginInstance()->access()) {
         $this->getPluginInstance()->execute();
       }
@@ -189,11 +195,7 @@ class ToolPluginBase extends FunctionCallBase implements ExecutableFunctionCallI
    * {@inheritdoc}
    */
   public function getContextValues() {
-    $values = [];
-    foreach ($this->getContextDefinitions() as $name => $definition) {
-      $values[$name] = $this->getPluginInstance()->getInputValue($name);
-    }
-    return $values;
+    return $this->values;
   }
 
   // todo potentially override every method from ContextAwarePluginInterface.
@@ -212,7 +214,8 @@ class ToolPluginBase extends FunctionCallBase implements ExecutableFunctionCallI
     else {
       $value = $this->dataTypeConverterManager()->convert($this->getContextDefinition($name)->getDataType(), $value);
     }
-    $this->getPluginInstance()->setInputValue($name, $value);
+    $this->values[$name] = $value;
+//    $this->getPluginInstance()->setInputValue($name, $value);
   }
 
   public function getPluginInstance() {

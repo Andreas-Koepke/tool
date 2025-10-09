@@ -6,6 +6,7 @@ namespace Drupal\tool_content\Plugin\tool\Tool;
 
 use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Access\AccessResultInterface;
+use Drupal\Core\Field\FieldDefinitionInterface;
 use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
@@ -14,6 +15,7 @@ use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
 use Drupal\tool\TypedData\InputDefinitionInterface;
+use Drupal\tool\TypedData\InputDefinitionRefinerInterface;
 use Drupal\tool\TypedData\MapInputDefinition;
 
 /**
@@ -48,8 +50,12 @@ use Drupal\tool\TypedData\MapInputDefinition;
       description: new TranslatableMarkup("The entity with the updated field value.")
     ),
   ],
+  input_definition_refiners: [
+    'field_name' => ['entity'],
+    'value' => ['entity', 'field_name']
+  ],
 )]
-final class FieldSetValue extends ToolBase {
+final class FieldSetValue extends ToolBase implements InputDefinitionRefinerInterface {
 
   /**
    * {@inheritdoc}
@@ -58,31 +64,10 @@ final class FieldSetValue extends ToolBase {
     ['entity' => $entity, 'field_name' => $field_name, 'value' => $value] = $values;
 
     try {
-      // Check if the field exists on the entity
-      if (!$entity->hasField($field_name)) {
-        // Provide a list of available fields for better error messaging
-        $available_fields = array_filter(array_map(function($field) {
-          if ($field->isComputed() || $field->isReadOnly() || !$field->isDisplayConfigurable('form')) {
-            return; // Skip computed fields
-          }
-          return $field->getName();
-        }, $entity->getFieldDefinitions()));
-
-        return ExecutableResult::failure($this->t('Field "@field" does not exist on @type entity.  Field should be one of @available_fields', [
-          '@field' => $field_name,
-          '@type' => $entity->getEntityTypeId(),
-          '@available_fields' => implode(', ', $available_fields),
-        ]));
-      }
-
       // Get the field definition to understand the field structure
+      // todo: move this to refined input definition if possible.
       $field_definition = $entity->getFieldDefinition($field_name);
-
       $cardinality = $field_definition->getFieldStorageDefinition()->getCardinality();
-
-      // Todo: Deal with values as single value, single complex value, multiple values, etc.
-      // Todo: Determine what to do with base fields.
-
       // Validate cardinality
       if ($cardinality !== -1 && is_array($value) && isset($value[0]) && count($value) > $cardinality) {
         return ExecutableResult::failure($this->t('Field "@field" accepts maximum @max values, @count provided.', [
@@ -182,11 +167,69 @@ final class FieldSetValue extends ToolBase {
    * {@inheritdoc}
    */
   public function setInputValue($name, $value): self {
-    //    // @todo Move to unified place.
     if ($name === 'value') {
+      // Attempt to upcast non-conforming fields to avoid early violations.
       $value = $this->prepareExecutableValue($name, $this->getInputDefinition($name), $value, SELF::INPUT_SOURCE_INPUT);
     }
     return parent::setInputValue($name, $value);
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function refineInputDefinition(string $name, InputDefinitionInterface $definition, array $values): InputDefinitionInterface {
+    switch ($name) {
+      case 'field_name':
+        $definition->addConstraint('FieldExists', ['entityTypeId' => $values['entity']->getEntityTypeId(), 'bundle' => $values['entity']->bundle()]);
+        break;
+      case 'value':
+        ['entity' => $entity, 'field_name' => $field_name] = $values;
+        $field_definition = $entity->getFieldDefinition($field_name);
+        $definition = self::getFieldInputDefinition($field_definition);
+        $definition->setDefaultValue($field_definition->getDefaultValue($entity));
+        break;
+    }
+    return $definition;
+  }
+
+  /**
+   * Get an input definition for a field based on its field definition.
+   *
+   * @param \Drupal\Core\Field\FieldDefinitionInterface $field_definition
+   *
+   * @return \Drupal\tool\TypedData\InputDefinitionInterface
+   */
+  public static function getFieldInputDefinition(FieldDefinitionInterface $field_definition): InputDefinitionInterface {
+    $property_definitions = [];
+    $typed_data_manager = \Drupal::service('typed_data_manager');
+
+    // Create a detached item (not bound to an entity).
+    $field_item = $typed_data_manager->create(
+      $field_definition->getItemDefinition()
+    );
+
+    $item_properties = $field_item->getProperties();
+    foreach ($field_definition->getItemDefinition()->getPropertyDefinitions() as $property_name => $property_definition) {
+      if ($property_definition->isComputed() || !isset($item_properties[$property_name])) {
+        continue; // Skip computed properties
+      }
+      $property_definitions[$property_name] = new InputDefinition(
+        data_type: $property_definition->getDataType(),
+        label: $property_definition->getLabel(),
+        required: $property_definition->isRequired(),
+        description: $property_definition->getDescription(),
+        constraints: $property_definition->getConstraints()
+      );
+    }
+
+    return new MapInputDefinition(
+      data_type: 'map',
+      label: new TranslatableMarkup('Value (@field_label)', ['@field_label' => $field_definition->getLabel()]),
+      required: $field_definition->isRequired(),
+      multiple: $field_definition->getFieldStorageDefinition()->getCardinality() !== 1,
+      description: new TranslatableMarkup('The value(s) to set for the field "@field".', ['@field' => $field_definition->getName()]),
+      property_definitions: $property_definitions
+    );
   }
 
 }

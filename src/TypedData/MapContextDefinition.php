@@ -59,6 +59,10 @@ class MapContextDefinition extends ContextDefinition {
     return $this->property_definitions;
   }
 
+  public function getPropertyDefinition($name): ?InputDefinitionInterface {
+    return $this->property_definitions[$name] ?? NULL;
+  }
+
   public function getDefaultValue() {
     $default = parent::getDefaultValue();
     // todo: multiple?

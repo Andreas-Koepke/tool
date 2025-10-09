@@ -18,6 +18,7 @@ use Drupal\Core\TypedData\TypedData;
 use Drupal\Core\TypedData\TypedDataTrait;
 use Drupal\tool\Exception\InputException;
 use Drupal\tool\TypedData\InputDefinitionInterface;
+use Drupal\tool\TypedData\InputDefinitionRefinerInterface;
 use Drupal\tool\TypedData\SchemaWidget\TypedDataSchemaWidgetInterface;
 use Drupal\tool\TypedData\SchemaWidget\TypedDataSchemaWidgetPluginManager;
 use Symfony\Component\Validator\ConstraintViolation;
@@ -281,6 +282,28 @@ trait TypedInputsTrait {
       throw new InputException(sprintf("The %s input is locked and cannot be changed.", $name));
     }
     $this->setInput($name, Context::createFromContext($this->getInput($name), $value));
+    // If this plugin can refine input definitions, check if this input is a
+    // dependency for any refiners and apply them if so.
+    if ($this instanceof InputDefinitionRefinerInterface) {
+      $input_definitions = $this->getInputDefinitions(TRUE);
+      $refiners = $this->getPluginDefinition()->getInputDefinitionRefiners();
+      foreach ($refiners as $target => $dependencies) {
+        if (in_array($name, $dependencies, TRUE)) {
+          // Prepare the values for the dependencies and validate.
+          $simulated_values = array_intersect_key($this->getExecutableValues(TRUE), array_flip($dependencies));
+          $violations = $this->validateInputValues($simulated_values);
+          // If no violations, refine the target input definition.
+          if ($violations->count() === 0) {
+            $input_definitions[$target] = $this->refineInputDefinition($target, $this->getInputDefinition($target), $simulated_values);
+          }
+          // If violations exist, revert to the original definition.
+          else {
+            $input_definitions[$target] = $this->getPluginDefinition()->getInputDefinition($target);
+          }
+        }
+      }
+      $this->setInputDefinitions($input_definitions);
+    }
     return $this;
   }
 

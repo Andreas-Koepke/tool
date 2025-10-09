@@ -53,6 +53,13 @@ class ToolDefinition extends PluginDefinition implements DerivablePluginDefiniti
   protected $destructive = false;
 
   /**
+   * Input definition refiners configuration for dynamic input refinement.
+   *
+   * @var array
+   */
+  protected $inputDefinitionRefiners = [];
+
+  /**
    * The name of the deriver of this layout definition, if any.
    *
    * @var string|null
@@ -76,6 +83,11 @@ class ToolDefinition extends PluginDefinition implements DerivablePluginDefiniti
         $this->addOutputDefinition($name, $output_definition);
       }
       unset($definition['output_definitions']);
+    }
+
+    if (isset($definition['input_definition_refiners'])) {
+      $this->setInputDefinitionRefiners($definition['input_definition_refiners']);
+      unset($definition['input_definition_refiners']);
     }
 
     foreach ($definition as $property => $value) {
@@ -341,6 +353,98 @@ class ToolDefinition extends PluginDefinition implements DerivablePluginDefiniti
    */
   public function setDestructive($destructive) {
     $this->destructive = $destructive;
+    return $this;
+  }
+
+  /**
+   * Gets the input definition refiners configuration.
+   *
+   * @return array
+   *   The input definition refiners configuration array.
+   */
+  public function getInputDefinitionRefiners() {
+    return $this->inputDefinitionRefiners;
+  }
+
+  /**
+   * Sets the input definition refiners configuration.
+   *
+   * @param array $input_definition_refiners
+   *   The input definition refiners configuration array.
+   *
+   * @return $this
+   *
+   * @throws \Drupal\Component\Plugin\Exception\ContextException
+   *   When input definition refiners reference non-existent input definitions.
+   */
+  public function setInputDefinitionRefiners($input_definition_refiners) {
+    // Validate that all referenced inputs exist in input definitions.
+    foreach ($input_definition_refiners as $input_name => $dependencies) {
+      if (!$this->hasInputDefinition($input_name)) {
+        throw new ContextException("Input definition refiner references non-existent input definition '{$input_name}'");
+      }
+      foreach ($dependencies as $dependency) {
+        if (!$this->hasInputDefinition($dependency)) {
+          throw new ContextException("Input definition refiner for '{$input_name}' references non-existent dependency '{$dependency}'");
+        }
+      }
+    }
+
+    $this->inputDefinitionRefiners = $input_definition_refiners;
+    return $this;
+  }
+
+  /**
+   * Gets input definition refiners for a specific input.
+   *
+   * @param string $input_name
+   *   The input name to get input definition refiners for.
+   *
+   * @return array|null
+   *   The array of input dependencies for the given input, or NULL if none.
+   */
+  public function getInputDefinitionRefiner($input_name) {
+    return $this->inputDefinitionRefiners[$input_name] ?? NULL;
+  }
+
+  /**
+   * Adds an input definition refiner for a specific input.
+   *
+   * @param string $input_name
+   *   The input name to add an input definition refiner for.
+   * @param array $dependencies
+   *   The array of input dependencies.
+   *
+   * @return $this
+   *
+   * @throws \Drupal\Component\Plugin\Exception\ContextException
+   *   When input definition refiners reference non-existent input definitions.
+   */
+  public function addInputDefinitionRefiner($input_name, array $dependencies) {
+    // Validate that the input and its dependencies exist.
+    if (!$this->hasInputDefinition($input_name)) {
+      throw new ContextException("Input definition refiner references non-existent input definition '{$input_name}'");
+    }
+    foreach ($dependencies as $dependency) {
+      if (!$this->hasInputDefinition($dependency)) {
+        throw new ContextException("Input definition refiner for '{$input_name}' references non-existent dependency '{$dependency}'");
+      }
+    }
+
+    $this->inputDefinitionRefiners[$input_name] = $dependencies;
+    return $this;
+  }
+
+  /**
+   * Removes an input definition refiner for a specific input.
+   *
+   * @param string $input_name
+   *   The input name to remove the input definition refiner for.
+   *
+   * @return $this
+   */
+  public function removeInputDefinitionRefiner($input_name) {
+    unset($this->inputDefinitionRefiners[$input_name]);
     return $this;
   }
 

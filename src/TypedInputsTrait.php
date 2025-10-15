@@ -58,7 +58,6 @@ trait TypedInputsTrait {
    */
   protected ?array $formWidgetInstances = null;
 
-
   /**
    * {@inheritdoc}
    */
@@ -107,27 +106,8 @@ trait TypedInputsTrait {
   public function getExecutableValues($skip_validation = FALSE): array {
     $values = [];
     foreach ($this->getInputDefinitions(TRUE) as $name => $definition) {
-      // Determine the source of the value: locked, input, config, default.
-      // Locked values cannot be changed, so we set them first.
-      if ($definition->isLocked()) {
-        $value = $this->prepareExecutableValue($name, $definition, $definition->getDefaultValue(), self::INPUT_SOURCE_LOCKED);
-        $values[$name] = $value;
-      }
-      // Next, check if an input value has been set.
-      elseif (isset($this->storage[self::STORAGE_INPUT][$name])) {
-        $value = $this->prepareExecutableValue($name, $definition, $this->storage[self::STORAGE_INPUT][$name]->getContextValue(), self::INPUT_SOURCE_INPUT);
-        $values[$name] = $value;
-      }
-      // Next, check if a configuration value has been set.
-      elseif($this->hasConfigurationValue($name)) {
-        $value = $this->prepareExecutableValue($name, $definition, $this->getConfigurationValue($name)->getValue(), self::INPUT_SOURCE_CONFIG);
-        $values[$name] = $value;
-      }
-      // Finally, use the default value.
-      else {
-        $value = $this->prepareExecutableValue($name, $definition, $definition->getDefaultValue(), self::INPUT_SOURCE_DEFAULT);
-        $values[$name] = $value;
-      }
+      $values[$name] = $this->getExecutableValue($name, TRUE);
+
     }
     if (!$skip_validation) {
       $violations = $this->validateInputValues($values);
@@ -137,6 +117,36 @@ trait TypedInputsTrait {
     }
     return $values;
   }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function getExecutableValue(string $name, $skip_validation = FALSE): mixed {
+    $definition = $this->getInputDefinition($name);
+    if ($definition->isLocked()) {
+      $value = $this->prepareExecutableValue($name, $definition, $definition->getDefaultValue(), self::INPUT_SOURCE_LOCKED);
+    }
+    // Next, check if an input value has been set.
+    elseif (isset($this->storage[self::STORAGE_INPUT][$name])) {
+      $value = $this->prepareExecutableValue($name, $definition, $this->storage[self::STORAGE_INPUT][$name]->getContextValue(), self::INPUT_SOURCE_INPUT);
+    }
+    // Next, check if a configuration value has been set.
+    elseif($this->hasConfigurationValue($name)) {
+      $value = $this->prepareExecutableValue($name, $definition, $this->getConfigurationValue($name)->getValue(), self::INPUT_SOURCE_CONFIG);
+    }
+    // Finally, use the default value.
+    else {
+      $value = $this->prepareExecutableValue($name, $definition, $definition->getDefaultValue(), self::INPUT_SOURCE_DEFAULT);
+    }
+    if (!$skip_validation) {
+      $violations = $this->validateInputValue($name, $value);
+      if ($violations->count() > 0) {
+        throw new \InvalidArgumentException((string) $violations);
+      }
+    }
+    return $value;
+  }
+
 
   public function prepareExecutableValue(string $name, InputDefinitionInterface $definition, mixed $value, $source): mixed {
     // Source should be one of: input, config, locked, default.
@@ -213,12 +223,6 @@ trait TypedInputsTrait {
     }
     throw new InputException(sprintf("The %s context is not a valid context.", $name));
   }
-  /**
-   * The data objects representing the input of this plugin.
-   *
-   * @var \Drupal\Core\Plugin\Context\ContextInterface[]
-   */
-  protected $input = [];
 
   /**
    * {@inheritdoc}
@@ -327,6 +331,7 @@ trait TypedInputsTrait {
    * {@inheritdoc}
    */
   public function validateInputValues($values): ConstraintViolationListInterface {
+    // todo test is giving property name on mapped values.
     $violations = new ConstraintViolationList();
     foreach ($values as $name => $value) {
       $input_violations = $this->validateInputValue($name, $value);

@@ -7,6 +7,7 @@ use Drupal\Core\Plugin\Context\EntityContextDefinition;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\ai\Attribute\FunctionCall;
 use Drupal\ai\Base\FunctionCallBase;
+use Drupal\tool\TypedData\InputDefinitionInterface;
 use Drupal\tool_ai_connector\Plugin\AiFunctionCall\Derivative\ToolPluginDeriver;
 use Drupal\ai\Service\FunctionCalling\ExecutableFunctionCallInterface;
 use Drupal\ai\Service\FunctionCalling\FunctionCallInterface;
@@ -87,9 +88,11 @@ class ToolPluginBase extends FunctionCallBase implements ExecutableFunctionCallI
    */
   public function execute() {
     try {
+      // We defer upcasting until execution time, so that any context
+      // modifications are taken into account.
       foreach ($this->getPluginInstance()->getInputDefinitions() as $name => $definition) {
         if (isset($this->values[$name])) {
-          $this->getPluginInstance()->setInputValue($name, $this->values[$name]);
+          $this->setInputValue($name, $this->values[$name]);
         }
       }
       if ($this->getPluginInstance()->access()) {
@@ -204,18 +207,22 @@ class ToolPluginBase extends FunctionCallBase implements ExecutableFunctionCallI
    * {@inheritdoc}
    */
   public function setContextValue($name, $value) {
-    // If multiple, convert the value based on list, then convert each item.
+    $this->values[$name] = $value;
+  }
+
+  protected function setInputValue($name, $value) {
     if ($this->getContextDefinition($name)->isMultiple()) {
       $value = $this->dataTypeConverterManager()->convert('list', $value);
       foreach ($value as $delta => $item) {
         $value[$delta] = $this->dataTypeConverterManager()->convert($this->getContextDefinition($name)->getDataType(), $item);
+        $value[$delta] = static::handleArtifactConversion($value[$delta]);
       }
     }
     else {
       $value = $this->dataTypeConverterManager()->convert($this->getContextDefinition($name)->getDataType(), $value);
+      $value = static::handleArtifactConversion($value);
     }
-    $this->values[$name] = $value;
-//    $this->getPluginInstance()->setInputValue($name, $value);
+    $this->getPluginInstance()->setInputValue($name, $value);
   }
 
   public function getPluginInstance() {
@@ -229,9 +236,28 @@ class ToolPluginBase extends FunctionCallBase implements ExecutableFunctionCallI
    * {@inheritdoc}
    */
   public function validateContexts() {
-    // todo: fix.
     return [];
-    return $this->toolPluginInstance->validateInputs();
+  }
+
+  /**
+   * A short term solution to handle artifact conversion for tool inputs.
+   *
+   * todo move to unified solution.
+   *
+   * @param $value
+   */
+  public static function handleArtifactConversion($value) {
+    if (is_string($value) && str_starts_with($value, '{{') && str_ends_with($value, '}}')) {
+      if (preg_match('/{{(.*?)}}/', $value, $matches)) {
+        $artifact_id = trim($matches[1]);
+
+        $tempstore = \Drupal::service('tempstore.private')
+          ->get('ai_tool_artifacts');
+        // Load the artifact from the temp store.
+        $value = $tempstore->get('artifact__' . $artifact_id);
+      }
+    }
+    return $value;
   }
 
 }

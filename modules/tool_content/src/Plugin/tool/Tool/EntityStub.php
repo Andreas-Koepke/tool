@@ -185,23 +185,7 @@ class EntityStub extends ToolBase  implements ContainerFactoryPluginInterface, I
           $field_value = $field_item->getValue();
         }
         catch (\Exception $e) {
-          // todo find precedent to improve.
-          if (count($definitions) === 1) {
-            $first_key = array_key_first($definitions);
-            if (!is_array($field_value)) {
-              // Wrap the value with first key of value definitions.
-              $field_value = [$first_key => $field_value];
-            }
-            if (is_array($field_value) && !array_key_exists($first_key, $field_value)) {
-              foreach ($field_value as $i => $item) {
-                if (is_array($item) && array_key_exists($first_key, $item)) {
-                  continue;
-                }
-                // Wrap the value with first key of value definitions.
-                $field_value[$i] = [$first_key => $item];
-              }
-            }
-          }
+
         }
         $value[$field_name] = $field_value;
       }
@@ -256,7 +240,10 @@ class EntityStub extends ToolBase  implements ContainerFactoryPluginInterface, I
         // Always use the entity key name for id, uuid, langcode, etc.
         $key = array_search($field_name, $keys, TRUE);
       }
-
+      if ($key === 'created' || $key === 'changed') {
+        // Skip created and changed fields.
+        continue;
+      }
       $base_field_input_definition = FieldSetValue::getFieldInputDefinition($field_definition);
       $property_definitions = $base_field_input_definition->getPropertyDefinitions();
       if ($key === 'uid') {

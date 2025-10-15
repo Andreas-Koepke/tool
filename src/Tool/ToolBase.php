@@ -24,9 +24,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 abstract class ToolBase extends PluginBase implements ToolInterface {
 
   use PluginWithFormsTrait;
-  use TypedInputsTrait {
-    prepareExecutableValue as traitPrepareExecutableValue;
-  }
+  use TypedInputsTrait;
   use TypedOutputsTrait;
 
   /**
@@ -153,35 +151,4 @@ abstract class ToolBase extends PluginBase implements ToolInterface {
     // TODO: Implement getCacheContexts() method.
   }
 
-  /** {@inheritdoc}
-   *
-   *  todo move to unified solution.
-   */
-  public function prepareExecutableValue(string $name, InputDefinitionInterface $definition, mixed $value, $source): mixed {
-    $value = $this->traitPrepareExecutableValue($name, $definition, $value, $source);
-    // Handle artifact conversion.
-    $value = static::handleArtifactConversion($value);
-    return $value;
-  }
-
-  /**
-   * A short term solution to handle artifact conversion for tool inputs.
-   *
-   * todo move to unified solution.
-   *
-   * @param $value
-   */
-  public static function handleArtifactConversion($value) {
-    if (is_string($value) && str_starts_with($value, '{{') && str_ends_with($value, '}}')) {
-      if (preg_match('/{{(.*?)}}/', $value, $matches)) {
-        $artifact_id = trim($matches[1]);
-
-        $tempstore = \Drupal::service('tempstore.private')
-          ->get('ai_tool_artifacts');
-        // Load the artifact from the temp store.
-        $value = $tempstore->get('artifact__' . $artifact_id);
-      }
-    }
-    return $value;
-  }
 }

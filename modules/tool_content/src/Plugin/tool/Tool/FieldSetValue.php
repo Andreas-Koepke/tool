@@ -124,40 +124,21 @@ final class FieldSetValue extends ToolBase implements InputDefinitionRefinerInte
   public function prepareExecutableValue(string $name, InputDefinitionInterface $definition, mixed $value, $source): mixed {
     $value = parent::prepareExecutableValue($name, $definition, $value, $source);
     if ($name === 'value' && $source === self::INPUT_SOURCE_INPUT && $this->hasInputValue('entity') && $this->hasInputValue('field_name')) {
-      $entity = $this->getInputValue('entity');
-
-      $field_name = $this->getInputValue('field_name');
-      $entity = self::handleArtifactConversion($entity);
-      $field_definition = $entity->getFieldDefinition($field_name);
-      $typed_data_manager = \Drupal::service('typed_data_manager');
-      // Create a detached item (not bound to an entity).
-      $field_item = $typed_data_manager->create(
-        $field_definition->getItemDefinition()
-      );
       try {
+        $entity = $this->getExecutableValue('entity');
+        $field_name = $this->getExecutableValue('field_name');
+        // Create a detached item (not bound to an entity).
+        $field_item = $this->getTypedDataManager()->create(
+          $entity->getFieldDefinition($field_name)->getItemDefinition()
+        );
         $field_item->setValue($value);
-        $value = $field_item->getValue();
+        $field_value = $field_item->getValue();
+        if ($this->validateInputValue($name, $value)->count() > 0) {
+          throw new \InvalidArgumentException('Value does not conform to field definition.');
+        }
+        $value = $field_value;
       }
       catch (\Exception $e) {
-        if ($definition instanceof MapInputDefinition) {
-          $definitions = $definition->getPropertyDefinitions();
-          if (count($definitions) === 1) {
-            $first_key = array_key_first($definitions);
-            if (!is_array($value)) {
-              // Wrap the value with first key of value definitions.
-              $value = [$first_key => $value];
-            }
-            if (is_array($value) && !array_key_exists($first_key, $value)) {
-              foreach ($value as $i => $item) {
-                if (is_array($item) && array_key_exists($first_key, $item)) {
-                  continue;
-                }
-                // Wrap the value with first key of value definitions.
-                $value[$i] = [$first_key => $item];
-              }
-            }
-          }
-        }
       }
     }
     return $value;

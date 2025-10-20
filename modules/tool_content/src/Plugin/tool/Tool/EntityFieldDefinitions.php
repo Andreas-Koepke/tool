@@ -17,6 +17,7 @@ use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\field\FieldConfigInterface;
+use Drupal\serialization\Serializer\Serializer;
 use Drupal\tool\Tool\ToolBase;
 use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\Attribute\Tool;
@@ -82,6 +83,7 @@ class EntityFieldDefinitions extends ToolBase implements ContainerFactoryPluginI
     protected EntityTypeManagerInterface $entityTypeManager,
     protected EntityTypeBundleInfoInterface $entityTypeBundleInfo,
     protected ModuleHandlerInterface $moduleHandler,
+    protected readonly Serializer $serializer,
     protected ?ContentTranslationManagerInterface $contentTranslationManager = NULL,
   ) {
     parent::__construct($configuration, $plugin_id, $plugin_definition);
@@ -99,6 +101,7 @@ class EntityFieldDefinitions extends ToolBase implements ContainerFactoryPluginI
       $container->get('entity_type.manager'),
       $container->get('entity_type.bundle.info'),
       $container->get('module_handler'),
+      $container->get('serializer'),
       $container->has('content_translation.manager') ? $container->get('content_translation.manager') : NULL
     );
   }
@@ -135,8 +138,7 @@ class EntityFieldDefinitions extends ToolBase implements ContainerFactoryPluginI
       foreach ($base_field_definitions as $field_name => $field_definition) {
         $base_field_info[$field_name] = $this->getFieldInfo($field_definition, $entity_type_id, $bundle);
         if ($property_definition = $base_field_input_definition->getPropertyDefinition($field_name)) {
-          $results = \Drupal::service('ai.context_definition_normalizer')->normalize([$property_definition]);
-          $base_field_info[$field_name]['value_schema'] = $results[0]->renderPropertyArray();
+          $base_field_info[$field_name]['value_schema'] = $this->serializer->normalize($property_definition, 'json_schema');
         }
       }
 
@@ -152,9 +154,7 @@ class EntityFieldDefinitions extends ToolBase implements ContainerFactoryPluginI
         $field_info[$field_name] = $this->getFieldInfo($field_definition, $entity_type_id, $bundle);
         $field_input_definition = FieldSetValue::getFieldInputDefinition($field_definition);
         $field_input_definition->setDefaultValue($field_definition->getDefaultValue($entity));
-        $results = \Drupal::service('ai.context_definition_normalizer')->normalize([$field_input_definition]);
-        $field_info[$field_name]['value_schema'] = $results[0]->renderPropertyArray();
-
+        $field_info[$field_name]['value_schema'] = $this->serializer->normalize($field_input_definition, 'json_schema');
       }
 
       return ExecutableResult::success($this->t('Found @base_count base field definitions and @count field definitions for @type:@bundle', [
@@ -209,51 +209,6 @@ class EntityFieldDefinitions extends ToolBase implements ContainerFactoryPluginI
 
     // Check if the field is translatable.
     return $field_definition->isTranslatable();
-  }
-
-  /**
-   * Get the field schema from the field item definition.
-   */
-  private function getFieldSchema(FieldDefinitionInterface $field_definition): array {
-    try {
-
-      $property_definitions = [];
-      $typed_data_manager = \Drupal::service('typed_data_manager');
-
-      // Create a detached item (not bound to an entity).
-      $field_item = $typed_data_manager->create(
-        $field_definition->getItemDefinition()
-      );
-
-      $item_properties = $field_item->getProperties();
-      foreach ($field_definition->getItemDefinition()->getPropertyDefinitions() as $property_name => $property_definition) {
-        if ($property_definition->isComputed() || !isset($item_properties[$property_name])) {
-          continue; // Skip computed properties
-        }
-        $property_definitions[$property_name] = new InputDefinition(
-          data_type: $property_definition->getDataType(),
-          label: $property_definition->getLabel(),
-          required: $property_definition->isRequired(),
-          description: $property_definition->getDescription(),
-          constraints: $property_definition->getConstraints()
-        );
-      }
-
-      $input_definition =  new MapInputDefinition(
-        data_type: 'map',
-        label: $field_definition->getLabel(),
-        required: $field_definition->isRequired(),
-        multiple: $field_definition->getFieldStorageDefinition()->getCardinality() !== 1,
-        description: new TranslatableMarkup('The value(s) to set for the field "@field".', ['@field' => $field_definition->getName()]),
-        property_definitions: $property_definitions
-      );
-      $results = \Drupal::service('ai.context_definition_normalizer')->normalize([$input_definition]);
-      $schema = $results[0]->renderPropertyArray();
-
-      return $schema;
-    } catch (\Exception $e) {
-      return ['error' => 'Could not retrieve field schema: ' . $e->getMessage()];
-    }
   }
 
   /**

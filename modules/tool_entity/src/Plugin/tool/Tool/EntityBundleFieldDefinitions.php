@@ -18,6 +18,7 @@ use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\TypedData\TypedDataManagerInterface;
 use Drupal\field\FieldConfigInterface;
+use Drupal\serialization\Serializer\Serializer;
 use Drupal\tool\Tool\ExplainerToolInterface;
 use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\Attribute\Tool;
@@ -25,6 +26,8 @@ use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
 use Drupal\tool\TypedData\MapInputDefinition;
 
+use Drupal\tool_content\Plugin\tool\Tool\EntityStub;
+use Drupal\tool_content\Plugin\tool\Tool\FieldSetValue;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
@@ -47,10 +50,15 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     ),
   ],
   output_definitions: [
+    'base_field_definitions' => new ContextDefinition(
+      data_type: 'map',
+      label: new TranslatableMarkup("Base Field Definitions"),
+      description: new TranslatableMarkup("Array of entity base field definitions with value schema.")
+    ),
     'field_definitions' => new ContextDefinition(
       data_type: 'map',
       label: new TranslatableMarkup("Field Definitions"),
-      description: new TranslatableMarkup("Array of field definitions")
+      description: new TranslatableMarkup("Array of bundle specific field definitions with value schema.")
     ),
   ],
 )]
@@ -78,12 +86,13 @@ class EntityBundleFieldDefinitions extends ToolBase implements ExplainerToolInte
    */
   public function __construct(
     array $configuration,
-          $plugin_id,
-          $plugin_definition,
+    $plugin_id,
+    $plugin_definition,
     protected EntityFieldManagerInterface $entityFieldManager,
     protected EntityTypeManagerInterface $entityTypeManager,
     protected EntityTypeBundleInfoInterface $entityTypeBundleInfo,
     protected ModuleHandlerInterface $moduleHandler,
+    protected readonly Serializer $serializer,
     protected ?ContentTranslationManagerInterface $contentTranslationManager = NULL,
   ) {
     parent::__construct($configuration, $plugin_id, $plugin_definition);
@@ -101,6 +110,7 @@ class EntityBundleFieldDefinitions extends ToolBase implements ExplainerToolInte
       $container->get('entity_type.manager'),
       $container->get('entity_type.bundle.info'),
       $container->get('module_handler'),
+      $container->get('serializer'),
       $container->has('content_translation.manager') ? $container->get('content_translation.manager') : NULL
     );
   }
@@ -127,26 +137,40 @@ class EntityBundleFieldDefinitions extends ToolBase implements ExplainerToolInte
           '@type' => $entity_type_id
         ]));
       }
+      // Get base field definitions
+      $base_field_definitions = $this->entityFieldManager->getBaseFieldDefinitions($entity_type_id);
+      $base_field_info = [];
+      $base_field_input_definition = EntityStub::getBaseFieldInputDefinition($entity_type_id);
+      foreach ($base_field_definitions as $field_name => $field_definition) {
+        $base_field_info[$field_name] = $this->getFieldInfo($field_definition, $entity_type_id, $bundle);
+        if ($property_definition = $base_field_input_definition->getPropertyDefinition($field_name)) {
+          $base_field_info[$field_name]['value_schema'] = $this->serializer->normalize($property_definition, 'json_schema');
+        }
+      }
 
       // Get field definitions
       $field_definitions = $this->entityFieldManager->getFieldDefinitions($entity_type_id, $bundle);
+      $field_definitions = array_diff_key($field_definitions, $base_field_definitions);
 
-      $field_data = [];
-      $label_key = $this->entityTypeManager->getDefinition($entity_type_id)->getKey('label');
-
+      $field_info = [];
       foreach ($field_definitions as $field_name => $field_definition) {
-
-        if (!$field_definition instanceof FieldConfigInterface && $field_name !== $label_key) {
+        if (!$field_definition instanceof FieldConfigInterface) {
           continue; // Skip if not a valid field definition
         }
-        $field_data[$field_name] = $this->getFieldInfo($field_definition, $entity_type_id, $bundle);
+        $field_info[$field_name] = $this->getFieldInfo($field_definition, $entity_type_id, $bundle);
+        $field_input_definition = FieldSetValue::getFieldInputDefinition($field_definition);
+        $field_info[$field_name]['value_schema'] = $this->serializer->normalize($field_input_definition, 'json_schema');
       }
 
-      return ExecutableResult::success($this->t('Found @count field definitions for @type:@bundle', [
-        '@count' => count($field_data),
+      return ExecutableResult::success($this->t('Found @base_count base field definitions and @count field definitions for @type:@bundle', [
+        '@base_count' => count($base_field_info),
+        '@count' => count($field_info),
         '@type' => $entity_type_id,
         '@bundle' => $bundle
-      ]), ['field_definitions' => $field_data]);
+      ]), [
+        'base_field_definitions' => $base_field_info,
+        'field_definitions' => $field_info
+      ]);
 
     } catch (\Exception $e) {
       return ExecutableResult::failure($this->t('Error retrieving field definitions: @message', [
@@ -176,7 +200,6 @@ class EntityBundleFieldDefinitions extends ToolBase implements ExplainerToolInte
     if ($this->moduleHandler->moduleExists('content_translation') && $this->contentTranslationManager) {
       $info['translatable'] = $this->isFieldTranslatable($field_definition, $entity_type_id, $bundle);
     }
-
     return $info;
   }
 

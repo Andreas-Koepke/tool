@@ -43,4 +43,5 @@ class MapDefinitionNormalizer extends ComplexDataNormalizer {
       Map::class => ($format === 'json_schema'),
     ];
   }
+
 }

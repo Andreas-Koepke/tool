@@ -16,15 +16,12 @@ use Drupal\content_translation\ContentTranslationManagerInterface;
 use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
-use Drupal\Core\TypedData\TypedDataManagerInterface;
 use Drupal\field\FieldConfigInterface;
 use Drupal\serialization\Serializer\Serializer;
-use Drupal\tool\Tool\ExplainerToolInterface;
 use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
-use Drupal\tool\TypedData\MapInputDefinition;
 
 use Drupal\tool_content\Plugin\tool\Tool\EntityStub;
 use Drupal\tool_content\Plugin\tool\Tool\FieldSetValue;
@@ -62,7 +59,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     ),
   ],
 )]
-class EntityBundleFieldDefinitions extends ToolBase implements ExplainerToolInterface, ContainerFactoryPluginInterface {
+class EntityBundleFieldDefinitions extends ToolBase implements ContainerFactoryPluginInterface {
 
   /**
    * Constructs a new EntityBundleFieldDefinitions instance.

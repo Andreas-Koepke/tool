@@ -13,7 +13,6 @@ use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
 use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
-use Drupal\tool\Tool\ExplainerToolInterface;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
@@ -35,7 +34,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     ),
   ],
 )]
-class EntityTypeList extends ToolBase implements ExplainerToolInterface, ContainerFactoryPluginInterface {
+class EntityTypeList extends ToolBase implements ContainerFactoryPluginInterface {
 
   /**
    * Constructs a new EntityTypeList instance.

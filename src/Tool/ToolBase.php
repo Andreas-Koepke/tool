@@ -4,19 +4,16 @@ declare(strict_types=1);
 
 namespace Drupal\tool\Tool;
 
-use Drupal\Core\Cache\CacheableDependencyTrait;
+use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Plugin\PluginBase;
 use Drupal\Core\Plugin\PluginFormInterface;
 use Drupal\Core\Plugin\PluginWithFormsTrait;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
-use Drupal\tool\TypedData\InputDefinitionInterface;
-use Drupal\tool\TypedInputsInterface;
 use Drupal\tool\TypedOutputsTrait;
 use Drupal\tool\ExecutableResult;
 
 use Drupal\tool\TypedInputsTrait;
-use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
  * Base class for tool plugins.
@@ -34,11 +31,10 @@ abstract class ToolBase extends PluginBase implements ToolInterface {
    */
   protected ?ExecutableResult $result;
 
-
   /**
    * {@inheritdoc}
    */
-  public function execute(): self {
+  public function execute(): static {
     try {
       $args = $this->getExecutableValues();
     }
@@ -79,7 +75,7 @@ abstract class ToolBase extends PluginBase implements ToolInterface {
   /**
    * {@inheritdoc}
    */
-  public function access(?AccountInterface $account = NULL, $return_as_object = FALSE): bool|\Drupal\Core\Access\AccessResultInterface {
+  public function access(?AccountInterface $account = NULL, $return_as_object = FALSE): bool|AccessResultInterface {
     return $this->checkAccess($this->getExecutableValues(), $account, $return_as_object);
   }
 
@@ -92,14 +88,15 @@ abstract class ToolBase extends PluginBase implements ToolInterface {
    * @param array $values
    *   The values to check access against.
    * @param \Drupal\Core\Session\AccountInterface|null $account
-   *   The account to check access for. Defaults to NULL, which means the current user.
+   *   The account to check access for. Defaults to NULL, which means the
+   *   current user.
    * @param bool $return_as_object
    *   Whether to return the result as an AccessResult object or a boolean.
    *
    * @return bool|\Drupal\Core\Access\AccessResultInterface
    *   Returns an AccessResult object or a boolean indicating access status.
    */
-  abstract protected function checkAccess(array $values, ?AccountInterface $account = NULL, $return_as_object = FALSE): bool|\Drupal\Core\Access\AccessResultInterface;
+  abstract protected function checkAccess(array $values, ?AccountInterface $account = NULL, $return_as_object = FALSE): bool|AccessResultInterface;
 
   /**
    * {@inheritdoc}
@@ -148,7 +145,7 @@ abstract class ToolBase extends PluginBase implements ToolInterface {
    * {@inheritdoc}
    */
   public function getCacheContexts() {
-    // TODO: Implement getCacheContexts() method.
+    // @todo Implement getCacheContexts() method.
   }
 
 }

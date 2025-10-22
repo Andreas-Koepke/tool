@@ -3,14 +3,26 @@
 namespace Drupal\tool;
 
 use Drupal\Component\Plugin\ConfigurableInterface;
-use Drupal\Core\Form\SubformStateInterface;
+use Drupal\Core\Plugin\Context\ContextInterface;
 use Drupal\tool\Exception\InputException;
 use Drupal\tool\TypedData\InputDefinitionInterface;
-use Drupal\tool\TypedData\SchemaWidget\TypedDataSchemaWidgetInterface;
-use Symfony\Component\Validator\ConstraintViolationList;
 use Symfony\Component\Validator\ConstraintViolationListInterface;
 
+/**
+ * Defines an interface for plugins with typed inputs.
+ */
 interface TypedInputsInterface extends ConfigurableInterface {
+
+  /**
+   * Sets the input definitions.
+   *
+   * @param \Drupal\tool\TypedData\InputDefinitionInterface[] $input_definitions
+   *   An array of input definitions keyed by their names.
+   *
+   * @return $this
+   *   The current instance for method chaining.
+   */
+  public function setInputDefinitions(array $input_definitions): static;
 
   /**
    * Gets the input definitions.
@@ -27,7 +39,7 @@ interface TypedInputsInterface extends ConfigurableInterface {
    *   The name of the input definition.
    *
    * @return \Drupal\tool\TypedData\InputDefinitionInterface|InputException
-   *  The input definition object or an InputException if not found.
+   *   The input definition object or an InputException if not found.
    */
   public function getInputDefinition(string $name): InputDefinitionInterface|InputException;
 
@@ -39,30 +51,35 @@ interface TypedInputsInterface extends ConfigurableInterface {
    */
   public function getExecutableValues($skip_validation = FALSE): array;
 
-//  /**
-//   * Sets a context value by name.
-//   *
-//   * @param string $name
-//   *   The name of the context.
-//   * @param mixed $value
-//   *   The value to set for the context.
-//   *
-//   * @return $this
-//   *   The current instance for method chaining.
-//   */
-//  public function setContextValue(string $name, mixed $value): self;
+  /**
+   * Gets the executable value for a specific input by name.
+   *
+   * @param string $name
+   *   The name of the input.
+   * @param bool $skip_validation
+   *   Whether to skip validation of the value.
+   *
+   * @return mixed
+   *   The executable value.
+   */
+  public function getExecutableValue(string $name, bool $skip_validation = FALSE): mixed;
 
-//  /**
-//   * todo TBD.
-//   * @deprecated
-//   */
-//  public function getFormWidgetInstance(string $name): TypedDataSchemaWidgetInterface;
-//
-//  /**
-//   * todo TBD.
-//   * @deprecated
-//   */
-//  public function getFormElement(string $name, array &$element, SubformStateInterface $subform_state): array;
+  /**
+   * Prepares a value for execution based on its input definition.
+   *
+   * @param string $name
+   *   The name of the input.
+   * @param \Drupal\tool\TypedData\InputDefinitionInterface $definition
+   *   The input definition.
+   * @param mixed $value
+   *   The value to prepare.
+   * @param string $source
+   *   The source of the value.
+   *
+   * @return mixed
+   *   The prepared executable value.
+   */
+  public function prepareExecutableValue(string $name, InputDefinitionInterface $definition, mixed $value, string $source): mixed;
 
   /**
    * Gets the configuration for the typed inputs.
@@ -81,7 +98,7 @@ interface TypedInputsInterface extends ConfigurableInterface {
    * @return $this
    *   The current instance for method chaining.
    */
-  public function setConfiguration(array $configuration): self;
+  public function setConfiguration(array $configuration): static;
 
   /**
    * Provides the default configuration for the typed inputs.
@@ -92,15 +109,60 @@ interface TypedInputsInterface extends ConfigurableInterface {
   public function defaultConfiguration(): array;
 
   /**
-   * Sets the input definitions for the typed inputs.
+   * Gets all input contexts.
    *
-   * @param array $definitions
-   *   An array of input definitions.
+   * @return \Drupal\Component\Plugin\Context\ContextInterface[]
+   *   An array of input contexts keyed by their names.
+   */
+  public function getInputs(): array;
+
+  /**
+   * Gets a specific input context by name.
+   *
+   * @param string $name
+   *   The name of the input context.
+   *
+   * @return \Drupal\Core\Plugin\Context\ContextInterface
+   *   The input context object.
+   */
+  public function getInput(string $name): ContextInterface;
+
+  /**
+   * Sets the context for a specific input by name.
+   *
+   * @param string $name
+   *   The name of the context.
+   * @param \Drupal\Core\Plugin\Context\ContextInterface $input
+   *   The context object to set.
    *
    * @return $this
    *   The current instance for method chaining.
    */
-  public function setInputValue(string $name, $value): self;
+  public function setInput(string $name, ContextInterface $input): static;
+
+  /**
+   * Checks if a specific input has a value set.
+   *
+   * @param string $name
+   *   The name of the input.
+   *
+   * @return bool
+   *   TRUE if the input has a value, FALSE otherwise.
+   */
+  public function hasInputValue(string $name): bool;
+
+  /**
+   * Sets the value for a specific input by name.
+   *
+   * @param string $name
+   *   The name of the context.
+   * @param mixed $value
+   *   The value to set for the context.
+   *
+   * @return $this
+   *   The current instance for method chaining.
+   */
+  public function setInputValue(string $name, mixed $value): static;
 
   /**
    * Gets the value of a specific input by name.
@@ -114,27 +176,35 @@ interface TypedInputsInterface extends ConfigurableInterface {
   public function getInputValue(string $name): mixed;
 
   /**
-   * Checks if a specific input value is valid.
+   * Gets all input values.
    *
-   * @param string $name
-   *   The name of the input.
-   *
-   * @return bool
-   *   TRUE if the input value is valid, FALSE otherwise.
+   * @return array
+   *   An array of input values keyed by their names.
    */
-  public function validateInputValues($values): ConstraintViolationListInterface;
+  public function getInputValues(): array;
+
+  /**
+   * Validate the provided input values.
+   *
+   * @param array $values
+   *   The keyed input values to validate.
+   *
+   * @return \Symfony\Component\Validator\ConstraintViolationListInterface
+   *   A list of constraint violations, if any.
+   */
+  public function validateInputValues(array $values): ConstraintViolationListInterface;
 
   /**
    * Validates a specific input value by name.
    *
-   * @param string $name
-   *   The name of the input.
+   * @param \Drupal\tool\TypedData\InputDefinitionInterface $definition
+   *   The input definition.
    * @param mixed $value
    *   The value to validate.
    *
    * @return \Symfony\Component\Validator\ConstraintViolationListInterface
    *   A list of constraint violations, if any.
    */
-  public function validateInputValue($name, $value): ConstraintViolationListInterface;
+  public function validateInputValue(InputDefinitionInterface $definition, mixed $value): ConstraintViolationListInterface;
 
 }

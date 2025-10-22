@@ -18,7 +18,7 @@ use Drupal\tool\Tool\ConditionToolBase;
 
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
-// @todo: Tools that check conditions may utilize an interface to allow automatically generating conditions.
+// @todo Tools that check conditions may utilize an interface to allow automatically generating conditions.
 /**
  * Plugin implementation of the field exists tool.
  */
@@ -34,7 +34,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
       constraints: [
         "PluginExists" => [
           "manager" => "entity_type.manager",
-          "interface" =>  ContentEntityInterface::class
+          "interface" => ContentEntityInterface::class,
         ],
       ],
     ),
@@ -49,26 +49,24 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
       description: new TranslatableMarkup("The field machine name.")
     ),
   ],
-  // output_definitions automatically inherited from ConditionToolBase
+  // output_definitions automatically inherited from ConditionToolBase.
 )]
 class FieldExists extends ConditionToolBase implements ContainerFactoryPluginInterface {
 
-  public function __construct(
-    array $configuration,
-          $plugin_id,
-          $plugin_definition,
-    protected EntityFieldManagerInterface $fieldManager
-  ) {
-    parent::__construct($configuration, $plugin_id, $plugin_definition);
-  }
+  /**
+   * The entity field manager service.
+   *
+   * @var \Drupal\Core\Entity\EntityFieldManagerInterface
+   */
+  protected EntityFieldManagerInterface $fieldManager;
 
   /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
-    return new static($configuration, $plugin_id, $plugin_definition,
-      $container->get('entity_field.manager')
-    );
+    $instance = new static($configuration, $plugin_id, $plugin_definition);
+    $instance->fieldManager = $container->get('entity_field.manager');
+    return $instance;
   }
 
   /**
@@ -84,11 +82,12 @@ class FieldExists extends ConditionToolBase implements ContainerFactoryPluginInt
         '@field' => $field_name,
         '@type' => $entity_type,
         '@bundle' => $bundle,
-        '@status' => $result ? 'result' : 'does not exist'
+        '@status' => $result ? 'result' : 'does not exist',
       ]), ['result' => $result]);
-    } catch (\Exception $e) {
+    }
+    catch (\Exception $e) {
       return ExecutableResult::failure($this->t('Error checking field: @message', [
-        '@message' => $e->getMessage()
+        '@message' => $e->getMessage(),
       ]));
     }
   }
@@ -97,7 +96,7 @@ class FieldExists extends ConditionToolBase implements ContainerFactoryPluginInt
    * {@inheritdoc}
    */
   protected function checkAccess(array $values, ?AccountInterface $account = NULL, $return_as_object = FALSE): bool|AccessResultInterface {
-    // todo Come back to.
+    // @todo Come back to.
     return $return_as_object ? AccessResult::allowed() : AccessResult::allowed()->isAllowed();
   }
 

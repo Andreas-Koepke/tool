@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Drupal\tool\Plugin\Validation\Constraint;
 
-use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Symfony\Component\Validator\Constraint;
 
 /**
@@ -32,7 +31,6 @@ class FieldExistsConstraint extends Constraint {
    * The bundle context variable name.
    */
   public string $bundle = 'bundle';
-
 
   /**
    * {@inheritdoc}

@@ -5,8 +5,14 @@ namespace Drupal\tool\Tool;
 use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 
+/**
+ * Base class for condition tools.
+ */
 abstract class ConditionToolBase extends ToolBase implements ConditionToolInterface {
 
+  /**
+   * {@inheritdoc}
+   */
   public static function defineOutputDefinitions(): array {
     return [
       'result' => new ContextDefinition(
@@ -16,4 +22,5 @@ abstract class ConditionToolBase extends ToolBase implements ConditionToolInterf
       ),
     ];
   }
+
 }

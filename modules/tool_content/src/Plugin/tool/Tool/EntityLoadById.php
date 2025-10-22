@@ -34,7 +34,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
       constraints: [
         "PluginExists" => [
           "manager" => "entity_type.manager",
-          "interface" =>  ContentEntityInterface::class
+          "interface" => ContentEntityInterface::class,
         ],
       ],
     ),
@@ -55,44 +55,23 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 class EntityLoadById extends ToolBase implements ContainerFactoryPluginInterface {
 
   /**
-   * Constructs an EntityLoadById object.
+   * The entity type manager service.
    *
-   * @param array $configuration
-   *   A configuration array containing information about the plugin instance.
-   * @param string $plugin_id
-   *   The plugin ID for the plugin instance.
-   * @param mixed $plugin_definition
-   *   The plugin implementation definition.
-   * @param \Drupal\Core\Entity\EntityTypeManagerInterface $entityTypeManager
-   *   The entity type manager.
+   * @var \Drupal\Core\Entity\EntityTypeManagerInterface
    */
-  public function __construct(
-    array $configuration,
-          $plugin_id,
-          $plugin_definition,
-    protected EntityTypeManagerInterface $entityTypeManager
-  ) {
-    parent::__construct($configuration, $plugin_id, $plugin_definition);
-  }
+  protected EntityTypeManagerInterface $entityTypeManager;
 
   /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
-    return new static($configuration, $plugin_id, $plugin_definition,
-      $container->get('entity_type.manager')
-    );
+    $instance = new static($configuration, $plugin_id, $plugin_definition);
+    $instance->entityTypeManager = $container->get('entity_type.manager');
+    return $instance;
   }
 
   /**
-   * Executes the 'entity load by ID' tool.
-   *
-   * @param string $type
-   *   The entity type machine name.
-   * @param int $id
-   *   The entity ID to load.
-   *
-   * @return ExecutableResult
+   * {@inheritdoc}
    */
   protected function doExecute(array $values): ExecutableResult {
     ['entity_type_id' => $entity_type_id, 'entity_id' => $entity_id] = $values;
@@ -102,20 +81,21 @@ class EntityLoadById extends ToolBase implements ContainerFactoryPluginInterface
       if ($entity) {
         return ExecutableResult::success($this->t('Successfully loaded @type entity with ID @id', [
           '@type' => $entity_type_id,
-          '@id' => $entity_id
+          '@id' => $entity_id,
         ]), ['loaded_entity' => $entity]);
       }
       else {
         return ExecutableResult::failure($this->t('No @type entity found with ID @id', [
           '@type' => $entity_type_id,
-          '@id' => $entity_id
+          '@id' => $entity_id,
         ]));
       }
-    } catch (\Exception $e) {
+    }
+    catch (\Exception $e) {
       return ExecutableResult::failure($this->t('Error loading @type entity with ID @id: @message', [
         '@type' => $entity_type_id,
         '@id' => $entity_id,
-        '@message' => $e->getMessage()
+        '@message' => $e->getMessage(),
       ]));
     }
   }

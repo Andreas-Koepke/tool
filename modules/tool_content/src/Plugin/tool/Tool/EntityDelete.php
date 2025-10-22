@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\tool_content\Plugin\tool\Tool;
 
-use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Access\AccessResultInterface;
-use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
 use Drupal\Core\Plugin\Context\ContextDefinition;
@@ -45,38 +43,19 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 class EntityDelete extends ToolBase implements ContainerFactoryPluginInterface {
 
   /**
-   * Constructs an EntityDelete object.
+   * The entity type manager service.
    *
-   * @param array $configuration
-   *   A configuration array containing information about the plugin instance.
-   * @param string $plugin_id
-   *   The plugin ID for the plugin instance.
-   * @param mixed $plugin_definition
-   *   The plugin implementation definition.
-   * @param \Drupal\tool\TypedInputs $typed_inputs
-   *   The typed inputs service.
-   * @param \Drupal\Core\Entity\EntityTypeManagerInterface $entityTypeManager
-   *   The entity type manager.
+   * @var \Drupal\Core\Entity\EntityTypeManagerInterface
    */
-  public function __construct(
-    array $configuration,
-          $plugin_id,
-          $plugin_definition,
-    protected EntityTypeManagerInterface $entityTypeManager
-  ) {
-    parent::__construct($configuration, $plugin_id, $plugin_definition);
-  }
+  protected EntityTypeManagerInterface $entityTypeManager;
 
   /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
-    return new static(
-      $configuration,
-      $plugin_id,
-      $plugin_definition,
-      $container->get('entity_type.manager')
-    );
+    $instance = new static($configuration, $plugin_id, $plugin_definition);
+    $instance->entityTypeManager = $container->get('entity_type.manager');
+    return $instance;
   }
 
   /**
@@ -85,7 +64,7 @@ class EntityDelete extends ToolBase implements ContainerFactoryPluginInterface {
   protected function doExecute(array $values): ExecutableResult {
     $entity = $values['entity'];
     try {
-      // Store entity info before deletion
+      // Store entity info before deletion.
       $entity_info = [
         'id' => $entity->id(),
         'type' => $entity->getEntityTypeId(),
@@ -93,7 +72,7 @@ class EntityDelete extends ToolBase implements ContainerFactoryPluginInterface {
         'label' => $entity->label(),
         'uuid' => $entity->uuid(),
       ];
-      // Delete the entity
+      // Delete the entity.
       $entity->delete();
       return ExecutableResult::success($this->t('Successfully deleted @type entity "@label" (ID: @id)', [
         '@type' => $entity_info['type'],
@@ -101,11 +80,12 @@ class EntityDelete extends ToolBase implements ContainerFactoryPluginInterface {
         '@id' => $entity_info['id'],
       ]), ['deleted_entity_info' => $entity_info]);
 
-    } catch (\Exception $e) {
+    }
+    catch (\Exception $e) {
       return ExecutableResult::failure($this->t('Error deleting @type entity with ID @id: @message', [
         '@type' => $entity_info['type'],
         '@id' => $entity_info['id'],
-        '@message' => $e->getMessage()
+        '@message' => $e->getMessage(),
       ]));
     }
   }

@@ -6,12 +6,10 @@ namespace Drupal\tool_user\Plugin\tool\Tool;
 
 use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Access\AccessResultInterface;
-use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\Plugin\Context\EntityContextDefinition;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\tool\TypedData\EntityInputDefinition;
-use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
@@ -53,24 +51,25 @@ class UserBlock extends ToolBase {
         return ExecutableResult::failure($this->t('Invalid user entity.'));
       }
 
-      // Check if user is already blocked
+      // Check if user is already blocked.
       if ($user->isBlocked()) {
         return ExecutableResult::success($this->t('User "@username" is already blocked.', [
-          '@username' => $user->getAccountName()
+          '@username' => $user->getAccountName(),
         ]), ['user' => $user]);
       }
 
-      // Block the user
+      // Block the user.
       $user->block();
       $user->save();
 
       return ExecutableResult::success($this->t('Successfully blocked user "@username".', [
-        '@username' => $user->getAccountName()
+        '@username' => $user->getAccountName(),
       ]), ['user' => $user]);
 
-    } catch (\Exception $e) {
+    }
+    catch (\Exception $e) {
       return ExecutableResult::failure($this->t('Error blocking user: @message', [
-        '@message' => $e->getMessage()
+        '@message' => $e->getMessage(),
       ]));
     }
   }
@@ -85,7 +84,7 @@ class UserBlock extends ToolBase {
       return $return_as_object ? AccessResult::forbidden() : FALSE;
     }
 
-    // Check if user has permission to administer users
+    // Check if user has permission to administer users.
     $access_result = AccessResult::allowedIfHasPermission($account, 'administer users');
 
     return $return_as_object ? $access_result : $access_result->isAllowed();

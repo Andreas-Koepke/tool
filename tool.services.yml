@@ -6,3 +6,13 @@ services:
   plugin.manager.typed_data_schema_widget:
     class: Drupal\tool\TypedData\SchemaWidget\TypedDataSchemaWidgetPluginManager
     parent: default_plugin_manager
+
+  tool.normalizer.context_definition:
+    class: Drupal\tool\Normalizer\ContextDefinitionNormalizer
+    tags:
+      - { name: normalizer, priority: 100 }
+
+  tool.normalizer.map_data_definition:
+    class: Drupal\tool\Normalizer\MapDefinitionNormalizer
+    tags:
+      - { name: normalizer, priority: 100 }

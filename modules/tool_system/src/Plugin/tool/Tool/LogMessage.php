@@ -47,13 +47,13 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
       label: new TranslatableMarkup("Channel"),
       description: new TranslatableMarkup("The log channel (defaults to 'tool')."),
       default_value: 'tool',
-      required: false,
+      required: FALSE,
     ),
     'context' => new InputDefinition(
       data_type: 'map',
       label: new TranslatableMarkup("Context"),
       description: new TranslatableMarkup("Additional context data to include with the log message."),
-      required: false,
+      required: FALSE,
     ),
   ],
   output_definitions: [
@@ -66,25 +66,20 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 )]
 final class LogMessage extends ToolBase implements ContainerFactoryPluginInterface {
 
-  public function __construct(
-    array $configuration,
-          $plugin_id,
-          $plugin_definition,
-    protected LoggerInterface $logger
-  ) {
-    parent::__construct($configuration, $plugin_id, $plugin_definition);
-  }
+  /**
+   * The logger service.
+   *
+   * @var \Psr\Log\LoggerInterface
+   */
+  protected LoggerInterface $logger;
 
   /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
-    return new static(
-      $configuration,
-      $plugin_id,
-      $plugin_definition,
-      $container->get('logger.factory')->get('tool')
-    );
+    $instance = new static($configuration, $plugin_id, $plugin_definition);
+    $instance->logger = $container->get('logger.factory')->get('tool');
+    return $instance;
   }
 
   /**
@@ -95,61 +90,70 @@ final class LogMessage extends ToolBase implements ContainerFactoryPluginInterfa
       'message' => $message,
       'level' => $level,
       'channel' => $channel,
-      'context' => $context
+      'context' => $context,
     ] = $values + ['context' => []];
 
     try {
-      // Get logger for the specified channel if different from default
+      // Get logger for the specified channel if different from default.
       $logger = $this->logger;
       if ($channel !== 'tool') {
         $logger = \Drupal::service('logger.factory')->get($channel);
       }
 
-      // Ensure context is an array
+      // Ensure context is an array.
       $context = $context ?? [];
       if (!is_array($context)) {
         $context = ['data' => $context];
       }
 
-      // Log the message using the appropriate level
+      // Log the message using the appropriate level.
       switch ($level) {
         case 'emergency':
           $logger->emergency($message, $context);
           break;
+
         case 'alert':
           $logger->alert($message, $context);
           break;
+
         case 'critical':
           $logger->critical($message, $context);
           break;
+
         case 'error':
           $logger->error($message, $context);
           break;
+
         case 'warning':
           $logger->warning($message, $context);
           break;
+
         case 'notice':
           $logger->notice($message, $context);
           break;
+
         case 'info':
           $logger->info($message, $context);
           break;
+
         case 'debug':
           $logger->debug($message, $context);
           break;
+
         default:
           $logger->info($message, $context);
       }
 
       return ExecutableResult::success($this->t('Successfully logged @level message to @channel channel.', [
         '@level' => $level,
-        '@channel' => $channel
-      ]), ['logged' => true]);
+        '@channel' => $channel,
+      ]), ['logged' => TRUE]);
 
-    } catch (\Exception $e) {
+    }
+    catch (\Exception $e) {
       return ExecutableResult::failure($this->t('Error logging message: @message', [
-        '@message' => $e->getMessage()
-      ]), ['logged' => false]);
+        '@message' => $e->getMessage(),
+      ]), ['logged' => FALSE]);
     }
   }
 

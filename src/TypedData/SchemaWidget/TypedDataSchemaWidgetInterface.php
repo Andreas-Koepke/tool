@@ -4,11 +4,9 @@ declare(strict_types=1);
 
 namespace Drupal\tool\TypedData\SchemaWidget;
 
-use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Form\SubformStateInterface;
 use Drupal\Core\TypedData\DataDefinitionInterface;
 use Drupal\Core\TypedData\TypedDataInterface;
-use Symfony\Component\Validator\ConstraintViolationListInterface;
 
 /**
  * Interface for data_type_form_widget plugins.
@@ -20,12 +18,19 @@ interface TypedDataSchemaWidgetInterface {
    */
   public function label(): string;
 
+  /**
+   * Determines if the plugin is applicable for the given data definition.
+   */
   public static function isApplicable(DataDefinitionInterface $data_definition): bool;
 
+  /**
+   * Returns a form element for the given typed data.
+   */
   public function formElement(TypedDataInterface $data, array $element, SubformStateInterface $form_state): array;
 
-//  public function flagViolations(TypedDataInterface $data, ConstraintViolationListInterface $violations, SubformStateInterface $formState): void;
-
+  /**
+   * Extracts form values into the given typed data.
+   */
   public function extractFormValues(TypedDataInterface $data, SubformStateInterface $form_state): void;
 
 }

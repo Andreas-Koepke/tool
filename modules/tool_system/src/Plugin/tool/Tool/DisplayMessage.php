@@ -20,7 +20,7 @@ use Drupal\tool\Tool\ToolBase;
 #[Tool(
   id: 'display_message',
   label: new TranslatableMarkup('Display Message'),
-  description: new TranslatableMarkup('Display a message to the user via Drupal\'s messenger system.'),
+  description: new TranslatableMarkup("Display a message to the user via Drupal's messenger system."),
   input_definitions: [
     'message' => new InputDefinition(
       data_type: 'string',
@@ -43,8 +43,8 @@ use Drupal\tool\Tool\ToolBase;
       data_type: 'boolean',
       label: new TranslatableMarkup("Allow Repeat"),
       description: new TranslatableMarkup("Whether to allow duplicate messages to be displayed."),
-      default_value: false,
-      required: false,
+      default_value: FALSE,
+      required: FALSE,
     ),
   ],
   output_definitions: [
@@ -61,32 +61,36 @@ final class DisplayMessage extends ToolBase {
    * {@inheritdoc}
    */
   protected function doExecute(array $values): ExecutableResult {
-    ['message' => $message, 'type' => $type, 'repeat' => $repeat] = $values + ['repeat' => false];
+    ['message' => $message, 'type' => $type, 'repeat' => $repeat] = $values + ['repeat' => FALSE];
     $messenger = \Drupal::messenger();
     try {
-      // Display the message using the appropriate method
+      // Display the message using the appropriate method.
       switch ($type) {
         case 'status':
           $messenger->addStatus($message, $repeat);
           break;
+
         case 'warning':
           $messenger->addWarning($message, $repeat);
           break;
+
         case 'error':
           $messenger->addError($message, $repeat);
           break;
+
         default:
           $messenger->addStatus($message, $repeat);
       }
 
       return ExecutableResult::success($this->t('Successfully displayed @type message.', [
-        '@type' => $type
-      ]), ['displayed' => true]);
+        '@type' => $type,
+      ]), ['displayed' => TRUE]);
 
-    } catch (\Exception $e) {
+    }
+    catch (\Exception $e) {
       return ExecutableResult::failure($this->t('Error displaying message: @error', [
-        '@error' => $e->getMessage()
-      ]), ['displayed' => false]);
+        '@error' => $e->getMessage(),
+      ]), ['displayed' => FALSE]);
     }
   }
 

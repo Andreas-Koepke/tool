@@ -8,7 +8,6 @@ use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
-use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\Plugin\Context\EntityContextDefinition;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
@@ -53,38 +52,19 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 class UserRemoveRole extends ToolBase implements ContainerFactoryPluginInterface {
 
   /**
-   * Constructs a UserRemoveRole object.
+   * The entity type manager service.
    *
-   * @param array $configuration
-   *   A configuration array containing information about the plugin instance.
-   * @param string $plugin_id
-   *   The plugin ID for the plugin instance.
-   * @param mixed $plugin_definition
-   *   The plugin implementation definition.
-   * @param \Drupal\tool\TypedInputs $typed_inputs
-   *   The typed inputs service.
-   * @param \Drupal\Core\Entity\EntityTypeManagerInterface $entityTypeManager
-   *   The entity type manager.
+   * @var \Drupal\Core\Entity\EntityTypeManagerInterface
    */
-  public function __construct(
-    array $configuration,
-          $plugin_id,
-          $plugin_definition,
-    protected EntityTypeManagerInterface $entityTypeManager
-  ) {
-    parent::__construct($configuration, $plugin_id, $plugin_definition);
-  }
+  protected EntityTypeManagerInterface $entityTypeManager;
 
   /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
-    return new static(
-      $configuration,
-      $plugin_id,
-      $plugin_definition,
-      $container->get('entity_type.manager')
-    );
+    $instance = new static($configuration, $plugin_id, $plugin_definition);
+    $instance->entityTypeManager = $container->get('entity_type.manager');
+    return $instance;
   }
 
   /**
@@ -101,36 +81,37 @@ class UserRemoveRole extends ToolBase implements ContainerFactoryPluginInterface
         return ExecutableResult::failure($this->t('Invalid user entity.'));
       }
 
-      // Check if role exists
+      // Check if role exists.
       $role_storage = $this->entityTypeManager->getStorage('user_role');
       $role = $role_storage->load($role_id);
 
       if (!$role) {
         return ExecutableResult::failure($this->t('Role "@role" does not exist.', [
-          '@role' => $role_id
+          '@role' => $role_id,
         ]));
       }
 
-      // Check if user has the role
+      // Check if user has the role.
       if (!$user->hasRole($role_id)) {
         return ExecutableResult::success($this->t('User "@username" does not have the "@role" role.', [
           '@username' => $user->getAccountName(),
-          '@role' => $role->label()
+          '@role' => $role->label(),
         ]), ['user' => $user]);
       }
 
-      // Remove the role
+      // Remove the role.
       $user->removeRole($role_id);
       $user->save();
 
       return ExecutableResult::success($this->t('Successfully removed "@role" role from user "@username".', [
         '@role' => $role->label(),
-        '@username' => $user->getAccountName()
+        '@username' => $user->getAccountName(),
       ]), ['user' => $user]);
 
-    } catch (\Exception $e) {
+    }
+    catch (\Exception $e) {
       return ExecutableResult::failure($this->t('Error removing role from user: @message', [
-        '@message' => $e->getMessage()
+        '@message' => $e->getMessage(),
       ]));
     }
   }
@@ -141,7 +122,7 @@ class UserRemoveRole extends ToolBase implements ContainerFactoryPluginInterface
   protected function checkAccess(array $values, ?AccountInterface $account = NULL, $return_as_object = FALSE): bool|AccessResultInterface {
     $account = $account ?? \Drupal::currentUser();
 
-    // Check if user has permission to assign roles
+    // Check if user has permission to assign roles.
     $access_result = AccessResult::allowedIfHasPermission($account, 'administer users');
 
     return $return_as_object ? $access_result : $access_result->isAllowed();

@@ -16,15 +16,14 @@ use Drupal\content_translation\ContentTranslationManagerInterface;
 use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
-use Drupal\Core\TypedData\TypedDataManagerInterface;
 use Drupal\field\FieldConfigInterface;
-use Drupal\tool\Tool\ExplainerToolInterface;
+use Drupal\serialization\Serializer\Serializer;
 use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
-use Drupal\tool\TypedData\MapInputDefinition;
-
+use Drupal\tool_content\Plugin\tool\Tool\EntityStub;
+use Drupal\tool_content\Plugin\tool\Tool\FieldSetValue;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
@@ -47,62 +46,74 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     ),
   ],
   output_definitions: [
+    'base_field_definitions' => new ContextDefinition(
+      data_type: 'map',
+      label: new TranslatableMarkup("Base Field Definitions"),
+      description: new TranslatableMarkup("Array of entity base field definitions with value schema.")
+    ),
     'field_definitions' => new ContextDefinition(
       data_type: 'map',
       label: new TranslatableMarkup("Field Definitions"),
-      description: new TranslatableMarkup("Array of field definitions")
+      description: new TranslatableMarkup("Array of bundle specific field definitions with value schema.")
     ),
   ],
 )]
-class EntityBundleFieldDefinitions extends ToolBase implements ExplainerToolInterface, ContainerFactoryPluginInterface {
+class EntityBundleFieldDefinitions extends ToolBase implements ContainerFactoryPluginInterface {
 
   /**
-   * Constructs a new EntityBundleFieldDefinitions instance.
+   * The entity field manager service.
    *
-   * @param array $configuration
-   *   The plugin configuration.
-   * @param string $plugin_id
-   *   The plugin ID.
-   * @param array $plugin_definition
-   *   The plugin definition.
-   * @param EntityFieldManagerInterface $entityFieldManager
-   *   The entity field manager service.
-   * @param EntityTypeManagerInterface $entityTypeManager
-   *   The entity type manager service.
-   * @param EntityTypeBundleInfoInterface $entityTypeBundleInfo
-   *   The entity type bundle info service.
-   * @param ModuleHandlerInterface $moduleHandler
-   *   The module handler service.
-   * @param ContentTranslationManagerInterface|null $contentTranslationManager
-   *   The content translation manager service.
+   * @var \Drupal\Core\Entity\EntityFieldManagerInterface
    */
-  public function __construct(
-    array $configuration,
-          $plugin_id,
-          $plugin_definition,
-    protected EntityFieldManagerInterface $entityFieldManager,
-    protected EntityTypeManagerInterface $entityTypeManager,
-    protected EntityTypeBundleInfoInterface $entityTypeBundleInfo,
-    protected ModuleHandlerInterface $moduleHandler,
-    protected ?ContentTranslationManagerInterface $contentTranslationManager = NULL,
-  ) {
-    parent::__construct($configuration, $plugin_id, $plugin_definition);
-  }
+  protected EntityFieldManagerInterface $entityFieldManager;
+
+  /**
+   * The entity type manager service.
+   *
+   * @var \Drupal\Core\Entity\EntityTypeManagerInterface
+   */
+  protected EntityTypeManagerInterface $entityTypeManager;
+
+  /**
+   * The entity type bundle info service.
+   *
+   * @var \Drupal\Core\Entity\EntityTypeBundleInfoInterface
+   */
+  protected EntityTypeBundleInfoInterface $entityTypeBundleInfo;
+
+  /**
+   * The module handler service.
+   *
+   * @var \Drupal\Core\Extension\ModuleHandlerInterface
+   */
+  protected ModuleHandlerInterface $moduleHandler;
+
+  /**
+   * The serializer service.
+   *
+   * @var \Drupal\serialization\Serializer\Serializer
+   */
+  protected readonly Serializer $serializer;
+
+  /**
+   * The content translation manager service.
+   *
+   * @var \Drupal\content_translation\ContentTranslationManagerInterface|null
+   */
+  protected ?ContentTranslationManagerInterface $contentTranslationManager;
 
   /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
-    return new static(
-      $configuration,
-      $plugin_id,
-      $plugin_definition,
-      $container->get('entity_field.manager'),
-      $container->get('entity_type.manager'),
-      $container->get('entity_type.bundle.info'),
-      $container->get('module_handler'),
-      $container->has('content_translation.manager') ? $container->get('content_translation.manager') : NULL
-    );
+    $instance = new static($configuration, $plugin_id, $plugin_definition);
+    $instance->entityFieldManager = $container->get('entity_field.manager');
+    $instance->entityTypeManager = $container->get('entity_type.manager');
+    $instance->entityTypeBundleInfo = $container->get('entity_type.bundle.info');
+    $instance->moduleHandler = $container->get('module_handler');
+    $instance->serializer = $container->get('serializer');
+    $instance->contentTranslationManager = $container->has('content_translation.manager') ? $container->get('content_translation.manager') : NULL;
+    return $instance;
   }
 
   /**
@@ -112,45 +123,61 @@ class EntityBundleFieldDefinitions extends ToolBase implements ExplainerToolInte
     ['entity_type_id' => $entity_type_id, 'bundle' => $bundle] = $values;
 
     try {
-      // Validate entity type exists
+      // Validate entity type exists.
       if (!$this->entityTypeManager->hasDefinition($entity_type_id)) {
         return ExecutableResult::failure($this->t('Entity type "@type" does not exist.', [
-          '@type' => $entity_type_id
+          '@type' => $entity_type_id,
         ]));
       }
 
-      // Validate bundle exists
+      // Validate bundle exists.
       $bundle_info = $this->entityTypeBundleInfo->getBundleInfo($entity_type_id);
       if (!isset($bundle_info[$bundle])) {
         return ExecutableResult::failure($this->t('Bundle "@bundle" does not exist for entity type "@type".', [
           '@bundle' => $bundle,
-          '@type' => $entity_type_id
+          '@type' => $entity_type_id,
         ]));
       }
-
-      // Get field definitions
-      $field_definitions = $this->entityFieldManager->getFieldDefinitions($entity_type_id, $bundle);
-
-      $field_data = [];
-      $label_key = $this->entityTypeManager->getDefinition($entity_type_id)->getKey('label');
-
-      foreach ($field_definitions as $field_name => $field_definition) {
-
-        if (!$field_definition instanceof FieldConfigInterface && $field_name !== $label_key) {
-          continue; // Skip if not a valid field definition
+      // Get base field definitions.
+      $base_field_definitions = $this->entityFieldManager->getBaseFieldDefinitions($entity_type_id);
+      $base_field_info = [];
+      $base_field_input_definition = EntityStub::getBaseFieldInputDefinition($entity_type_id);
+      foreach ($base_field_definitions as $field_name => $field_definition) {
+        $base_field_info[$field_name] = $this->getFieldInfo($field_definition, $entity_type_id, $bundle);
+        if ($property_definition = $base_field_input_definition->getPropertyDefinition($field_name)) {
+          $base_field_info[$field_name]['value_schema'] = $this->serializer->normalize($property_definition, 'json_schema');
         }
-        $field_data[$field_name] = $this->getFieldInfo($field_definition, $entity_type_id, $bundle);
       }
 
-      return ExecutableResult::success($this->t('Found @count field definitions for @type:@bundle', [
-        '@count' => count($field_data),
-        '@type' => $entity_type_id,
-        '@bundle' => $bundle
-      ]), ['field_definitions' => $field_data]);
+      // Get field definitions.
+      $field_definitions = $this->entityFieldManager->getFieldDefinitions($entity_type_id, $bundle);
+      $field_definitions = array_diff_key($field_definitions, $base_field_definitions);
 
-    } catch (\Exception $e) {
+      $field_info = [];
+      foreach ($field_definitions as $field_name => $field_definition) {
+        if (!$field_definition instanceof FieldConfigInterface) {
+          // Skip if not a valid field definition.
+          continue;
+        }
+        $field_info[$field_name] = $this->getFieldInfo($field_definition, $entity_type_id, $bundle);
+        $field_input_definition = FieldSetValue::getFieldInputDefinition($field_definition);
+        $field_info[$field_name]['value_schema'] = $this->serializer->normalize($field_input_definition, 'json_schema');
+      }
+
+      return ExecutableResult::success($this->t('Found @base_count base field definitions and @count field definitions for @type:@bundle', [
+        '@base_count' => count($base_field_info),
+        '@count' => count($field_info),
+        '@type' => $entity_type_id,
+        '@bundle' => $bundle,
+      ]), [
+        'base_field_definitions' => $base_field_info,
+        'field_definitions' => $field_info,
+      ]);
+
+    }
+    catch (\Exception $e) {
       return ExecutableResult::failure($this->t('Error retrieving field definitions: @message', [
-        '@message' => $e->getMessage()
+        '@message' => $e->getMessage(),
       ]));
     }
   }
@@ -176,7 +203,6 @@ class EntityBundleFieldDefinitions extends ToolBase implements ExplainerToolInte
     if ($this->moduleHandler->moduleExists('content_translation') && $this->contentTranslationManager) {
       $info['translatable'] = $this->isFieldTranslatable($field_definition, $entity_type_id, $bundle);
     }
-
     return $info;
   }
 
@@ -197,7 +223,7 @@ class EntityBundleFieldDefinitions extends ToolBase implements ExplainerToolInte
    * {@inheritdoc}
    */
   protected function checkAccess(array $values, ?AccountInterface $account = NULL, $return_as_object = FALSE): bool|AccessResultInterface {
-    // todo Come back to.
+    // @todo Come back to.
     return $return_as_object ? AccessResult::allowed() : AccessResult::allowed()->isAllowed();
   }
 

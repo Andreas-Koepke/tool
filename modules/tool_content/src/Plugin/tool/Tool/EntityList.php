@@ -17,6 +17,8 @@ use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
 
+use Drupal\tool\TypedData\InputDefinitionInterface;
+use Drupal\tool\TypedData\InputDefinitionRefinerInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
@@ -29,55 +31,59 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
   input_definitions: [
     'entity_type_id' => new InputDefinition(
       data_type: 'string',
-      label: new TranslatableMarkup("Entity Type"),
-      required: true,
-      description: new TranslatableMarkup("The data name of the entity type you are trying to fetch entities for.")
+      label: new TranslatableMarkup("Entity Type ID"),
+      description: new TranslatableMarkup("The machine name of the entity type to filter entities by."),
+      constraints: [
+        'PluginExists' => [
+          'manager' => 'entity_type.manager',
+          'interface' => ContentEntityInterface::class,
+        ],
+      ],
     ),
     'bundle' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup("Bundle"),
-      required: false,
-      description: new TranslatableMarkup("The data name of the bundle type you want to get values for.")
-    ),
-    'entity_id' => new InputDefinition(
-      data_type: 'string',
-      label: new TranslatableMarkup("Entity ID"),
-      required: false,
-      description: new TranslatableMarkup("The entity id to load a specific entity for.")
+      required: FALSE,
+      description: new TranslatableMarkup("The name of the bundle type to filter entities by.")
     ),
     'amount' => new InputDefinition(
       data_type: 'integer',
       label: new TranslatableMarkup("Amount"),
-      required: false,
+      required: FALSE,
       description: new TranslatableMarkup("The amount of entities to fetch. 0 means all."),
       default_value: 10
     ),
     'offset' => new InputDefinition(
       data_type: 'integer',
       label: new TranslatableMarkup("Offset"),
-      required: false,
+      required: FALSE,
       description: new TranslatableMarkup("The offset of entities to fetch."),
       default_value: 0
     ),
     'fields' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup("Fields"),
-      required: false,
+      required: FALSE,
       multiple: true,
-      description: new TranslatableMarkup("The fields to include in the output. Leave empty to include all fields."),
+      description: new TranslatableMarkup("The fields to include in the output. Leave empty to include title, id, and bundle."),
     ),
     'sort_field' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup("Sort Field"),
-      required: false,
+      required: FALSE,
       description: new TranslatableMarkup("The field to sort by.")
     ),
     'sort_order' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup("Sort Order"),
-      required: false,
+      required: FALSE,
       description: new TranslatableMarkup("The sort order (ASC or DESC)."),
-      default_value: 'DESC'
+      default_value: 'DESC',
+      constraints: [
+        'Choice' => [
+          'choices' => ['ASC', 'DESC'],
+        ],
+      ],
     ),
   ],
   output_definitions: [
@@ -87,8 +93,13 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
       description: new TranslatableMarkup("Array of entity data matching the criteria.")
     ),
   ],
+  input_definition_refiners: [
+    'bundle' => ['entity_type_id'],
+    'fields' => ['entity_type_id', 'bundle'],
+    'sort_field' => ['entity_type_id', 'bundle'],
+  ],
 )]
-class EntityList extends ToolBase implements ContainerFactoryPluginInterface {
+class EntityList extends ToolBase implements ContainerFactoryPluginInterface, InputDefinitionRefinerInterface {
 
   /**
    * The entity type manager service.
@@ -98,11 +109,19 @@ class EntityList extends ToolBase implements ContainerFactoryPluginInterface {
   protected EntityTypeManagerInterface $entityTypeManager;
 
   /**
+   * The entity field manager service.
+   *
+   * @var \Drupal\Core\Entity\EntityFieldManagerInterface
+   */
+  protected \Drupal\Core\Entity\EntityFieldManagerInterface $entityFieldManager;
+
+  /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
     $instance = new static($configuration, $plugin_id, $plugin_definition);
     $instance->entityTypeManager = $container->get('entity_type.manager');
+    $instance->entityFieldManager = $container->get('entity_field.manager');
     return $instance;
   }
 
@@ -113,7 +132,6 @@ class EntityList extends ToolBase implements ContainerFactoryPluginInterface {
     [
       'entity_type_id' => $entity_type_id,
       'bundle' => $bundle,
-      'entity_id' => $entity_id,
       'amount' => $amount,
       'offset' => $offset,
       'fields' => $fields,
@@ -133,17 +151,11 @@ class EntityList extends ToolBase implements ContainerFactoryPluginInterface {
       $entity_type_info = $this->entityTypeManager->getDefinition($entity_type_id);
       $bundle_key = $entity_type_info->getKey('bundle');
 
-      // If in fields array 'label', replace with label for entity type.
-      $key = array_search('label', $fields, true);
-      if ($key !== false) {
-        $fields[$key] =  $entity_type_info->getKey('label');
-      }
-
-      // If in fields array 'label', replace with label for entity type.
-      $key = array_search('id', $fields, true);
-      if ($key !== false) {
-        $fields[$key] =  $entity_type_info->getKey('id');
-      }
+//      foreach (['bundle', 'label', 'id'] as $replace_field) {
+//        if (($key = array_search($replace_field, $fields, true)) !== false) {
+//          $fields[$key] = $entity_type_info->getKey($replace_field);
+//        }
+//      }
 
       // Build the query
       $query = $storage->getQuery();
@@ -158,11 +170,7 @@ class EntityList extends ToolBase implements ContainerFactoryPluginInterface {
       if ($bundle && $bundle_key) {
         $query->condition($bundle_key, $bundle);
       }
-
-      // Filter by entity ID if specified
-      if ($entity_id) {
-        $query->condition($entity_type_info->getKey('id'), (int) $entity_id);
-      }
+      $total_count_query = clone $query;
 
       // Apply range/limit
       if ($amount > 0) {
@@ -208,14 +216,6 @@ class EntityList extends ToolBase implements ContainerFactoryPluginInterface {
             }
           }
         }
-//        else {
-//          // Include all fields with access checking
-//          foreach ($entity->getFieldDefinitions() as $field_name => $field_definition) {
-//            if ($entity->get($field_name)->access('view')) {
-//              $entity_data[$field_name] = $this->getFieldValue($entity->get($field_name));
-//            }
-//          }
-//        }
 
         // Add entity metadata
         $entity_data['_metadata'] = [
@@ -229,19 +229,29 @@ class EntityList extends ToolBase implements ContainerFactoryPluginInterface {
         $entity_list[] = $entity_data;
       }
 
-      $total_count =  $this->entityTypeManager
-        ->getStorage($entity_type_id)
-        ->getQuery()
+      $total_count = $total_count_query
         ->count()
-        ->accessCheck(FALSE)
         ->execute();
 
-      $message = $this->t('Returned @count %entity_type_label(%entity_type_id) entities out of a total @total', [
-          '@count' => count($entity_list),
+      $count = count($entity_list);
+      if (($offset + $count) < $total_count) {
+        $message = $this->t('Returned @count %entity_type_label(%entity_type_id) entities out of a total @total. This means that if you want to list the rest you should offset @offset and set amount to @remaining.', [
+          '@count' => $count,
+          '%entity_type_label' => $entity_type_info->getLabel(),
+          '%entity_type_id' => $entity_type_id,
+          '@total' => $total_count,
+          '@offset' => $offset + $count,
+          '@remaining' => $total_count - ($offset + $count)
+        ]);
+      }
+      else {
+        $message = $this->t('Returned @count %entity_type_label(%entity_type_id) entities out of a total @total', [
+          '@count' => $count,
           '%entity_type_label' => $entity_type_info->getLabel(),
           '%entity_type_id' => $entity_type_id,
           '@total' => $total_count
         ]);
+      }
 
       if ($access_denied_count > 0) {
         $message .= $this->t(' (@denied entities denied access)', [
@@ -330,4 +340,25 @@ class EntityList extends ToolBase implements ContainerFactoryPluginInterface {
     return $return_as_object ? $access_result : $access_result->isAllowed();
   }
 
+  /**
+   * {@inheritdoc}
+   */
+  public function refineInputDefinition(string $name, InputDefinitionInterface $definition, array $values): InputDefinitionInterface {
+    switch ($name) {
+      case 'bundle':
+        $definition->addConstraint('EntityBundleExists', $values['entity_type_id']);
+        break;
+      case 'fields':
+      case 'sort_field':
+        ['entity_type_id' => $entity_type_id, 'bundle' => $bundle] = $values;
+        $field_definitions = $this->entityFieldManager->getFieldDefinitions($entity_type_id, $bundle);
+        $definition->addConstraint('Choice', [
+          'choices' => array_keys($field_definitions),
+//          'multiple' => ($name === 'fields'),
+        ]);
+
+        break;
+    }
+    return $definition;
+  }
 }

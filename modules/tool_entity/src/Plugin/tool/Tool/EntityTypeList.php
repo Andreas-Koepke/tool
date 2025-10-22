@@ -37,44 +37,35 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 class EntityTypeList extends ToolBase implements ContainerFactoryPluginInterface {
 
   /**
-   * Constructs a new EntityTypeList instance.
+   * The entity field manager service.
    *
-   * @param array $configuration
-   *   The plugin configuration.
-   * @param string $plugin_id
-   *   The plugin ID.
-   * @param array $plugin_definition
-   *   The typed inputs service.
-   * @param EntityFieldManagerInterface $entityFieldManager
-   *   The entity field manager service.
-   * @param EntityTypeManagerInterface $entityTypeManager
-   *   The entity type manager service.
-   * @param EntityTypeBundleInfoInterface $entityTypeBundleInfo
-   *   The entity type bundle info service.
+   * @var \Drupal\Core\Entity\EntityFieldManagerInterface
    */
-  public function __construct(
-    array $configuration,
-    $plugin_id,
-    $plugin_definition,
-    protected EntityFieldManagerInterface $entityFieldManager,
-    protected EntityTypeManagerInterface $entityTypeManager,
-    protected EntityTypeBundleInfoInterface $entityTypeBundleInfo,
-  ) {
-    parent::__construct($configuration, $plugin_id, $plugin_definition);
-  }
+  protected EntityFieldManagerInterface $entityFieldManager;
+
+  /**
+   * The entity type manager service.
+   *
+   * @var \Drupal\Core\Entity\EntityTypeManagerInterface
+   */
+  protected EntityTypeManagerInterface $entityTypeManager;
+
+  /**
+   * The entity type bundle info service.
+   *
+   * @var \Drupal\Core\Entity\EntityTypeBundleInfoInterface
+   */
+  protected EntityTypeBundleInfoInterface $entityTypeBundleInfo;
 
   /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
-    return new static(
-      $configuration,
-      $plugin_id,
-      $plugin_definition,
-      $container->get('entity_field.manager'),
-      $container->get('entity_type.manager'),
-      $container->get('entity_type.bundle.info')
-    );
+    $instance = new static($configuration, $plugin_id, $plugin_definition);
+    $instance->entityFieldManager = $container->get('entity_field.manager');
+    $instance->entityTypeManager = $container->get('entity_type.manager');
+    $instance->entityTypeBundleInfo = $container->get('entity_type.bundle.info');
+    return $instance;
   }
 
   /**

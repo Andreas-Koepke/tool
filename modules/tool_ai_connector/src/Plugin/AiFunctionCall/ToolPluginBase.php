@@ -26,7 +26,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
   description: '',
   deriver: ToolPluginDeriver::class
 )]
-class ToolPluginBase extends FunctionCallBase implements ExecutableFunctionCallInterface {
+final class ToolPluginBase extends FunctionCallBase implements ExecutableFunctionCallInterface {
 
 
   protected array $values = [];

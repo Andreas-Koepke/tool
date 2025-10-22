@@ -50,25 +50,20 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 )]
 final class SystemStatus extends ToolBase implements ContainerFactoryPluginInterface {
 
-  public function __construct(
-    array $configuration,
-          $plugin_id,
-          $plugin_definition,
-    protected SystemManager $systemManager,
-  ) {
-    parent::__construct($configuration, $plugin_id, $plugin_definition);
-  }
+  /**
+   * The system manager service.
+   *
+   * @var \Drupal\system\SystemManager
+   */
+  protected SystemManager $systemManager;
 
   /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
-    return new static(
-      $configuration,
-      $plugin_id,
-      $plugin_definition,
-      $container->get('system.manager'),
-    );
+    $instance = new static($configuration, $plugin_id, $plugin_definition);
+    $instance->systemManager = $container->get('system.manager');
+    return $instance;
   }
 
   /**

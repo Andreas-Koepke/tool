@@ -91,38 +91,19 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 class EntityList extends ToolBase implements ContainerFactoryPluginInterface {
 
   /**
-   * Constructor for the EntityList tool.
+   * The entity type manager service.
    *
-   * @param array $configuration
-   *  The configuration array.
-   * @param $plugin_id
-   *  The plugin ID.
-   * @param $plugin_definition
-   *  The plugin definition.
-   * @param \Drupal\tool\TypedInputs $typed_inputs
-   *  The typed inputs service.
-   * @param \Drupal\Core\Entity\EntityTypeManagerInterface $entityTypeManager
-   *  The entity type manager service.
+   * @var \Drupal\Core\Entity\EntityTypeManagerInterface
    */
-  public function __construct(
-    array $configuration,
-          $plugin_id,
-          $plugin_definition,
-    protected EntityTypeManagerInterface $entityTypeManager,
-  ) {
-    parent::__construct($configuration, $plugin_id, $plugin_definition);
-  }
+  protected EntityTypeManagerInterface $entityTypeManager;
 
   /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
-    return new static(
-      $configuration,
-      $plugin_id,
-      $plugin_definition,
-      $container->get('entity_type.manager')
-    );
+    $instance = new static($configuration, $plugin_id, $plugin_definition);
+    $instance->entityTypeManager = $container->get('entity_type.manager');
+    return $instance;
   }
 
   /**
@@ -166,7 +147,7 @@ class EntityList extends ToolBase implements ContainerFactoryPluginInterface {
 
       // Build the query
       $query = $storage->getQuery();
-      $query->accessCheck(TRUE);
+      $query->accessCheck();
 
       // Apply sorting
       if ($sort_field && $sort_order) {

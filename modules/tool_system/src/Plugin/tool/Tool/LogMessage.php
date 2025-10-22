@@ -66,25 +66,20 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 )]
 final class LogMessage extends ToolBase implements ContainerFactoryPluginInterface {
 
-  public function __construct(
-    array $configuration,
-          $plugin_id,
-          $plugin_definition,
-    protected LoggerInterface $logger
-  ) {
-    parent::__construct($configuration, $plugin_id, $plugin_definition);
-  }
+  /**
+   * The logger service.
+   *
+   * @var \Psr\Log\LoggerInterface
+   */
+  protected LoggerInterface $logger;
 
   /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
-    return new static(
-      $configuration,
-      $plugin_id,
-      $plugin_definition,
-      $container->get('logger.factory')->get('tool')
-    );
+    $instance = new static($configuration, $plugin_id, $plugin_definition);
+    $instance->logger = $container->get('logger.factory')->get('tool');
+    return $instance;
   }
 
   /**

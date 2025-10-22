@@ -53,22 +53,20 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 )]
 class FieldExists extends ConditionToolBase implements ContainerFactoryPluginInterface {
 
-  public function __construct(
-    array $configuration,
-          $plugin_id,
-          $plugin_definition,
-    protected EntityFieldManagerInterface $fieldManager
-  ) {
-    parent::__construct($configuration, $plugin_id, $plugin_definition);
-  }
+  /**
+   * The entity field manager service.
+   *
+   * @var \Drupal\Core\Entity\EntityFieldManagerInterface
+   */
+  protected EntityFieldManagerInterface $fieldManager;
 
   /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
-    return new static($configuration, $plugin_id, $plugin_definition,
-      $container->get('entity_field.manager')
-    );
+    $instance = new static($configuration, $plugin_id, $plugin_definition);
+    $instance->fieldManager = $container->get('entity_field.manager');
+    return $instance;
   }
 
   /**

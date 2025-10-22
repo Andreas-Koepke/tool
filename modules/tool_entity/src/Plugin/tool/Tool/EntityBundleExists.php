@@ -45,39 +45,27 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 class EntityBundleExists extends ConditionToolBase implements ContainerFactoryPluginInterface {
 
   /**
-   * Constructs a new EntityBundleExists instance.
+   * The entity type manager service.
    *
-   * @param array $configuration
-   *  The plugin configuration.
-   * @param $plugin_id
-   *  The plugin ID.
-   * @param $plugin_definition
-   *  The plugin definition.
-   * @param \Drupal\tool\TypedInputs $typed_inputs
-   *  The typed inputs service.
-   * @param \Drupal\Core\Entity\EntityTypeManagerInterface $entityTypeManager
-   *  The entity type manager service.
-   * @param \Drupal\Core\Entity\EntityTypeBundleInfoInterface $bundleInfo
-   *  The entity type bundle info service.
+   * @var \Drupal\Core\Entity\EntityTypeManagerInterface
    */
-  public function __construct(
-    array $configuration,
-          $plugin_id,
-          $plugin_definition,
-    protected EntityTypeManagerInterface $entityTypeManager,
-    protected EntityTypeBundleInfoInterface $bundleInfo
-  ) {
-    parent::__construct($configuration, $plugin_id, $plugin_definition);
-  }
+  protected EntityTypeManagerInterface $entityTypeManager;
+
+  /**
+   * The entity type bundle info service.
+   *
+   * @var \Drupal\Core\Entity\EntityTypeBundleInfoInterface
+   */
+  protected EntityTypeBundleInfoInterface $bundleInfo;
 
   /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
-    return new static($configuration, $plugin_id, $plugin_definition,
-      $container->get('entity_type.manager'),
-      $container->get('entity_type.bundle.info')
-    );
+    $instance = new static($configuration, $plugin_id, $plugin_definition);
+    $instance->entityTypeManager = $container->get('entity_type.manager');
+    $instance->bundleInfo = $container->get('entity_type.bundle.info');
+    return $instance;
   }
 
   /**

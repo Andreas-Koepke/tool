@@ -56,54 +56,59 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 class EntityFieldDefinitions extends ToolBase implements ContainerFactoryPluginInterface {
 
   /**
-   * Constructs a new EntityBundleFieldDefinitions instance.
+   * The entity field manager service.
    *
-   * @param array $configuration
-   *   The plugin configuration.
-   * @param string $plugin_id
-   *   The plugin ID.
-   * @param array $plugin_definition
-   *   The plugin definition.
-   * @param EntityFieldManagerInterface $entityFieldManager
-   *   The entity field manager service.
-   * @param EntityTypeManagerInterface $entityTypeManager
-   *   The entity type manager service.
-   * @param EntityTypeBundleInfoInterface $entityTypeBundleInfo
-   *   The entity type bundle info service.
-   * @param ModuleHandlerInterface $moduleHandler
-   *   The module handler service.
-   * @param ContentTranslationManagerInterface|null $contentTranslationManager
-   *   The content translation manager service.
+   * @var \Drupal\Core\Entity\EntityFieldManagerInterface
    */
-  public function __construct(
-    array $configuration,
-    $plugin_id,
-    $plugin_definition,
-    protected EntityFieldManagerInterface $entityFieldManager,
-    protected EntityTypeManagerInterface $entityTypeManager,
-    protected EntityTypeBundleInfoInterface $entityTypeBundleInfo,
-    protected ModuleHandlerInterface $moduleHandler,
-    protected readonly Serializer $serializer,
-    protected ?ContentTranslationManagerInterface $contentTranslationManager = NULL,
-  ) {
-    parent::__construct($configuration, $plugin_id, $plugin_definition);
-  }
+  protected EntityFieldManagerInterface $entityFieldManager;
+
+  /**
+   * The entity type manager service.
+   *
+   * @var \Drupal\Core\Entity\EntityTypeManagerInterface
+   */
+  protected EntityTypeManagerInterface $entityTypeManager;
+
+  /**
+   * The entity type bundle info service.
+   *
+   * @var \Drupal\Core\Entity\EntityTypeBundleInfoInterface
+   */
+  protected EntityTypeBundleInfoInterface $entityTypeBundleInfo;
+
+  /**
+   * The module handler service.
+   *
+   * @var \Drupal\Core\Extension\ModuleHandlerInterface
+   */
+  protected ModuleHandlerInterface $moduleHandler;
+
+  /**
+   * The serializer service.
+   *
+   * @var \Drupal\serialization\Serializer\Serializer
+   */
+  protected Serializer $serializer;
+
+  /**
+   * The content translation manager service.
+   *
+   * @var \Drupal\content_translation\ContentTranslationManagerInterface|null
+   */
+  protected ?ContentTranslationManagerInterface $contentTranslationManager;
 
   /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
-    return new static(
-      $configuration,
-      $plugin_id,
-      $plugin_definition,
-      $container->get('entity_field.manager'),
-      $container->get('entity_type.manager'),
-      $container->get('entity_type.bundle.info'),
-      $container->get('module_handler'),
-      $container->get('serializer'),
-      $container->has('content_translation.manager') ? $container->get('content_translation.manager') : NULL
-    );
+    $instance = new static($configuration, $plugin_id, $plugin_definition);
+    $instance->entityFieldManager = $container->get('entity_field.manager');
+    $instance->entityTypeManager = $container->get('entity_type.manager');
+    $instance->entityTypeBundleInfo = $container->get('entity_type.bundle.info');
+    $instance->moduleHandler = $container->get('module_handler');
+    $instance->serializer = $container->get('serializer');
+    $instance->contentTranslationManager = $container->has('content_translation.manager') ? $container->get('content_translation.manager') : NULL;
+    return $instance;
   }
 
   /**

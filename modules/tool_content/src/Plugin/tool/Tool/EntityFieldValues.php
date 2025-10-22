@@ -163,8 +163,7 @@ class EntityFieldValues extends ToolBase {
   /**
    * {@inheritdoc}
    */
-  protected function checkAccess(array $values, ?AccountInterface $account = NULL, $return_as_object = FALSE): bool|AccessResultInterface {
-    $account = $account ?? \Drupal::currentUser();
+  protected function checkAccess(array $values, AccountInterface $account, bool $return_as_object = FALSE): bool|AccessResultInterface {
     $access_result = $values['entity']->access('view', $account, TRUE);
     return $return_as_object ? $access_result : $access_result->isAllowed();
   }

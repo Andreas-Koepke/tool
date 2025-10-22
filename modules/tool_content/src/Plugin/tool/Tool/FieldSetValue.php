@@ -109,8 +109,7 @@ final class FieldSetValue extends ToolBase implements InputDefinitionRefinerInte
   /**
    * {@inheritdoc}
    */
-  protected function checkAccess(array $values, ?AccountInterface $account = NULL, $return_as_object = FALSE): bool|AccessResultInterface {
-    $account = $account ?? \Drupal::currentUser();
+  protected function checkAccess(array $values, AccountInterface $account, bool $return_as_object = FALSE): bool|AccessResultInterface {
     ['entity' => $entity, 'field_name' => $field_name] = $values;
 
     if (!$entity->get($field_name)->access('edit', $account)) {

@@ -70,7 +70,7 @@ class FieldStorageExists extends ConditionToolBase {
   /**
    * {@inheritdoc}
    */
-  protected function checkAccess(array $values, ?AccountInterface $account = NULL, $return_as_object = FALSE): bool|AccessResultInterface {
+  protected function checkAccess(array $values, AccountInterface $account, bool $return_as_object = FALSE): bool|AccessResultInterface {
     // @todo Come back to.
     return $return_as_object ? AccessResult::allowed() : AccessResult::allowed()->isAllowed();
   }

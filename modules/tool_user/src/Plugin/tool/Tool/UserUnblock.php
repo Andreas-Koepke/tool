@@ -77,9 +77,7 @@ class UserUnblock extends ToolBase {
   /**
    * {@inheritdoc}
    */
-  protected function checkAccess(array $values, ?AccountInterface $account = NULL, $return_as_object = FALSE): bool|AccessResultInterface {
-    $account = $account ?? \Drupal::currentUser();
-
+  protected function checkAccess(array $values, AccountInterface $account, bool $return_as_object = FALSE): bool|AccessResultInterface {
     // Check if user has permission to administer users.
     $access_result = AccessResult::allowedIfHasPermission($account, 'administer users');
 

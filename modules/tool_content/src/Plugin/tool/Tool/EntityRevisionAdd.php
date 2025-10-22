@@ -73,7 +73,7 @@ class EntityRevisionAdd extends ToolBase {
       }
 
       if (method_exists($entity, 'setRevisionUserId')) {
-        $entity->setRevisionUserId(\Drupal::currentUser()->id());
+        $entity->setRevisionUserId($this->currentUser->id());
       }
 
       if (method_exists($entity, 'setRevisionLogMessage') && !empty($revision_log)) {
@@ -108,9 +108,7 @@ class EntityRevisionAdd extends ToolBase {
   /**
    * {@inheritdoc}
    */
-  protected function checkAccess(array $values, ?AccountInterface $account = NULL, $return_as_object = FALSE): bool|AccessResultInterface {
-    $account = $account ?? \Drupal::currentUser();
-
+  protected function checkAccess(array $values, AccountInterface $account, bool $return_as_object = FALSE): bool|AccessResultInterface {
     $entity = $values['entity'] ?? NULL;
 
     if (!$entity || !($entity instanceof ContentEntityInterface)) {

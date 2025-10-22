@@ -6,7 +6,6 @@ namespace Drupal\tool_system\Plugin\tool\Tool;
 
 use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Access\AccessResultInterface;
-use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
 use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
@@ -64,7 +63,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     ),
   ],
 )]
-final class LogMessage extends ToolBase implements ContainerFactoryPluginInterface {
+final class LogMessage extends ToolBase {
 
   /**
    * The logger service.
@@ -77,7 +76,7 @@ final class LogMessage extends ToolBase implements ContainerFactoryPluginInterfa
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
-    $instance = new static($configuration, $plugin_id, $plugin_definition);
+    $instance = parent::create($container, $configuration, $plugin_id, $plugin_definition);
     $instance->logger = $container->get('logger.factory')->get('tool');
     return $instance;
   }
@@ -160,8 +159,7 @@ final class LogMessage extends ToolBase implements ContainerFactoryPluginInterfa
   /**
    * {@inheritdoc}
    */
-  protected function checkAccess(array $values, ?AccountInterface $account = NULL, $return_as_object = FALSE): bool|AccessResultInterface {
-    $account = $account ?? \Drupal::currentUser();
+  protected function checkAccess(array $values, AccountInterface $account, bool $return_as_object = FALSE): bool|AccessResultInterface {
     $access = AccessResult::allowedIfHasPermission($account, 'use log_message tool');
     return $return_as_object ? $access : $access->isAllowed();
   }

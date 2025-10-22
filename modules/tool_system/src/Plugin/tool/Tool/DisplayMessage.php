@@ -97,8 +97,7 @@ final class DisplayMessage extends ToolBase {
   /**
    * {@inheritdoc}
    */
-  protected function checkAccess(array $values, ?AccountInterface $account = NULL, $return_as_object = FALSE): bool|AccessResultInterface {
-    $account = $account ?? \Drupal::currentUser();
+  protected function checkAccess(array $values, AccountInterface $account, bool $return_as_object = FALSE): bool|AccessResultInterface {
     $access = AccessResult::allowedIfHasPermission($account, 'use display_message tool');
     return $return_as_object ? $access : $access->isAllowed();
   }

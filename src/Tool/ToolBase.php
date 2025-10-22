@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\tool\Tool;
 
 use Drupal\Core\Access\AccessResultInterface;
+use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
 use Drupal\Core\Plugin\PluginBase;
 use Drupal\Core\Plugin\PluginFormInterface;
 use Drupal\Core\Plugin\PluginWithFormsTrait;
@@ -12,14 +13,13 @@ use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\tool\TypedOutputsTrait;
 use Drupal\tool\ExecutableResult;
-
 use Drupal\tool\TypedInputsTrait;
+use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
  * Base class for tool plugins.
  */
-abstract class ToolBase extends PluginBase implements ToolInterface {
-
+abstract class ToolBase extends PluginBase implements ToolInterface, ContainerFactoryPluginInterface {
   use PluginWithFormsTrait;
   use TypedInputsTrait;
   use TypedOutputsTrait;
@@ -30,6 +30,39 @@ abstract class ToolBase extends PluginBase implements ToolInterface {
    * @var \Drupal\tool\ExecutableResult|null
    */
   protected ?ExecutableResult $result;
+
+  /**
+   * Constructs a ToolBase object.
+   *
+   * @param array $configuration
+   *   A configuration array containing information about the plugin instance.
+   * @param string $plugin_id
+   *   The plugin ID for the plugin instance.
+   * @param mixed $plugin_definition
+   *   The plugin implementation definition.
+   * @param \Drupal\Core\Session\AccountInterface $currentUser
+   *   The current user.
+   */
+  final public function __construct(
+    array $configuration,
+    string $plugin_id,
+    mixed $plugin_definition,
+    protected AccountInterface $currentUser,
+  ) {
+    parent::__construct($configuration, $plugin_id, $plugin_definition);
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
+    return new static(
+      $configuration,
+      $plugin_id,
+      $plugin_definition,
+      $container->get('current_user'),
+    );
+  }
 
   /**
    * {@inheritdoc}
@@ -76,6 +109,7 @@ abstract class ToolBase extends PluginBase implements ToolInterface {
    * {@inheritdoc}
    */
   public function access(?AccountInterface $account = NULL, $return_as_object = FALSE): bool|AccessResultInterface {
+    $account = $account ?? $this->currentUser;
     return $this->checkAccess($this->getExecutableValues(), $account, $return_as_object);
   }
 
@@ -96,7 +130,7 @@ abstract class ToolBase extends PluginBase implements ToolInterface {
    * @return bool|\Drupal\Core\Access\AccessResultInterface
    *   Returns an AccessResult object or a boolean indicating access status.
    */
-  abstract protected function checkAccess(array $values, ?AccountInterface $account = NULL, $return_as_object = FALSE): bool|AccessResultInterface;
+  abstract protected function checkAccess(array $values, AccountInterface $account, bool $return_as_object = FALSE): bool|AccessResultInterface;
 
   /**
    * {@inheritdoc}

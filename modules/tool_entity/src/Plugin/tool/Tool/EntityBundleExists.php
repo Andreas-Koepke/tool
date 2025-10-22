@@ -8,7 +8,6 @@ use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Entity\EntityTypeBundleInfoInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
-use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\tool\TypedData\InputDefinition;
@@ -39,7 +38,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
   ],
   // output_definitions automatically inherited from ConditionToolBase.
 )]
-class EntityBundleExists extends ConditionToolBase implements ContainerFactoryPluginInterface {
+class EntityBundleExists extends ConditionToolBase {
 
   /**
    * The entity type manager service.
@@ -59,7 +58,7 @@ class EntityBundleExists extends ConditionToolBase implements ContainerFactoryPl
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
-    $instance = new static($configuration, $plugin_id, $plugin_definition);
+    $instance = parent::create($container, $configuration, $plugin_id, $plugin_definition);
     $instance->entityTypeManager = $container->get('entity_type.manager');
     $instance->bundleInfo = $container->get('entity_type.bundle.info');
     return $instance;
@@ -97,7 +96,7 @@ class EntityBundleExists extends ConditionToolBase implements ContainerFactoryPl
   /**
    * {@inheritdoc}
    */
-  protected function checkAccess(array $values, ?AccountInterface $account = NULL, $return_as_object = FALSE): bool|AccessResultInterface {
+  protected function checkAccess(array $values, AccountInterface $account, bool $return_as_object = FALSE): bool|AccessResultInterface {
     // @todo Come back to.
     return $return_as_object ? AccessResult::allowed() : AccessResult::allowed()->isAllowed();
   }

@@ -6,7 +6,6 @@ namespace Drupal\tool_system\Plugin\tool\Tool;
 
 use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Access\AccessResultInterface;
-use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
 use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
@@ -48,7 +47,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     ),
   ],
 )]
-final class SystemStatus extends ToolBase implements ContainerFactoryPluginInterface {
+final class SystemStatus extends ToolBase {
 
   /**
    * The system manager service.
@@ -61,7 +60,7 @@ final class SystemStatus extends ToolBase implements ContainerFactoryPluginInter
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
-    $instance = new static($configuration, $plugin_id, $plugin_definition);
+    $instance = parent::create($container, $configuration, $plugin_id, $plugin_definition);
     $instance->systemManager = $container->get('system.manager');
     return $instance;
   }
@@ -156,8 +155,7 @@ final class SystemStatus extends ToolBase implements ContainerFactoryPluginInter
   /**
    * {@inheritdoc}
    */
-  protected function checkAccess(array $values, ?AccountInterface $account = NULL, $return_as_object = FALSE): bool|AccessResultInterface {
-    $account = $account ?? \Drupal::currentUser();
+  protected function checkAccess(array $values, AccountInterface $account, bool $return_as_object = FALSE): bool|AccessResultInterface {
     // Check if user has permission to access administration pages.
     $access = AccessResult::allowedIfHasPermission($account, 'administer site configuration');
     return $return_as_object ? $access : $access->isAllowed();

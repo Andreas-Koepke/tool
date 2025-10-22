@@ -63,9 +63,8 @@ class EntitySave extends ToolBase {
   /**
    * {@inheritdoc}
    */
-  public function checkAccess(array $values, ?AccountInterface $account = NULL, $return_as_object = FALSE): bool|AccessResultInterface {
+  public function checkAccess(array $values, AccountInterface $account, bool $return_as_object = FALSE): bool|AccessResultInterface {
     ['entity' => $entity] = $values;
-    $account = $account ?? \Drupal::currentUser();
     if ($entity->isNew()) {
       /**
        * @var \Drupal\Core\Entity\EntityAccessControlHandlerInterface $access_handler

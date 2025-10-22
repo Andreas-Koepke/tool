@@ -127,14 +127,14 @@ interface TypedInputsInterface extends ConfigurableInterface {
   /**
    * Validates a specific input value by name.
    *
-   * @param string $name
-   *   The name of the input.
+   * @param \Drupal\tool\TypedData\InputDefinitionInterface $definition
+   *   The input definition.
    * @param mixed $value
    *   The value to validate.
    *
    * @return \Symfony\Component\Validator\ConstraintViolationListInterface
    *   A list of constraint violations, if any.
    */
-  public function validateInputValue($name, $value): ConstraintViolationListInterface;
+  public function validateInputValue(InputDefinitionInterface $definition, $value): ConstraintViolationListInterface;
 
 }

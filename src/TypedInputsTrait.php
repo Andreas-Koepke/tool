@@ -139,7 +139,7 @@ trait TypedInputsTrait {
       $value = $this->prepareExecutableValue($name, $definition, $definition->getDefaultValue(), self::INPUT_SOURCE_DEFAULT);
     }
     if (!$skip_validation) {
-      $violations = $this->validateInputValue($name, $value);
+      $violations = $this->validateInputValue($definition, $value);
       if ($violations->count() > 0) {
         throw new \InvalidArgumentException((string) $violations);
       }
@@ -334,7 +334,8 @@ trait TypedInputsTrait {
     // todo test is giving property name on mapped values.
     $violations = new ConstraintViolationList();
     foreach ($values as $name => $value) {
-      $input_violations = $this->validateInputValue($name, $value);
+      $definition = $this->getInputDefinition($name);
+      $input_violations = $this->validateInputValue($definition, $value);
       if ($input_violations->count() > 0) {
         foreach ($input_violations as $key => $violation) {
           $input_violations[$key] = new ConstraintViolation(
@@ -358,23 +359,39 @@ trait TypedInputsTrait {
   /**
    * {@inheritdoc}
    */
-  public function validateInputValue($name, $value): ConstraintViolationListInterface {
+  public function validateInputValue(InputDefinitionInterface $definition, $value): ConstraintViolationListInterface {
     $violations = new ConstraintViolationList();
-    $context = new Context($this->getInputDefinition($name), $value);
-    if ($context->getContextData()->getDataDefinition()->getDataType() === 'entity') {
-      if (!$context->getContextData()->getValue() instanceof ContentEntityInterface) {
-        $violations->add( new ConstraintViolation(
-          sprintf('The %s input must be an entity.', $name),
-          '',
-          [],
-          null,
-          '',
-          null
-        ));
+    // Skip validations for non-required NULL values.
+    if (!$definition->isRequired() && $value === NULL) {
+      return $violations;
+    }
+    if ($definition->isMultiple() && is_array($value)) {
+      foreach ($value as $item) {
+        $item_definition = clone $definition;
+        $item_definition->setMultiple(FALSE);
+        return $this->validateInputValue($item_definition, $item);
       }
     }
     else {
-      $violations->addAll($context->validate());
+      $context = new Context($definition, $value);
+      if ($context->getContextData()
+          ->getDataDefinition()
+          ->getDataType() === 'entity') {
+        if (!$context->getContextData()
+            ->getValue() instanceof ContentEntityInterface) {
+          $violations->add(new ConstraintViolation(
+            sprintf('The %s input must be an entity.', (string) $definition->getLabel()),
+            '',
+            [],
+            NULL,
+            '',
+            NULL
+          ));
+        }
+      }
+      else {
+        $violations->addAll($context->validate());
+      }
     }
     return $violations;
   }

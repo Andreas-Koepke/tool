@@ -133,7 +133,7 @@ final class FieldSetValue extends ToolBase implements InputDefinitionRefinerInte
         );
         $field_item->setValue($value);
         $field_value = $field_item->getValue();
-        if ($this->validateInputValue($name, $value)->count() > 0) {
+        if ($this->validateInputValue($definition, $value)->count() > 0) {
           throw new \InvalidArgumentException('Value does not conform to field definition.');
         }
         $value = $field_value;

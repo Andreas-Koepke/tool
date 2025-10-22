@@ -5,8 +5,17 @@ namespace Drupal\tool\TypedData;
 use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\Plugin\Context\ContextDefinitionInterface;
 
+/**
+ * Defines a context definition for map data types.
+ */
 class MapContextDefinition extends ContextDefinition {
-  protected array $property_definitions = [];
+
+  /**
+   * The property definitions for map values.
+   *
+   * @var \Drupal\Core\Plugin\Context\ContextDefinitionInterface[]
+   */
+  protected array $propertyDefinitions = [];
 
   /**
    * Constructs a new context definition object.
@@ -26,7 +35,7 @@ class MapContextDefinition extends ContextDefinition {
    * @param array $constraints
    *   An array of constraints keyed by the constraint name and a value of an
    *   array constraint options or a NULL.
-   * @param ContextDefinitionInterface[] $property_definitions
+   * @param \Drupal\Core\Plugin\Context\ContextDefinitionInterface[] $property_definitions
    *   The definition for map values.
    */
   public function __construct($data_type = 'map', $label = NULL, $required = TRUE, $multiple = FALSE, $description = NULL, $default_value = NULL, array $constraints = [], array $property_definitions = []) {
@@ -39,10 +48,13 @@ class MapContextDefinition extends ContextDefinition {
         throw new \InvalidArgumentException('Value definitions must be instances of ContextDefinitionInterface.');
       }
     }
-    $this->property_definitions = $property_definitions;
+    $this->propertyDefinitions = $property_definitions;
   }
 
-  public function setPropertyDefinitions(array $property_definitions): self {
+  /**
+   * Sets the property definitions.
+   */
+  public function setPropertyDefinitions(array $property_definitions): static {
     foreach ($property_definitions as $name => $property_definition) {
       if (!is_string($name)) {
         throw new \InvalidArgumentException('Value definition names must be strings.');
@@ -51,21 +63,30 @@ class MapContextDefinition extends ContextDefinition {
         throw new \InvalidArgumentException('Value definitions must be instances of ContextDefinitionInterface.');
       }
     }
-    $this->property_definitions = $property_definitions;
+    $this->propertyDefinitions = $property_definitions;
     return $this;
   }
 
+  /**
+   * Gets the property definitions.
+   */
   public function getPropertyDefinitions(): array {
-    return $this->property_definitions;
+    return $this->propertyDefinitions;
   }
 
-  public function getPropertyDefinition($name): ?InputDefinitionInterface {
-    return $this->property_definitions[$name] ?? NULL;
+  /**
+   * Gets a specific property definition by name.
+   */
+  public function getPropertyDefinition($name): ?ContextDefinitionInterface {
+    return $this->propertyDefinitions[$name] ?? NULL;
   }
 
+  /**
+   * {@inheritdoc}
+   */
   public function getDefaultValue() {
     $default = parent::getDefaultValue();
-    // todo: multiple?
+    // @todo multiple?
     if ($default === NULL) {
       foreach ($this->getPropertyDefinitions() as $name => $property_definition) {
         $default[$name] = $property_definition->getDefaultValue();
@@ -94,4 +115,5 @@ class MapContextDefinition extends ContextDefinition {
     }
     return $definition;
   }
+
 }

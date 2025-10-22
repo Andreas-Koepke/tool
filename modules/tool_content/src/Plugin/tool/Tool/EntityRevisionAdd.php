@@ -47,12 +47,7 @@ use Drupal\tool\Tool\ToolBase;
 class EntityRevisionAdd extends ToolBase {
 
   /**
-   * Executes the entity revision add tool.
-   *
-   * @param array $values
-   *   The input values containing 'entity' and optional 'revision_log'.
-   *
-   * @return ExecutableResult
+   * {@inheritdoc}
    */
   protected function doExecute(array $values): ExecutableResult {
     ['entity' => $entity] = $values;
@@ -85,7 +80,6 @@ class EntityRevisionAdd extends ToolBase {
         $entity->setRevisionLogMessage($revision_log);
       }
 
-
       $message = $this->t('Successfully created new unsaved revision for @type entity @id.', [
         '@type' => $entity->getEntityTypeId(),
         '@id' => $entity->id(),
@@ -101,7 +95,8 @@ class EntityRevisionAdd extends ToolBase {
 
       return ExecutableResult::success($message, ['revised_entity' => $entity]);
 
-    } catch (\Exception $e) {
+    }
+    catch (\Exception $e) {
       return ExecutableResult::failure($this->t('Error creating revision for @type entity @id: @message', [
         '@type' => $entity->getEntityTypeId(),
         '@id' => $entity->id(),

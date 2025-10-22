@@ -4,6 +4,9 @@ namespace Drupal\tool;
 
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 
+/**
+ * Represents the result of executing an operation.
+ */
 final readonly class ExecutableResult {
 
   /**
@@ -17,15 +20,17 @@ final readonly class ExecutableResult {
    *   Optional extra context.
    */
   public function __construct(
-    private bool   $success,
+    private bool $success,
     private TranslatableMarkup $message,
-    private ?array $contextValues = []) {
+    private ?array $contextValues = [],
+  ) {
   }
 
   /**
    * Indicates if the operation was successful.
    *
    * @return bool
+   *   TRUE if successful, FALSE otherwise.
    */
   public function isSuccess(): bool {
     return $this->success;
@@ -61,7 +66,7 @@ final readonly class ExecutableResult {
    *
    * @return static
    */
-  public static function success(TranslatableMarkup $message, ?array $context_values = []): self {
+  public static function success(TranslatableMarkup $message, ?array $context_values = []): static {
     return new self(TRUE, $message, $context_values);
   }
 
@@ -75,7 +80,8 @@ final readonly class ExecutableResult {
    *
    * @return static
    */
-  public static function failure(TranslatableMarkup $message, ?array $context_values = []): self {
+  public static function failure(TranslatableMarkup $message, ?array $context_values = []): static {
     return new self(FALSE, $message, $context_values);
   }
+
 }

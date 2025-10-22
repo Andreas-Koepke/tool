@@ -9,7 +9,6 @@ use Drupal\Core\Cache\CacheBackendInterface;
 use Drupal\Core\Extension\ModuleHandlerInterface;
 use Drupal\Core\Plugin\DefaultPluginManager;
 use Drupal\Core\TypedData\DataDefinitionInterface;
-use Drupal\Core\TypedData\TypedDataInterface;
 use Drupal\tool\Attribute\TypedDataSchemaWidget;
 
 /**
@@ -26,11 +25,14 @@ final class TypedDataSchemaWidgetPluginManager extends DefaultPluginManager {
     $this->setCacheBackend($cache_backend, 'data_type_form_widget_plugins');
   }
 
+  /**
+   * Gets the appropriate schema widget definition for a given data definition.
+   */
   public function getDefinitionFromDataType(DataDefinitionInterface $data_definition): ?array {
     $definitions = $this->getDefinitions();
     uasort($definitions, [SortArray::class, 'sortByWeightElement']);
     foreach ($definitions as $definition) {
-      if($definition['class']::isApplicable($data_definition)) {
+      if ($definition['class']::isApplicable($data_definition)) {
         return $definition;
       }
     }

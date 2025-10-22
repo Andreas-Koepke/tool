@@ -5,6 +5,9 @@ namespace Drupal\tool;
 use Drupal\Core\Executable\ExecutableInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 
+/**
+ * Defines an interface for executable results.
+ */
 interface ExecutableResultInterface extends ExecutableInterface {
 
   /**

@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\tool_content\Plugin\tool\Tool;
 
-use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Access\AccessResultInterface;
-use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
 use Drupal\Core\Plugin\Context\ContextDefinition;
@@ -66,7 +64,7 @@ class EntityDelete extends ToolBase implements ContainerFactoryPluginInterface {
   protected function doExecute(array $values): ExecutableResult {
     $entity = $values['entity'];
     try {
-      // Store entity info before deletion
+      // Store entity info before deletion.
       $entity_info = [
         'id' => $entity->id(),
         'type' => $entity->getEntityTypeId(),
@@ -74,7 +72,7 @@ class EntityDelete extends ToolBase implements ContainerFactoryPluginInterface {
         'label' => $entity->label(),
         'uuid' => $entity->uuid(),
       ];
-      // Delete the entity
+      // Delete the entity.
       $entity->delete();
       return ExecutableResult::success($this->t('Successfully deleted @type entity "@label" (ID: @id)', [
         '@type' => $entity_info['type'],
@@ -82,11 +80,12 @@ class EntityDelete extends ToolBase implements ContainerFactoryPluginInterface {
         '@id' => $entity_info['id'],
       ]), ['deleted_entity_info' => $entity_info]);
 
-    } catch (\Exception $e) {
+    }
+    catch (\Exception $e) {
       return ExecutableResult::failure($this->t('Error deleting @type entity with ID @id: @message', [
         '@type' => $entity_info['type'],
         '@id' => $entity_info['id'],
-        '@message' => $e->getMessage()
+        '@message' => $e->getMessage(),
       ]));
     }
   }

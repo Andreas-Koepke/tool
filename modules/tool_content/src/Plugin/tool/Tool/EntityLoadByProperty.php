@@ -99,42 +99,42 @@ class EntityLoadByProperty extends ToolBase implements ContainerFactoryPluginInt
     ] = $values;
 
     try {
-      // Validate entity type exists
+      // Validate entity type exists.
       if (!$this->entityTypeManager->hasDefinition($entity_type_id)) {
         return ExecutableResult::failure($this->t('Entity type "@type" does not exist.', [
-          '@type' => $entity_type_id
+          '@type' => $entity_type_id,
         ]));
       }
 
       $storage = $this->entityTypeManager->getStorage($entity_type_id);
       $entity_type_info = $this->entityTypeManager->getDefinition($entity_type_id);
 
-      // Build the query
+      // Build the query.
       $query = $storage->getQuery();
       $query->accessCheck(TRUE);
 
-      // Add property condition
+      // Add property condition.
       $query->condition($property_name, $property_value);
 
-      // Filter by bundle if specified
+      // Filter by bundle if specified.
       if ($bundle && $entity_type_info->getKey('bundle')) {
         $query->condition($entity_type_info->getKey('bundle'), $bundle);
       }
 
-      // Apply limit
+      // Apply limit.
       if ($limit > 0) {
         $query->range(0, $limit);
       }
 
-      // Execute query
+      // Execute query.
       $entity_ids = $query->execute();
 
       if (empty($entity_ids)) {
         return ExecutableResult::success($this->t('No entities found with @property = "@value".', [
           '@property' => $property_name,
-          '@value' => $property_value
+          '@value' => $property_value,
         ]), [
-          'entities' => []
+          'entities' => [],
         ]);
       }
 
@@ -144,13 +144,13 @@ class EntityLoadByProperty extends ToolBase implements ContainerFactoryPluginInt
       $access_denied_count = 0;
 
       foreach ($entities as $entity) {
-        // Check access
+        // Check access.
         if (!$entity->access('view')) {
           $access_denied_count++;
           continue;
         }
 
-        // Ensure it's a content entity
+        // Ensure it's a content entity.
         if (!$entity instanceof ContentEntityInterface) {
           continue;
         }
@@ -165,7 +165,7 @@ class EntityLoadByProperty extends ToolBase implements ContainerFactoryPluginInt
           'matched_value' => $property_value,
         ];
 
-        // Include the property that was matched
+        // Include the property that was matched.
         if ($entity->hasField($property_name)) {
           $field_access = $entity->get($property_name)->access('view');
           if ($field_access) {
@@ -179,20 +179,21 @@ class EntityLoadByProperty extends ToolBase implements ContainerFactoryPluginInt
       $message = $this->t('Found @count entities with @property = "@value"', [
         '@count' => count($entity_list),
         '@property' => $property_name,
-        '@value' => $property_value
+        '@value' => $property_value,
       ]);
 
       if ($access_denied_count > 0) {
-        $message .= $this->t(' (@denied entities denied access)', [
-          '@denied' => $access_denied_count
+        $message .= $this->t('(@denied entities denied access)', [
+          '@denied' => $access_denied_count,
         ]);
       }
 
       return ExecutableResult::success($message, ['entities' => $entity_list]);
 
-    } catch (\Exception $e) {
+    }
+    catch (\Exception $e) {
       return ExecutableResult::failure($this->t('Error loading entities by property: @message', [
-        '@message' => $e->getMessage()
+        '@message' => $e->getMessage(),
       ]));
     }
   }
@@ -202,7 +203,7 @@ class EntityLoadByProperty extends ToolBase implements ContainerFactoryPluginInt
    */
   private function getFieldValue($field_items) {
     if ($field_items->isEmpty()) {
-      return null;
+      return NULL;
     }
 
     $field_definition = $field_items->getFieldDefinition();
@@ -224,17 +225,17 @@ class EntityLoadByProperty extends ToolBase implements ContainerFactoryPluginInt
    */
   private function getFieldItemValue($field_item) {
     if (!$field_item) {
-      return null;
+      return NULL;
     }
 
     $properties = $field_item->getProperties();
 
-    // For simple fields, try to get the 'value' property first
+    // For simple fields, try to get the 'value' property first.
     if (isset($properties['value'])) {
       return $field_item->value;
     }
 
-    // For entity reference fields, get target_id and basic entity info
+    // For entity reference fields, get target_id and basic entity info.
     if (isset($properties['target_id'])) {
       $data = ['target_id' => $field_item->target_id];
       if ($field_item->entity) {
@@ -247,7 +248,7 @@ class EntityLoadByProperty extends ToolBase implements ContainerFactoryPluginInt
       return $data;
     }
 
-    // For complex fields, return all non-computed properties
+    // For complex fields, return all non-computed properties.
     $values = [];
     foreach ($properties as $property_name => $property) {
       if (!$property->getDataDefinition()->isComputed()) {
@@ -262,9 +263,9 @@ class EntityLoadByProperty extends ToolBase implements ContainerFactoryPluginInt
    * {@inheritdoc}
    */
   protected function checkAccess(array $values, ?AccountInterface $account = NULL, $return_as_object = FALSE): bool|AccessResultInterface {
-    // Basic permission check - more specific access is done per entity
+    // Basic permission check - more specific access is done per entity.
     $account = $account ?? \Drupal::currentUser();
-    // Allow if user has general access to view content
+    // Allow if user has general access to view content.
     $access_result = AccessResult::allowedIfHasPermission($account, 'access content');
     return $return_as_object ? $access_result : $access_result->isAllowed();
   }

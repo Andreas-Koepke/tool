@@ -28,17 +28,22 @@ abstract class TypedDataSchemaWidgetBase extends PluginBase implements TypedData
     return (string) $this->pluginDefinition['label'];
   }
 
+  /**
+   * {@inheritdoc}
+   */
   public static function isApplicable(DataDefinitionInterface $data_definition): bool {
     $reflection_class = new \ReflectionClass(get_called_class());
     $data_types = $reflection_class->getAttributes('Drupal\tool\Attribute\TypedDataSchemaWidget')[0]->getArguments()['data_types'] ?? [];
-    // todo Decide if better to check subclass vs exact data_type match.
-    return in_array($data_definition->getDataType(), $data_types, true);
+    // @todo Decide if better to check subclass vs exact data_type match.
+    return in_array($data_definition->getDataType(), $data_types, TRUE);
   }
 
-
+  /**
+   * {@inheritdoc}
+   */
   public function validateElement(array $element, TypedDataInterface $data, SubformStateInterface $form_state) {
-    // todo: come back to clone part.
-//    $data = clone $data;
+    // @todo come back to clone part.
+    //   $data = clone $data;
     $this->extractFormValues($data, $form_state);
     $violations = $data->validate();
     foreach ($violations as $violation) {
@@ -48,6 +53,9 @@ abstract class TypedDataSchemaWidgetBase extends PluginBase implements TypedData
 
   }
 
+  /**
+   * {@inheritdoc}
+   */
   public function extractConfigurationValues(TypedDataInterface $data): void {
     if (isset($this->configuration['value'])) {
       $data->setValue($this->configuration['value']);
@@ -73,14 +81,23 @@ abstract class TypedDataSchemaWidgetBase extends PluginBase implements TypedData
     $data->setValue($value);
   }
 
+  /**
+   * {@inheritdoc}
+   */
   public function getConfiguration() {
     return $this->configuration;
   }
 
+  /**
+   * {@inheritdoc}
+   */
   public function setConfiguration(array $configuration) {
     $this->configuration = $configuration + $this->defaultConfiguration();
   }
 
+  /**
+   * {@inheritdoc}
+   */
   public function defaultConfiguration() {
     return [];
   }

@@ -2,12 +2,10 @@
 
 namespace Drupal\tool_ai_connector\Plugin\AiFunctionCall;
 
-use Drupal\ai\Exception\AiFunctionCallingExecutionError;
 use Drupal\Core\Plugin\Context\EntityContextDefinition;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\ai\Attribute\FunctionCall;
 use Drupal\ai\Base\FunctionCallBase;
-use Drupal\tool\TypedData\InputDefinitionInterface;
 use Drupal\tool_ai_connector\Plugin\AiFunctionCall\Derivative\ToolPluginDeriver;
 use Drupal\ai\Service\FunctionCalling\ExecutableFunctionCallInterface;
 use Drupal\ai\Service\FunctionCalling\FunctionCallInterface;
@@ -27,9 +25,13 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
   deriver: ToolPluginDeriver::class
 )]
 final class ToolPluginBase extends FunctionCallBase implements ExecutableFunctionCallInterface {
-
-
+  /**
+   * The context values.
+   *
+   * @var array
+   */
   protected array $values = [];
+
   /**
    * The status of the action execution.
    *
@@ -44,6 +46,11 @@ final class ToolPluginBase extends FunctionCallBase implements ExecutableFunctio
    */
   protected $errorMessage;
 
+  /**
+   * The tool plugin instance.
+   *
+   * @var \Drupal\tool\Tool\ToolInterface|null
+   */
   protected ?ToolInterface $toolPluginInstance;
 
   /**
@@ -57,8 +64,8 @@ final class ToolPluginBase extends FunctionCallBase implements ExecutableFunctio
    *   The plugin implementation definition.
    * @param \Drupal\ai\Utility\ContextDefinitionNormalizer $context_definition_normalizer
    *   The context definition normalizer service.
-   * @param \Drupal\Core\Action\ActionManager $action_manager
-   *   The action manager service.
+   * @param \Drupal\tool\Tool\ToolManager $toolManager
+   *   The tool manager service.
    */
   public function __construct(
     array $configuration,
@@ -111,7 +118,7 @@ final class ToolPluginBase extends FunctionCallBase implements ExecutableFunctio
    * {@inheritdoc}
    */
   public function getReadableOutput(): string {
-    // todo move to unified artifact solution.
+    // @todo move to unified artifact solution.
     $tempstore = \Drupal::service('tempstore.private')->get('ai_tool_artifacts');
 
     if (isset($this->errorMessage)) {
@@ -128,7 +135,7 @@ final class ToolPluginBase extends FunctionCallBase implements ExecutableFunctio
       ];
       $output .= "\nThe tool input schema is: " . json_encode($object);
     }
-    else if ($this->getPluginInstance()?->getResult()?->isSuccess()) {
+    elseif ($this->getPluginInstance()?->getResult()?->isSuccess()) {
       $output = (string) $this->t('Tool Plugin executed successfully: @result',
         [
           '@result' => (string) $this->getPluginInstance()->getResult()->getMessage(),
@@ -139,8 +146,9 @@ final class ToolPluginBase extends FunctionCallBase implements ExecutableFunctio
           $entity = $this->getPluginInstance()->getOutputValue($key);
           $output .= "\n";
 
-          // Get the entity's langcode for the artifact
-          $langcode = 'und'; // Default to 'undefined' if no language
+          // Get the entity's langcode for the artifact.
+          // Default to 'undefined' if no language.
+          $langcode = 'und';
           if (method_exists($entity, 'language')) {
             $langcode = $entity->language()->getId();
           }
@@ -201,8 +209,6 @@ final class ToolPluginBase extends FunctionCallBase implements ExecutableFunctio
     return $this->values;
   }
 
-  // todo potentially override every method from ContextAwarePluginInterface.
-
   /**
    * {@inheritdoc}
    */
@@ -210,6 +216,9 @@ final class ToolPluginBase extends FunctionCallBase implements ExecutableFunctio
     $this->values[$name] = $value;
   }
 
+  /**
+   * Set the input value with proper upcasting.
+   */
   protected function setInputValue($name, $value) {
     if ($this->getContextDefinition($name)->isMultiple()) {
       $value = $this->dataTypeConverterManager()->convert('list', $value);
@@ -225,7 +234,10 @@ final class ToolPluginBase extends FunctionCallBase implements ExecutableFunctio
     $this->getPluginInstance()->setInputValue($name, $value);
   }
 
-  public function getPluginInstance() {
+  /**
+   * Gets the tool plugin instance.
+   */
+  public function getPluginInstance(): ?ToolInterface {
     if (!isset($this->toolPluginInstance)) {
       $this->toolPluginInstance = $this->toolManager->createInstance($this->getDerivativeId());
     }
@@ -242,11 +254,15 @@ final class ToolPluginBase extends FunctionCallBase implements ExecutableFunctio
   /**
    * A short term solution to handle artifact conversion for tool inputs.
    *
-   * todo move to unified solution.
+   * @todo move to unified solution.
    *
-   * @param $value
+   * @param mixed $value
+   *   The value to check for artifact conversion.
+   *
+   * @return mixed
+   *   The converted value if artifact was found, otherwise the original value.
    */
-  public static function handleArtifactConversion($value) {
+  public static function handleArtifactConversion(mixed $value) {
     if (is_string($value) && str_starts_with($value, '{{') && str_ends_with($value, '}}')) {
       if (preg_match('/{{(.*?)}}/', $value, $matches)) {
         $artifact_id = trim($matches[1]);

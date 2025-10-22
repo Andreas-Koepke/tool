@@ -34,7 +34,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
       constraints: [
         "PluginExists" => [
           "manager" => "entity_type.manager",
-          "interface" =>  ContentEntityInterface::class
+          "interface" => ContentEntityInterface::class,
         ],
       ],
     ),
@@ -71,14 +71,7 @@ class EntityLoadById extends ToolBase implements ContainerFactoryPluginInterface
   }
 
   /**
-   * Executes the 'entity load by ID' tool.
-   *
-   * @param string $type
-   *   The entity type machine name.
-   * @param int $id
-   *   The entity ID to load.
-   *
-   * @return ExecutableResult
+   * {@inheritdoc}
    */
   protected function doExecute(array $values): ExecutableResult {
     ['entity_type_id' => $entity_type_id, 'entity_id' => $entity_id] = $values;
@@ -88,20 +81,21 @@ class EntityLoadById extends ToolBase implements ContainerFactoryPluginInterface
       if ($entity) {
         return ExecutableResult::success($this->t('Successfully loaded @type entity with ID @id', [
           '@type' => $entity_type_id,
-          '@id' => $entity_id
+          '@id' => $entity_id,
         ]), ['loaded_entity' => $entity]);
       }
       else {
         return ExecutableResult::failure($this->t('No @type entity found with ID @id', [
           '@type' => $entity_type_id,
-          '@id' => $entity_id
+          '@id' => $entity_id,
         ]));
       }
-    } catch (\Exception $e) {
+    }
+    catch (\Exception $e) {
       return ExecutableResult::failure($this->t('Error loading @type entity with ID @id: @message', [
         '@type' => $entity_type_id,
         '@id' => $entity_id,
-        '@message' => $e->getMessage()
+        '@message' => $e->getMessage(),
       ]));
     }
   }

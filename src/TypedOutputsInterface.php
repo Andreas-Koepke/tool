@@ -6,6 +6,9 @@ use Drupal\Component\Plugin\Context\ContextDefinitionInterface;
 use Drupal\Component\Plugin\Context\ContextInterface;
 use Symfony\Component\Validator\ConstraintViolationList;
 
+/**
+ * Defines an interface for plugins with typed outputs.
+ */
 interface TypedOutputsInterface {
 
   /**
@@ -19,7 +22,7 @@ interface TypedOutputsInterface {
    * @return $this
    *   The current instance for method chaining.
    */
-  public function setOutputValue(string $name, mixed $value): self;
+  public function setOutputValue(string $name, mixed $value): static;
 
   /**
    * Gets all output contexts.

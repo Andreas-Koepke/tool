@@ -9,18 +9,15 @@ use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Entity\EntityTypeBundleInfoInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
-use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ConditionToolBase;
-use Drupal\tool\Tool\ToolBase;
 
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
-// @todo: Tools that check conditions may utilize an interface to allow automatically generating conditions.
 /**
  * Plugin implementation of the entity bundle exists tool.
  */
@@ -40,7 +37,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
       description: new TranslatableMarkup("The bundle machine name (e.g., article, page).")
     ),
   ],
-  // output_definitions automatically inherited from ConditionToolBase
+  // output_definitions automatically inherited from ConditionToolBase.
 )]
 class EntityBundleExists extends ConditionToolBase implements ContainerFactoryPluginInterface {
 
@@ -77,7 +74,7 @@ class EntityBundleExists extends ConditionToolBase implements ContainerFactoryPl
       $entity_type_definition = $this->entityTypeManager->getDefinition($entity_type, FALSE);
       if (!$entity_type_definition) {
         return ExecutableResult::success($this->t('Entity type @type does not exist', [
-          '@type' => $entity_type
+          '@type' => $entity_type,
         ]), ['result' => FALSE]);
       }
 
@@ -87,11 +84,12 @@ class EntityBundleExists extends ConditionToolBase implements ContainerFactoryPl
       return ExecutableResult::success($this->t('Entity type @type with bundle @bundle @status', [
         '@type' => $entity_type,
         '@bundle' => $bundle,
-        '@status' => $exists ? 'exists' : 'does not exist'
+        '@status' => $exists ? 'exists' : 'does not exist',
       ]), ['result' => $exists]);
-    } catch (\Exception $e) {
+    }
+    catch (\Exception $e) {
       return ExecutableResult::failure($this->t('Error checking entity/bundle: @message', [
-        '@message' => $e->getMessage()
+        '@message' => $e->getMessage(),
       ]));
     }
   }
@@ -100,7 +98,7 @@ class EntityBundleExists extends ConditionToolBase implements ContainerFactoryPl
    * {@inheritdoc}
    */
   protected function checkAccess(array $values, ?AccountInterface $account = NULL, $return_as_object = FALSE): bool|AccessResultInterface {
-    // todo Come back to.
+    // @todo Come back to.
     return $return_as_object ? AccessResult::allowed() : AccessResult::allowed()->isAllowed();
   }
 

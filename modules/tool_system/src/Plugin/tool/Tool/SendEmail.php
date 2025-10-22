@@ -45,7 +45,8 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
       description: new TranslatableMarkup("The message that should be sent.")
     ),
     'token_data' => new InputDefinition(
-      data_type: 'entity', // todo: Create a token data type?
+// @todo Create a token data type?
+      data_type: 'entity',
       label: new TranslatableMarkup("Token Data"),
       required: FALSE,
       multiple: TRUE,
@@ -96,18 +97,7 @@ class SendEmail extends ToolBase implements ContainerFactoryPluginInterface {
   }
 
   /**
-   * Executes the 'send email' tool.
-   *
-   * @param $recipient
-   *   The email address of the recipient.
-   * @param $subject
-   *   The subject of the email.
-   * @param $message
-   *   The message body of the email.
-   * @param $token_data
-   *   An associative array of data for token replacements.
-   *
-   * @return ExecutableResult
+   * {@inheritdoc}
    */
   protected function doExecute(array $values): ExecutableResult {
     ['recipient' => $recipient, 'subject' => $subject, 'message' => $message, 'token_data' => $token_data] = $values;
@@ -116,7 +106,7 @@ class SendEmail extends ToolBase implements ContainerFactoryPluginInterface {
       'message' => $message,
     ] + (array) $token_data;
 
-    // Todo Token replacement prior to context validation or during set
+    // @todo Token replacement prior to context validation or during set
     $data['recipient'] = PlainTextOutput::renderFromHtml($this->token->replace($recipient, $data));
     // If the recipient is a registered user with a language preference, use
     // the recipient's preferred language. Otherwise, use the system default

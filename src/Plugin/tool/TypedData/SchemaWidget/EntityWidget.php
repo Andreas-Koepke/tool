@@ -15,7 +15,6 @@ use Drupal\Core\TypedData\TypedDataInterface;
 use Drupal\tool\TypedData\SchemaWidget\TypedDataSchemaWidgetBase;
 use Drupal\tool\Attribute\TypedDataSchemaWidget;
 use Symfony\Component\Validator\ConstraintViolationInterface;
-use Symfony\Component\Validator\ConstraintViolationListInterface;
 
 /**
  * Plugin implementation of the data_type_form_widget.
@@ -37,21 +36,24 @@ final class EntityWidget extends TypedDataSchemaWidgetBase {
     return $element;
   }
 
+  /**
+   * Form process callback for the entity widget.
+   */
   public function processEntityWidget(array &$element, FormStateInterface $form_state, array &$complete_form) {
     $subform_state = SubformState::createForSubform($element, $form_state->getCompleteForm(), $form_state);
     $data = $element['#typed_data'];
     $entity_definitions = array_filter(\Drupal::entityTypeManager()
       ->getDefinitions(), function ($definition) {
-      return $definition->getClass() && is_subclass_of($definition->getClass(), ContentEntityInterface::class);
-    });
+        return $definition->getClass() && is_subclass_of($definition->getClass(), ContentEntityInterface::class);
+      });
 
     foreach ($entity_definitions as $entity_definition) {
       $options[$entity_definition->id()] = $entity_definition->getLabel();
     }
-    // todo: handle target type when fixed value.
+    // @todo handle target type when fixed value.
     $target_type = $data->getValue()?->getEntityTypeId() ?? $subform_state->getValue('entity_type_id', 'node');
 
-    if(!$id = $subform_state->get('wrapper_id')) {
+    if (!$id = $subform_state->get('wrapper_id')) {
       $id = Html::getId('wrapper__tool__entity_widget');
       $subform_state->set('wrapper_id', $id);
     }
@@ -66,7 +68,7 @@ final class EntityWidget extends TypedDataSchemaWidgetBase {
         'wrapper' => $id,
         'trigger_as' => [
           'name' => 'wrapper__tool__entity_widget',
-        ]
+        ],
       ],
     ];
 
@@ -113,9 +115,9 @@ final class EntityWidget extends TypedDataSchemaWidgetBase {
    * Ajax callback to rebuild the form when the entity type is changed.
    */
   public static function setEntityTypeIdAjax(array $form, FormStateInterface $form_state) {
-//    $form_state->setRebuild(TRUE);
+    // $form_state->setRebuild(TRUE);
     $triggering_element = $form_state->getTriggeringElement();
-    $parents = array_slice($triggering_element['#array_parents'],0, -1);
+    $parents = array_slice($triggering_element['#array_parents'], 0, -1);
     $parents[] = 'entity_id';
     return NestedArray::getValue($form, $parents);
   }
@@ -139,11 +141,11 @@ final class EntityWidget extends TypedDataSchemaWidgetBase {
         $data->setValue($entity);
       }
       else {
-        $data->setValue(null);
+        $data->setValue(NULL);
       }
     }
     else {
-      $data->setValue(null);
+      $data->setValue(NULL);
     }
   }
 
@@ -157,7 +159,7 @@ final class EntityWidget extends TypedDataSchemaWidgetBase {
         $data->setValue($entity);
       }
       else {
-        $data->setValue(null);
+        $data->setValue(NULL);
       }
     }
   }

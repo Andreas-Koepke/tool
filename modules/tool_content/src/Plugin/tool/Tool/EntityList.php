@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\tool_content\Plugin\tool\Tool;
 
+use Drupal\Core\Entity\EntityFieldManagerInterface;
 use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Entity\ContentEntityInterface;
@@ -64,7 +65,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
       data_type: 'string',
       label: new TranslatableMarkup("Fields"),
       required: FALSE,
-      multiple: true,
+      multiple: TRUE,
       description: new TranslatableMarkup("The fields to include in the output. Leave empty to include title, id, and bundle."),
     ),
     'sort_field' => new InputDefinition(
@@ -113,7 +114,7 @@ class EntityList extends ToolBase implements ContainerFactoryPluginInterface, In
    *
    * @var \Drupal\Core\Entity\EntityFieldManagerInterface
    */
-  protected \Drupal\Core\Entity\EntityFieldManagerInterface $entityFieldManager;
+  protected EntityFieldManagerInterface $entityFieldManager;
 
   /**
    * {@inheritdoc}
@@ -140,10 +141,10 @@ class EntityList extends ToolBase implements ContainerFactoryPluginInterface, In
     ] = $values;
 
     try {
-      // Validate entity type exists
+      // Validate entity type exists.
       if (!$this->entityTypeManager->hasDefinition($entity_type_id)) {
         return ExecutableResult::failure($this->t('Entity type "@type" does not exist.', [
-          '@type' => $entity_type_id
+          '@type' => $entity_type_id,
         ]));
       }
 
@@ -151,38 +152,32 @@ class EntityList extends ToolBase implements ContainerFactoryPluginInterface, In
       $entity_type_info = $this->entityTypeManager->getDefinition($entity_type_id);
       $bundle_key = $entity_type_info->getKey('bundle');
 
-//      foreach (['bundle', 'label', 'id'] as $replace_field) {
-//        if (($key = array_search($replace_field, $fields, true)) !== false) {
-//          $fields[$key] = $entity_type_info->getKey($replace_field);
-//        }
-//      }
-
-      // Build the query
+      // Build the query.
       $query = $storage->getQuery();
       $query->accessCheck();
 
-      // Apply sorting
+      // Apply sorting.
       if ($sort_field && $sort_order) {
         $query->sort($sort_field, $sort_order);
       }
 
-      // Filter by bundle if specified
+      // Filter by bundle if specified.
       if ($bundle && $bundle_key) {
         $query->condition($bundle_key, $bundle);
       }
       $total_count_query = clone $query;
 
-      // Apply range/limit
+      // Apply range/limit.
       if ($amount > 0) {
         $query->range($offset, $amount);
       }
 
-      // Execute query
+      // Execute query.
       $entity_ids = $query->execute();
 
       if (empty($entity_ids)) {
         return ExecutableResult::success($this->t('No entities found matching the criteria.'), [
-          'entities' => []
+          'entities' => [],
         ]);
       }
 
@@ -198,7 +193,7 @@ class EntityList extends ToolBase implements ContainerFactoryPluginInterface, In
           continue;
         }
 
-        // Ensure it's a content entity
+        // Ensure it's a content entity.
         if (!$entity instanceof ContentEntityInterface) {
           continue;
         }
@@ -206,10 +201,10 @@ class EntityList extends ToolBase implements ContainerFactoryPluginInterface, In
         $entity_data = [];
 
         if (!empty($fields)) {
-          // Include only specified fields
+          // Include only specified fields.
           foreach ($fields as $field) {
             if ($entity->hasField($field)) {
-              // Check field-level access
+              // Check field-level access.
               if ($entity->get($field)->access('view')) {
                 $entity_data[$field] = $this->getFieldValue($entity->get($field));
               }
@@ -217,7 +212,7 @@ class EntityList extends ToolBase implements ContainerFactoryPluginInterface, In
           }
         }
 
-        // Add entity metadata
+        // Add entity metadata.
         $entity_data['_metadata'] = [
           'id' => $entity->id(),
           'type' => $entity->getEntityTypeId(),
@@ -241,7 +236,7 @@ class EntityList extends ToolBase implements ContainerFactoryPluginInterface, In
           '%entity_type_id' => $entity_type_id,
           '@total' => $total_count,
           '@offset' => $offset + $count,
-          '@remaining' => $total_count - ($offset + $count)
+          '@remaining' => $total_count - ($offset + $count),
         ]);
       }
       else {
@@ -249,21 +244,22 @@ class EntityList extends ToolBase implements ContainerFactoryPluginInterface, In
           '@count' => $count,
           '%entity_type_label' => $entity_type_info->getLabel(),
           '%entity_type_id' => $entity_type_id,
-          '@total' => $total_count
+          '@total' => $total_count,
         ]);
       }
 
       if ($access_denied_count > 0) {
-        $message .= $this->t(' (@denied entities denied access)', [
-          '@denied' => $access_denied_count
+        $message .= $this->t('(@denied entities denied access)', [
+          '@denied' => $access_denied_count,
         ]);
       }
 
       return ExecutableResult::success($message, ['results' => $entity_list]);
 
-    } catch (\Exception $e) {
+    }
+    catch (\Exception $e) {
       return ExecutableResult::failure($this->t('Error listing entities: @message', [
-        '@message' => $e->getMessage()
+        '@message' => $e->getMessage(),
       ]));
     }
   }
@@ -273,7 +269,7 @@ class EntityList extends ToolBase implements ContainerFactoryPluginInterface, In
    */
   private function getFieldValue($field_items) {
     if ($field_items->isEmpty()) {
-      return null;
+      return NULL;
     }
 
     $field_definition = $field_items->getFieldDefinition();
@@ -295,17 +291,17 @@ class EntityList extends ToolBase implements ContainerFactoryPluginInterface, In
    */
   private function getFieldItemValue($field_item) {
     if (!$field_item) {
-      return null;
+      return NULL;
     }
 
     $properties = $field_item->getProperties();
 
-    // For simple fields, try to get the 'value' property first
+    // For simple fields, try to get the 'value' property first.
     if (isset($properties['value'])) {
       return $field_item->value;
     }
 
-    // For entity reference fields, get target_id and basic entity info
+    // For entity reference fields, get target_id and basic entity info.
     if (isset($properties['target_id'])) {
       $data = ['target_id' => $field_item->target_id];
       if ($field_item->entity) {
@@ -318,7 +314,7 @@ class EntityList extends ToolBase implements ContainerFactoryPluginInterface, In
       return $data;
     }
 
-    // For complex fields, return all non-computed properties
+    // For complex fields, return all non-computed properties.
     $values = [];
     foreach ($properties as $property_name => $property) {
       if (!$property->getDataDefinition()->isComputed()) {
@@ -333,9 +329,9 @@ class EntityList extends ToolBase implements ContainerFactoryPluginInterface, In
    * {@inheritdoc}
    */
   protected function checkAccess(array $values, ?AccountInterface $account = NULL, $return_as_object = FALSE): bool|AccessResultInterface {
-    // Basic permission check - more specific access is done per entity
+    // Basic permission check - more specific access is done per entity.
     $account = $account ?? \Drupal::currentUser();
-    // Allow if user has general access to view content
+    // Allow if user has general access to view content.
     $access_result = AccessResult::allowedIfHasPermission($account, 'access content');
     return $return_as_object ? $access_result : $access_result->isAllowed();
   }
@@ -348,17 +344,19 @@ class EntityList extends ToolBase implements ContainerFactoryPluginInterface, In
       case 'bundle':
         $definition->addConstraint('EntityBundleExists', $values['entity_type_id']);
         break;
+
       case 'fields':
       case 'sort_field':
         ['entity_type_id' => $entity_type_id, 'bundle' => $bundle] = $values;
         $field_definitions = $this->entityFieldManager->getFieldDefinitions($entity_type_id, $bundle);
         $definition->addConstraint('Choice', [
           'choices' => array_keys($field_definitions),
-//          'multiple' => ($name === 'fields'),
+        // 'multiple' => ($name === 'fields'),
         ]);
 
         break;
     }
     return $definition;
   }
+
 }

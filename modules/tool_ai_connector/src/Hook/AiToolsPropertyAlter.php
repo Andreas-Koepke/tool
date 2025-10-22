@@ -9,6 +9,9 @@ use Drupal\Core\Hook\Attribute\Hook;
 use Drupal\Core\Plugin\Context\ContextDefinitionInterface;
 use Drupal\tool\TypedData\MapContextDefinition;
 
+/**
+ * Implements hook_ai_tools_property_alter().
+ */
 final class AiToolsPropertyAlter {
 
   /**
@@ -16,10 +19,11 @@ final class AiToolsPropertyAlter {
    */
   #[Hook('ai_tools_property_alter')]
   public function __invoke(ToolsPropertyInputInterface $property, ContextDefinitionInterface $definition): void {
-    if($definition instanceof MapContextDefinition) {
+    if ($definition instanceof MapContextDefinition) {
       $properties = \Drupal::service('ai.context_definition_normalizer')->normalize($definition->getPropertyDefinitions());
       $property->setType('object');
       $property->setProperties($properties);
     }
   }
+
 }

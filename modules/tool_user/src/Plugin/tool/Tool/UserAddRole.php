@@ -8,7 +8,6 @@ use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
-use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\Plugin\Context\EntityContextDefinition;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
@@ -82,36 +81,37 @@ class UserAddRole extends ToolBase implements ContainerFactoryPluginInterface {
         return ExecutableResult::failure($this->t('Invalid user entity.'));
       }
 
-      // Check if role exists
+      // Check if role exists.
       $role_storage = $this->entityTypeManager->getStorage('user_role');
       $role = $role_storage->load($role_id);
 
       if (!$role) {
         return ExecutableResult::failure($this->t('Role "@role" does not exist.', [
-          '@role' => $role_id
+          '@role' => $role_id,
         ]));
       }
 
-      // Check if user already has the role
+      // Check if user already has the role.
       if ($user->hasRole($role_id)) {
         return ExecutableResult::success($this->t('User "@username" already has the "@role" role.', [
           '@username' => $user->getAccountName(),
-          '@role' => $role->label()
+          '@role' => $role->label(),
         ]), ['user' => $user]);
       }
 
-      // Add the role
+      // Add the role.
       $user->addRole($role_id);
       $user->save();
 
       return ExecutableResult::success($this->t('Successfully added "@role" role to user "@username".', [
         '@role' => $role->label(),
-        '@username' => $user->getAccountName()
+        '@username' => $user->getAccountName(),
       ]), ['user' => $user]);
 
-    } catch (\Exception $e) {
+    }
+    catch (\Exception $e) {
       return ExecutableResult::failure($this->t('Error adding role to user: @message', [
-        '@message' => $e->getMessage()
+        '@message' => $e->getMessage(),
       ]));
     }
   }
@@ -122,8 +122,8 @@ class UserAddRole extends ToolBase implements ContainerFactoryPluginInterface {
   protected function checkAccess(array $values, ?AccountInterface $account = NULL, $return_as_object = FALSE): bool|AccessResultInterface {
     $account = $account ?? \Drupal::currentUser();
 
-    // Check if user has permission to assign roles
-    // todo: confirm this is the right role to use vs 'administer roles and permissions'
+    // Check if user has permission to assign roles.
+    // @todo confirm this is the right role to use vs 'administer roles and permissions'.
     $access_result = AccessResult::allowedIfHasPermission($account, 'administer users');
 
     return $return_as_object ? $access_result : $access_result->isAllowed();

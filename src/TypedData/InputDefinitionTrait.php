@@ -2,6 +2,9 @@
 
 namespace Drupal\tool\TypedData;
 
+/**
+ * Trait for input definitions.
+ */
 trait InputDefinitionTrait {
 
   /**
@@ -25,6 +28,7 @@ trait InputDefinitionTrait {
    * @var array
    */
   protected $configSchemaOverride;
+
   /**
    * {@inheritdoc}
    */
@@ -35,7 +39,7 @@ trait InputDefinitionTrait {
   /**
    * {@inheritdoc}
    */
-  public function setLocked($locked = TRUE): self {
+  public function setLocked($locked = TRUE): static {
     $this->isLocked = $locked;
     return $this;
   }
@@ -50,7 +54,7 @@ trait InputDefinitionTrait {
   /**
    * {@inheritdoc}
    */
-  public function setFormAlter(array $form_alter): self {
+  public function setFormAlter(array $form_alter): static {
     $this->formAlter = $form_alter;
     return $this;
   }
@@ -65,8 +69,9 @@ trait InputDefinitionTrait {
   /**
    * {@inheritdoc}
    */
-  public function setConfigSchemaOverride(array $config_schema_override): self {
+  public function setConfigSchemaOverride(array $config_schema_override): static {
     $this->configSchemaOverride = $config_schema_override;
     return $this;
   }
+
 }

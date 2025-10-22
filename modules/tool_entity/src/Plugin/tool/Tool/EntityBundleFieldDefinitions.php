@@ -123,22 +123,22 @@ class EntityBundleFieldDefinitions extends ToolBase implements ContainerFactoryP
     ['entity_type_id' => $entity_type_id, 'bundle' => $bundle] = $values;
 
     try {
-      // Validate entity type exists
+      // Validate entity type exists.
       if (!$this->entityTypeManager->hasDefinition($entity_type_id)) {
         return ExecutableResult::failure($this->t('Entity type "@type" does not exist.', [
-          '@type' => $entity_type_id
+          '@type' => $entity_type_id,
         ]));
       }
 
-      // Validate bundle exists
+      // Validate bundle exists.
       $bundle_info = $this->entityTypeBundleInfo->getBundleInfo($entity_type_id);
       if (!isset($bundle_info[$bundle])) {
         return ExecutableResult::failure($this->t('Bundle "@bundle" does not exist for entity type "@type".', [
           '@bundle' => $bundle,
-          '@type' => $entity_type_id
+          '@type' => $entity_type_id,
         ]));
       }
-      // Get base field definitions
+      // Get base field definitions.
       $base_field_definitions = $this->entityFieldManager->getBaseFieldDefinitions($entity_type_id);
       $base_field_info = [];
       $base_field_input_definition = EntityStub::getBaseFieldInputDefinition($entity_type_id);
@@ -149,14 +149,15 @@ class EntityBundleFieldDefinitions extends ToolBase implements ContainerFactoryP
         }
       }
 
-      // Get field definitions
+      // Get field definitions.
       $field_definitions = $this->entityFieldManager->getFieldDefinitions($entity_type_id, $bundle);
       $field_definitions = array_diff_key($field_definitions, $base_field_definitions);
 
       $field_info = [];
       foreach ($field_definitions as $field_name => $field_definition) {
         if (!$field_definition instanceof FieldConfigInterface) {
-          continue; // Skip if not a valid field definition
+          // Skip if not a valid field definition.
+          continue;
         }
         $field_info[$field_name] = $this->getFieldInfo($field_definition, $entity_type_id, $bundle);
         $field_input_definition = FieldSetValue::getFieldInputDefinition($field_definition);
@@ -167,15 +168,16 @@ class EntityBundleFieldDefinitions extends ToolBase implements ContainerFactoryP
         '@base_count' => count($base_field_info),
         '@count' => count($field_info),
         '@type' => $entity_type_id,
-        '@bundle' => $bundle
+        '@bundle' => $bundle,
       ]), [
         'base_field_definitions' => $base_field_info,
-        'field_definitions' => $field_info
+        'field_definitions' => $field_info,
       ]);
 
-    } catch (\Exception $e) {
+    }
+    catch (\Exception $e) {
       return ExecutableResult::failure($this->t('Error retrieving field definitions: @message', [
-        '@message' => $e->getMessage()
+        '@message' => $e->getMessage(),
       ]));
     }
   }
@@ -221,7 +223,7 @@ class EntityBundleFieldDefinitions extends ToolBase implements ContainerFactoryP
    * {@inheritdoc}
    */
   protected function checkAccess(array $values, ?AccountInterface $account = NULL, $return_as_object = FALSE): bool|AccessResultInterface {
-    // todo Come back to.
+    // @todo Come back to.
     return $return_as_object ? AccessResult::allowed() : AccessResult::allowed()->isAllowed();
   }
 

@@ -77,7 +77,7 @@ class EntityTypeList extends ToolBase implements ContainerFactoryPluginInterface
       $entity_type_definitions = $this->entityTypeManager->getDefinitions();
 
       foreach ($entity_type_definitions as $entity_type_id => $entity_type_definition) {
-        // Only include content entities
+        // Only include content entities.
         if (!$entity_type_definition->entityClassImplements('\Drupal\Core\Entity\ContentEntityInterface')) {
           continue;
         }
@@ -85,21 +85,15 @@ class EntityTypeList extends ToolBase implements ContainerFactoryPluginInterface
         $entity_type_info = [
           'id' => $entity_type_id,
           'label' => (string) $entity_type_definition->getLabel(),
-          // 'class' => $entity_type_definition->getClass(),
-          // 'base_table' => $entity_type_definition->getBaseTable(),
-          // 'data_table' => $entity_type_definition->getDataTable(),
-          // 'revision_table' => $entity_type_definition->getRevisionTable(),
-          // 'revision_data_table' => $entity_type_definition->getRevisionDataTable(),
           'bundle_entity_type' => $entity_type_definition->getBundleEntityType(),
           'bundle_label' => (string) $entity_type_definition->getBundleLabel(),
-          // 'admin_permission' => $entity_type_definition->getAdminPermission(),
           'keys' => $entity_type_definition->getKeys(),
           'bundles' => [],
         ];
 
-        // Get bundle information
+        // Get bundle information.
         $bundle_info = $this->entityTypeBundleInfo->getBundleInfo($entity_type_id);
-        // todo Get translation info.
+        // @todo Get translation info.
         foreach ($bundle_info as $bundle_id => $bundle_data) {
           $bundle_info_array = [
             'id' => $bundle_id,
@@ -112,12 +106,12 @@ class EntityTypeList extends ToolBase implements ContainerFactoryPluginInterface
       }
 
       return ExecutableResult::success($this->t('Found @count content entity types with property schemas', [
-        '@count' => count($entity_types_data)
+        '@count' => count($entity_types_data),
       ]), ['entity_types' => $entity_types_data]);
     }
     catch (\Exception $e) {
       return ExecutableResult::failure($this->t('Error retrieving entity types: @message', [
-        '@message' => $e->getMessage()
+        '@message' => $e->getMessage(),
       ]));
     }
   }
@@ -126,9 +120,9 @@ class EntityTypeList extends ToolBase implements ContainerFactoryPluginInterface
    * {@inheritdoc}
    */
   protected function checkAccess(array $values, ?AccountInterface $account = NULL, $return_as_object = FALSE): bool|AccessResultInterface {
-    // Check if user has permission to view entity information
+    // Check if user has permission to view entity information.
     $account ??= \Drupal::currentUser();
-    // todo : decide on access control
+    // @todo decide on access control
     return $return_as_object ? AccessResult::allowed() : TRUE;
   }
 

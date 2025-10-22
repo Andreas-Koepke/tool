@@ -4,6 +4,9 @@ namespace Drupal\tool\TypedData;
 
 use Drupal\Core\Plugin\Context\ContextDefinitionInterface;
 
+/**
+ * Defines an interface for input definitions.
+ */
 interface InputDefinitionInterface extends ContextDefinitionInterface {
 
   /**
@@ -22,7 +25,7 @@ interface InputDefinitionInterface extends ContextDefinitionInterface {
    *
    * @return $this
    */
-  public function setLocked($locked = TRUE): self;
+  public function setLocked($locked = TRUE): static;
 
   /**
    * Returns the form alter values or callback.
@@ -40,13 +43,14 @@ interface InputDefinitionInterface extends ContextDefinitionInterface {
    *
    * @return $this
    */
-  public function setFormAlter(array $form_alter): self;
+  public function setFormAlter(array $form_alter): static;
 
   /**
    * Returns the config schema override definitions.
    *
    * @return array
-   *   An array of config schema definitions to override the default schema for this input.
+   *   An array of config schema definitions to override the default schema for
+   *   this input.
    */
   public function getConfigSchemaOverride(): array;
 
@@ -54,10 +58,11 @@ interface InputDefinitionInterface extends ContextDefinitionInterface {
    * Sets the config schema override definitions.
    *
    * @param array $config_schema_override
-   *   An array of config schema definitions to override the default schema for this input.
+   *   An array of config schema definitions to override the default schema for
+   *   this input.
    *
    * @return $this
    */
-  public function setConfigSchemaOverride(array $config_schema_override): self;
+  public function setConfigSchemaOverride(array $config_schema_override): static;
 
 }

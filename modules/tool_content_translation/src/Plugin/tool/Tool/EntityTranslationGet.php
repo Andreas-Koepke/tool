@@ -85,12 +85,7 @@ class EntityTranslationGet extends ToolBase implements ContainerFactoryPluginInt
   }
 
   /**
-   * Executes the entity translation tool.
-   *
-   * @param array $values
-   *   The input values containing 'entity' and 'langcode'.
-   *
-   * @return ExecutableResult
+   * {@inheritdoc}
    */
   protected function doExecute(array $values): ExecutableResult {
     ['entity' => $entity, 'langcode' => $langcode] = $values;
@@ -137,7 +132,8 @@ class EntityTranslationGet extends ToolBase implements ContainerFactoryPluginInt
         '@id' => $entity->id(),
       ]), ['translated_entity' => $translated_entity]);
 
-    } catch (\Exception $e) {
+    }
+    catch (\Exception $e) {
       return ExecutableResult::failure($this->t('Error processing translation for @type entity @id: @message', [
         '@type' => $entity->getEntityTypeId(),
         '@id' => $entity->id(),

@@ -71,10 +71,10 @@ final class SystemStatus extends ToolBase implements ContainerFactoryPluginInter
    */
   protected function doExecute(array $values): ExecutableResult {
     try {
-      // Get the system requirements
+      // Get the system requirements.
       $requirements = $this->systemManager->listRequirements();
 
-      // Process the requirements to extract status information
+      // Process the requirements to extract status information.
       $status_report = [];
       $has_warnings = FALSE;
       $has_errors = FALSE;
@@ -88,11 +88,12 @@ final class SystemStatus extends ToolBase implements ContainerFactoryPluginInter
           'severity_title' => $this->getSeverityTitle($requirement['severity'] ?? REQUIREMENT_OK),
         ];
 
-        // Check for warnings and errors
+        // Check for warnings and errors.
         $severity = $requirement['severity'] ?? REQUIREMENT_OK;
         if ($severity == REQUIREMENT_WARNING) {
           $has_warnings = TRUE;
-        } elseif ($severity == REQUIREMENT_ERROR) {
+        }
+        elseif ($severity == REQUIREMENT_ERROR) {
           $has_errors = TRUE;
         }
       }
@@ -111,9 +112,10 @@ final class SystemStatus extends ToolBase implements ContainerFactoryPluginInter
         'has_errors' => $has_errors,
       ]);
 
-    } catch (\Exception $e) {
+    }
+    catch (\Exception $e) {
       return ExecutableResult::failure($this->t('Error retrieving system status: @error', [
-        '@error' => $e->getMessage()
+        '@error' => $e->getMessage(),
       ]), [
         'status_report' => [],
         'requirements' => [],
@@ -136,12 +138,16 @@ final class SystemStatus extends ToolBase implements ContainerFactoryPluginInter
     switch ($severity) {
       case REQUIREMENT_INFO:
         return 'Info';
+
       case REQUIREMENT_OK:
         return 'OK';
+
       case REQUIREMENT_WARNING:
         return 'Warning';
+
       case REQUIREMENT_ERROR:
         return 'Error';
+
       default:
         return 'Unknown';
     }
@@ -152,7 +158,7 @@ final class SystemStatus extends ToolBase implements ContainerFactoryPluginInter
    */
   protected function checkAccess(array $values, ?AccountInterface $account = NULL, $return_as_object = FALSE): bool|AccessResultInterface {
     $account = $account ?? \Drupal::currentUser();
-    // Check if user has permission to access administration pages
+    // Check if user has permission to access administration pages.
     $access = AccessResult::allowedIfHasPermission($account, 'administer site configuration');
     return $return_as_object ? $access : $access->isAllowed();
   }

@@ -6,7 +6,6 @@ namespace Drupal\tool\Attribute;
 
 use Drupal\Component\Plugin\Attribute\AttributeBase;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
-use Drupal\search_api\DataType\DataTypeInterface;
 
 /**
  * The data_type_form_widget attribute.
@@ -26,6 +25,8 @@ final class TypedDataSchemaWidget extends AttributeBase {
    *   (optional) The human-readable name of the plugin.
    * @param \Drupal\Core\StringTranslation\TranslatableMarkup|null $description
    *   (optional) A brief description of the plugin.
+   * @param array $data_types
+   *   (optional) The data types this widget applies to.
    * @param int|null $weight
    *   (optional) The weight of the plugin. Used to order plugins in lists.
    * @param class-string|null $deriver

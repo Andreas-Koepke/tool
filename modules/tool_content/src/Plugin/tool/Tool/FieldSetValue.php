@@ -52,7 +52,7 @@ use Drupal\tool\TypedData\MapInputDefinition;
   ],
   input_definition_refiners: [
     'field_name' => ['entity'],
-    'value' => ['entity', 'field_name']
+    'value' => ['entity', 'field_name'],
   ],
 )]
 final class FieldSetValue extends ToolBase implements InputDefinitionRefinerInterface {
@@ -64,23 +64,23 @@ final class FieldSetValue extends ToolBase implements InputDefinitionRefinerInte
     ['entity' => $entity, 'field_name' => $field_name, 'value' => $value] = $values;
 
     try {
-      // Get the field definition to understand the field structure
-      // todo: move this to refined input definition if possible.
+      // Get the field definition to understand the field structure.
+      // @todo move this to refined input definition if possible.
       $field_definition = $entity->getFieldDefinition($field_name);
       $cardinality = $field_definition->getFieldStorageDefinition()->getCardinality();
-      // Validate cardinality
+      // Validate cardinality.
       if ($cardinality !== -1 && is_array($value) && isset($value[0]) && count($value) > $cardinality) {
         return ExecutableResult::failure($this->t('Field "@field" accepts maximum @max values, @count provided.', [
           '@field' => $field_name,
           '@max' => $cardinality,
-          '@count' => count($value)
+          '@count' => count($value),
         ]));
       }
 
-      // Set the field value
+      // Set the field value.
       $entity->set($field_name, $value);
 
-      // Validate the field value
+      // Validate the field value.
       $violations = $entity->get($field_name)->validate();
       if ($violations->count() > 0) {
         $violation_messages = [];
@@ -88,19 +88,20 @@ final class FieldSetValue extends ToolBase implements InputDefinitionRefinerInte
           $violation_messages[] = $violation->getMessage();
         }
         return ExecutableResult::failure($this->t('Field validation failed: @violations', [
-          '@violations' => implode(', ', $violation_messages)
+          '@violations' => implode(', ', $violation_messages),
         ]));
       }
 
       return ExecutableResult::success($this->t('Successfully set field "@field" on @type entity.', [
         '@field' => $field_name,
-        '@type' => $entity->getEntityTypeId()
+        '@type' => $entity->getEntityTypeId(),
       ]), ['updated_entity' => $entity]);
 
-    } catch (\Exception $e) {
+    }
+    catch (\Exception $e) {
       return ExecutableResult::failure($this->t('Error setting field "@field": @message', [
         '@field' => $field_name,
-        '@message' => $e->getMessage()
+        '@message' => $e->getMessage(),
       ]));
     }
   }
@@ -110,7 +111,7 @@ final class FieldSetValue extends ToolBase implements InputDefinitionRefinerInte
    */
   protected function checkAccess(array $values, ?AccountInterface $account = NULL, $return_as_object = FALSE): bool|AccessResultInterface {
     $account = $account ?? \Drupal::currentUser();
-    ['entity' => $entity, 'field_name' => $field_name, 'value' => $value] = $values;
+    ['entity' => $entity, 'field_name' => $field_name] = $values;
 
     if (!$entity->get($field_name)->access('edit', $account)) {
       return $return_as_object ? AccessResult::forbidden() : AccessResult::forbidden()->isForbidden();
@@ -133,7 +134,7 @@ final class FieldSetValue extends ToolBase implements InputDefinitionRefinerInte
         );
         $field_item->setValue($value);
         $field_value = $field_item->getValue();
-        if ($this->validateInputValue($name, $value)->count() > 0) {
+        if ($this->validateInputValue($definition, $value)->count() > 0) {
           throw new \InvalidArgumentException('Value does not conform to field definition.');
         }
         $value = $field_value;
@@ -147,10 +148,10 @@ final class FieldSetValue extends ToolBase implements InputDefinitionRefinerInte
   /**
    * {@inheritdoc}
    */
-  public function setInputValue($name, $value): self {
+  public function setInputValue($name, $value): static {
     if ($name === 'value') {
       // Attempt to upcast non-conforming fields to avoid early violations.
-      $value = $this->prepareExecutableValue($name, $this->getInputDefinition($name), $value, SELF::INPUT_SOURCE_INPUT);
+      $value = $this->prepareExecutableValue($name, $this->getInputDefinition($name), $value, self::INPUT_SOURCE_INPUT);
     }
     return parent::setInputValue($name, $value);
   }
@@ -161,8 +162,14 @@ final class FieldSetValue extends ToolBase implements InputDefinitionRefinerInte
   public function refineInputDefinition(string $name, InputDefinitionInterface $definition, array $values): InputDefinitionInterface {
     switch ($name) {
       case 'field_name':
-        $definition->addConstraint('FieldExists', ['entityTypeId' => $values['entity']->getEntityTypeId(), 'bundle' => $values['entity']->bundle()]);
+        $definition->addConstraint('FieldExists',
+          [
+            'entityTypeId' => $values['entity']->getEntityTypeId(),
+            'bundle' => $values['entity']->bundle(),
+          ]
+        );
         break;
+
       case 'value':
         ['entity' => $entity, 'field_name' => $field_name] = $values;
         $field_definition = $entity->getFieldDefinition($field_name);
@@ -177,8 +184,10 @@ final class FieldSetValue extends ToolBase implements InputDefinitionRefinerInte
    * Get an input definition for a field based on its field definition.
    *
    * @param \Drupal\Core\Field\FieldDefinitionInterface $field_definition
+   *   The field definition to create the input definition for.
    *
    * @return \Drupal\tool\TypedData\InputDefinitionInterface
+   *   The input definition for the field.
    */
   public static function getFieldInputDefinition(FieldDefinitionInterface $field_definition): InputDefinitionInterface {
     $property_definitions = [];
@@ -192,7 +201,8 @@ final class FieldSetValue extends ToolBase implements InputDefinitionRefinerInte
     $item_properties = $field_item->getProperties();
     foreach ($field_definition->getItemDefinition()->getPropertyDefinitions() as $property_name => $property_definition) {
       if ($property_definition->isComputed() || !isset($item_properties[$property_name])) {
-        continue; // Skip computed properties
+        // Skip computed properties.
+        continue;
       }
       $property_definitions[$property_name] = new InputDefinition(
         data_type: $property_definition->getDataType(),

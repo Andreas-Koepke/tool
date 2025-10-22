@@ -30,8 +30,8 @@ use Drupal\tool\Tool\ToolBase;
     'fields' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup("Fields"),
-      required: false,
-      multiple: true,
+      required: FALSE,
+      multiple: TRUE,
       description: new TranslatableMarkup("Array of field names to retrieve. Leave empty to get all fields.")
     ),
   ],
@@ -56,13 +56,14 @@ class EntityFieldValues extends ToolBase {
     }
 
     try {
-      // Get all field definitions for this entity
+      // Get all field definitions for this entity.
       $field_definitions = $entity->getFieldDefinitions();
 
-      // If specific fields were requested, filter to those
+      // If specific fields were requested, filter to those.
       if (!empty($fields)) {
         $fields_to_process = array_intersect_key($field_definitions, array_flip($fields));
-      } else {
+      }
+      else {
         $fields_to_process = $field_definitions;
       }
 
@@ -70,23 +71,25 @@ class EntityFieldValues extends ToolBase {
       $access_denied_fields = [];
 
       foreach ($fields_to_process as $field_name => $field_definition) {
-        // todo: deal with potential mismatch if account is passed to checkAccess
-        // Check field-level access
+        // @todo deal with potential mismatch if account is passed to checkAccess
+        // Check field-level access.
         if (!$entity->get($field_name)->access('view')) {
           $access_denied_fields[] = $field_name;
           continue;
         }
 
-        // Get the field value
+        // Get the field value.
         $field_items = $entity->get($field_name);
 
         if ($field_items->isEmpty()) {
-          $field_values[$field_name] = null;
-        } else {
-          // Handle single vs multiple values
+          $field_values[$field_name] = NULL;
+        }
+        else {
+          // Handle single vs multiple values.
           if ($field_definition->getFieldStorageDefinition()->getCardinality() === 1) {
             $field_values[$field_name] = $this->getFieldItemValue($field_items->first());
-          } else {
+          }
+          else {
             $field_values[$field_name] = [];
             foreach ($field_items as $field_item) {
               $field_values[$field_name][] = $this->getFieldItemValue($field_item);
@@ -98,21 +101,22 @@ class EntityFieldValues extends ToolBase {
       $message = $this->t('Retrieved @count field values from @type entity @id.', [
         '@count' => count($field_values),
         '@type' => $entity->getEntityTypeId(),
-        '@id' => $entity->id()
+        '@id' => $entity->id(),
       ]);
 
       if (!empty($access_denied_fields)) {
-        $message .= $this->t(' (@denied fields denied access: @fields)', [
+        $message .= $this->t('(@denied fields denied access: @fields)', [
           '@denied' => count($access_denied_fields),
-          '@fields' => implode(', ', $access_denied_fields)
+          '@fields' => implode(', ', $access_denied_fields),
         ]);
       }
 
       return ExecutableResult::success($message, ['field_values' => $field_values]);
 
-    } catch (\Exception $e) {
+    }
+    catch (\Exception $e) {
       return ExecutableResult::failure($this->t('Error retrieving field values: @message', [
-        '@message' => $e->getMessage()
+        '@message' => $e->getMessage(),
       ]));
     }
   }
@@ -122,18 +126,18 @@ class EntityFieldValues extends ToolBase {
    */
   private function getFieldItemValue($field_item) {
     if (!$field_item) {
-      return null;
+      return NULL;
     }
 
-    // Get the main properties of the field item
+    // Get the main properties of the field item.
     $properties = $field_item->getProperties();
 
-    // For simple fields, try to get the 'value' property first
+    // For simple fields, try to get the 'value' property first.
     if (isset($properties['value'])) {
       return $field_item->value;
     }
 
-    // For entity reference fields, get target_id
+    // For entity reference fields, get target_id.
     if (isset($properties['target_id'])) {
       return [
         'target_id' => $field_item->target_id,
@@ -141,11 +145,11 @@ class EntityFieldValues extends ToolBase {
           'id' => $field_item->entity->id(),
           'label' => $field_item->entity->label(),
           'type' => $field_item->entity->getEntityTypeId(),
-        ] : null,
+        ] : NULL,
       ];
     }
 
-    // For complex fields, return all non-computed properties
+    // For complex fields, return all non-computed properties.
     $values = [];
     foreach ($properties as $property_name => $property) {
       if (!$property->getDataDefinition()->isComputed()) {

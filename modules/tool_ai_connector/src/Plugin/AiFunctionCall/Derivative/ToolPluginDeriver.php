@@ -19,6 +19,7 @@ class ToolPluginDeriver extends DeriverBase implements ContainerDeriverInterface
    * Constructs a new ToolPluginDeriver object.
    *
    * @param \Drupal\tool\Tool\ToolManager $toolManager
+   *   The tool manager service.
    */
   public function __construct(
     protected ToolManager $toolManager,
@@ -41,15 +42,15 @@ class ToolPluginDeriver extends DeriverBase implements ContainerDeriverInterface
     if (empty($this->derivatives)) {
       $definitions = [];
       foreach ($this->toolManager->getDefinitions() as $id => $tool_definition) {
-          /** @var \Drupal\tool\Tool\ToolDefinition $tool_definition */
-          $definition = $base_plugin_definition;
-          $definition['id'] = 'tool:' . $id;
-          $definition['name'] = $tool_definition->getLabel();
-          $definition['group'] = 'tool';
-          $definition['function_name'] = str_replace(':', '__', $definition['id']);
-          $definition['description'] = $tool_definition->getDescription();
-          $definition['context_definitions'] = $tool_definition->getInputDefinitions();
-          $definitions[$id] = $definition;
+        /** @var \Drupal\tool\Tool\ToolDefinition $tool_definition */
+        $definition = $base_plugin_definition;
+        $definition['id'] = 'tool:' . $id;
+        $definition['name'] = $tool_definition->getLabel();
+        $definition['group'] = 'tool';
+        $definition['function_name'] = str_replace(':', '__', $definition['id']);
+        $definition['description'] = $tool_definition->getDescription();
+        $definition['context_definitions'] = $tool_definition->getInputDefinitions();
+        $definitions[$id] = $definition;
       }
       $this->derivatives = $definitions;
     }

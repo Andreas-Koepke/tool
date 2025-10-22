@@ -65,43 +65,30 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     'base_fields' => ['entity_type_id'],
   ],
 )]
-class EntityStub extends ToolBase  implements ContainerFactoryPluginInterface, InputDefinitionRefinerInterface {
+class EntityStub extends ToolBase implements ContainerFactoryPluginInterface, InputDefinitionRefinerInterface {
 
   /**
-   * Constructs a new EntityCreate instance.
+   * The entity type manager service.
    *
-   * @param array $configuration
-   *   The plugin configuration.
-   * @param string $plugin_id
-   *   The plugin ID.
-   * @param array $plugin_definition
-   *   The typed inputs service.
-   * @param EntityTypeManagerInterface $entityTypeManager
-   *   The entity type manager service.
-   * @param EntityFieldManagerInterface $entityFieldManager
-   *   The entity field manager service.
+   * @var \Drupal\Core\Entity\EntityTypeManagerInterface
    */
-  public function __construct(
-    array $configuration,
-    $plugin_id,
-    $plugin_definition,
-    protected EntityTypeManagerInterface $entityTypeManager,
-    protected EntityFieldManagerInterface $entityFieldManager,
-  ) {
-    parent::__construct($configuration, $plugin_id, $plugin_definition);
-  }
+  protected EntityTypeManagerInterface $entityTypeManager;
+
+  /**
+   * The entity field manager service.
+   *
+   * @var \Drupal\Core\Entity\EntityFieldManagerInterface
+   */
+  protected EntityFieldManagerInterface $entityFieldManager;
 
   /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
-    return new static(
-      $configuration,
-      $plugin_id,
-      $plugin_definition,
-      $container->get('entity_type.manager'),
-      $container->get('entity_field.manager'),
-    );
+    $instance = new static($configuration, $plugin_id, $plugin_definition);
+    $instance->entityTypeManager = $container->get('entity_type.manager');
+    $instance->entityFieldManager = $container->get('entity_field.manager');
+    return $instance;
   }
 
   /**
@@ -111,25 +98,26 @@ class EntityStub extends ToolBase  implements ContainerFactoryPluginInterface, I
     ['entity_type_id' => $entity_type_id, 'bundle' => $bundle, 'base_fields' => $base_fields] = $values;
 
     try {
-      // Create a new entity
+      // Create a new entity.
       $entity_storage = $this->entityTypeManager->getStorage($entity_type_id);
       $entity_type = $this->entityTypeManager->getDefinition($entity_type_id);
       $entity_values = [
         $entity_type->getKey('bundle') => $bundle,
       ];
-      // Add field values from inputs
+      // Add field values from inputs.
       foreach ($base_fields as $field_name => $field_value) {
         $entity_values[$field_name] = $field_value;
       }
       $entity = $entity_storage->create($entity_values);
       return ExecutableResult::success($this->t('Successfully created unsaved @type entity', [
-        '@type' => $entity_type_id
+        '@type' => $entity_type_id,
       ]), ['created_entity' => $entity]);
 
-    } catch (\Exception $e) {
+    }
+    catch (\Exception $e) {
       return ExecutableResult::failure($this->t('Error creating @type entity: @message', [
         '@type' => $entity_type_id,
-        '@message' => $e->getMessage()
+        '@message' => $e->getMessage(),
       ]));
     }
   }
@@ -165,7 +153,7 @@ class EntityStub extends ToolBase  implements ContainerFactoryPluginInterface, I
         }
         $input_definition = $definitions[$field_name];
         if ($input_definition instanceof MapInputDefinition) {
-          foreach($input_definition->getPropertyDefinitions() as $property_name => $property_definition) {
+          foreach ($input_definition->getPropertyDefinitions() as $property_name => $property_definition) {
             if (isset($field_value[$property_name])) {
               $property_item = $this->getTypedDataManager()->create($property_definition->getDataDefinition());
               try {
@@ -207,6 +195,7 @@ class EntityStub extends ToolBase  implements ContainerFactoryPluginInterface, I
       case 'bundle':
         $definition->addConstraint('EntityBundleExists', $values['entity_type_id']);
         break;
+
       case 'base_fields':
         $definition = self::getBaseFieldInputDefinition($values['entity_type_id']);
         break;
@@ -230,7 +219,7 @@ class EntityStub extends ToolBase  implements ContainerFactoryPluginInterface, I
     $settings_definitions = [];
 
     foreach ($base_field_definitions as $field_name => $field_definition) {
-      // Skip computed fields, read-only fields, and auto-generated fields
+      // Skip computed fields, read-only fields, and auto-generated fields.
       if ($field_definition->isComputed() || $field_definition->isReadOnly() || !$field_definition->isDisplayConfigurable('form')) {
         continue;
       }
@@ -252,12 +241,12 @@ class EntityStub extends ToolBase  implements ContainerFactoryPluginInterface, I
       elseif ($key === 'langcode') {
         $property_definitions['value']->setDefaultValue(\Drupal::languageManager()->getDefaultLanguage()->getId());
       }
-      elseif ($key ===  'status') {
+      elseif ($key === 'status') {
         $property_definitions['value']->setDefaultValue(FALSE);
       }
 
       if ($value = $field_definition->getDefaultValueLiteral()) {
-        foreach($value[0] as $property_name => $property_value) {
+        foreach ($value[0] as $property_name => $property_value) {
           if (isset($property_definitions[$property_name])) {
             $property_definitions[$property_name]->setDefaultValue($value[0][$property_name]);
           }

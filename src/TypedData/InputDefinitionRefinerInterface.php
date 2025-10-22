@@ -20,13 +20,14 @@ interface InputDefinitionRefinerInterface {
    * values of other inputs.
    *
    * @param string $name
+   *   The name of the input to be refined.
    * @param \Drupal\tool\TypedData\InputDefinitionInterface $definition
-   *  The input definition to be refined.
+   *   The input definition to be refined.
    * @param array $values
-   *  An associative array of current input values, keyed by input names.
+   *   An associative array of current input values, keyed by input names.
    *
    * @return \Drupal\tool\TypedData\InputDefinitionInterface
-   *  The refined input definition.
+   *   The refined input definition.
    */
   public function refineInputDefinition(string $name, InputDefinitionInterface $definition, array $values): InputDefinitionInterface;
 

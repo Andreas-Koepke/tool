@@ -14,7 +14,8 @@ use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ConditionToolBase;
-// @todo: Tools that check conditions may utilize an interface to allow automatically generating conditions.
+
+// @todo Tools that check conditions may utilize an interface to allow automatically generating conditions.
 /**
  * Plugin implementation of the field storage result tool.
  */
@@ -30,7 +31,7 @@ use Drupal\tool\Tool\ConditionToolBase;
       constraints: [
         "PluginExists" => [
           "manager" => "entity_type.manager",
-          "interface" =>  ContentEntityInterface::class
+          "interface" => ContentEntityInterface::class,
         ],
       ],
     ),
@@ -40,7 +41,7 @@ use Drupal\tool\Tool\ConditionToolBase;
       description: new TranslatableMarkup("The field machine name.")
     ),
   ],
-  // output_definitions automatically inherited from ConditionToolBase
+  // output_definitions automatically inherited from ConditionToolBase.
 )]
 class FieldStorageExists extends ConditionToolBase {
 
@@ -56,11 +57,12 @@ class FieldStorageExists extends ConditionToolBase {
       return ExecutableResult::success($this->t('Field storage @field for @type @status', [
         '@field' => $field_name,
         '@type' => $entity_type,
-        '@status' => $result ? 'result' : 'does not exist'
+        '@status' => $result ? 'result' : 'does not exist',
       ]), ['result' => $result]);
-    } catch (\Exception $e) {
+    }
+    catch (\Exception $e) {
       return ExecutableResult::failure($this->t('Error checking field storage: @message', [
-        '@message' => $e->getMessage()
+        '@message' => $e->getMessage(),
       ]));
     }
   }
@@ -69,7 +71,7 @@ class FieldStorageExists extends ConditionToolBase {
    * {@inheritdoc}
    */
   protected function checkAccess(array $values, ?AccountInterface $account = NULL, $return_as_object = FALSE): bool|AccessResultInterface {
-    // todo Come back to.
+    // @todo Come back to.
     return $return_as_object ? AccessResult::allowed() : AccessResult::allowed()->isAllowed();
   }
 

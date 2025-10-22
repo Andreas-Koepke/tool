@@ -45,7 +45,8 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
       description: new TranslatableMarkup("The message that should be sent.")
     ),
     'token_data' => new InputDefinition(
-      data_type: 'entity', // todo: Create a token data type?
+// @todo Create a token data type?
+      data_type: 'entity',
       label: new TranslatableMarkup("Token Data"),
       required: FALSE,
       multiple: TRUE,
@@ -56,60 +57,47 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 class SendEmail extends ToolBase implements ContainerFactoryPluginInterface {
 
   /**
-   * Constructs an EmailAction object.
+   * The token service.
    *
-   * @param array $configuration
-   *   A configuration array containing information about the plugin instance.
-   * @param string $plugin_id
-   *   The plugin ID for the plugin instance.
-   * @param mixed $plugin_definition
-   *   The plugin implementation definition.
-   * @param \Drupal\Core\Utility\Token $token
-   *   The token service.
-   * @param \Drupal\Core\Mail\MailManagerInterface $mailManager
-   *   The mail manager.
-   * @param \Drupal\Core\Language\LanguageManagerInterface $languageManager
-   *   The language manager.
-   * @param \Drupal\Component\Utility\EmailValidatorInterface $emailValidator
-   *   The email validator.
+   * @var \Drupal\Core\Utility\Token
    */
-  public function __construct(
-    array $configuration,
-          $plugin_id,
-          $plugin_definition,
-    protected Token $token,
-    protected MailManagerInterface $mailManager,
-    protected LanguageManagerInterface $languageManager,
-    protected EmailValidatorInterface $emailValidator
-  ) {
-    parent::__construct($configuration, $plugin_id, $plugin_definition);
-  }
+  protected Token $token;
+
+  /**
+   * The mail manager service.
+   *
+   * @var \Drupal\Core\Mail\MailManagerInterface
+   */
+  protected MailManagerInterface $mailManager;
+
+  /**
+   * The language manager service.
+   *
+   * @var \Drupal\Core\Language\LanguageManagerInterface
+   */
+  protected LanguageManagerInterface $languageManager;
+
+  /**
+   * The email validator service.
+   *
+   * @var \Drupal\Component\Utility\EmailValidatorInterface
+   */
+  protected EmailValidatorInterface $emailValidator;
 
   /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
-    return new static($configuration, $plugin_id, $plugin_definition,
-      $container->get('token'),
-      $container->get('plugin.manager.mail'),
-      $container->get('language_manager'),
-      $container->get('email.validator')
-    );
+    $instance = new static($configuration, $plugin_id, $plugin_definition);
+    $instance->token = $container->get('token');
+    $instance->mailManager = $container->get('plugin.manager.mail');
+    $instance->languageManager = $container->get('language_manager');
+    $instance->emailValidator = $container->get('email.validator');
+    return $instance;
   }
 
   /**
-   * Executes the 'send email' tool.
-   *
-   * @param $recipient
-   *   The email address of the recipient.
-   * @param $subject
-   *   The subject of the email.
-   * @param $message
-   *   The message body of the email.
-   * @param $token_data
-   *   An associative array of data for token replacements.
-   *
-   * @return ExecutableResult
+   * {@inheritdoc}
    */
   protected function doExecute(array $values): ExecutableResult {
     ['recipient' => $recipient, 'subject' => $subject, 'message' => $message, 'token_data' => $token_data] = $values;
@@ -118,7 +106,7 @@ class SendEmail extends ToolBase implements ContainerFactoryPluginInterface {
       'message' => $message,
     ] + (array) $token_data;
 
-    // Todo Token replacement prior to context validation or during set
+    // @todo Token replacement prior to context validation or during set
     $data['recipient'] = PlainTextOutput::renderFromHtml($this->token->replace($recipient, $data));
     // If the recipient is a registered user with a language preference, use
     // the recipient's preferred language. Otherwise, use the system default

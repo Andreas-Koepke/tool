@@ -8,6 +8,9 @@ use Drupal\Component\Plugin\Exception\ContextException;
 use Drupal\Core\Plugin\Context\Context;
 use Symfony\Component\Validator\ConstraintViolationList;
 
+/**
+ * Provides typed outputs functionality for plugins.
+ */
 trait TypedOutputsTrait {
 
   /**
@@ -20,7 +23,7 @@ trait TypedOutputsTrait {
   /**
    * {@inheritdoc}
    */
-  public function setOutputValue(string $name, mixed $value): self {
+  public function setOutputValue(string $name, mixed $value): static {
     $context = Context::createFromContext($this->getOutput($name), $value);
     $this->outputs[$name] = $context;
     return $this;
@@ -48,6 +51,9 @@ trait TypedOutputsTrait {
     return $this->outputs[$name];
   }
 
+  /**
+   * {@inheritdoc}
+   */
   public function getOutputValue(string $name): mixed {
     if (!isset($this->outputs[$name])) {
       throw new ContextException(sprintf("The provided context '%s' is not valid.", $name));

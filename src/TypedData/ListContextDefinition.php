@@ -5,8 +5,17 @@ namespace Drupal\tool\TypedData;
 use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\Plugin\Context\ContextDefinitionInterface;
 
+/**
+ * Defines a context definition for list data types.
+ */
 class ListContextDefinition extends ContextDefinition {
-  protected ?ContextDefinitionInterface $item_definition;
+
+  /**
+   * The item definition for list values.
+   *
+   * @var \Drupal\Core\Plugin\Context\ContextDefinitionInterface|null
+   */
+  protected ?ContextDefinitionInterface $itemDefinition;
 
   /**
    * Constructs a new context definition object.
@@ -26,22 +35,30 @@ class ListContextDefinition extends ContextDefinition {
    * @param array $constraints
    *   An array of constraints keyed by the constraint name and a value of an
    *   array constraint options or a NULL.
+   * @param \Drupal\Core\Plugin\Context\ContextDefinitionInterface|null $item_definition
+   *   The definition for list items.
    */
-  public function __construct($data_type = 'list', $label = NULL, $required = TRUE, $multiple = FALSE, $description = NULL, $default_value = NULL, array $constraints = [], ContextDefinitionInterface $item_definition = null) {
+  public function __construct($data_type = 'list', $label = NULL, $required = TRUE, $multiple = FALSE, $description = NULL, $default_value = NULL, array $constraints = [], ?ContextDefinitionInterface $item_definition = NULL) {
     parent::__construct('list', $label, $required, $multiple, $description, $default_value, $constraints);
-    $this->item_definition = $item_definition;
+    $this->itemDefinition = $item_definition;
   }
 
-  public function setItemDefinition(ContextDefinitionInterface $item_definition): self {
-    $this->item_definition = $item_definition;
+  /**
+   * Sets the item definition.
+   */
+  public function setItemDefinition(ContextDefinitionInterface $item_definition): static {
+    $this->itemDefinition = $item_definition;
     return $this;
   }
 
+  /**
+   * Gets the item definition.
+   */
   public function getItemDefinition(): ContextDefinitionInterface {
-    if (!$this->item_definition) {
+    if (!$this->itemDefinition) {
       return new ContextDefinition('any', 'Any');
     }
-    return $this->item_definition;
+    return $this->itemDefinition;
   }
 
 }

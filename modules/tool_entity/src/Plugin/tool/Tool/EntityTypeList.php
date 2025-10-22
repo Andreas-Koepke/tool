@@ -13,7 +13,6 @@ use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
 use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
-use Drupal\tool\Tool\ExplainerToolInterface;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
@@ -35,47 +34,38 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     ),
   ],
 )]
-class EntityTypeList extends ToolBase implements ExplainerToolInterface, ContainerFactoryPluginInterface {
+class EntityTypeList extends ToolBase implements ContainerFactoryPluginInterface {
 
   /**
-   * Constructs a new EntityTypeList instance.
+   * The entity field manager service.
    *
-   * @param array $configuration
-   *   The plugin configuration.
-   * @param string $plugin_id
-   *   The plugin ID.
-   * @param array $plugin_definition
-   *   The typed inputs service.
-   * @param EntityFieldManagerInterface $entityFieldManager
-   *   The entity field manager service.
-   * @param EntityTypeManagerInterface $entityTypeManager
-   *   The entity type manager service.
-   * @param EntityTypeBundleInfoInterface $entityTypeBundleInfo
-   *   The entity type bundle info service.
+   * @var \Drupal\Core\Entity\EntityFieldManagerInterface
    */
-  public function __construct(
-    array $configuration,
-    $plugin_id,
-    $plugin_definition,
-    protected EntityFieldManagerInterface $entityFieldManager,
-    protected EntityTypeManagerInterface $entityTypeManager,
-    protected EntityTypeBundleInfoInterface $entityTypeBundleInfo,
-  ) {
-    parent::__construct($configuration, $plugin_id, $plugin_definition);
-  }
+  protected EntityFieldManagerInterface $entityFieldManager;
+
+  /**
+   * The entity type manager service.
+   *
+   * @var \Drupal\Core\Entity\EntityTypeManagerInterface
+   */
+  protected EntityTypeManagerInterface $entityTypeManager;
+
+  /**
+   * The entity type bundle info service.
+   *
+   * @var \Drupal\Core\Entity\EntityTypeBundleInfoInterface
+   */
+  protected EntityTypeBundleInfoInterface $entityTypeBundleInfo;
 
   /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
-    return new static(
-      $configuration,
-      $plugin_id,
-      $plugin_definition,
-      $container->get('entity_field.manager'),
-      $container->get('entity_type.manager'),
-      $container->get('entity_type.bundle.info')
-    );
+    $instance = new static($configuration, $plugin_id, $plugin_definition);
+    $instance->entityFieldManager = $container->get('entity_field.manager');
+    $instance->entityTypeManager = $container->get('entity_type.manager');
+    $instance->entityTypeBundleInfo = $container->get('entity_type.bundle.info');
+    return $instance;
   }
 
   /**
@@ -87,7 +77,7 @@ class EntityTypeList extends ToolBase implements ExplainerToolInterface, Contain
       $entity_type_definitions = $this->entityTypeManager->getDefinitions();
 
       foreach ($entity_type_definitions as $entity_type_id => $entity_type_definition) {
-        // Only include content entities
+        // Only include content entities.
         if (!$entity_type_definition->entityClassImplements('\Drupal\Core\Entity\ContentEntityInterface')) {
           continue;
         }
@@ -95,21 +85,15 @@ class EntityTypeList extends ToolBase implements ExplainerToolInterface, Contain
         $entity_type_info = [
           'id' => $entity_type_id,
           'label' => (string) $entity_type_definition->getLabel(),
-          // 'class' => $entity_type_definition->getClass(),
-          // 'base_table' => $entity_type_definition->getBaseTable(),
-          // 'data_table' => $entity_type_definition->getDataTable(),
-          // 'revision_table' => $entity_type_definition->getRevisionTable(),
-          // 'revision_data_table' => $entity_type_definition->getRevisionDataTable(),
           'bundle_entity_type' => $entity_type_definition->getBundleEntityType(),
           'bundle_label' => (string) $entity_type_definition->getBundleLabel(),
-          // 'admin_permission' => $entity_type_definition->getAdminPermission(),
           'keys' => $entity_type_definition->getKeys(),
           'bundles' => [],
         ];
 
-        // Get bundle information
+        // Get bundle information.
         $bundle_info = $this->entityTypeBundleInfo->getBundleInfo($entity_type_id);
-        // todo Get translation info.
+        // @todo Get translation info.
         foreach ($bundle_info as $bundle_id => $bundle_data) {
           $bundle_info_array = [
             'id' => $bundle_id,
@@ -122,12 +106,12 @@ class EntityTypeList extends ToolBase implements ExplainerToolInterface, Contain
       }
 
       return ExecutableResult::success($this->t('Found @count content entity types with property schemas', [
-        '@count' => count($entity_types_data)
+        '@count' => count($entity_types_data),
       ]), ['entity_types' => $entity_types_data]);
     }
     catch (\Exception $e) {
       return ExecutableResult::failure($this->t('Error retrieving entity types: @message', [
-        '@message' => $e->getMessage()
+        '@message' => $e->getMessage(),
       ]));
     }
   }
@@ -136,9 +120,9 @@ class EntityTypeList extends ToolBase implements ExplainerToolInterface, Contain
    * {@inheritdoc}
    */
   protected function checkAccess(array $values, ?AccountInterface $account = NULL, $return_as_object = FALSE): bool|AccessResultInterface {
-    // Check if user has permission to view entity information
+    // Check if user has permission to view entity information.
     $account ??= \Drupal::currentUser();
-    // todo : decide on access control
+    // @todo decide on access control
     return $return_as_object ? AccessResult::allowed() : TRUE;
   }
 

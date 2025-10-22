@@ -53,53 +53,39 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 class EntityTranslationGet extends ToolBase implements ContainerFactoryPluginInterface {
 
   /**
-   * Constructs an EntityTranslationGet object.
+   * The entity type manager service.
    *
-   * @param array $configuration
-   *   A configuration array containing information about the plugin instance.
-   * @param string $plugin_id
-   *   The plugin ID for the plugin instance.
-   * @param mixed $plugin_definition
-   *   The plugin implementation definition.
-   * @param \Drupal\Core\Entity\EntityTypeManagerInterface $entityTypeManager
-   *   The entity type manager.
-   * @param \Drupal\Core\Language\LanguageManagerInterface $languageManager
-   *   The language manager.
-   * @param \Drupal\content_translation\ContentTranslationManagerInterface $contentTranslationManager
-   *   The content translation manager.
+   * @var \Drupal\Core\Entity\EntityTypeManagerInterface
    */
-  public function __construct(
-    array $configuration,
-          $plugin_id,
-          $plugin_definition,
-    protected EntityTypeManagerInterface $entityTypeManager,
-    protected LanguageManagerInterface $languageManager,
-    protected ContentTranslationManagerInterface $contentTranslationManager
-  ) {
-    parent::__construct($configuration, $plugin_id, $plugin_definition);
-  }
+  protected EntityTypeManagerInterface $entityTypeManager;
+
+  /**
+   * The language manager service.
+   *
+   * @var \Drupal\Core\Language\LanguageManagerInterface
+   */
+  protected LanguageManagerInterface $languageManager;
+
+  /**
+   * The content translation manager service.
+   *
+   * @var \Drupal\content_translation\ContentTranslationManagerInterface
+   */
+  protected ContentTranslationManagerInterface $contentTranslationManager;
 
   /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
-    return new static(
-      $configuration,
-      $plugin_id,
-      $plugin_definition,
-      $container->get('entity_type.manager'),
-      $container->get('language_manager'),
-      $container->get('content_translation.manager')
-    );
+    $instance = new static($configuration, $plugin_id, $plugin_definition);
+    $instance->entityTypeManager = $container->get('entity_type.manager');
+    $instance->languageManager = $container->get('language_manager');
+    $instance->contentTranslationManager = $container->get('content_translation.manager');
+    return $instance;
   }
 
   /**
-   * Executes the entity translation tool.
-   *
-   * @param array $values
-   *   The input values containing 'entity' and 'langcode'.
-   *
-   * @return ExecutableResult
+   * {@inheritdoc}
    */
   protected function doExecute(array $values): ExecutableResult {
     ['entity' => $entity, 'langcode' => $langcode] = $values;
@@ -146,7 +132,8 @@ class EntityTranslationGet extends ToolBase implements ContainerFactoryPluginInt
         '@id' => $entity->id(),
       ]), ['translated_entity' => $translated_entity]);
 
-    } catch (\Exception $e) {
+    }
+    catch (\Exception $e) {
       return ExecutableResult::failure($this->t('Error processing translation for @type entity @id: @message', [
         '@type' => $entity->getEntityTypeId(),
         '@id' => $entity->id(),

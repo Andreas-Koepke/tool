@@ -7,8 +7,10 @@ use Drupal\Component\Plugin\Definition\PluginDefinition;
 use Drupal\tool\TypedData\InputDefinitionInterface;
 use Drupal\Core\Plugin\Context\ContextDefinitionInterface;
 use Drupal\Component\Plugin\Exception\ContextException;
-use Drupal\Core\StringTranslation\TranslatableMarkup;
 
+/**
+ * Defines a tool plugin definition.
+ */
 class ToolDefinition extends PluginDefinition implements DerivablePluginDefinitionInterface {
 
   /**
@@ -50,7 +52,7 @@ class ToolDefinition extends PluginDefinition implements DerivablePluginDefiniti
    *
    * @var bool
    */
-  protected $destructive = false;
+  protected $destructive = FALSE;
 
   /**
    * Input definition refiners configuration for dynamic input refinement.
@@ -67,6 +69,8 @@ class ToolDefinition extends PluginDefinition implements DerivablePluginDefiniti
   protected $deriver;
 
   /**
+   * Constructs a new tool definition object.
+   *
    * @param array $definition
    *   An array of values from the attribute.
    */
@@ -140,7 +144,7 @@ class ToolDefinition extends PluginDefinition implements DerivablePluginDefiniti
     if ($include_locked) {
       return $this->inputDefinitions;
     }
-    return array_filter($this->inputDefinitions, function($definition) {
+    return array_filter($this->inputDefinitions, function ($definition) {
       return !$definition->isLocked();
     });
   }
@@ -286,7 +290,7 @@ class ToolDefinition extends PluginDefinition implements DerivablePluginDefiniti
   }
 
   /**
-   * Gets a specific form class name by its
+   * Gets a specific form class name by its.
    */
   public function getForm($name) {
     return $this->forms[$name] ?? NULL;

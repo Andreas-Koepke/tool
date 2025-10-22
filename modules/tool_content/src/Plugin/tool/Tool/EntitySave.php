@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\tool_content\Plugin\tool\Tool;
 
-use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Access\AccessResultInterface;
-use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
@@ -43,7 +41,7 @@ class EntitySave extends ToolBase {
    * {@inheritdoc}
    */
   protected function doExecute(array $values): ExecutableResult {
-    // @var ContentEntityInterface $entity
+    /** @var ContentEntityInterface $entity */
     ['entity' => $entity] = $values;
     try {
       $op = $entity->isNew() ? $this->t('created') : $this->t('updated');
@@ -51,12 +49,13 @@ class EntitySave extends ToolBase {
       return ExecutableResult::success($this->t('Successfully @op @type entity with ID @id', [
         '@op' => $op,
         '@type' => $entity->getEntityTypeId(),
-        '@id' => $entity->id()
+        '@id' => $entity->id(),
       ]), ['saved_entity' => $entity]);
-    } catch (\Exception $e) {
+    }
+    catch (\Exception $e) {
       return ExecutableResult::failure($this->t('Error saving @type entity: @message', [
         '@type' => $entity->getEntityTypeId(),
-        '@message' => $e->getMessage()
+        '@message' => $e->getMessage(),
       ]));
     }
   }

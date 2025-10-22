@@ -7,7 +7,6 @@ namespace Drupal\tool\Plugin\Validation\Constraint;
 use Drupal\Core\DependencyInjection\ContainerInjectionInterface;
 use Drupal\Core\Entity\EntityFieldManagerInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
-use Drupal\Core\TypedData\DataDefinitionInterface;
 use Drupal\Core\TypedData\TypedDataInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\Validator\Constraint;
@@ -57,7 +56,6 @@ class FieldExistsConstraintValidator extends ConstraintValidator implements Cont
       return;
     }
 
-
     // Get entity type ID and bundle from context.
     $entity_type_id = $constraint->entityTypeId;
     $bundle = $constraint->bundle;
@@ -84,7 +82,8 @@ class FieldExistsConstraintValidator extends ConstraintValidator implements Cont
           ->setParameter('@bundle', $bundle)
           ->addViolation();
       }
-    } catch (\Exception $e) {
+    }
+    catch (\Exception $e) {
       // If we can't get field definitions, skip validation.
       return;
     }
@@ -107,7 +106,8 @@ class FieldExistsConstraintValidator extends ConstraintValidator implements Cont
         $property = $parent->get($key);
         return $property->getValue();
       }
-    } catch (\Exception $e) {
+    }
+    catch (\Exception $e) {
       // Return NULL if we can't access the property.
     }
     return NULL;

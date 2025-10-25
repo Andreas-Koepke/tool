@@ -147,7 +147,7 @@ final class FieldSetValue extends ToolBase implements InputDefinitionRefinerInte
   /**
    * {@inheritdoc}
    */
-  public function setInputValue($name, $value): static {
+  public function setInputValue(string $name, mixed $value): static {
     if ($name === 'value') {
       // Attempt to upcast non-conforming fields to avoid early violations.
       $value = $this->prepareExecutableValue($name, $this->getInputDefinition($name), $value, self::INPUT_SOURCE_INPUT);
@@ -185,20 +185,22 @@ final class FieldSetValue extends ToolBase implements InputDefinitionRefinerInte
    * @param \Drupal\Core\Field\FieldDefinitionInterface $field_definition
    *   The field definition to create the input definition for.
    *
-   * @return \Drupal\tool\TypedData\InputDefinitionInterface
+   * @return \Drupal\tool\TypedData\MapInputDefinition
    *   The input definition for the field.
    */
-  public static function getFieldInputDefinition(FieldDefinitionInterface $field_definition): InputDefinitionInterface {
+  public static function getFieldInputDefinition(FieldDefinitionInterface $field_definition): MapInputDefinition {
     $property_definitions = [];
     $typed_data_manager = \Drupal::service('typed_data_manager');
 
+    /** @var \Drupal\Core\TypedData\ComplexDataDefinitionInterface $item_definition */
+    $item_definition = $field_definition->getItemDefinition();
+
     // Create a detached item (not bound to an entity).
-    $field_item = $typed_data_manager->create(
-      $field_definition->getItemDefinition()
-    );
+    /** @var \Drupal\Core\TypedData\ComplexDataInterface $field_item */
+    $field_item = $typed_data_manager->create($item_definition);
 
     $item_properties = $field_item->getProperties();
-    foreach ($field_definition->getItemDefinition()->getPropertyDefinitions() as $property_name => $property_definition) {
+    foreach ($item_definition->getPropertyDefinitions() as $property_name => $property_definition) {
       if ($property_definition->isComputed() || !isset($item_properties[$property_name])) {
         // Skip computed properties.
         continue;

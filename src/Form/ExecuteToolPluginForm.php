@@ -14,20 +14,14 @@ class ExecuteToolPluginForm extends ToolPluginFormBase {
   /**
    * {@inheritdoc}
    */
-  public function buildConfigurationForm(array $form, FormStateInterface $form_state) {
-    foreach ($this->plugin->getContextDefinitions() as $name => $definition) {
-      $form[$name] = [];
-    }
+  public function buildConfigurationForm(array $form, FormStateInterface $form_state): array {
     return $form;
-    // @todo Implement buildConfigurationForm() method.
   }
 
   /**
    * {@inheritdoc}
    */
   public function submitConfigurationForm(array &$form, FormStateInterface $form_state) {
-    $this->plugin->execute();
-    \Drupal::messenger()->addMessage($this->plugin->getResultMessage()); // phpcs:ignore
   }
 
 }

@@ -87,6 +87,7 @@ final class SelectWidget extends TypedDataSchemaWidgetBase {
       $manager = $constraints['PluginExists']['manager'] ?? NULL;
       $interface = $constraints['PluginExists']['interface'] ?? NULL;
       if ($manager) {
+        // @phpstan-ignore globalDrupalDependencyInjection.useDependencyInjection
         $plugin_manager = \Drupal::service($manager);
         $definitions = $plugin_manager->getDefinitions();
         foreach ($definitions as $id => $definition) {

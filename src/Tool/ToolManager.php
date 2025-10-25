@@ -26,7 +26,7 @@ final class ToolManager extends DefaultPluginManager {
   /**
    * {@inheritdoc}
    */
-  public function processDefinition(&$definition, $plugin_id) {
+  public function processDefinition(&$definition, $plugin_id): void {
     /** @var \Drupal\tool\Tool\ToolDefinition $definition */
     parent::processDefinition($definition, $plugin_id);
 
@@ -41,21 +41,6 @@ final class ToolManager extends DefaultPluginManager {
       if (is_subclass_of($definition->getClass(), ConditionToolInterface::class)) {
         foreach ($definition->getClass()::defineOutputDefinitions() as $name => $output_definition) {
           $definition->addOutputDefinition($name, $output_definition);
-        }
-      }
-    }
-    elseif (is_array($definition) && isset($definition['class'])) {
-      if (!isset($definition['forms']['configure'])) {
-        $definition['forms']['configure'] = 'Drupal\tool\Form\ConfigureToolPluginForm';
-      }
-      if (!isset($definition['forms']['execute'])) {
-        $definition['forms']['execute'] = 'Drupal\tool\Form\ExecuteToolPluginForm';
-      }
-      if (is_subclass_of($definition['class'], ConditionToolInterface::class)) {
-        /** @var \Drupal\tool\Tool\ConditionToolInterface $class */
-        $class = $definition->getClass();
-        foreach ($class::defineOutputDefinitions() as $name => $output_definition) {
-          $definition['output_definitions'][$name] = $output_definition;
         }
       }
     }

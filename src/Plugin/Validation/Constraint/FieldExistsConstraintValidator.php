@@ -34,6 +34,7 @@ class FieldExistsConstraintValidator extends ConstraintValidator implements Cont
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container): static {
+    // @phpstan-ignore new.static
     return new static(
       $container->get('entity_field.manager'),
       $container->get('entity_type.manager')
@@ -43,7 +44,7 @@ class FieldExistsConstraintValidator extends ConstraintValidator implements Cont
   /**
    * {@inheritdoc}
    */
-  public function validate($value, Constraint $constraint): void {
+  public function validate(mixed $value, Constraint $constraint): void {
     assert($constraint instanceof FieldExistsConstraint);
 
     if ($value === NULL || $value === '') {
@@ -87,30 +88,6 @@ class FieldExistsConstraintValidator extends ConstraintValidator implements Cont
       // If we can't get field definitions, skip validation.
       return;
     }
-  }
-
-  /**
-   * Gets a value from the parent data structure.
-   *
-   * @param \Drupal\Core\TypedData\TypedDataInterface $parent
-   *   The parent data structure.
-   * @param string $key
-   *   The key to get the value for.
-   *
-   * @return mixed|null
-   *   The value if found, NULL otherwise.
-   */
-  protected function getContextValue(TypedDataInterface $parent, string $key) {
-    try {
-      if ($parent->hasProperty($key)) {
-        $property = $parent->get($key);
-        return $property->getValue();
-      }
-    }
-    catch (\Exception $e) {
-      // Return NULL if we can't access the property.
-    }
-    return NULL;
   }
 
 }

@@ -92,7 +92,7 @@ class EntityBundleFieldDefinitions extends ToolBase {
    *
    * @var \Drupal\serialization\Serializer\Serializer
    */
-  protected readonly Serializer $serializer;
+  protected Serializer $serializer;
 
   /**
    * The content translation manager service.

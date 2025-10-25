@@ -8,6 +8,7 @@ use Drupal\Component\Render\PlainTextOutput;
 use Drupal\Component\Utility\EmailValidatorInterface;
 use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Access\AccessResultInterface;
+use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Language\LanguageManagerInterface;
 use Drupal\Core\Mail\MailManagerInterface;
 use Drupal\Core\Session\AccountInterface;
@@ -84,6 +85,13 @@ class SendEmail extends ToolBase {
   protected EmailValidatorInterface $emailValidator;
 
   /**
+   * The entity type manager service.
+   *
+   * @var \Drupal\Core\Entity\EntityTypeManagerInterface
+   */
+  protected EntityTypeManagerInterface $entityTypeManager;
+
+  /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
@@ -92,6 +100,7 @@ class SendEmail extends ToolBase {
     $instance->mailManager = $container->get('plugin.manager.mail');
     $instance->languageManager = $container->get('language_manager');
     $instance->emailValidator = $container->get('email.validator');
+    $instance->entityTypeManager = $container->get('entity_type.manager');
     return $instance;
   }
 
@@ -110,7 +119,7 @@ class SendEmail extends ToolBase {
     // If the recipient is a registered user with a language preference, use
     // the recipient's preferred language. Otherwise, use the system default
     // language.
-    $recipient_accounts = \Drupal::entityTypeManager()->getStorage('user')->loadByProperties(['mail' => $data['recipient']]);
+    $recipient_accounts = $this->entityTypeManager->getStorage('user')->loadByProperties(['mail' => $data['recipient']]);
     $recipient_account = reset($recipient_accounts);
     $langcode = $recipient_account ? $recipient_account->getPreferredLangcode() : $this->languageManager->getDefaultLanguage()->getId();
     $message = $this->mailManager->mail('system', 'action_send_email', $data['recipient'], $langcode, ['context' => $data]);

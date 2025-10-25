@@ -7,13 +7,16 @@ namespace Drupal\tool\Plugin\tool\TypedData\SchemaWidget;
 use Drupal\Component\Utility\Html;
 use Drupal\Component\Utility\NestedArray;
 use Drupal\Core\Entity\ContentEntityInterface;
+use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Form\SubformState;
 use Drupal\Core\Form\SubformStateInterface;
+use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\TypedData\TypedDataInterface;
 use Drupal\tool\TypedData\SchemaWidget\TypedDataSchemaWidgetBase;
 use Drupal\tool\Attribute\TypedDataSchemaWidget;
+use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\Validator\ConstraintViolationInterface;
 
 /**
@@ -25,7 +28,23 @@ use Symfony\Component\Validator\ConstraintViolationInterface;
   description: new TranslatableMarkup('Entity input for entity data types.'),
   data_types: ['entity'],
 )]
-final class EntityWidget extends TypedDataSchemaWidgetBase {
+final class EntityWidget extends TypedDataSchemaWidgetBase implements ContainerFactoryPluginInterface {
+
+  /**
+   * The entity type manager.
+   *
+   * @var \Drupal\Core\Entity\EntityTypeManagerInterface
+   */
+  protected EntityTypeManagerInterface $entityTypeManager;
+
+  /**
+   * {@inheritdoc}
+   */
+  public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
+    $instance = new static($configuration, $plugin_id, $plugin_definition);
+    $instance->entityTypeManager = $container->get('entity_type.manager');
+    return $instance;
+  }
 
   /**
    * {@inheritdoc}
@@ -42,11 +61,11 @@ final class EntityWidget extends TypedDataSchemaWidgetBase {
   public function processEntityWidget(array &$element, FormStateInterface $form_state, array &$complete_form) {
     $subform_state = SubformState::createForSubform($element, $form_state->getCompleteForm(), $form_state);
     $data = $element['#typed_data'];
-    $entity_definitions = array_filter(\Drupal::entityTypeManager()
-      ->getDefinitions(), function ($definition) {
-        return $definition->getClass() && is_subclass_of($definition->getClass(), ContentEntityInterface::class);
-      });
+    $entity_definitions = array_filter($this->entityTypeManager->getDefinitions(), function ($definition) {
+      return $definition->getClass() && is_subclass_of($definition->getClass(), ContentEntityInterface::class);
+    });
 
+    $options = [];
     foreach ($entity_definitions as $entity_definition) {
       $options[$entity_definition->id()] = $entity_definition->getLabel();
     }
@@ -136,7 +155,7 @@ final class EntityWidget extends TypedDataSchemaWidgetBase {
     // Ensure empty values correctly end up as NULL value.
     $values = $form_state->getValues();
     if (isset($values['entity_type_id'], $values['entity_id'])) {
-      $entity = \Drupal::entityTypeManager()->getStorage($values['entity_type_id'])->load($values['entity_id']);
+      $entity = $this->entityTypeManager->getStorage($values['entity_type_id'])->load($values['entity_id']);
       if ($entity) {
         $data->setValue($entity);
       }
@@ -154,7 +173,7 @@ final class EntityWidget extends TypedDataSchemaWidgetBase {
    */
   public function extractConfigurationValues(TypedDataInterface $data): void {
     if (isset($this->configuration['entity_type_id'], $this->configuration['entity_id'])) {
-      $entity = \Drupal::entityTypeManager()->getStorage($this->configuration['entity_type_id'])->load($this->configuration['entity_id']);
+      $entity = $this->entityTypeManager->getStorage($this->configuration['entity_type_id'])->load($this->configuration['entity_id']);
       if ($entity) {
         $data->setValue($entity);
       }

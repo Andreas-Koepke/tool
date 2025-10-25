@@ -32,12 +32,13 @@ class ListContextDefinition extends ContextDefinition {
    *   The description of this context definition for the UI.
    * @param mixed $default_value
    *   The default value of this definition.
-   * @param array $constraints
+   * @param array<string, mixed> $constraints
    *   An array of constraints keyed by the constraint name and a value of an
    *   array constraint options or a NULL.
    * @param \Drupal\Core\Plugin\Context\ContextDefinitionInterface|null $item_definition
    *   The definition for list items.
    */
+  // @phpstan-ignore constructor.unusedParameter
   public function __construct($data_type = 'list', $label = NULL, $required = TRUE, $multiple = FALSE, $description = NULL, $default_value = NULL, array $constraints = [], ?ContextDefinitionInterface $item_definition = NULL) {
     parent::__construct('list', $label, $required, $multiple, $description, $default_value, $constraints);
     $this->itemDefinition = $item_definition;

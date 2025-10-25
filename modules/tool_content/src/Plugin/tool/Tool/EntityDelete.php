@@ -62,15 +62,15 @@ class EntityDelete extends ToolBase {
    */
   protected function doExecute(array $values): ExecutableResult {
     $entity = $values['entity'];
+    // Store entity info before deletion.
+    $entity_info = [
+      'id' => $entity->id(),
+      'type' => $entity->getEntityTypeId(),
+      'bundle' => $entity->bundle(),
+      'label' => $entity->label(),
+      'uuid' => $entity->uuid(),
+    ];
     try {
-      // Store entity info before deletion.
-      $entity_info = [
-        'id' => $entity->id(),
-        'type' => $entity->getEntityTypeId(),
-        'bundle' => $entity->bundle(),
-        'label' => $entity->label(),
-        'uuid' => $entity->uuid(),
-      ];
       // Delete the entity.
       $entity->delete();
       return ExecutableResult::success($this->t('Successfully deleted @type entity "@label" (ID: @id)', [

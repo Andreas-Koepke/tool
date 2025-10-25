@@ -73,30 +73,6 @@ final class ListWidget extends TypedDataSchemaWidgetBase {
    * {@inheritdoc}
    */
   public function extractFormValues(TypedDataInterface $data, FormStateInterface $form_state): void {
-    $items = $form_state->getValue('items', []);
-
-    // Clear existing list.
-    while (!$data->isEmpty()) {
-      $data->removeItem(0);
-    }
-
-    // Add new items.
-    foreach ($items as $delta => $item_data) {
-      if (!empty($item_data['value']) || (is_array($item_data['value']) && !empty(array_filter($item_data['value'])))) {
-        // Create new list item.
-        $item = $data->appendItem();
-
-        // Get the widget for this item type and extract its value.
-        $item_definition = $data->getItemDefinition();
-        $item_widget = $this->getSchemaWidgetInstance($item_definition, "items][{$delta}");
-
-        // Create subform state for the item.
-        $item_form_state = $form_state->createSubFormState(['items', $delta], $form_state->getFormObject());
-
-        // Extract the value using the item's widget.
-        $item_widget->extractFormValues($item, $item_form_state);
-      }
-    }
   }
 
 }

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\tool_content\Plugin\tool\Tool;
 
+use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Symfony\Component\DependencyInjection\ContainerInterface;
 use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\Session\AccountInterface;
@@ -38,10 +40,26 @@ use Drupal\tool\Tool\ToolBase;
 class EntitySave extends ToolBase {
 
   /**
+   * The entity type manager service.
+   *
+   * @var \Drupal\Core\Entity\EntityTypeManagerInterface
+   */
+  protected EntityTypeManagerInterface $entityTypeManager;
+
+  /**
+   * {@inheritdoc}
+   */
+  public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
+    $instance = parent::create($container, $configuration, $plugin_id, $plugin_definition);
+    $instance->entityTypeManager = $container->get('entity_type.manager');
+    return $instance;
+  }
+
+  /**
    * {@inheritdoc}
    */
   protected function doExecute(array $values): ExecutableResult {
-    /** @var ContentEntityInterface $entity */
+    /** @var \Drupal\Core\Entity\ContentEntityInterface $entity */
     ['entity' => $entity] = $values;
     try {
       $op = $entity->isNew() ? $this->t('created') : $this->t('updated');
@@ -69,7 +87,7 @@ class EntitySave extends ToolBase {
       /**
        * @var \Drupal\Core\Entity\EntityAccessControlHandlerInterface $access_handler
        */
-      $access_handler = \Drupal::entityTypeManager()->getHandler($entity->getEntityTypeId(), 'access');
+      $access_handler = $this->entityTypeManager->getHandler($entity->getEntityTypeId(), 'access');
       $access_result = $access_handler->createAccess($entity->bundle(), $account, [], TRUE);
     }
     else {

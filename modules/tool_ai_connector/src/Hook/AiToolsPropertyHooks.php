@@ -12,15 +12,16 @@ use Drupal\tool\TypedData\MapContextDefinition;
 /**
  * Implements hook_ai_tools_property_alter().
  */
-final class AiToolsPropertyAlter {
+final class AiToolsPropertyHooks {
 
   /**
    * Implements hook_ai_tools_property_alter() via the Alter attribute.
    */
   #[Hook('ai_tools_property_alter')]
-  public function __invoke(ToolsPropertyInputInterface $property, ContextDefinitionInterface $definition): void {
+  public function aiToolsPropertyAlter(ToolsPropertyInputInterface $property, ContextDefinitionInterface $definition): void {
     if ($definition instanceof MapContextDefinition) {
-      $properties = \Drupal::service('ai.context_definition_normalizer')->normalize($definition->getPropertyDefinitions());
+      // @phpstan-ignore-next-line
+      $properties = \Drupal::service('ai.context_definition_normalizer')->normalize($definition->getPropertyDefinitions()); // phpcs:ignore
       $property->setType('object');
       $property->setProperties($properties);
     }

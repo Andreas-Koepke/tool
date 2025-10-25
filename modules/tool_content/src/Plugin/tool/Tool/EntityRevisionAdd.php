@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\tool_content\Plugin\tool\Tool;
 
+use Drupal\Component\Datetime\Time;
 use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Entity\ContentEntityInterface;
@@ -14,6 +15,7 @@ use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
+use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
  * Plugin implementation of the entity revision add tool.
@@ -47,6 +49,22 @@ use Drupal\tool\Tool\ToolBase;
 class EntityRevisionAdd extends ToolBase {
 
   /**
+   * The time service.
+   *
+   * @var \Drupal\Component\Datetime\Time
+   */
+  protected Time $time;
+
+  /**
+   * {@inheritdoc}
+   */
+  public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
+    $instance = parent::create($container, $configuration, $plugin_id, $plugin_definition);
+    $instance->time = $container->get('datetime.time');
+    return $instance;
+  }
+
+  /**
    * {@inheritdoc}
    */
   protected function doExecute(array $values): ExecutableResult {
@@ -65,11 +83,11 @@ class EntityRevisionAdd extends ToolBase {
 
     try {
       // Create a new revision.
-      $entity->setNewRevision(TRUE);
+      $entity->setNewRevision();
 
       // Set revision metadata if the entity supports it.
       if (method_exists($entity, 'setRevisionCreationTime')) {
-        $entity->setRevisionCreationTime(\Drupal::time()->getRequestTime());
+        $entity->setRevisionCreationTime($this->time->getRequestTime());
       }
 
       if (method_exists($entity, 'setRevisionUserId')) {
@@ -110,8 +128,7 @@ class EntityRevisionAdd extends ToolBase {
    */
   protected function checkAccess(array $values, AccountInterface $account, bool $return_as_object = FALSE): bool|AccessResultInterface {
     $entity = $values['entity'] ?? NULL;
-
-    if (!$entity || !($entity instanceof ContentEntityInterface)) {
+    if (!($entity instanceof ContentEntityInterface)) {
       return $return_as_object ? AccessResult::forbidden() : FALSE;
     }
 

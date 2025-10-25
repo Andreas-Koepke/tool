@@ -11,6 +11,7 @@ use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\Core\TypedData\PrimitiveInterface;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
@@ -140,7 +141,7 @@ class EntityStub extends ToolBase implements InputDefinitionRefinerInterface {
   public function prepareExecutableValue(string $name, InputDefinitionInterface $definition, mixed $value, $source): mixed {
     $value = parent::prepareExecutableValue($name, $definition, $value, $source);
 
-    if ($name === 'base_fields' && $source === self::INPUT_SOURCE_INPUT && $this->hasInputValue('entity_type_id')) {
+    if ($name === 'base_fields' && $source === self::INPUT_SOURCE_INPUT && $this->hasInputValue('entity_type_id') && $definition instanceof MapInputDefinition) {
       $definitions = $definition->getPropertyDefinitions();
       $default_values = $definition->getDefaultValue();
       foreach ($value as $field_name => $field_value) {
@@ -156,7 +157,9 @@ class EntityStub extends ToolBase implements InputDefinitionRefinerInterface {
               $property_item = $this->getTypedDataManager()->create($property_definition->getDataDefinition());
               try {
                 $property_item->setValue($field_value[$property_name]);
-                $field_value[$property_name] = $property_item->getCastedValue();
+                if ($property_item instanceof PrimitiveInterface) {
+                  $field_value[$property_name] = $property_item->getCastedValue();
+                }
               }
               catch (\Exception $e) {
                 // Ignore invalid property values.
@@ -207,10 +210,10 @@ class EntityStub extends ToolBase implements InputDefinitionRefinerInterface {
    * @param string $entity_type_id
    *   The entity type ID.
    *
-   * @return \Drupal\tool\TypedData\InputDefinitionInterface
+   * @return \Drupal\tool\TypedData\MapInputDefinition
    *   The input definition.
    */
-  public static function getBaseFieldInputDefinition(string $entity_type_id): InputDefinitionInterface {
+  public static function getBaseFieldInputDefinition(string $entity_type_id): MapInputDefinition {
     $entity_type = \Drupal::entityTypeManager()->getDefinition($entity_type_id);
     $entityFieldManager = \Drupal::service('entity_field.manager');
     $base_field_definitions = $entityFieldManager->getBaseFieldDefinitions($entity_type_id);

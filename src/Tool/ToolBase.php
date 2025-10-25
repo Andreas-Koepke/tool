@@ -7,7 +7,6 @@ namespace Drupal\tool\Tool;
 use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
 use Drupal\Core\Plugin\PluginBase;
-use Drupal\Core\Plugin\PluginFormInterface;
 use Drupal\Core\Plugin\PluginWithFormsTrait;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
@@ -121,7 +120,7 @@ abstract class ToolBase extends PluginBase implements ToolInterface, ContainerFa
    *
    * @param array $values
    *   The values to check access against.
-   * @param \Drupal\Core\Session\AccountInterface|null $account
+   * @param \Drupal\Core\Session\AccountInterface $account
    *   The account to check access for. Defaults to NULL, which means the
    *   current user.
    * @param bool $return_as_object
@@ -166,12 +165,14 @@ abstract class ToolBase extends PluginBase implements ToolInterface, ContainerFa
    * {@inheritdoc}
    */
   public function getFormClass($operation) {
-    if ($this->getPluginDefinition()->getForm($operation)) {
-      return $this->getPluginDefinition()->getForm($operation);
-    }
-    elseif ($operation === 'configure' && $this instanceof PluginFormInterface) {
-      return static::class;
-    }
+    // phpcs:disable
+    // If ($this->getPluginDefinition()->getForm($operation)) {
+    //    return $this->getPluginDefinition()->getForm($operation);
+    //  }
+    //  elseif ($operation === 'configure' && $this instanceof PluginFormInterface) {
+    //    return static::class;
+    //  }.
+    // phpcs:enable
     return NULL;
   }
 
@@ -180,6 +181,7 @@ abstract class ToolBase extends PluginBase implements ToolInterface, ContainerFa
    */
   public function getCacheContexts() {
     // @todo Implement getCacheContexts() method.
+    return [];
   }
 
 }

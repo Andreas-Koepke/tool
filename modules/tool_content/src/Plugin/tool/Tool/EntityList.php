@@ -247,7 +247,8 @@ class EntityList extends ToolBase implements InputDefinitionRefinerInterface {
       }
 
       if ($access_denied_count > 0) {
-        $message .= $this->t('(@denied entities denied access)', [
+        $message = $this->t('@message (@denied entities denied access)', [
+          '@message' => $message,
           '@denied' => $access_denied_count,
         ]);
       }

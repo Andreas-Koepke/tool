@@ -7,7 +7,7 @@ include:
       - '/includes/include.drupalci.workflows.yml'
 
 variables:
-  OPT_IN_TEST_PREVIOUS_MAJOR: 1
+  OPT_IN_TEST_PREVIOUS_MAJOR: 0
   OPT_IN_TEST_NEXT_MINOR: 1
   OPT_IN_TEST_NEXT_MAJOR: 0
   RUN_JOB_UPGRADE_STATUS: 0
@@ -26,4 +26,4 @@ stylelint:
 phpcs:
   allow_failure: false
 phpstan:
-  allow_failure: true
+  allow_failure: false

@@ -9,7 +9,6 @@ use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Language\LanguageManagerInterface;
-use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
 use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
@@ -50,7 +49,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     ),
   ],
 )]
-class EntityTranslationGet extends ToolBase implements ContainerFactoryPluginInterface {
+class EntityTranslationGet extends ToolBase {
 
   /**
    * The entity type manager service.
@@ -77,7 +76,7 @@ class EntityTranslationGet extends ToolBase implements ContainerFactoryPluginInt
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
-    $instance = new static($configuration, $plugin_id, $plugin_definition);
+    $instance = parent::create($container, $configuration, $plugin_id, $plugin_definition);
     $instance->entityTypeManager = $container->get('entity_type.manager');
     $instance->languageManager = $container->get('language_manager');
     $instance->contentTranslationManager = $container->get('content_translation.manager');
@@ -145,9 +144,7 @@ class EntityTranslationGet extends ToolBase implements ContainerFactoryPluginInt
   /**
    * {@inheritdoc}
    */
-  protected function checkAccess(array $values, ?AccountInterface $account = NULL, $return_as_object = FALSE): bool|AccessResultInterface {
-    $account = $account ?? \Drupal::currentUser();
-
+  protected function checkAccess(array $values, AccountInterface $account, bool $return_as_object = FALSE): bool|AccessResultInterface {
     $entity = $values['entity'] ?? NULL;
     $langcode = $values['langcode'] ?? NULL;
 

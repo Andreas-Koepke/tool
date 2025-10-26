@@ -2,8 +2,8 @@
 
 namespace Drupal\tool;
 
-use Drupal\Component\Plugin\Context\ContextDefinitionInterface;
-use Drupal\Component\Plugin\Context\ContextInterface;
+use Drupal\Core\Plugin\Context\ContextDefinitionInterface;
+use Drupal\Core\Plugin\Context\ContextInterface;
 use Symfony\Component\Validator\ConstraintViolationList;
 
 /**
@@ -27,7 +27,7 @@ interface TypedOutputsInterface {
   /**
    * Gets all output contexts.
    *
-   * @return \Drupal\Component\Plugin\Context\ContextInterface[]
+   * @return \Drupal\Core\Plugin\Context\ContextDefinitionInterface[]
    *   An array of output contexts keyed by their names.
    */
   public function getOutputs(): array;
@@ -38,7 +38,7 @@ interface TypedOutputsInterface {
    * @param string $name
    *   The name of the output context.
    *
-   * @return \Drupal\Component\Plugin\Context\ContextInterface
+   * @return \Drupal\Core\Plugin\Context\ContextInterface
    *   The output context object.
    */
   public function getOutput(string $name): ContextInterface;
@@ -60,8 +60,11 @@ interface TypedOutputsInterface {
   /**
    * Gets all output values.
    *
-   * @return array
+   * @return array<string, mixed>
    *   An array of output values keyed by their names.
+   *
+   * @throws \Drupal\Component\Plugin\Exception\ContextException
+   *    If the context does not exist.
    */
   public function getOutputValues(): array;
 
@@ -71,7 +74,7 @@ interface TypedOutputsInterface {
    * @param string $name
    *   The name of the output context.
    *
-   * @return \Drupal\Component\Plugin\Context\ContextDefinitionInterface
+   * @return \Drupal\Core\Plugin\Context\ContextDefinitionInterface
    *   The output context definition object.
    */
   public function getOutputDefinition(string $name): ContextDefinitionInterface;
@@ -79,7 +82,7 @@ interface TypedOutputsInterface {
   /**
    * Gets all output definitions.
    *
-   * @return \Drupal\Component\Plugin\Context\ContextDefinitionInterface[]
+   * @return \Drupal\Core\Plugin\Context\ContextDefinitionInterface[]
    *   An array of output context definitions keyed by their names.
    */
   public function getOutputDefinitions(): array;

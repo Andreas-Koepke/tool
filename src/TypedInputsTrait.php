@@ -2,14 +2,12 @@
 
 namespace Drupal\tool;
 
-use Drupal\Component\Plugin\Exception\PluginException;
 use Drupal\Core\Cache\Cache;
 use Drupal\Core\Cache\CacheableDependencyInterface;
 use Drupal\Core\DependencyInjection\DependencySerializationTrait;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Plugin\Context\Context;
 use Drupal\Core\Plugin\Context\ContextInterface;
-use Drupal\Core\TypedData\TypedData;
 use Drupal\Core\TypedData\TypedDataTrait;
 use Drupal\tool\Exception\InputException;
 use Drupal\tool\TypedData\InputDefinitionInterface;
@@ -43,7 +41,7 @@ trait TypedInputsTrait {
   /**
    * The storage for input and configuration values.
    *
-   * @var array
+   * @var array<string, array<string, \Drupal\Core\Plugin\Context\ContextInterface>>
    */
   protected array $storage = [];
 
@@ -71,7 +69,6 @@ trait TypedInputsTrait {
   public function setConfiguration(array $configuration): static {
     $default_values = $this->defaultConfiguration();
     foreach (array_keys($this->getInputDefinitions()) as $name) {
-      // @todo decide what to do here and with default values.
       if (array_key_exists($name, $configuration)) {
         $this->setConfigurationValue($name, $configuration[$name], TRUE);
       }
@@ -96,7 +93,7 @@ trait TypedInputsTrait {
   /**
    * {@inheritdoc}
    */
-  public function getExecutableValues($skip_validation = FALSE): array {
+  public function getExecutableValues(bool $skip_validation = FALSE): array {
     $values = [];
     foreach ($this->getInputDefinitions(TRUE) as $name => $definition) {
       $values[$name] = $this->getExecutableValue($name, TRUE);
@@ -162,12 +159,6 @@ trait TypedInputsTrait {
    */
   public function setInputDefinitions(array $input_definitions): static {
     $old_input_definitions = $this->inputDefinitions ?? [];
-    // Validate each input definition.
-    foreach ($input_definitions as $name => $definition) {
-      if (!$definition instanceof InputDefinitionInterface) {
-        throw new \InvalidArgumentException(sprintf('Input definition for "%s" must implement InputDefinitionInterface.', $name));
-      }
-    }
     $this->inputDefinitions = $input_definitions;
     foreach ($input_definitions as $name => $definition) {
       if (isset($old_input_definitions[$name]) && $old_input_definitions[$name] !== $definition && $this->hasInputValue($name)) {
@@ -181,9 +172,19 @@ trait TypedInputsTrait {
   /**
    * {@inheritdoc}
    */
-  public function getInputDefinitions($include_locked = FALSE): array {
+  public function hasInputDefinition(string $name): bool {
+    $inputs = $this->getInputDefinitions(TRUE);
+    return isset($inputs[$name]);
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function getInputDefinitions(bool $include_locked = FALSE): array {
     if (!isset($this->inputDefinitions)) {
-      $this->inputDefinitions = $this->getPluginDefinition()->getInputDefinitions(TRUE);
+      $definition = $this->getPluginDefinition();
+      assert($definition instanceof TypedInputsDefinitionInterface);
+      $this->inputDefinitions = $definition->getInputDefinitions(TRUE);
     }
     if (!$include_locked) {
       return array_filter($this->inputDefinitions, function ($definition) {
@@ -230,10 +231,6 @@ trait TypedInputsTrait {
    * {@inheritdoc}
    */
   public function setInput(string $name, ContextInterface $input): static {
-    // Check that the input passed is an instance of our extended interface.
-    if (!$input instanceof ContextInterface) {
-      throw new InputException("Passed $name input must be an instance of \\Drupal\\Core\\Plugin\\Input\\ContextInterface");
-    }
     $this->storage[self::STORAGE_INPUT][$name] = $input;
     return $this;
   }
@@ -242,7 +239,7 @@ trait TypedInputsTrait {
    * {@inheritdoc}
    */
   public function hasInputValue(string $name): bool {
-    return isset($this->storage[self::STORAGE_INPUT][$name]) && $this->storage[self::STORAGE_INPUT][$name] instanceof ContextInterface;
+    return isset($this->storage[self::STORAGE_INPUT][$name]);
   }
 
   /**
@@ -275,7 +272,9 @@ trait TypedInputsTrait {
     // dependency for any refiners and apply them if so.
     if ($this instanceof InputDefinitionRefinerInterface) {
       $input_definitions = $this->getInputDefinitions(TRUE);
-      $refiners = $this->getPluginDefinition()->getInputDefinitionRefiners();
+      $plugin_definition = $this->getPluginDefinition();
+      assert($plugin_definition instanceof TypedInputsDefinitionInterface);
+      $refiners = $plugin_definition->getInputDefinitionRefiners();
       foreach ($refiners as $target => $dependencies) {
         if (in_array($name, $dependencies, TRUE)) {
           // Prepare the values for the dependencies and validate.
@@ -287,28 +286,12 @@ trait TypedInputsTrait {
           }
           // If violations exist, revert to the original definition.
           else {
-            $input_definitions[$target] = $this->getPluginDefinition()->getInputDefinition($target);
+            $input_definitions[$target] = $plugin_definition->getInputDefinition($target);
           }
         }
       }
       $this->setInputDefinitions($input_definitions);
     }
-    return $this;
-  }
-
-  /**
-   * {@inheritdoc}
-   */
-  public function getInputMapping(): array {
-    // Determine how to work with auto schema mapping.
-    return [];
-  }
-
-  /**
-   * {@inheritdoc}
-   */
-  public function setInputMapping(array $input_mapping): static {
-    // Determine how to work with auto schema mapping.
     return $this;
   }
 
@@ -365,7 +348,7 @@ trait TypedInputsTrait {
         if (!$context->getContextData()
           ->getValue() instanceof ContentEntityInterface) {
           $violations->add(new ConstraintViolation(
-            sprintf('The %s input must be an entity.', (string) $definition->getLabel()),
+            sprintf('The %s input must be an entity.', $definition->getLabel()),
             '',
             [],
             NULL,
@@ -430,24 +413,6 @@ trait TypedInputsTrait {
   }
 
   /**
-   * Validates a configuration value against its definition and constraints.
-   *
-   * @param string $name
-   *   The name of the configuration value to validate.
-   * @param mixed $value
-   *   The value to validate.
-   *
-   * @return \Symfony\Component\Validator\ConstraintViolationListInterface
-   *   A list of constraint violations, if any.
-   */
-  public function validateConfigurationValue(string $name, mixed $value): ConstraintViolationListInterface {
-    // Validate the configuration value against its context definition.
-    $input_definition = $this->getInputDefinition($name);
-    $typed_data = $this->getTypedDataManager()->create($input_definition->getDataDefinition(), $value, $name);
-    return $typed_data->validate();
-  }
-
-  /**
    * Gets a specific configuration value by name.
    *
    * @param string $name
@@ -457,13 +422,15 @@ trait TypedInputsTrait {
    *
    * @return mixed
    *   The configuration value, or NULL if not set.
+   *
+   * @throws \Drupal\tool\Exception\InputException
    */
   public function getConfigurationValue(string $name, bool $return_typed_data = FALSE): mixed {
     // Get the configuration value for the given name.
-    if (isset($this->storage[self::STORAGE_CONFIGURATION][$name])) {
+    if ($this->hasConfigurationValue($name)) {
       return $return_typed_data ? $this->storage[self::STORAGE_CONFIGURATION][$name]->getContextValue() : $this->storage[self::STORAGE_CONFIGURATION][$name];
     }
-    throw new PluginException("Configuration value not set for key: $name");
+    throw new InputException("Configuration value not set for key: $name");
   }
 
   /**
@@ -478,25 +445,28 @@ trait TypedInputsTrait {
    *
    * @return $this
    *   The current instance for method chaining.
+   *
+   * @throws \Drupal\tool\Exception\InputException
+   *   If validation fails for the provided value.
    */
-  public function setConfigurationValue(string $name, mixed $value, $skip_validation = FALSE): static {
+  public function setConfigurationValue(string $name, mixed $value, bool $skip_validation = FALSE): static {
     // If isset in getInputDefinitions(), validate constraints.
     if (!$skip_validation) {
-      $violations = $this->validateConfigurationValue($name, $value);
+      $violations = $this->validateInputValue($this->getInputDefinition($name), $value);
       if ($violations->count() > 0) {
         // If there are violations, throw an exception or handle them as needed.
         foreach ($violations as $violation) {
-          throw new PluginException((string) $violation->getMessage());
+          throw new InputException((string) $violation->getMessage());
         }
       }
     }
-    if (isset($this->storage[self::STORAGE_CONFIGURATION][$name])) {
-      $this->storage[self::STORAGE_CONFIGURATION][$name]->setValue($value);
+    if ($this->hasConfigurationValue($name)) {
+      $this->storage[self::STORAGE_CONFIGURATION][$name] = Context::createFromContext($this->storage[self::STORAGE_CONFIGURATION][$name], $value);
     }
-    else {
-      $data_definition = $this->getInputDefinition($name)->getDataDefinition();
-      $this->storage[self::STORAGE_CONFIGURATION][$name] = $this->getTypedDataManager()->create($data_definition, $value, $name);
+    elseif ($this->hasInputDefinition($name)) {
+      $this->storage[self::STORAGE_CONFIGURATION][$name] = new Context($this->getInputDefinition($name), $value);
     }
+    // @todo Check what to do if definition doesn't exist.
     return $this;
   }
 
@@ -510,7 +480,7 @@ trait TypedInputsTrait {
    *   TRUE if the configuration value exists, FALSE otherwise.
    */
   public function hasConfigurationValue(string $name): bool {
-    return isset($this->storage[self::STORAGE_CONFIGURATION][$name]) && $this->storage[self::STORAGE_CONFIGURATION][$name] instanceof TypedData;
+    return isset($this->storage[self::STORAGE_CONFIGURATION][$name]);
   }
 
 }

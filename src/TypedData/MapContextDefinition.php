@@ -4,6 +4,8 @@ namespace Drupal\tool\TypedData;
 
 use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\Plugin\Context\ContextDefinitionInterface;
+use Drupal\Core\TypedData\ListDataDefinition;
+use Drupal\Core\TypedData\MapDataDefinition;
 
 /**
  * Defines a context definition for map data types.
@@ -32,12 +34,13 @@ class MapContextDefinition extends ContextDefinition {
    *   The description of this context definition for the UI.
    * @param mixed $default_value
    *   The default value of this definition.
-   * @param array $constraints
+   * @param array<string, mixed> $constraints
    *   An array of constraints keyed by the constraint name and a value of an
    *   array constraint options or a NULL.
    * @param \Drupal\Core\Plugin\Context\ContextDefinitionInterface[] $property_definitions
    *   The definition for map values.
    */
+  // @phpstan-ignore constructor.unusedParameter
   public function __construct($data_type = 'map', $label = NULL, $required = TRUE, $multiple = FALSE, $description = NULL, $default_value = NULL, array $constraints = [], array $property_definitions = []) {
     parent::__construct('map', $label, $required, $multiple, $description, $default_value, $constraints);
     foreach ($property_definitions as $name => $property_definition) {
@@ -101,14 +104,16 @@ class MapContextDefinition extends ContextDefinition {
   public function getDataDefinition() {
     $definition = parent::getDataDefinition();
     if ($this->isMultiple()) {
+      assert($definition instanceof ListDataDefinition);
       $item_definition = $definition->getItemDefinition();
+      assert($item_definition instanceof MapDataDefinition);
       foreach ($this->getPropertyDefinitions() as $name => $property_definition) {
         $item_definition->setPropertyDefinition($name, $property_definition->getDataDefinition());
       }
       $definition->setItemDefinition($item_definition);
     }
     else {
-      $definition = $this->getTypedDataManager()->createDataDefinition($this->getDataType());
+      assert($definition instanceof MapDataDefinition);
       foreach ($this->getPropertyDefinitions() as $name => $property_definition) {
         $definition->setPropertyDefinition($name, $property_definition->getDataDefinition());
       }

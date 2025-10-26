@@ -13,6 +13,7 @@ use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
+use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
  * Plugin implementation of the display message tool.
@@ -42,9 +43,9 @@ use Drupal\tool\Tool\ToolBase;
     'repeat' => new InputDefinition(
       data_type: 'boolean',
       label: new TranslatableMarkup("Allow Repeat"),
+      required: FALSE,
       description: new TranslatableMarkup("Whether to allow duplicate messages to be displayed."),
       default_value: FALSE,
-      required: FALSE,
     ),
   ],
   output_definitions: [
@@ -58,28 +59,43 @@ use Drupal\tool\Tool\ToolBase;
 final class DisplayMessage extends ToolBase {
 
   /**
+   * The messenger service.
+   *
+   * @var \Drupal\Core\Messenger\MessengerInterface
+   */
+  protected $messenger;
+
+  /**
+   * {@inheritdoc}
+   */
+  public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
+    $instance = parent::create($container, $configuration, $plugin_id, $plugin_definition);
+    $instance->messenger = $container->get('messenger');
+    return $instance;
+  }
+
+  /**
    * {@inheritdoc}
    */
   protected function doExecute(array $values): ExecutableResult {
     ['message' => $message, 'type' => $type, 'repeat' => $repeat] = $values + ['repeat' => FALSE];
-    $messenger = \Drupal::messenger();
     try {
       // Display the message using the appropriate method.
       switch ($type) {
         case 'status':
-          $messenger->addStatus($message, $repeat);
+          $this->messenger->addStatus($message, $repeat);
           break;
 
         case 'warning':
-          $messenger->addWarning($message, $repeat);
+          $this->messenger->addWarning($message, $repeat);
           break;
 
         case 'error':
-          $messenger->addError($message, $repeat);
+          $this->messenger->addError($message, $repeat);
           break;
 
         default:
-          $messenger->addStatus($message, $repeat);
+          $this->messenger->addStatus($message, $repeat);
       }
 
       return ExecutableResult::success($this->t('Successfully displayed @type message.', [
@@ -97,8 +113,7 @@ final class DisplayMessage extends ToolBase {
   /**
    * {@inheritdoc}
    */
-  protected function checkAccess(array $values, ?AccountInterface $account = NULL, $return_as_object = FALSE): bool|AccessResultInterface {
-    $account = $account ?? \Drupal::currentUser();
+  protected function checkAccess(array $values, AccountInterface $account, bool $return_as_object = FALSE): bool|AccessResultInterface {
     $access = AccessResult::allowedIfHasPermission($account, 'use display_message tool');
     return $return_as_object ? $access : $access->isAllowed();
   }

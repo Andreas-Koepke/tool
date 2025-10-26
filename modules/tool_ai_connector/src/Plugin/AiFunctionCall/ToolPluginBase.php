@@ -6,13 +6,14 @@ use Drupal\Core\Plugin\Context\EntityContextDefinition;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\ai\Attribute\FunctionCall;
 use Drupal\ai\Base\FunctionCallBase;
+use Drupal\Core\TempStore\PrivateTempStoreFactory;
 use Drupal\tool_ai_connector\Plugin\AiFunctionCall\Derivative\ToolPluginDeriver;
 use Drupal\ai\Service\FunctionCalling\ExecutableFunctionCallInterface;
 use Drupal\ai\Service\FunctionCalling\FunctionCallInterface;
-use Drupal\ai\Utility\ContextDefinitionNormalizer;
 use Drupal\tool\Tool\ToolInterface;
 use Drupal\tool\Tool\ToolManager;
 use Symfony\Component\DependencyInjection\ContainerInterface;
+use Symfony\Component\Validator\ConstraintViolationList;
 
 /**
  * Plugin implementation of the action plugin function.
@@ -54,40 +55,32 @@ final class ToolPluginBase extends FunctionCallBase implements ExecutableFunctio
   protected ?ToolInterface $toolPluginInstance;
 
   /**
-   * Constructs a FunctionCall plugin.
+   * The tool manager.
    *
-   * @param array $configuration
-   *   A configuration array containing information about the plugin instance.
-   * @param string $plugin_id
-   *   The plugin_id for the plugin instance.
-   * @param mixed $plugin_definition
-   *   The plugin implementation definition.
-   * @param \Drupal\ai\Utility\ContextDefinitionNormalizer $context_definition_normalizer
-   *   The context definition normalizer service.
-   * @param \Drupal\tool\Tool\ToolManager $toolManager
-   *   The tool manager service.
+   * @var \Drupal\tool\Tool\ToolManager
    */
-  public function __construct(
-    array $configuration,
-    $plugin_id,
-    $plugin_definition,
-    protected ContextDefinitionNormalizer $context_definition_normalizer,
-    protected ToolManager $toolManager,
-  ) {
-    parent::__construct($configuration, $plugin_id, $plugin_definition, $context_definition_normalizer);
-  }
+  protected ToolManager $toolManager;
+
+  /**
+   * The private temp store.
+   *
+   * @var \Drupal\Core\TempStore\PrivateTempStoreFactory
+   */
+  protected PrivateTempStoreFactory $privateTempStore;
 
   /**
    * Load from dependency injection container.
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition): FunctionCallInterface|static {
-    return new static(
+    $instance = parent::create(
+      $container,
       $configuration,
       $plugin_id,
       $plugin_definition,
-      $container->get('ai.context_definition_normalizer'),
-      $container->get('plugin.manager.tool')
     );
+    $instance->toolManager = $container->get('plugin.manager.tool');
+    $instance->privateTempStore = $container->get('tempstore.private');
+    return $instance;
   }
 
   /**
@@ -119,13 +112,13 @@ final class ToolPluginBase extends FunctionCallBase implements ExecutableFunctio
    */
   public function getReadableOutput(): string {
     // @todo move to unified artifact solution.
-    $tempstore = \Drupal::service('tempstore.private')->get('ai_tool_artifacts');
+    $tempstore = $this->privateTempStore->get('ai_tool_artifacts');
 
     if (isset($this->errorMessage)) {
       $output = $this->errorMessage;
       $properties = [];
 
-      foreach (\Drupal::service('ai.context_definition_normalizer')->normalize($this->getPluginInstance()->getInputDefinitions()) as $property) {
+      foreach ($this->contextDefinitionNormalizer->normalize($this->getPluginInstance()->getInputDefinitions()) as $property) {
         $properties[$property->getName()] = $property->renderPropertyArray();
       }
 
@@ -214,6 +207,7 @@ final class ToolPluginBase extends FunctionCallBase implements ExecutableFunctio
    */
   public function setContextValue($name, $value) {
     $this->values[$name] = $value;
+    return $this;
   }
 
   /**
@@ -248,7 +242,7 @@ final class ToolPluginBase extends FunctionCallBase implements ExecutableFunctio
    * {@inheritdoc}
    */
   public function validateContexts() {
-    return [];
+    return new ConstraintViolationList();
   }
 
   /**

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Drupal\tool_content\Plugin\tool\Tool;
 
 use Drupal\Core\Access\AccessResultInterface;
-use Drupal\Core\Entity\EntityInterface;
+use Drupal\Core\Entity\FieldableEntityInterface;
 use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
@@ -51,7 +51,7 @@ class EntityFieldValues extends ToolBase {
   protected function doExecute(array $values): ExecutableResult {
     ['entity' => $entity, 'fields' => $fields] = $values + ['fields' => []];
 
-    if (!$entity instanceof EntityInterface) {
+    if (!$entity instanceof FieldableEntityInterface) {
       return ExecutableResult::failure($this->t('Invalid entity provided.'));
     }
 
@@ -163,8 +163,7 @@ class EntityFieldValues extends ToolBase {
   /**
    * {@inheritdoc}
    */
-  protected function checkAccess(array $values, ?AccountInterface $account = NULL, $return_as_object = FALSE): bool|AccessResultInterface {
-    $account = $account ?? \Drupal::currentUser();
+  protected function checkAccess(array $values, AccountInterface $account, bool $return_as_object = FALSE): bool|AccessResultInterface {
     $access_result = $values['entity']->access('view', $account, TRUE);
     return $return_as_object ? $access_result : $access_result->isAllowed();
   }

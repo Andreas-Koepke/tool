@@ -23,7 +23,7 @@ class ListInputDefinition extends ListContextDefinition implements InputDefiniti
    *   The description of this context definition for the UI.
    * @param mixed $default_value
    *   The default value of this definition.
-   * @param array $constraints
+   * @param array<string, mixed> $constraints
    *   An array of constraints keyed by the constraint name and a value of an
    *   array constraint options or a NULL.
    * @param \Drupal\tool\TypedData\InputDefinitionInterface|null $item_definition
@@ -31,17 +31,10 @@ class ListInputDefinition extends ListContextDefinition implements InputDefiniti
    * @param bool $locked
    *   Whether the input is locked, meaning it cannot be changed by context or
    *   configuration.
-   * @param array $form_alter
-   *   An array of form properties or a callback to alter the form element.
-   * @param array $config_schema_override
-   *   An array of config schema definitions to override the default schema for
-   *   this input.
    */
-  public function __construct($data_type = 'any', $label = NULL, $required = TRUE, $multiple = FALSE, $description = NULL, $default_value = NULL, array $constraints = [], ?InputDefinitionInterface $item_definition = NULL, $locked = FALSE, $form_alter = [], $config_schema_override = []) {
+  public function __construct($data_type = 'any', $label = NULL, $required = TRUE, $multiple = FALSE, $description = NULL, $default_value = NULL, array $constraints = [], ?InputDefinitionInterface $item_definition = NULL, bool $locked = FALSE) {
     parent::__construct($data_type, $label, $required, $multiple, $description, $default_value, $constraints, $item_definition);
     $this->isLocked = $locked;
-    $this->formAlter = $form_alter;
-    $this->configSchemaOverride = $config_schema_override;
   }
 
 }

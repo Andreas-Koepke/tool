@@ -77,8 +77,7 @@ class UserBlock extends ToolBase {
   /**
    * {@inheritdoc}
    */
-  protected function checkAccess(array $values, ?AccountInterface $account = NULL, $return_as_object = FALSE): bool|AccessResultInterface {
-    $account = $account ?? \Drupal::currentUser();
+  protected function checkAccess(array $values, AccountInterface $account, bool $return_as_object = FALSE): bool|AccessResultInterface {
     // Check if user is root, and prevent blocking root user.
     if ($account->isAnonymous() || $account->id() === 0) {
       return $return_as_object ? AccessResult::forbidden() : FALSE;

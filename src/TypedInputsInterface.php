@@ -25,12 +25,23 @@ interface TypedInputsInterface extends ConfigurableInterface {
   public function setInputDefinitions(array $input_definitions): static;
 
   /**
+   * Checks if a specific input definition exists by name.
+   *
+   * @param string $name
+   *   The name of the input definition.
+   *
+   * @return bool
+   *   TRUE if the input definition exists, FALSE otherwise.
+   */
+  public function hasInputDefinition(string $name): bool;
+
+  /**
    * Gets the input definitions.
    *
    * @return \Drupal\tool\TypedData\InputDefinitionInterface[]
    *   An array of input definitions keyed by their names.
    */
-  public function getInputDefinitions($include_locked = FALSE): array;
+  public function getInputDefinitions(bool $include_locked = FALSE): array;
 
   /**
    * Gets a specific input definition by name.
@@ -46,10 +57,13 @@ interface TypedInputsInterface extends ConfigurableInterface {
   /**
    * Gets the executable values for the inputs.
    *
-   * @return array
+   * @param bool $skip_validation
+   *   Whether to skip validation of the values.
+   *
+   * @return array<string, mixed>
    *   An array of executable values.
    */
-  public function getExecutableValues($skip_validation = FALSE): array;
+  public function getExecutableValues(bool $skip_validation = FALSE): array;
 
   /**
    * Gets the executable value for a specific input by name.
@@ -84,7 +98,7 @@ interface TypedInputsInterface extends ConfigurableInterface {
   /**
    * Gets the configuration for the typed inputs.
    *
-   * @return array
+   * @return array<string, mixed>
    *   An array of configuration settings.
    */
   public function getConfiguration(): array;
@@ -92,7 +106,7 @@ interface TypedInputsInterface extends ConfigurableInterface {
   /**
    * Sets the configuration for the typed inputs.
    *
-   * @param array $configuration
+   * @param array<string, mixed> $configuration
    *   An array of configuration settings.
    *
    * @return $this
@@ -103,7 +117,7 @@ interface TypedInputsInterface extends ConfigurableInterface {
   /**
    * Provides the default configuration for the typed inputs.
    *
-   * @return array
+   * @return array<string, mixed>
    *   An array of default configuration settings.
    */
   public function defaultConfiguration(): array;
@@ -111,7 +125,7 @@ interface TypedInputsInterface extends ConfigurableInterface {
   /**
    * Gets all input contexts.
    *
-   * @return \Drupal\Component\Plugin\Context\ContextInterface[]
+   * @return \Drupal\Core\Plugin\Context\ContextInterface[]
    *   An array of input contexts keyed by their names.
    */
   public function getInputs(): array;
@@ -178,7 +192,7 @@ interface TypedInputsInterface extends ConfigurableInterface {
   /**
    * Gets all input values.
    *
-   * @return array
+   * @return array<string, mixed>
    *   An array of input values keyed by their names.
    */
   public function getInputValues(): array;
@@ -186,7 +200,7 @@ interface TypedInputsInterface extends ConfigurableInterface {
   /**
    * Validate the provided input values.
    *
-   * @param array $values
+   * @param array<string, mixed> $values
    *   The keyed input values to validate.
    *
    * @return \Symfony\Component\Validator\ConstraintViolationListInterface

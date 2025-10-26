@@ -6,7 +6,7 @@ namespace Drupal\tool_system\Plugin\tool\Tool;
 
 use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Access\AccessResultInterface;
-use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
+use Drupal\Core\Extension\Requirement\RequirementSeverity;
 use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
@@ -27,14 +27,9 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
   input_definitions: [],
   output_definitions: [
     'status_report' => new ContextDefinition(
-      data_type: 'any',
+      data_type: 'map',
       label: new TranslatableMarkup("Status Report"),
       description: new TranslatableMarkup("Array containing the system status report data.")
-    ),
-    'requirements' => new ContextDefinition(
-      data_type: 'any',
-      label: new TranslatableMarkup("Requirements"),
-      description: new TranslatableMarkup("Array of system requirements with their status.")
     ),
     'has_warnings' => new ContextDefinition(
       data_type: 'boolean',
@@ -48,7 +43,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     ),
   ],
 )]
-final class SystemStatus extends ToolBase implements ContainerFactoryPluginInterface {
+final class SystemStatus extends ToolBase {
 
   /**
    * The system manager service.
@@ -61,7 +56,7 @@ final class SystemStatus extends ToolBase implements ContainerFactoryPluginInter
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
-    $instance = new static($configuration, $plugin_id, $plugin_definition);
+    $instance = parent::create($container, $configuration, $plugin_id, $plugin_definition);
     $instance->systemManager = $container->get('system.manager');
     return $instance;
   }
@@ -80,12 +75,21 @@ final class SystemStatus extends ToolBase implements ContainerFactoryPluginInter
       $has_errors = FALSE;
 
       foreach ($requirements as $requirement_key => $requirement) {
+        $requirement['severity'] ??= RequirementSeverity::OK;
+        $requirement['value'] ??= '';
+        $requirement['description'] ??= '';
+        if (is_int($requirement['severity'])) {
+          $requirement['severity'] = RequirementSeverity::from($requirement['severity']);
+        }
         $status_report[$requirement_key] = [
           'title' => (string) $requirement['title'],
-          'value' => isset($requirement['value']) ? (string) $requirement['value'] : '',
-          'description' => isset($requirement['description']) ? (string) $requirement['description'] : '',
-          'severity' => $requirement['severity'] ?? REQUIREMENT_OK,
-          'severity_title' => $this->getSeverityTitle($requirement['severity'] ?? REQUIREMENT_OK),
+          'value' => (string) $requirement['value'],
+          'description' => $requirement['description'] ?? '',
+          'severity' => [
+            'value' => $requirement['severity']->value,
+            'status' => $requirement['severity']->status(),
+            'label' => (string) $requirement['severity']->title(),
+          ],
         ];
 
         // Check for warnings and errors.
@@ -107,7 +111,6 @@ final class SystemStatus extends ToolBase implements ContainerFactoryPluginInter
 
       return ExecutableResult::success($message, [
         'status_report' => $status_report,
-        'requirements' => $requirements,
         'has_warnings' => $has_warnings,
         'has_errors' => $has_errors,
       ]);
@@ -118,7 +121,6 @@ final class SystemStatus extends ToolBase implements ContainerFactoryPluginInter
         '@error' => $e->getMessage(),
       ]), [
         'status_report' => [],
-        'requirements' => [],
         'has_warnings' => FALSE,
         'has_errors' => FALSE,
       ]);
@@ -126,38 +128,9 @@ final class SystemStatus extends ToolBase implements ContainerFactoryPluginInter
   }
 
   /**
-   * Get human-readable severity title.
-   *
-   * @param int $severity
-   *   The severity level.
-   *
-   * @return string
-   *   The severity title.
-   */
-  private function getSeverityTitle(int $severity): string {
-    switch ($severity) {
-      case REQUIREMENT_INFO:
-        return 'Info';
-
-      case REQUIREMENT_OK:
-        return 'OK';
-
-      case REQUIREMENT_WARNING:
-        return 'Warning';
-
-      case REQUIREMENT_ERROR:
-        return 'Error';
-
-      default:
-        return 'Unknown';
-    }
-  }
-
-  /**
    * {@inheritdoc}
    */
-  protected function checkAccess(array $values, ?AccountInterface $account = NULL, $return_as_object = FALSE): bool|AccessResultInterface {
-    $account = $account ?? \Drupal::currentUser();
+  protected function checkAccess(array $values, AccountInterface $account, bool $return_as_object = FALSE): bool|AccessResultInterface {
     // Check if user has permission to access administration pages.
     $access = AccessResult::allowedIfHasPermission($account, 'administer site configuration');
     return $return_as_object ? $access : $access->isAllowed();

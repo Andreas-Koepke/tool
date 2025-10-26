@@ -4,75 +4,81 @@ namespace Drupal\tool\Tool;
 
 use Drupal\Component\Plugin\Definition\DerivablePluginDefinitionInterface;
 use Drupal\Component\Plugin\Definition\PluginDefinition;
+use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\tool\TypedData\InputDefinitionInterface;
 use Drupal\Core\Plugin\Context\ContextDefinitionInterface;
 use Drupal\Component\Plugin\Exception\ContextException;
+use Drupal\tool\TypedInputsDefinitionInterface;
+use Drupal\tool\TypedOutputsDefinitionInterface;
 
 /**
  * Defines a tool plugin definition.
  */
-class ToolDefinition extends PluginDefinition implements DerivablePluginDefinitionInterface {
+class ToolDefinition extends PluginDefinition implements DerivablePluginDefinitionInterface, TypedInputsDefinitionInterface, TypedOutputsDefinitionInterface {
 
   /**
    * The human-readable name.
    *
-   * @var string
+   * @var \Drupal\Core\StringTranslation\TranslatableMarkup
    */
-  protected $label;
+  protected TranslatableMarkup $label;
 
   /**
    * An optional description for advanced layouts.
    *
-   * @var string
+   * @var \Drupal\Core\StringTranslation\TranslatableMarkup
    */
-  protected $description;
+  protected TranslatableMarkup $description;
   /**
    * The input definitions for this plugin definition.
    *
    * @var \Drupal\tool\TypedData\InputDefinitionInterface[]
    */
-  protected $inputDefinitions = [];
+  protected array $inputDefinitions = [];
 
   /**
    * The output definitions for this plugin definition.
    *
-   * @var \Drupal\Core\Plugin\Context\ContextDefinitionInterface
+   * @var \Drupal\Core\Plugin\Context\ContextDefinitionInterface[]
    */
-  protected $outputDefinitions = [];
+  protected array $outputDefinitions = [];
 
   /**
    * An array of form class names or FALSE, keyed by a string.
    *
    * @var array<string, string|false>
    */
-  protected $forms = [];
+  protected array $forms = [];
 
   /**
    * Whether the tool is destructive and requires confirmation.
    *
    * @var bool
    */
-  protected $destructive = FALSE;
+  protected bool $destructive = FALSE;
 
   /**
    * Input definition refiners configuration for dynamic input refinement.
    *
    * @var array
    */
-  protected $inputDefinitionRefiners = [];
+  protected array $inputDefinitionRefiners = [];
 
   /**
    * The name of the deriver of this layout definition, if any.
    *
    * @var string|null
    */
-  protected $deriver;
+  protected string|null $deriver;
 
   /**
    * Constructs a new tool definition object.
    *
    * @param array $definition
    *   An array of values from the attribute.
+   *
+   * @throws \Drupal\Component\Plugin\Exception\ContextException
+   *   When input definition refiners reference non-existent input definitions.
    */
   public function __construct(array $definition) {
     if (isset($definition['input_definitions'])) {
@@ -108,9 +114,8 @@ class ToolDefinition extends PluginDefinition implements DerivablePluginDefiniti
    * @return mixed
    *   The value for that property, or NULL if the property does not exist.
    */
-  public function get($property) {
-    $value = $this?->{$property} ?? NULL;
-    return $value;
+  public function get(string $property): mixed {
+    return $this?->{$property} ?? NULL;
   }
 
   /**
@@ -122,8 +127,9 @@ class ToolDefinition extends PluginDefinition implements DerivablePluginDefiniti
    *   The value to set.
    *
    * @return $this
+   *   The current instance.
    */
-  public function set($property, $value) {
+  public function set(string $property, mixed $value): static {
     if (property_exists($this, $property)) {
       $this->{$property} = $value;
     }
@@ -131,16 +137,16 @@ class ToolDefinition extends PluginDefinition implements DerivablePluginDefiniti
   }
 
   /**
-   * Checks if an input definition exists.
+   * {@inheritdoc}
    */
-  public function hasInputDefinition($name) {
+  public function hasInputDefinition(string $name): bool {
     return array_key_exists($name, $this->inputDefinitions);
   }
 
   /**
-   * Gets all input definitions.
+   * {@inheritdoc}
    */
-  public function getInputDefinitions($include_locked = FALSE) {
+  public function getInputDefinitions(bool $include_locked = FALSE): array {
     if ($include_locked) {
       return $this->inputDefinitions;
     }
@@ -150,9 +156,9 @@ class ToolDefinition extends PluginDefinition implements DerivablePluginDefiniti
   }
 
   /**
-   * Gets a specific input definition.
+   * {@inheritdoc}
    */
-  public function getInputDefinition($name) {
+  public function getInputDefinition(string $name): InputDefinitionInterface {
     if ($this->hasInputDefinition($name)) {
       return $this->inputDefinitions[$name];
     }
@@ -160,39 +166,39 @@ class ToolDefinition extends PluginDefinition implements DerivablePluginDefiniti
   }
 
   /**
-   * Adds an input definition.
+   * {@inheritdoc}
    */
-  public function addInputDefinition($name, InputDefinitionInterface $definition) {
+  public function addInputDefinition(string $name, InputDefinitionInterface $definition): static {
     $this->inputDefinitions[$name] = $definition;
     return $this;
   }
 
   /**
-   * Removes an input definition.
+   * {@inheritdoc}
    */
-  public function removeInputDefinition($name) {
+  public function removeInputDefinition(string $name): static {
     unset($this->inputDefinitions[$name]);
     return $this;
   }
 
   /**
-   * Checks if an output definition exists.
+   * {@inheritdoc}
    */
-  public function hasOutputDefinition($name) {
+  public function hasOutputDefinition(string $name): bool {
     return array_key_exists($name, $this->outputDefinitions);
   }
 
   /**
-   * Gets all output definitions.
+   * {@inheritdoc}
    */
-  public function getOutputDefinitions() {
+  public function getOutputDefinitions(): array {
     return $this->outputDefinitions;
   }
 
   /**
-   * Gets a specific output definition.
+   * {@inheritdoc}
    */
-  public function getOutputDefinition($name) {
+  public function getOutputDefinition(string $name): ContextDefinitionInterface {
     if ($this->hasOutputDefinition($name)) {
       return $this->outputDefinitions[$name];
     }
@@ -200,17 +206,17 @@ class ToolDefinition extends PluginDefinition implements DerivablePluginDefiniti
   }
 
   /**
-   * Adds an output definition.
+   * {@inheritdoc}
    */
-  public function addOutputDefinition($name, ContextDefinitionInterface $definition) {
+  public function addOutputDefinition(string $name, ContextDefinitionInterface $definition): static {
     $this->outputDefinitions[$name] = $definition;
     return $this;
   }
 
   /**
-   * Removes an output definition.
+   * {@inheritdoc}
    */
-  public function removeOutputDefinition($name) {
+  public function removeOutputDefinition(string $name): static {
     unset($this->outputDefinitions[$name]);
     return $this;
   }
@@ -218,22 +224,22 @@ class ToolDefinition extends PluginDefinition implements DerivablePluginDefiniti
   /**
    * Gets the human-readable name of the layout definition.
    *
-   * @return string|\Drupal\Core\StringTranslation\TranslatableMarkup
+   * @return \Drupal\Core\StringTranslation\TranslatableMarkup|string
    *   The human-readable name of the layout definition.
    */
-  public function getLabel() {
+  public function getLabel(): TranslatableMarkup|string {
     return $this->label ?? '';
   }
 
   /**
    * Sets the human-readable name of the layout definition.
    *
-   * @param string|\Drupal\Core\StringTranslation\TranslatableMarkup $label
+   * @param \Drupal\Core\StringTranslation\TranslatableMarkup $label
    *   The human-readable name of the layout definition.
    *
    * @return $this
    */
-  public function setLabel($label) {
+  public function setLabel(TranslatableMarkup $label): static {
     $this->label = $label;
     return $this;
   }
@@ -244,19 +250,19 @@ class ToolDefinition extends PluginDefinition implements DerivablePluginDefiniti
    * @return string|\Drupal\Core\StringTranslation\TranslatableMarkup
    *   The description of the layout definition.
    */
-  public function getDescription() {
+  public function getDescription(): TranslatableMarkup|string {
     return $this->description ?? '';
   }
 
   /**
    * Sets the description of the layout definition.
    *
-   * @param string|\Drupal\Core\StringTranslation\TranslatableMarkup $description
+   * @param \Drupal\Core\StringTranslation\TranslatableMarkup $description
    *   The description of the layout definition.
    *
    * @return $this
    */
-  public function setDescription($description) {
+  public function setDescription(TranslatableMarkup $description): static {
     $this->description = $description;
     return $this;
   }
@@ -264,7 +270,7 @@ class ToolDefinition extends PluginDefinition implements DerivablePluginDefiniti
   /**
    * {@inheritdoc}
    */
-  public function getDeriver() {
+  public function getDeriver(): ?string {
     if (empty($this->deriver)) {
       return NULL;
     }
@@ -274,7 +280,7 @@ class ToolDefinition extends PluginDefinition implements DerivablePluginDefiniti
   /**
    * {@inheritdoc}
    */
-  public function setDeriver($deriver) {
+  public function setDeriver($deriver): static {
     $this->deriver = $deriver;
     return $this;
   }
@@ -285,14 +291,14 @@ class ToolDefinition extends PluginDefinition implements DerivablePluginDefiniti
    * @return array<string, string|false>
    *   An array of form class names or FALSE, keyed by a string.
    */
-  public function getForms() {
+  public function getForms(): array {
     return $this->forms;
   }
 
   /**
    * Gets a specific form class name by its.
    */
-  public function getForm($name) {
+  public function getForm(string $name): ?string {
     return $this->forms[$name] ?? NULL;
   }
 
@@ -304,7 +310,7 @@ class ToolDefinition extends PluginDefinition implements DerivablePluginDefiniti
    *
    * @return $this
    */
-  public function setForms($forms) {
+  public function setForms(array $forms): static {
     $this->forms = $forms;
     return $this;
   }
@@ -314,12 +320,13 @@ class ToolDefinition extends PluginDefinition implements DerivablePluginDefiniti
    *
    * @param string $name
    *   The form name.
-   * @param string|false $form_class
-   *   The form class name or FALSE.
+   * @param string $form_class
+   *   The form class name.
    *
    * @return $this
+   *   The current instance.
    */
-  public function addForm($name, $form_class) {
+  public function addForm(string $name, string $form_class): static {
     $this->forms[$name] = $form_class;
     return $this;
   }
@@ -332,7 +339,7 @@ class ToolDefinition extends PluginDefinition implements DerivablePluginDefiniti
    *
    * @return $this
    */
-  public function removeForm($name) {
+  public function removeForm(string $name): static {
     unset($this->forms[$name]);
     return $this;
   }
@@ -343,7 +350,7 @@ class ToolDefinition extends PluginDefinition implements DerivablePluginDefiniti
    * @return bool
    *   TRUE if the tool is destructive and requires confirmation.
    */
-  public function isDestructive() {
+  public function isDestructive(): bool {
     return $this->destructive;
   }
 
@@ -355,33 +362,22 @@ class ToolDefinition extends PluginDefinition implements DerivablePluginDefiniti
    *
    * @return $this
    */
-  public function setDestructive($destructive) {
+  public function setDestructive(bool $destructive): static {
     $this->destructive = $destructive;
     return $this;
   }
 
   /**
-   * Gets the input definition refiners configuration.
-   *
-   * @return array
-   *   The input definition refiners configuration array.
+   * {@inheritdoc}
    */
-  public function getInputDefinitionRefiners() {
+  public function getInputDefinitionRefiners(): array {
     return $this->inputDefinitionRefiners;
   }
 
   /**
-   * Sets the input definition refiners configuration.
-   *
-   * @param array $input_definition_refiners
-   *   The input definition refiners configuration array.
-   *
-   * @return $this
-   *
-   * @throws \Drupal\Component\Plugin\Exception\ContextException
-   *   When input definition refiners reference non-existent input definitions.
+   * {@inheritdoc}
    */
-  public function setInputDefinitionRefiners($input_definition_refiners) {
+  public function setInputDefinitionRefiners(array $input_definition_refiners): static {
     // Validate that all referenced inputs exist in input definitions.
     foreach ($input_definition_refiners as $input_name => $dependencies) {
       if (!$this->hasInputDefinition($input_name)) {
@@ -399,32 +395,16 @@ class ToolDefinition extends PluginDefinition implements DerivablePluginDefiniti
   }
 
   /**
-   * Gets input definition refiners for a specific input.
-   *
-   * @param string $input_name
-   *   The input name to get input definition refiners for.
-   *
-   * @return array|null
-   *   The array of input dependencies for the given input, or NULL if none.
+   * {@inheritdoc}
    */
-  public function getInputDefinitionRefiner($input_name) {
+  public function getInputDefinitionRefiner(string $input_name): ?array {
     return $this->inputDefinitionRefiners[$input_name] ?? NULL;
   }
 
   /**
-   * Adds an input definition refiner for a specific input.
-   *
-   * @param string $input_name
-   *   The input name to add an input definition refiner for.
-   * @param array $dependencies
-   *   The array of input dependencies.
-   *
-   * @return $this
-   *
-   * @throws \Drupal\Component\Plugin\Exception\ContextException
-   *   When input definition refiners reference non-existent input definitions.
+   * {@inheritdoc}
    */
-  public function addInputDefinitionRefiner($input_name, array $dependencies) {
+  public function addInputDefinitionRefiner(string $input_name, array $dependencies): static {
     // Validate that the input and its dependencies exist.
     if (!$this->hasInputDefinition($input_name)) {
       throw new ContextException("Input definition refiner references non-existent input definition '{$input_name}'");
@@ -440,14 +420,9 @@ class ToolDefinition extends PluginDefinition implements DerivablePluginDefiniti
   }
 
   /**
-   * Removes an input definition refiner for a specific input.
-   *
-   * @param string $input_name
-   *   The input name to remove the input definition refiner for.
-   *
-   * @return $this
+   * {@inheritdoc}
    */
-  public function removeInputDefinitionRefiner($input_name) {
+  public function removeInputDefinitionRefiner(string $input_name): static {
     unset($this->inputDefinitionRefiners[$input_name]);
     return $this;
   }

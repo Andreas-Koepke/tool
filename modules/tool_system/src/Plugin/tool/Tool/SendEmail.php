@@ -8,9 +8,9 @@ use Drupal\Component\Render\PlainTextOutput;
 use Drupal\Component\Utility\EmailValidatorInterface;
 use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Access\AccessResultInterface;
+use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Language\LanguageManagerInterface;
 use Drupal\Core\Mail\MailManagerInterface;
-use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\Utility\Token;
@@ -54,7 +54,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     ),
   ],
 )]
-class SendEmail extends ToolBase implements ContainerFactoryPluginInterface {
+class SendEmail extends ToolBase {
 
   /**
    * The token service.
@@ -85,14 +85,22 @@ class SendEmail extends ToolBase implements ContainerFactoryPluginInterface {
   protected EmailValidatorInterface $emailValidator;
 
   /**
+   * The entity type manager service.
+   *
+   * @var \Drupal\Core\Entity\EntityTypeManagerInterface
+   */
+  protected EntityTypeManagerInterface $entityTypeManager;
+
+  /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
-    $instance = new static($configuration, $plugin_id, $plugin_definition);
+    $instance = parent::create($container, $configuration, $plugin_id, $plugin_definition);
     $instance->token = $container->get('token');
     $instance->mailManager = $container->get('plugin.manager.mail');
     $instance->languageManager = $container->get('language_manager');
     $instance->emailValidator = $container->get('email.validator');
+    $instance->entityTypeManager = $container->get('entity_type.manager');
     return $instance;
   }
 
@@ -111,7 +119,7 @@ class SendEmail extends ToolBase implements ContainerFactoryPluginInterface {
     // If the recipient is a registered user with a language preference, use
     // the recipient's preferred language. Otherwise, use the system default
     // language.
-    $recipient_accounts = \Drupal::entityTypeManager()->getStorage('user')->loadByProperties(['mail' => $data['recipient']]);
+    $recipient_accounts = $this->entityTypeManager->getStorage('user')->loadByProperties(['mail' => $data['recipient']]);
     $recipient_account = reset($recipient_accounts);
     $langcode = $recipient_account ? $recipient_account->getPreferredLangcode() : $this->languageManager->getDefaultLanguage()->getId();
     $message = $this->mailManager->mail('system', 'action_send_email', $data['recipient'], $langcode, ['context' => $data]);
@@ -125,8 +133,7 @@ class SendEmail extends ToolBase implements ContainerFactoryPluginInterface {
   /**
    * {@inheritdoc}
    */
-  protected function checkAccess(array $values, ?AccountInterface $account = NULL, $return_as_object = FALSE): bool|AccessResultInterface {
-    $account = $account ?? \Drupal::currentUser();
+  protected function checkAccess(array $values, AccountInterface $account, bool $return_as_object = FALSE): bool|AccessResultInterface {
     $access = AccessResult::allowedIfHasPermission($account, 'use send_email tool');
     return $return_as_object ? $access : $access->isAllowed();
   }

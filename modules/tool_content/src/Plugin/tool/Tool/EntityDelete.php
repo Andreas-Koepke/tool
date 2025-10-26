@@ -6,7 +6,6 @@ namespace Drupal\tool_content\Plugin\tool\Tool;
 
 use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
-use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
 use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
@@ -40,7 +39,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
   ],
   destructive: TRUE,
 )]
-class EntityDelete extends ToolBase implements ContainerFactoryPluginInterface {
+class EntityDelete extends ToolBase {
 
   /**
    * The entity type manager service.
@@ -53,7 +52,7 @@ class EntityDelete extends ToolBase implements ContainerFactoryPluginInterface {
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
-    $instance = new static($configuration, $plugin_id, $plugin_definition);
+    $instance = parent::create($container, $configuration, $plugin_id, $plugin_definition);
     $instance->entityTypeManager = $container->get('entity_type.manager');
     return $instance;
   }
@@ -63,15 +62,15 @@ class EntityDelete extends ToolBase implements ContainerFactoryPluginInterface {
    */
   protected function doExecute(array $values): ExecutableResult {
     $entity = $values['entity'];
+    // Store entity info before deletion.
+    $entity_info = [
+      'id' => $entity->id(),
+      'type' => $entity->getEntityTypeId(),
+      'bundle' => $entity->bundle(),
+      'label' => $entity->label(),
+      'uuid' => $entity->uuid(),
+    ];
     try {
-      // Store entity info before deletion.
-      $entity_info = [
-        'id' => $entity->id(),
-        'type' => $entity->getEntityTypeId(),
-        'bundle' => $entity->bundle(),
-        'label' => $entity->label(),
-        'uuid' => $entity->uuid(),
-      ];
       // Delete the entity.
       $entity->delete();
       return ExecutableResult::success($this->t('Successfully deleted @type entity "@label" (ID: @id)', [
@@ -93,8 +92,7 @@ class EntityDelete extends ToolBase implements ContainerFactoryPluginInterface {
   /**
    * {@inheritdoc}
    */
-  protected function checkAccess(array $values, ?AccountInterface $account = NULL, $return_as_object = FALSE): bool|AccessResultInterface {
-    $account = $account ?? \Drupal::currentUser();
+  protected function checkAccess(array $values, AccountInterface $account, bool $return_as_object = FALSE): bool|AccessResultInterface {
     $access_result = $values['entity']->access('delete', $account, TRUE);
     return $return_as_object ? $access_result : $access_result->isAllowed();
   }

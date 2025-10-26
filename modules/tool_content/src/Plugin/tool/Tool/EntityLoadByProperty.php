@@ -8,7 +8,6 @@ use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
-use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
 use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
@@ -68,7 +67,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     ),
   ],
 )]
-class EntityLoadByProperty extends ToolBase implements ContainerFactoryPluginInterface {
+class EntityLoadByProperty extends ToolBase {
 
   /**
    * The entity type manager service.
@@ -81,7 +80,7 @@ class EntityLoadByProperty extends ToolBase implements ContainerFactoryPluginInt
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
-    $instance = new static($configuration, $plugin_id, $plugin_definition);
+    $instance = parent::create($container, $configuration, $plugin_id, $plugin_definition);
     $instance->entityTypeManager = $container->get('entity_type.manager');
     return $instance;
   }
@@ -262,9 +261,8 @@ class EntityLoadByProperty extends ToolBase implements ContainerFactoryPluginInt
   /**
    * {@inheritdoc}
    */
-  protected function checkAccess(array $values, ?AccountInterface $account = NULL, $return_as_object = FALSE): bool|AccessResultInterface {
+  protected function checkAccess(array $values, AccountInterface $account, bool $return_as_object = FALSE): bool|AccessResultInterface {
     // Basic permission check - more specific access is done per entity.
-    $account = $account ?? \Drupal::currentUser();
     // Allow if user has general access to view content.
     $access_result = AccessResult::allowedIfHasPermission($account, 'access content');
     return $return_as_object ? $access_result : $access_result->isAllowed();

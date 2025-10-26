@@ -7,7 +7,6 @@ namespace Drupal\tool_user\Plugin\tool\Tool;
 use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
-use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
 use Drupal\Core\Plugin\Context\EntityContextDefinition;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
@@ -49,7 +48,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     ),
   ],
 )]
-class UserAddRole extends ToolBase implements ContainerFactoryPluginInterface {
+class UserAddRole extends ToolBase {
 
   /**
    * The entity type manager service.
@@ -62,7 +61,7 @@ class UserAddRole extends ToolBase implements ContainerFactoryPluginInterface {
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
-    $instance = new static($configuration, $plugin_id, $plugin_definition);
+    $instance = parent::create($container, $configuration, $plugin_id, $plugin_definition);
     $instance->entityTypeManager = $container->get('entity_type.manager');
     return $instance;
   }
@@ -119,9 +118,7 @@ class UserAddRole extends ToolBase implements ContainerFactoryPluginInterface {
   /**
    * {@inheritdoc}
    */
-  protected function checkAccess(array $values, ?AccountInterface $account = NULL, $return_as_object = FALSE): bool|AccessResultInterface {
-    $account = $account ?? \Drupal::currentUser();
-
+  protected function checkAccess(array $values, AccountInterface $account, bool $return_as_object = FALSE): bool|AccessResultInterface {
     // Check if user has permission to assign roles.
     // @todo confirm this is the right role to use vs 'administer roles and permissions'.
     $access_result = AccessResult::allowedIfHasPermission($account, 'administer users');

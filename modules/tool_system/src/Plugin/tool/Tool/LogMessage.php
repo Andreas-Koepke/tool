@@ -6,7 +6,6 @@ namespace Drupal\tool_system\Plugin\tool\Tool;
 
 use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Access\AccessResultInterface;
-use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
 use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
@@ -45,15 +44,15 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     'channel' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup("Channel"),
+      required: FALSE,
       description: new TranslatableMarkup("The log channel (defaults to 'tool')."),
       default_value: 'tool',
-      required: FALSE,
     ),
     'context' => new InputDefinition(
       data_type: 'map',
       label: new TranslatableMarkup("Context"),
-      description: new TranslatableMarkup("Additional context data to include with the log message."),
       required: FALSE,
+      description: new TranslatableMarkup("Additional context data to include with the log message."),
     ),
   ],
   output_definitions: [
@@ -64,7 +63,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     ),
   ],
 )]
-final class LogMessage extends ToolBase implements ContainerFactoryPluginInterface {
+final class LogMessage extends ToolBase {
 
   /**
    * The logger service.
@@ -77,7 +76,7 @@ final class LogMessage extends ToolBase implements ContainerFactoryPluginInterfa
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
-    $instance = new static($configuration, $plugin_id, $plugin_definition);
+    $instance = parent::create($container, $configuration, $plugin_id, $plugin_definition);
     $instance->logger = $container->get('logger.factory')->get('tool');
     return $instance;
   }
@@ -94,12 +93,6 @@ final class LogMessage extends ToolBase implements ContainerFactoryPluginInterfa
     ] = $values + ['context' => []];
 
     try {
-      // Get logger for the specified channel if different from default.
-      $logger = $this->logger;
-      if ($channel !== 'tool') {
-        $logger = \Drupal::service('logger.factory')->get($channel);
-      }
-
       // Ensure context is an array.
       $context = $context ?? [];
       if (!is_array($context)) {
@@ -109,39 +102,39 @@ final class LogMessage extends ToolBase implements ContainerFactoryPluginInterfa
       // Log the message using the appropriate level.
       switch ($level) {
         case 'emergency':
-          $logger->emergency($message, $context);
+          $this->logger->emergency($message, $context);
           break;
 
         case 'alert':
-          $logger->alert($message, $context);
+          $this->logger->alert($message, $context);
           break;
 
         case 'critical':
-          $logger->critical($message, $context);
+          $this->logger->critical($message, $context);
           break;
 
         case 'error':
-          $logger->error($message, $context);
+          $this->logger->error($message, $context);
           break;
 
         case 'warning':
-          $logger->warning($message, $context);
+          $this->logger->warning($message, $context);
           break;
 
         case 'notice':
-          $logger->notice($message, $context);
+          $this->logger->notice($message, $context);
           break;
 
         case 'info':
-          $logger->info($message, $context);
+          $this->logger->info($message, $context);
           break;
 
         case 'debug':
-          $logger->debug($message, $context);
+          $this->logger->debug($message, $context);
           break;
 
         default:
-          $logger->info($message, $context);
+          $this->logger->info($message, $context);
       }
 
       return ExecutableResult::success($this->t('Successfully logged @level message to @channel channel.', [
@@ -160,8 +153,7 @@ final class LogMessage extends ToolBase implements ContainerFactoryPluginInterfa
   /**
    * {@inheritdoc}
    */
-  protected function checkAccess(array $values, ?AccountInterface $account = NULL, $return_as_object = FALSE): bool|AccessResultInterface {
-    $account = $account ?? \Drupal::currentUser();
+  protected function checkAccess(array $values, AccountInterface $account, bool $return_as_object = FALSE): bool|AccessResultInterface {
     $access = AccessResult::allowedIfHasPermission($account, 'use log_message tool');
     return $return_as_object ? $access : $access->isAllowed();
   }

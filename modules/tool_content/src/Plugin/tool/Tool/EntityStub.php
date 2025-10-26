@@ -8,10 +8,10 @@ use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\EntityFieldManagerInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
-use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
 use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\Core\TypedData\PrimitiveInterface;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
@@ -65,7 +65,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     'base_fields' => ['entity_type_id'],
   ],
 )]
-class EntityStub extends ToolBase implements ContainerFactoryPluginInterface, InputDefinitionRefinerInterface {
+class EntityStub extends ToolBase implements InputDefinitionRefinerInterface {
 
   /**
    * The entity type manager service.
@@ -85,7 +85,7 @@ class EntityStub extends ToolBase implements ContainerFactoryPluginInterface, In
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
-    $instance = new static($configuration, $plugin_id, $plugin_definition);
+    $instance = parent::create($container, $configuration, $plugin_id, $plugin_definition);
     $instance->entityTypeManager = $container->get('entity_type.manager');
     $instance->entityFieldManager = $container->get('entity_field.manager');
     return $instance;
@@ -125,9 +125,8 @@ class EntityStub extends ToolBase implements ContainerFactoryPluginInterface, In
   /**
    * {@inheritdoc}
    */
-  protected function checkAccess(array $values, ?AccountInterface $account = NULL, $return_as_object = FALSE): bool|AccessResultInterface {
+  protected function checkAccess(array $values, AccountInterface $account, bool $return_as_object = FALSE): bool|AccessResultInterface {
     ['entity_type_id' => $entity_type_id, 'bundle' => $bundle] = $values;
-    $account = $account ?? \Drupal::currentUser();
     /**
      * @var \Drupal\Core\Entity\EntityAccessControlHandlerInterface $access_handler
      */
@@ -142,7 +141,7 @@ class EntityStub extends ToolBase implements ContainerFactoryPluginInterface, In
   public function prepareExecutableValue(string $name, InputDefinitionInterface $definition, mixed $value, $source): mixed {
     $value = parent::prepareExecutableValue($name, $definition, $value, $source);
 
-    if ($name === 'base_fields' && $source === self::INPUT_SOURCE_INPUT && $this->hasInputValue('entity_type_id')) {
+    if ($name === 'base_fields' && $source === self::INPUT_SOURCE_INPUT && $this->hasInputValue('entity_type_id') && $definition instanceof MapInputDefinition) {
       $definitions = $definition->getPropertyDefinitions();
       $default_values = $definition->getDefaultValue();
       foreach ($value as $field_name => $field_value) {
@@ -158,7 +157,9 @@ class EntityStub extends ToolBase implements ContainerFactoryPluginInterface, In
               $property_item = $this->getTypedDataManager()->create($property_definition->getDataDefinition());
               try {
                 $property_item->setValue($field_value[$property_name]);
-                $field_value[$property_name] = $property_item->getCastedValue();
+                if ($property_item instanceof PrimitiveInterface) {
+                  $field_value[$property_name] = $property_item->getCastedValue();
+                }
               }
               catch (\Exception $e) {
                 // Ignore invalid property values.
@@ -209,10 +210,10 @@ class EntityStub extends ToolBase implements ContainerFactoryPluginInterface, In
    * @param string $entity_type_id
    *   The entity type ID.
    *
-   * @return \Drupal\tool\TypedData\InputDefinitionInterface
+   * @return \Drupal\tool\TypedData\MapInputDefinition
    *   The input definition.
    */
-  public static function getBaseFieldInputDefinition(string $entity_type_id): InputDefinitionInterface {
+  public static function getBaseFieldInputDefinition(string $entity_type_id): MapInputDefinition {
     $entity_type = \Drupal::entityTypeManager()->getDefinition($entity_type_id);
     $entityFieldManager = \Drupal::service('entity_field.manager');
     $base_field_definitions = $entityFieldManager->getBaseFieldDefinitions($entity_type_id);

@@ -8,7 +8,6 @@ use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\EntityFieldManagerInterface;
-use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\tool\TypedData\InputDefinition;
@@ -51,7 +50,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
   ],
   // output_definitions automatically inherited from ConditionToolBase.
 )]
-class FieldExists extends ConditionToolBase implements ContainerFactoryPluginInterface {
+class FieldExists extends ConditionToolBase {
 
   /**
    * The entity field manager service.
@@ -64,7 +63,7 @@ class FieldExists extends ConditionToolBase implements ContainerFactoryPluginInt
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
-    $instance = new static($configuration, $plugin_id, $plugin_definition);
+    $instance = parent::create($container, $configuration, $plugin_id, $plugin_definition);
     $instance->fieldManager = $container->get('entity_field.manager');
     return $instance;
   }
@@ -95,7 +94,7 @@ class FieldExists extends ConditionToolBase implements ContainerFactoryPluginInt
   /**
    * {@inheritdoc}
    */
-  protected function checkAccess(array $values, ?AccountInterface $account = NULL, $return_as_object = FALSE): bool|AccessResultInterface {
+  protected function checkAccess(array $values, AccountInterface $account, bool $return_as_object = FALSE): bool|AccessResultInterface {
     // @todo Come back to.
     return $return_as_object ? AccessResult::allowed() : AccessResult::allowed()->isAllowed();
   }

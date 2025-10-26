@@ -16,29 +16,26 @@ class ToolPluginDeriver extends DeriverBase implements ContainerDeriverInterface
   use StringTranslationTrait;
 
   /**
-   * Constructs a new ToolPluginDeriver object.
+   * The tool manager.
    *
-   * @param \Drupal\tool\Tool\ToolManager $toolManager
-   *   The tool manager service.
+   * @var \Drupal\tool\Tool\ToolManager
    */
-  public function __construct(
-    protected ToolManager $toolManager,
-  ) {
+  protected ToolManager $toolManager;
+
+  /**
+   * {@inheritdoc}
+   */
+  public static function create(ContainerInterface $container, $base_plugin_id): static {
+    // @phpstan-ignore new.static
+    $instance = new static();
+    $instance->toolManager = $container->get('plugin.manager.tool');
+    return $instance;
   }
 
   /**
    * {@inheritdoc}
    */
-  public static function create(ContainerInterface $container, $base_plugin_id) {
-    return new static(
-      $container->get('plugin.manager.tool'),
-    );
-  }
-
-  /**
-   * {@inheritdoc}
-   */
-  public function getDerivativeDefinitions($base_plugin_definition) {
+  public function getDerivativeDefinitions($base_plugin_definition): array {
     if (empty($this->derivatives)) {
       $definitions = [];
       foreach ($this->toolManager->getDefinitions() as $id => $tool_definition) {

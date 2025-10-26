@@ -12,10 +12,7 @@ class ConfigureToolPluginForm extends ToolPluginFormBase {
   /**
    * {@inheritdoc}
    */
-  public function buildConfigurationForm(array $form, FormStateInterface $form_state) {
-    foreach ($this->plugin->getContextDefinitions() as $name => $definition) {
-      $form[$name] = [];
-    }
+  public function buildConfigurationForm(array $form, FormStateInterface $form_state): array {
     return $form;
   }
 

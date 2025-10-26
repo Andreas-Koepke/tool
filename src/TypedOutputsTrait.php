@@ -2,8 +2,8 @@
 
 namespace Drupal\tool;
 
-use Drupal\Component\Plugin\Context\ContextDefinitionInterface;
-use Drupal\Component\Plugin\Context\ContextInterface;
+use Drupal\Core\Plugin\Context\ContextDefinitionInterface;
+use Drupal\Core\Plugin\Context\ContextInterface;
 use Drupal\Component\Plugin\Exception\ContextException;
 use Drupal\Core\Plugin\Context\Context;
 use Symfony\Component\Validator\ConstraintViolationList;
@@ -16,9 +16,9 @@ trait TypedOutputsTrait {
   /**
    * The data objects representing the context of this plugin.
    *
-   * @var \Drupal\Component\Plugin\Context\ContextInterface[]
+   * @var \Drupal\Core\Plugin\Context\ContextDefinitionInterface[]
    */
-  protected $outputs = [];
+  protected array $outputs = [];
 
   /**
    * {@inheritdoc}
@@ -37,7 +37,7 @@ trait TypedOutputsTrait {
     foreach ($this->getOutputDefinitions() as $name => $definition) {
       $this->getOutput($name);
     }
-    return $this->context;
+    return $this->outputs;
   }
 
   /**
@@ -55,7 +55,7 @@ trait TypedOutputsTrait {
    * {@inheritdoc}
    */
   public function getOutputValue(string $name): mixed {
-    if (!isset($this->outputs[$name])) {
+    if (!isset($this->outputs[$name]) || !$this->outputs[$name] instanceof ContextInterface) {
       throw new ContextException(sprintf("The provided context '%s' is not valid.", $name));
     }
     return $this->outputs[$name]->getContextValue();
@@ -67,7 +67,7 @@ trait TypedOutputsTrait {
   public function getOutputValues(): array {
     $values = [];
     foreach ($this->getOutputDefinitions() as $name => $definition) {
-      $values[$name] = isset($this->outputs[$name]) ? $this->outputs[$name]->getContextValue() : NULL;
+      $values[$name] = $this->getOutputValue($name);
     }
     return $values;
   }
@@ -76,14 +76,18 @@ trait TypedOutputsTrait {
    * {@inheritdoc}
    */
   public function getOutputDefinition(string $name): ContextDefinitionInterface {
-    return $this->getPluginDefinition()->getOutputDefinition($name);
+    $definition = $this->getPluginDefinition();
+    assert($definition instanceof TypedOutputsDefinitionInterface);
+    return $definition->getOutputDefinition($name);
   }
 
   /**
    * {@inheritdoc}
    */
   public function getOutputDefinitions(): array {
-    return $this->getPluginDefinition()->getOutputDefinitions();
+    $definition = $this->getPluginDefinition();
+    assert($definition instanceof TypedOutputsDefinitionInterface);
+    return $definition->getOutputDefinitions();
   }
 
   /**
@@ -95,6 +99,7 @@ trait TypedOutputsTrait {
     //   traverse and set property paths accordingly.
     //   See https://www.drupal.org/project/drupal/issues/3153847.
     foreach ($this->getOutputs() as $context) {
+      /** @var \Drupal\Core\Plugin\Context\ContextInterface $context */
       $violations->addAll($context->validate());
     }
     return $violations;

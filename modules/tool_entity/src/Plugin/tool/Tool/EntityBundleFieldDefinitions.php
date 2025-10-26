@@ -11,7 +11,6 @@ use Drupal\Core\Entity\EntityTypeBundleInfoInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Extension\ModuleHandlerInterface;
 use Drupal\Core\Field\FieldDefinitionInterface;
-use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
 use Drupal\content_translation\ContentTranslationManagerInterface;
 use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\Session\AccountInterface;
@@ -58,7 +57,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     ),
   ],
 )]
-class EntityBundleFieldDefinitions extends ToolBase implements ContainerFactoryPluginInterface {
+class EntityBundleFieldDefinitions extends ToolBase {
 
   /**
    * The entity field manager service.
@@ -93,7 +92,7 @@ class EntityBundleFieldDefinitions extends ToolBase implements ContainerFactoryP
    *
    * @var \Drupal\serialization\Serializer\Serializer
    */
-  protected readonly Serializer $serializer;
+  protected Serializer $serializer;
 
   /**
    * The content translation manager service.
@@ -106,7 +105,7 @@ class EntityBundleFieldDefinitions extends ToolBase implements ContainerFactoryP
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
-    $instance = new static($configuration, $plugin_id, $plugin_definition);
+    $instance = parent::create($container, $configuration, $plugin_id, $plugin_definition);
     $instance->entityFieldManager = $container->get('entity_field.manager');
     $instance->entityTypeManager = $container->get('entity_type.manager');
     $instance->entityTypeBundleInfo = $container->get('entity_type.bundle.info');
@@ -222,7 +221,7 @@ class EntityBundleFieldDefinitions extends ToolBase implements ContainerFactoryP
   /**
    * {@inheritdoc}
    */
-  protected function checkAccess(array $values, ?AccountInterface $account = NULL, $return_as_object = FALSE): bool|AccessResultInterface {
+  protected function checkAccess(array $values, AccountInterface $account, bool $return_as_object = FALSE): bool|AccessResultInterface {
     // @todo Come back to.
     return $return_as_object ? AccessResult::allowed() : AccessResult::allowed()->isAllowed();
   }

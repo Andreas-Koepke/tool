@@ -62,7 +62,7 @@ class ContextDefinitionNormalizer extends ComplexDataNormalizer {
    * {@inheritdoc}
    */
   protected function getNormalizationSchema(mixed $object, array $context = []): array {
-    // Else {.
+    assert($this->serializer instanceof JsonSchemaProviderSerializerInterface);
     assert($object instanceof ContextDefinitionInterface);
     // If multiple or a list, handle item definition.
     if ($object->getDataDefinition() instanceof ListDataDefinitionInterface) {
@@ -149,6 +149,7 @@ class ContextDefinitionNormalizer extends ComplexDataNormalizer {
         }
         if (isset($constraints['PluginExists'])) {
           // Get a list of plugin IDs from the specified plugin manager.
+          // @phpstan-ignore globalDrupalDependencyInjection.useDependencyInjection
           $plugin_manager = \Drupal::service($constraints['PluginExists']['manager']); // phpcs:ignore
           $plugin_definitions = $plugin_manager->getDefinitions();
           $fallbacks = [];

@@ -11,7 +11,6 @@ use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
-use Drupal\Core\TypedData\PrimitiveInterface;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
@@ -150,32 +149,24 @@ class EntityStub extends ToolBase implements InputDefinitionRefinerInterface {
           unset($value[$field_name]);
           continue;
         }
-        $input_definition = $definitions[$field_name];
-        if ($input_definition instanceof MapInputDefinition) {
-          foreach ($input_definition->getPropertyDefinitions() as $property_name => $property_definition) {
-            if (isset($field_value[$property_name])) {
-              $property_item = $this->getTypedDataManager()->create($property_definition->getDataDefinition());
-              try {
-                $property_item->setValue($field_value[$property_name]);
-                if ($property_item instanceof PrimitiveInterface) {
-                  $field_value[$property_name] = $property_item->getCastedValue();
-                }
-              }
-              catch (\Exception $e) {
-                // Ignore invalid property values.
-              }
+        $base_field_definitions = $this->entityFieldManager->getBaseFieldDefinitions($this->getExecutableValue('entity_type_id'));
+        if (isset($base_field_definitions[$field_name])) {
+          $field_definition = $base_field_definitions[$field_name];
+          // Create a detached item (not bound to an entity).
+          $field_item = $this->getTypedDataManager()->create(
+            $field_definition->getItemDefinition()
+          );
+          try {
+            $field_item->setValue($field_value);
+            $field_value = $field_item->getValue();
+            if ($this->validateInputValue($definitions[$field_name], $field_value)->count() > 0) {
+              throw new \InvalidArgumentException('Value does not conform to field definition.');
             }
           }
+          catch (\Exception $e) {
+          }
         }
-        // Create a detached item (not bound to an entity).
-        $field_item = $this->getTypedDataManager()->create($input_definition->getDataDefinition());
-        try {
-          $field_item->setValue($field_value);
-          $field_value = $field_item->getValue();
-        }
-        catch (\Exception $e) {
 
-        }
         $value[$field_name] = $field_value;
       }
       // Apply default values for missing properties.

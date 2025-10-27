@@ -23,7 +23,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  */
 #[Tool(
   id: 'entity_load_by_id',
-  label: new TranslatableMarkup('Entity Load By ID'),
+  label: new TranslatableMarkup('Load entity by ID'),
   description: new TranslatableMarkup('Load a content entity by its type and ID.'),
   input_definitions: [
     'entity_type_id' => new InputDefinition(

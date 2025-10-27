@@ -25,7 +25,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  */
 #[Tool(
   id: 'entity_translation_get',
-  label: new TranslatableMarkup('Entity Translation Get'),
+  label: new TranslatableMarkup('Get an entity translation'),
   description: new TranslatableMarkup('Load or create a translated version of an entity for a specific language.'),
   input_definitions: [
     'entity' => new InputDefinition(

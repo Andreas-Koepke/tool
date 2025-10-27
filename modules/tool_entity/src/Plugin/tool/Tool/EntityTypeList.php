@@ -22,7 +22,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  */
 #[Tool(
   id: 'entity_type_list',
-  label: new TranslatableMarkup('Entity Type List'),
+  label: new TranslatableMarkup('List entity types'),
   description: new TranslatableMarkup('Get a list of all content entity types with their bundles'),
   input_definitions: [],
   output_definitions: [

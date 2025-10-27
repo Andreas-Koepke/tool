@@ -23,7 +23,7 @@ use Drupal\tool\TypedData\MapInputDefinition;
  */
 #[Tool(
   id: 'field_set_value',
-  label: new TranslatableMarkup('Field Set Value'),
+  label: new TranslatableMarkup('Set field value'),
   description: new TranslatableMarkup('Set a field value on an entity.'),
   input_definitions: [
     'entity' => new InputDefinition(

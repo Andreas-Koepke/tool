@@ -21,7 +21,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  */
 #[Tool(
   id: 'entity_delete',
-  label: new TranslatableMarkup('Entity Delete'),
+  label: new TranslatableMarkup('Delete entity'),
   description: new TranslatableMarkup('Delete an entity by type and ID.'),
   input_definitions: [
     'entity' => new InputDefinition(

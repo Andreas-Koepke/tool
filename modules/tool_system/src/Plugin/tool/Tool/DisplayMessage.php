@@ -20,7 +20,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  */
 #[Tool(
   id: 'display_message',
-  label: new TranslatableMarkup('Display Message'),
+  label: new TranslatableMarkup('Display message'),
   description: new TranslatableMarkup("Display a message to the user via Drupal's messenger system."),
   input_definitions: [
     'message' => new InputDefinition(

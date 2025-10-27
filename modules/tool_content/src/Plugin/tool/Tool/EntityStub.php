@@ -26,7 +26,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  */
 #[Tool(
   id: 'entity_stub',
-  label: new TranslatableMarkup('Entity Stub'),
+  label: new TranslatableMarkup('Create unsaved entity'),
   description: new TranslatableMarkup('Create a new unsaved entity with properties.  Best when used with additional tools to modify the entity and save it.'),
   input_definitions: [
     'entity_type_id' => new InputDefinition(

@@ -20,7 +20,7 @@ use Drupal\tool\Tool\ToolBase;
  */
 #[Tool(
   id: 'entity_save',
-  label: new TranslatableMarkup('Entity Save'),
+  label: new TranslatableMarkup('Save entity'),
   description: new TranslatableMarkup('Save an entity.'),
   input_definitions: [
     'entity' => new InputDefinition(

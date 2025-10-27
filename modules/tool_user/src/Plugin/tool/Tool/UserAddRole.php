@@ -24,7 +24,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  */
 #[Tool(
   id: 'user_add_role',
-  label: new TranslatableMarkup('User Add Role'),
+  label: new TranslatableMarkup('Add role to user'),
   description: new TranslatableMarkup('Add a role to a user account.'),
   input_definitions: [
     'user' => new EntityInputDefinition(

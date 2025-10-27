@@ -22,7 +22,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  */
 #[Tool(
   id: 'entity_revision_add',
-  label: new TranslatableMarkup('Entity Revision Add'),
+  label: new TranslatableMarkup('Add new entity revision'),
   description: new TranslatableMarkup('Adds a new unsaved revision of an existing entity.  This should always be used when editing existing content entities prior to saving.'),
   input_definitions: [
     'entity' => new InputDefinition(

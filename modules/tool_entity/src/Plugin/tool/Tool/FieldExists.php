@@ -23,7 +23,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  */
 #[Tool(
   id: 'field_exists',
-  label: new TranslatableMarkup('Field Exists'),
+  label: new TranslatableMarkup('Check if field exists'),
   description: new TranslatableMarkup('Check if a field exists on an entity bundle.'),
   input_definitions: [
     'entity_type' => new InputDefinition(

@@ -20,7 +20,7 @@ use Drupal\user\UserInterface;
  */
 #[Tool(
   id: 'user_block',
-  label: new TranslatableMarkup('User Block'),
+  label: new TranslatableMarkup('Block user'),
   description: new TranslatableMarkup('Block a user account.'),
   input_definitions: [
     'user' => new EntityInputDefinition(

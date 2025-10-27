@@ -30,7 +30,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  */
 #[Tool(
   id: 'entity_bundle_field_definitions',
-  label: new TranslatableMarkup('Entity Bundle Field Definitions'),
+  label: new TranslatableMarkup('Get field information'),
   description: new TranslatableMarkup('Get field definitions entity type and bundle.  Usually used before entity type and bundle tools.'),
   input_definitions: [
     'entity_type_id' => new InputDefinition(

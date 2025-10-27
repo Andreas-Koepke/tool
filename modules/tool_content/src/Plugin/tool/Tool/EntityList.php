@@ -25,7 +25,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  */
 #[Tool(
   id: 'entity_list',
-  label: new TranslatableMarkup('Entity List'),
+  label: new TranslatableMarkup('List entities'),
   description: new TranslatableMarkup('List content entities with filtering, sorting, and field selection.'),
   input_definitions: [
     'entity_type_id' => new InputDefinition(

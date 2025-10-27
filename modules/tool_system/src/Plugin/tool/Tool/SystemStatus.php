@@ -22,7 +22,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  */
 #[Tool(
   id: 'system_status',
-  label: new TranslatableMarkup('System Status'),
+  label: new TranslatableMarkup('Get system status'),
   description: new TranslatableMarkup('Get the Drupal system status information including warnings and errors.'),
   input_definitions: [],
   output_definitions: [

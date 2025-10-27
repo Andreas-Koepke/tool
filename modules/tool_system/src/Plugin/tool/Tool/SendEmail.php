@@ -26,7 +26,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  */
 #[Tool(
   id: 'send_email',
-  label: new TranslatableMarkup('Send Email'),
+  label: new TranslatableMarkup('Send email'),
   description: new TranslatableMarkup('Send an email with specified recipient, subject and body.'),
   input_definitions: [
     'recipient' => new InputDefinition(

@@ -24,7 +24,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  */
 #[Tool(
   id: 'user_remove_role',
-  label: new TranslatableMarkup('User Remove Role'),
+  label: new TranslatableMarkup('Remove role from user'),
   description: new TranslatableMarkup('Remove a role from a user account.'),
   input_definitions: [
     'user' => new EntityInputDefinition(

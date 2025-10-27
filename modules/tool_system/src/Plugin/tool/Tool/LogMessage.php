@@ -21,7 +21,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  */
 #[Tool(
   id: 'log_message',
-  label: new TranslatableMarkup('Log Message'),
+  label: new TranslatableMarkup('Log message'),
   description: new TranslatableMarkup('Log a message to the Drupal logging system.'),
   input_definitions: [
     'message' => new InputDefinition(

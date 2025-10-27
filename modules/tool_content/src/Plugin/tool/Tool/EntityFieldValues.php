@@ -19,7 +19,7 @@ use Drupal\tool\Tool\ToolBase;
  */
 #[Tool(
   id: 'entity_field_values',
-  label: new TranslatableMarkup('Entity Field Values'),
+  label: new TranslatableMarkup('Get field values'),
   description: new TranslatableMarkup('Get field values from an entity with optional field filtering.'),
   input_definitions: [
     'entity' => new InputDefinition(

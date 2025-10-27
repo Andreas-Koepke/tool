@@ -21,7 +21,7 @@ use Drupal\tool\Tool\ConditionToolBase;
  */
 #[Tool(
   id: 'field_storage_result',
-  label: new TranslatableMarkup('Field Storage Exists'),
+  label: new TranslatableMarkup('Check if field storage exists'),
   description: new TranslatableMarkup('Check if a field storage result for an entity type.'),
   input_definitions: [
     'entity_type' => new InputDefinition(

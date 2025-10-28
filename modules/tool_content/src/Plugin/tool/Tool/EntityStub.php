@@ -151,23 +151,8 @@ class EntityStub extends ToolBase implements InputDefinitionRefinerInterface {
         }
         $base_field_definitions = $this->entityFieldManager->getBaseFieldDefinitions($this->getExecutableValue('entity_type_id'));
         if (isset($base_field_definitions[$field_name])) {
-          $field_definition = $base_field_definitions[$field_name];
-          // Create a detached item (not bound to an entity).
-          $field_item = $this->getTypedDataManager()->create(
-            $field_definition->getItemDefinition()
-          );
-          try {
-            $field_item->setValue($field_value);
-            $field_value = $field_item->getValue();
-            if ($this->validateInputValue($definitions[$field_name], $field_value)->count() > 0) {
-              throw new \InvalidArgumentException('Value does not conform to field definition.');
-            }
-          }
-          catch (\Exception $e) {
-          }
+          $value[$field_name] = FieldSetValue::upcastFieldValue($base_field_definitions[$field_name], $field_value);
         }
-
-        $value[$field_name] = $field_value;
       }
       // Apply default values for missing properties.
       foreach ($definitions as $field_name => $input_definition) {

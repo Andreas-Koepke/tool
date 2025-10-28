@@ -127,16 +127,7 @@ final class FieldSetValue extends ToolBase implements InputDefinitionRefinerInte
       try {
         $entity = $this->getExecutableValue('entity');
         $field_name = $this->getExecutableValue('field_name');
-        // Create a detached item (not bound to an entity).
-        $field_item = $this->getTypedDataManager()->create(
-          $entity->getFieldDefinition($field_name)->getItemDefinition()
-        );
-        $field_item->setValue($value);
-        $field_value = $field_item->getValue();
-        if ($this->validateInputValue($definition, $value)->count() > 0) {
-          throw new \InvalidArgumentException('Value does not conform to field definition.');
-        }
-        $value = $field_value;
+        $value = self::upcastFieldValue($entity->getFieldDefinition($field_name), $value);
       }
       catch (\Exception $e) {
       }
@@ -177,6 +168,33 @@ final class FieldSetValue extends ToolBase implements InputDefinitionRefinerInte
         break;
     }
     return $definition;
+  }
+
+  /**
+   * Upcast a field value according to its field definition.
+   *
+   * @param \Drupal\Core\Field\FieldDefinitionInterface $field_definition
+   *   The field definition to use for upcasting.
+   * @param mixed $value
+   *   The value to upcast.
+   *
+   * @return mixed
+   *   The upcasted value.
+   */
+  public static function upcastFieldValue(FieldDefinitionInterface $field_definition, mixed $value): mixed {
+    $typed_data_manager = \Drupal::service('typed_data_manager');
+
+    // Create a detached item (not bound to an entity).
+    /** @var \Drupal\Core\TypedData\ComplexDataInterface $field_item */
+    $field_item = $typed_data_manager->create($field_definition->getItemDefinition());
+    try {
+      $field_item->setValue($value);
+      $value = $field_item->getValue();
+    }
+    catch (\Exception $e) {
+      // Ignore exceptions during upcasting.
+    }
+    return $value;
   }
 
   /**

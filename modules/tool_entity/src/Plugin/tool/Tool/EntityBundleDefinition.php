@@ -364,7 +364,7 @@ class EntityBundleDefinition extends ToolBase implements ContainerFactoryPluginI
       $result = AccessResult::allowedIfHasPermission($account, $admin_permission);
     }
     else {
-      $result = AccessResult::forbidden();
+      $result = AccessResult::allowedIfHasPermission($account, 'administer site configuration');
     }
     return $return_as_object ? $result : $result->isAllowed();
   }

@@ -27,14 +27,21 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  * Plugin implementation of the field definitions by entity tool.
  */
 #[Tool(
-  id: 'entity_field_definitions',
-  label: new TranslatableMarkup('Get field information for entity'),
-  description: new TranslatableMarkup('Get base field and field definitions and value schema for a specific entity. Usually used before creating or modifying entity content and field values.'),
+  id: 'entity_field_value_definitions',
+  label: new TranslatableMarkup('Get field value definitions'),
+  description: new TranslatableMarkup('Get base field and configurable field value schema for entity bundle.'),
   input_definitions: [
-    'entity' => new InputDefinition(
-      data_type: 'entity',
-      label: new TranslatableMarkup("Entity"),
-      description: new TranslatableMarkup("The entity to get field definitions for.")
+    'entity_type_id' => new InputDefinition(
+      data_type: 'string',
+      label: new TranslatableMarkup("Entity Type ID"),
+      required: TRUE,
+      description: new TranslatableMarkup("The entity type ID (e.g., node, user, taxonomy_term).")
+    ),
+    'bundle' => new InputDefinition(
+      data_type: 'string',
+      label: new TranslatableMarkup("Bundle"),
+      required: TRUE,
+      description: new TranslatableMarkup("The bundle name (e.g., article, page for nodes).")
     ),
   ],
   output_definitions: [
@@ -50,7 +57,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     ),
   ],
 )]
-class EntityFieldDefinitions extends ToolBase {
+class EntityFieldValueDefinitions extends ToolBase {
 
   /**
    * The entity field manager service.
@@ -112,9 +119,8 @@ class EntityFieldDefinitions extends ToolBase {
    * {@inheritdoc}
    */
   protected function doExecute(array $values): ExecutableResult {
-    ['entity' => $entity] = $values;
-    $entity_type_id = $entity->getEntityTypeId();
-    $bundle = $entity->bundle();
+    ['entity_type_id' => $entity_type_id, 'bundle' => $bundle] = $values;
+    // @todo Simplify with normalizer.
 
     try {
       // Validate entity type exists.
@@ -155,6 +161,8 @@ class EntityFieldDefinitions extends ToolBase {
         }
         $field_info[$field_name] = $this->getFieldInfo($field_definition, $entity_type_id, $bundle);
         $field_input_definition = FieldSetValue::getFieldInputDefinition($field_definition);
+        // Stub version of entity to get default field values.
+        $entity = $this->entityTypeManager->getStorage($entity_type_id)->create(['type' => $bundle]);
         $field_input_definition->setDefaultValue($field_definition->getDefaultValue($entity));
         $field_info[$field_name]['value_schema'] = $this->serializer->normalize($field_input_definition, 'json_schema');
       }

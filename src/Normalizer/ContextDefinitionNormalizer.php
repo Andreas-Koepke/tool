@@ -143,7 +143,7 @@ class ContextDefinitionNormalizer extends ComplexDataNormalizer {
           elseif (isset($constraints['AllowedValues']['callback'])) {
             $schema['enum'] = call_user_func($constraints['AllowedValues']['callback']);
           }
-          elseif (is_array($constraints['AllowedValues'])) {
+          elseif (is_array($constraints['AllowedValues']) && !empty($constraints['AllowedValues'])) {
             $schema['enum'] = $constraints['AllowedValues'];
           }
         }

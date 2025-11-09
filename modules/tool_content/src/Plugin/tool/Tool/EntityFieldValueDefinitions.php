@@ -121,7 +121,6 @@ class EntityFieldValueDefinitions extends ToolBase {
   protected function doExecute(array $values): ExecutableResult {
     ['entity_type_id' => $entity_type_id, 'bundle' => $bundle] = $values;
     // @todo Simplify with normalizer.
-
     try {
       // Validate entity type exists.
       if (!$this->entityTypeManager->hasDefinition($entity_type_id)) {

@@ -192,7 +192,6 @@ class EntityBundleFieldDefinitions extends ToolBase {
 
       }
 
-
       // Separate available but unused storages.
       $available_storages = array_filter($field_storages_info, function ($storage) {
         return !isset($storage['instance']);
@@ -232,12 +231,13 @@ class EntityBundleFieldDefinitions extends ToolBase {
     return $return_as_object ? $result : $result->isAllowed();
   }
 
-
   /**
    * Get the properties input definition for a bundle config entity.
    *
    * @param array $field_type_definition
    *   The field type definition.
+   * @param string $settings_type
+   *   The settings type, either 'storage' or 'field'.
    *
    * @return \Drupal\tool\TypedData\MapInputDefinition
    *   The properties input definition.

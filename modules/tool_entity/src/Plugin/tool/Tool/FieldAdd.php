@@ -226,5 +226,4 @@ class FieldAdd extends ToolBase implements ContainerFactoryPluginInterface, Inpu
     return $definition;
   }
 
-
 }

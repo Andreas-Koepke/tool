@@ -29,7 +29,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 #[Tool(
   id: 'entity_field_value_definitions',
   label: new TranslatableMarkup('Get field value definitions'),
-  description: new TranslatableMarkup('Get base field and configurable field value schema for entity bundle.'),
+  description: new TranslatableMarkup('Get base field and configurable field value schema for an entity type and bundle.'),
   input_definitions: [
     'entity_type_id' => new InputDefinition(
       data_type: 'string',

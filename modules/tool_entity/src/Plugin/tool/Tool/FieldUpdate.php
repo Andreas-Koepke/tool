@@ -10,7 +10,6 @@ use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\EntityFieldManagerInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Field\FieldTypePluginManagerInterface;
-use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\field\Entity\FieldConfig;
@@ -82,10 +81,12 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     ),
   ],
   input_definition_refiners: [
+    'bundle' => ['entity_type_id'],
+    'field_name' => ['entity_type_id', 'bundle'],
     'settings' => ['entity_type_id', 'field_name'],
   ],
 )]
-class FieldUpdate extends ToolBase implements ContainerFactoryPluginInterface, InputDefinitionRefinerInterface {
+class FieldUpdate extends ToolBase implements InputDefinitionRefinerInterface {
 
   /**
    * The entity type manager service.
@@ -256,29 +257,42 @@ class FieldUpdate extends ToolBase implements ContainerFactoryPluginInterface, I
    * {@inheritdoc}
    */
   public function refineInputDefinition(string $name, InputDefinitionInterface $definition, array $values): InputDefinitionInterface {
-    if ($name === 'settings' && !empty($values['entity_type_id']) && !empty($values['field_name'])) {
-      // Load the field to get its type.
-      $field = FieldConfig::loadByName($values['entity_type_id'], $values['bundle'] ?? NULL, $values['field_name']);
+    switch ($name) {
+      case 'bundle':
+        $definition->addConstraint('EntityBundleExists', $values['entity_type_id']);
+        break;
 
-      // If field doesn't exist yet, try loading the storage to get the type.
-      if (!$field) {
-        $field_storage = FieldStorageConfig::loadByName($values['entity_type_id'], $values['field_name']);
-        if ($field_storage) {
-          $field_type = $field_storage->getType();
-        }
-      }
-      else {
-        $field_type = $field->getType();
-      }
+      case 'field_name':
+        $definition->addConstraint('FieldExists', [
+          'entityTypeId' => $values['entity_type_id'],
+          'bundle' => $values['bundle'],
+        ]);
+        break;
 
-      if (isset($field_type)) {
-        $field_type_definitions = $this->fieldTypePluginManager->getDefinitions();
-        if (isset($field_type_definitions[$field_type])) {
-          // Get field settings schema from config.
-          $definition = EntityBundleFieldDefinitions::getSettingsInputDefinition($field_type_definitions[$field_type], 'field');
+      case 'settings':
+        // Load the field to get its type.
+        $field = FieldConfig::loadByName($values['entity_type_id'], $values['bundle'] ?? NULL, $values['field_name']);
+        // If field doesn't exist, try loading the storage to get the type.
+        if (!$field) {
+          $field_storage = FieldStorageConfig::loadByName($values['entity_type_id'], $values['field_name']);
+          if ($field_storage) {
+            $field_type = $field_storage->getType();
+          }
         }
-      }
+        else {
+          $field_type = $field->getType();
+        }
+
+        if (isset($field_type)) {
+          $field_type_definitions = $this->fieldTypePluginManager->getDefinitions();
+          if (isset($field_type_definitions[$field_type])) {
+            // Get field settings schema from config.
+            $definition = EntityBundleFieldDefinitions::getSettingsInputDefinition($field_type_definitions[$field_type], 'field');
+          }
+        }
+        break;
     }
+
     return $definition;
   }
 

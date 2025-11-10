@@ -10,7 +10,6 @@ use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\EntityFieldManagerInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Field\FieldTypePluginManagerInterface;
-use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\field\Entity\FieldConfig;
@@ -83,10 +82,11 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     ),
   ],
   input_definition_refiners: [
+    'bundle' => ['entity_type_id'],
     'settings' => ['entity_type_id', 'field_name'],
   ],
 )]
-class FieldAdd extends ToolBase implements ContainerFactoryPluginInterface, InputDefinitionRefinerInterface {
+class FieldAdd extends ToolBase implements InputDefinitionRefinerInterface {
 
   /**
    * The entity type manager service.
@@ -211,17 +211,23 @@ class FieldAdd extends ToolBase implements ContainerFactoryPluginInterface, Inpu
    * {@inheritdoc}
    */
   public function refineInputDefinition(string $name, InputDefinitionInterface $definition, array $values): InputDefinitionInterface {
-    if ($name === 'settings' && !empty($values['entity_type_id']) && !empty($values['field_name'])) {
-      // Load the field storage to get its type.
-      $field_storage = FieldStorageConfig::loadByName($values['entity_type_id'], $values['field_name']);
-      if ($field_storage) {
-        $field_type = $field_storage->getType();
-        $field_type_definitions = $this->fieldTypePluginManager->getDefinitions();
-        if (isset($field_type_definitions[$field_type])) {
-          // Get field settings schema from config.
-          $definition = EntityBundleFieldDefinitions::getSettingsInputDefinition($field_type_definitions[$field_type], 'field');
+    switch ($name) {
+      case 'bundle':
+        $definition->addConstraint('EntityBundleExists', $values['entity_type_id']);
+        break;
+
+      case 'settings':
+        // Load the field storage to get its type.
+        $field_storage = FieldStorageConfig::loadByName($values['entity_type_id'], $values['field_name']);
+        if ($field_storage) {
+          $field_type = $field_storage->getType();
+          $field_type_definitions = $this->fieldTypePluginManager->getDefinitions();
+          if (isset($field_type_definitions[$field_type])) {
+            // Get field settings schema from config.
+            $definition = EntityBundleFieldDefinitions::getSettingsInputDefinition($field_type_definitions[$field_type], 'field');
+          }
         }
-      }
+        break;
     }
     return $definition;
   }

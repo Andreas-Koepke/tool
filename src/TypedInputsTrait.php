@@ -341,24 +341,33 @@ trait TypedInputsTrait {
       }
     }
     else {
-      $context = new Context($definition, $value);
-      if ($context->getContextData()
-        ->getDataDefinition()
-        ->getDataType() === 'entity') {
-        if (!$context->getContextData()
-          ->getValue() instanceof ContentEntityInterface) {
-          $violations->add(new ConstraintViolation(
-            sprintf('The %s input must be an entity.', $definition->getLabel()),
-            '',
-            [],
-            NULL,
-            '',
-            NULL
-          ));
+      try {
+        $context = new Context($definition, $value);
+        if ($context->getContextData()->getDataDefinition()->getDataType() === 'entity') {
+          if (!$context->getContextData()->getValue() instanceof ContentEntityInterface) {
+            $violations->add(new ConstraintViolation(
+              sprintf('The %s input must be an entity.', $definition->getLabel()),
+              '',
+              [],
+              NULL,
+              '',
+              NULL
+            ));
+          }
+        }
+        else {
+          $violations->addAll($context->validate());
         }
       }
-      else {
-        $violations->addAll($context->validate());
+      catch (\Exception $e) {
+        $violations->add(new ConstraintViolation(
+          sprintf('The %s input is invalid: %s', $definition->getLabel(), $e->getMessage()),
+          '',
+          [],
+          NULL,
+          '',
+          NULL
+        ));
       }
     }
     return $violations;

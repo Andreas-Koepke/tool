@@ -108,6 +108,15 @@ class FieldStorageUpdate extends ToolBase implements ContainerFactoryPluginInter
         ]));
       }
 
+      // Check if field data exists.
+      // @phpstan-ignore-next-line
+      if ($field_storage->hasData()) {
+        return ExecutableResult::failure($this->t('Cannot update field storage @field for entity type @type because field data already exists. Delete all content using this field first, or create a new field instead.', [
+          '@field' => $field_name,
+          '@type' => $entity_type_id,
+        ]));
+      }
+
       // Track what we're updating.
       $updated = [];
 

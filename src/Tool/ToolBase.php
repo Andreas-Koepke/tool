@@ -121,8 +121,7 @@ abstract class ToolBase extends PluginBase implements ToolInterface, ContainerFa
    * @param array $values
    *   The values to check access against.
    * @param \Drupal\Core\Session\AccountInterface $account
-   *   The account to check access for. Defaults to NULL, which means the
-   *   current user.
+   *   The account to check access for. Defaults to current user.
    * @param bool $return_as_object
    *   Whether to return the result as an AccessResult object or a boolean.
    *

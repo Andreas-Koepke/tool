@@ -7,7 +7,6 @@ namespace Drupal\tool_entity\Plugin\tool\Tool;
 use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Config\TypedConfigManagerInterface;
-use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\EntityTypeBundleInfoInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
@@ -35,12 +34,6 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
       label: new TranslatableMarkup("Entity Type ID"),
       required: TRUE,
       description: new TranslatableMarkup("The machine name of the entity type to add a bundle for."),
-      constraints: [
-        'PluginExists' => [
-          'manager' => 'entity_type.manager',
-          'interface' => ContentEntityInterface::class,
-        ],
-      ],
     ),
     'bundle' => new InputDefinition(
       data_type: 'string',

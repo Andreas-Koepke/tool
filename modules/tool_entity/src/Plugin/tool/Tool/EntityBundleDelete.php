@@ -95,6 +95,27 @@ final class EntityBundleDelete extends ToolBase implements InputDefinitionRefine
           '@type' => $entity_type_id,
         ]));
       }
+
+      // Check if content exists for this bundle.
+      $storage = $this->entityTypeManager->getStorage($entity_type_id);
+      $bundle_key = $entity_type_definition->getKey('bundle');
+
+      if ($bundle_key) {
+        $query = $storage->getQuery()
+          ->accessCheck(FALSE)
+          ->condition($bundle_key, $bundle)
+          ->count();
+        $count = $query->execute();
+
+        if ($count > 0) {
+          return ExecutableResult::failure($this->t('Cannot delete bundle "@bundle" of entity type "@type" because @count content item(s) exist. Delete all content of this bundle type first.', [
+            '@bundle' => $bundle,
+            '@type' => $entity_type_id,
+            '@count' => $count,
+          ]));
+        }
+      }
+
       // Load the existing bundle entity.
       $bundle_storage = $this->entityTypeManager->getStorage($bundle_entity_type);
       /** @var \Drupal\Core\Config\Entity\ConfigEntityInterface $bundle_entity */

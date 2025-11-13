@@ -70,11 +70,24 @@ class FieldTypeDefinitions extends ToolBase {
         if ($field_type_definition['no_ui'] ?? FALSE) {
           continue;
         }
+        $description = '';
+        if (isset($field_type_definition['description'])) {
+          if (is_array($field_type_definition['description'])) {
+            foreach ($field_type_definition['description'] as $part) {
+              $description .= (string) $part . '. ';
+            }
+            $description = trim($description);
+          }
+          else {
+            $description = (string) $field_type_definition['description'];
+          }
+        }
+
         // Hide field types that are not used in the UI.
         $field_type_info = [
           'id' => $field_type_id,
           'label' => (string) $field_type_definition['label'],
-          'description' => isset($field_type_definition['description']) ? (string) $field_type_definition['description'] : '',
+          'description' => $description,
           'category' => isset($field_type_definition['category']) ? (string) $field_type_definition['category'] : '',
           'default_widget' => $field_type_definition['default_widget'] ?? NULL,
           'default_formatter' => $field_type_definition['default_formatter'] ?? NULL,

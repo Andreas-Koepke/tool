@@ -7,6 +7,7 @@ namespace Drupal\tool_entity\Plugin\tool\Tool;
 use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Entity\ContentEntityInterface;
+use Drupal\Core\Entity\EntityDisplayRepositoryInterface;
 use Drupal\Core\Entity\EntityFieldManagerInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Field\FieldTypePluginManagerInterface;
@@ -110,6 +111,13 @@ class FieldAdd extends ToolBase implements InputDefinitionRefinerInterface {
   protected FieldTypePluginManagerInterface $fieldTypePluginManager;
 
   /**
+   * The entity display repository service.
+   *
+   * @var \Drupal\Core\Entity\EntityDisplayRepositoryInterface
+   */
+  protected EntityDisplayRepositoryInterface $entityDisplayRepository;
+
+  /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
@@ -117,6 +125,7 @@ class FieldAdd extends ToolBase implements InputDefinitionRefinerInterface {
     $instance->entityTypeManager = $container->get('entity_type.manager');
     $instance->entityFieldManager = $container->get('entity_field.manager');
     $instance->fieldTypePluginManager = $container->get('plugin.manager.field.field_type');
+    $instance->entityDisplayRepository = $container->get('entity_display.repository');
     return $instance;
   }
 
@@ -181,6 +190,13 @@ class FieldAdd extends ToolBase implements InputDefinitionRefinerInterface {
       // Create the field instance.
       $field = FieldConfig::create($field_values);
       $field->save();
+
+      $this->entityDisplayRepository->getFormDisplay($entity_type_id, $bundle, 'default')
+        ->setComponent($field_name, [])
+        ->save();
+      $this->entityDisplayRepository->getViewDisplay($entity_type_id, $bundle, 'default')
+        ->setComponent($field_name, [])
+        ->save();
 
       return ExecutableResult::success($this->t('Successfully added field @field to bundle @bundle of entity type @type', [
         '@field' => $field_name,

@@ -164,15 +164,9 @@ abstract class ToolBase extends PluginBase implements ToolInterface, ContainerFa
    * {@inheritdoc}
    */
   public function getFormClass($operation) {
-    // phpcs:disable
-    // If ($this->getPluginDefinition()->getForm($operation)) {
-    //    return $this->getPluginDefinition()->getForm($operation);
-    //  }
-    //  elseif ($operation === 'configure' && $this instanceof PluginFormInterface) {
-    //    return static::class;
-    //  }.
-    // phpcs:enable
-    return NULL;
+    /** @var \Drupal\tool\Tool\ToolDefinition $tool_definition */
+    $tool_definition = $this->getPluginDefinition();
+    return $tool_definition->getForm($operation);
   }
 
   /**

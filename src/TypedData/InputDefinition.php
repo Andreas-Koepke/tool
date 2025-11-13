@@ -3,6 +3,7 @@
 namespace Drupal\tool\TypedData;
 
 use Drupal\Core\Plugin\Context\ContextDefinition;
+use Drupal\Core\TypedData\ListDataDefinitionInterface;
 
 /**
  * Defines a context definition for input data types.
@@ -35,6 +36,21 @@ class InputDefinition extends ContextDefinition implements InputDefinitionInterf
   public function __construct($data_type = 'any', $label = NULL, $required = TRUE, $multiple = FALSE, $description = NULL, $default_value = NULL, ?array $constraints = [], bool $locked = FALSE) {
     parent::__construct($data_type, $label, $required, $multiple, $description, $default_value, $constraints);
     $this->isLocked = $locked;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function getDataDefinition() {
+    $definition = parent::getDataDefinition();
+    // @todo Fix upstream.
+    if ($this->isMultiple() && $definition instanceof ListDataDefinitionInterface) {
+      $item_definition = $definition->getItemDefinition();
+      foreach ($this->getConstraints() as $name => $options) {
+        $item_definition->addConstraint($name, $options);
+      }
+    }
+    return $definition;
   }
 
 }

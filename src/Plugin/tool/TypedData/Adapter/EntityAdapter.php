@@ -2,33 +2,41 @@
 
 declare(strict_types=1);
 
-namespace Drupal\tool\Plugin\tool\TypedData\SchemaWidget;
+namespace Drupal\tool\Plugin\tool\TypedData\Adapter;
 
 use Drupal\Component\Utility\Html;
 use Drupal\Component\Utility\NestedArray;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\Core\Entity\TypedData\EntityDataDefinitionInterface;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Form\SubformState;
 use Drupal\Core\Form\SubformStateInterface;
 use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\Core\TypedData\DataDefinitionInterface;
 use Drupal\Core\TypedData\TypedDataInterface;
-use Drupal\tool\TypedData\SchemaWidget\TypedDataSchemaWidgetBase;
-use Drupal\tool\Attribute\TypedDataSchemaWidget;
+use Drupal\tool\TypedData\Adapter\TypedDataAdapterBase;
+use Drupal\tool\Attribute\TypedDataAdapter;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\Validator\ConstraintViolationInterface;
 
 /**
- * Plugin implementation of the data_type_form_widget.
+ * Plugin implementation of the data_type_adapter.
  */
-#[TypedDataSchemaWidget(
+#[TypedDataAdapter(
   id: 'entity',
   label: new TranslatableMarkup('Entity'),
   description: new TranslatableMarkup('Entity input for entity data types.'),
-  data_types: ['entity'],
 )]
-final class EntityWidget extends TypedDataSchemaWidgetBase implements ContainerFactoryPluginInterface {
+final class EntityAdapter extends TypedDataAdapterBase implements ContainerFactoryPluginInterface {
+
+  /**
+   * {@inheritdoc}
+   */
+  public static function isApplicable(DataDefinitionInterface $data_definition): bool {
+    return in_array($data_definition->getDataType(), ['entity'], TRUE) || $data_definition instanceof EntityDataDefinitionInterface;
+  }
 
   /**
    * The entity type manager.
@@ -51,14 +59,14 @@ final class EntityWidget extends TypedDataSchemaWidgetBase implements ContainerF
    */
   public function formElement(TypedDataInterface $data, array $element, SubformStateInterface $form_state): array {
     $element['#typed_data'] = $data;
-    $element['#process'][] = [$this, 'processEntityWidget'];
+    $element['#process'][] = [$this, 'processEntityAdapter'];
     return $element;
   }
 
   /**
-   * Form process callback for the entity widget.
+   * Form process callback for the entity adapter.
    */
-  public function processEntityWidget(array &$element, FormStateInterface $form_state, array &$complete_form) {
+  public function processEntityAdapter(array &$element, FormStateInterface $form_state, array &$complete_form) {
     $subform_state = SubformState::createForSubform($element, $form_state->getCompleteForm(), $form_state);
     $data = $element['#typed_data'];
     $entity_definitions = array_filter($this->entityTypeManager->getDefinitions(), function ($definition) {
@@ -73,7 +81,7 @@ final class EntityWidget extends TypedDataSchemaWidgetBase implements ContainerF
     $target_type = $data->getValue()?->getEntityTypeId() ?? $subform_state->getValue('entity_type_id', 'node');
 
     if (!$id = $subform_state->get('wrapper_id')) {
-      $id = Html::getId('wrapper__tool__entity_widget');
+      $id = Html::getId('wrapper__tool__entity_adapter');
       $subform_state->set('wrapper_id', $id);
     }
 
@@ -86,7 +94,7 @@ final class EntityWidget extends TypedDataSchemaWidgetBase implements ContainerF
         'callback' => [$this, 'setEntityTypeId'],
         'wrapper' => $id,
         'trigger_as' => [
-          'name' => 'wrapper__tool__entity_widget',
+          'name' => 'wrapper__tool__entity_adapter',
         ],
       ],
     ];
@@ -99,7 +107,7 @@ final class EntityWidget extends TypedDataSchemaWidgetBase implements ContainerF
       '#value' => $this->t('Set'),
       '#options' => $options,
       '#submit' => [[$this, 'setEntityTypeId']],
-      '#name' => 'wrapper__tool__entity_widget',
+      '#name' => 'wrapper__tool__entity_adapter',
       '#ajax' => [
         'callback' => [static::class, 'setEntityTypeIdAjax'],
         'wrapper' => $id,
@@ -151,7 +159,7 @@ final class EntityWidget extends TypedDataSchemaWidgetBase implements ContainerF
   /**
    * {@inheritdoc}
    */
-  public function extractFormValues(TypedDataInterface $data, FormStateInterface $form_state): void {
+  public function extractFormValues(TypedDataInterface $data, array &$form, FormStateInterface $form_state): void {
     // Ensure empty values correctly end up as NULL value.
     $values = $form_state->getValues();
     if (isset($values['entity_type_id'], $values['entity_id'])) {

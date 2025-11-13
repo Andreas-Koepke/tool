@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-namespace Drupal\tool\TypedData\SchemaWidget;
+namespace Drupal\tool\TypedData\Adapter;
 
 use Drupal\Core\Form\SubformStateInterface;
 use Drupal\Core\TypedData\DataDefinitionInterface;
 use Drupal\Core\TypedData\TypedDataInterface;
 
 /**
- * Interface for data_type_form_widget plugins.
+ * Interface for data_type_adapter plugins.
  */
-interface TypedDataSchemaWidgetInterface {
+interface TypedDataAdapterInterface {
 
   /**
    * Returns the translated plugin label.
@@ -31,6 +31,6 @@ interface TypedDataSchemaWidgetInterface {
   /**
    * Extracts form values into the given typed data.
    */
-  public function extractFormValues(TypedDataInterface $data, SubformStateInterface $form_state): void;
+  public function extractFormValues(TypedDataInterface $data, array &$form, SubformStateInterface $form_state): void;
 
 }

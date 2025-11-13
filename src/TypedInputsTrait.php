@@ -46,11 +46,11 @@ trait TypedInputsTrait {
   protected array $storage = [];
 
   /**
-   * The form widget instances for the input definitions.
+   * The form adapter instances for the input definitions.
    *
-   * @var \Drupal\tool\TypedData\SchemaWidget\TypedDataSchemaWidgetInterface[]|null
+   * @var \Drupal\tool\TypedData\Adapter\TypedDataAdapterInterface[]|null
    */
-  protected ?array $formWidgetInstances = NULL;
+  protected ?array $formAdapterInstances = NULL;
 
   /**
    * {@inheritdoc}

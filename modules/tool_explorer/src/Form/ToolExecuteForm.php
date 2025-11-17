@@ -114,6 +114,7 @@ class ToolExecuteForm extends FormBase {
 
     try {
       $result = $tool->getResult();
+      dpm($result);
       // @todo Enhance output display.
       // We cannot currently print outputs because of security concerns.
       // E.g. User has access to view entity but not all fields on the entity.

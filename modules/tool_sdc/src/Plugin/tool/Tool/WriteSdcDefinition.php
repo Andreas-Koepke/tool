@@ -25,7 +25,7 @@ use Symfony\Component\Yaml\Yaml;
 #[Tool(
   id: 'write_sdc_definition',
   label: new TranslatableMarkup('Write SDC definition'),
-  description: new TranslatableMarkup('Writes the definition file (.yml) of a Single Directory Component.'),
+  description: new TranslatableMarkup('Writes the definition file (.yml) of a Single Directory Component (sdc).'),
   input_definitions: [
     'component_name' => new InputDefinition(
       data_type: 'string',
@@ -61,7 +61,7 @@ use Symfony\Component\Yaml\Yaml;
       data_type: 'string',
       label: new TranslatableMarkup('Definition'),
       required: TRUE,
-      description: new TranslatableMarkup('The YAML definition content for the component.'),
+      description: new TranslatableMarkup('The YAML component definition, containing the props and slots of the component.'),
     ),
   ],
 )]

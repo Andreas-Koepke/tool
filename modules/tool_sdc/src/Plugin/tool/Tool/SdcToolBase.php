@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace Drupal\tool_sdc\Plugin\tool\Tool;
 
+use Drupal\Core\Access\AccessResult;
+use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Extension\ModuleHandlerInterface;
 use Drupal\Core\Extension\ThemeHandlerInterface;
 use Drupal\Core\File\FileSystemInterface;
 use Drupal\Core\Theme\ComponentPluginManager;
 use Drupal\tool\Tool\ToolBase;
 use Symfony\Component\DependencyInjection\ContainerInterface;
+use Drupal\Core\Session\AccountInterface;
 
 /**
  * Base class for Single Directory Component (SDC) tools.
@@ -167,6 +170,16 @@ abstract class SdcToolBase extends ToolBase {
       return 'theme';
     }
     return 'unknown';
+  }
+
+  /**
+   * Provides a default access check for write-oriented SDC tools.
+   *
+   * Write tools will inherit this. Read/list tools should override.
+   */
+  protected function checkAccess(array $values, AccountInterface $account, bool $return_as_object = FALSE): bool|AccessResultInterface {
+    $result = AccessResult::allowedIfHasPermission($account, 'write filesystem components');
+    return $return_as_object ? $result : $result->isAllowed();
   }
 
 }

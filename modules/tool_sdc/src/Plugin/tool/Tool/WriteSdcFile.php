@@ -147,13 +147,5 @@ class WriteSdcFile extends SdcToolBase {
     }
   }
 
-  /**
-   * {@inheritdoc}
-   */
-  protected function checkAccess(array $values, AccountInterface $account, bool $return_as_object = FALSE): bool|AccessResultInterface {
-    // Check if user has permission to write filesystem components.
-    $result = AccessResult::allowedIfHasPermission($account, 'write filesystem components');
-    return $return_as_object ? $result : $result->isAllowed();
-  }
 
 }

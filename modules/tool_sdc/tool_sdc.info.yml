@@ -5,4 +5,3 @@ package: Tools
 core_version_requirement: ^10.3 || ^11
 dependencies:
   - tool:tool
-

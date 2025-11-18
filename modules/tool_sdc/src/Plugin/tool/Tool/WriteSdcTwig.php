@@ -66,7 +66,7 @@ class WriteSdcTwig extends SdcToolBase {
    *
    * @var \Twig\Environment
    */
-  protected readonly Environment $twig;
+  protected Environment $twig;
 
   /**
    * {@inheritdoc}

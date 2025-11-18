@@ -27,35 +27,35 @@ abstract class SdcToolBase extends ToolBase {
    *
    * @var \Drupal\Core\Extension\ModuleHandlerInterface
    */
-  protected readonly ModuleHandlerInterface $moduleHandler;
+  protected ModuleHandlerInterface $moduleHandler;
 
   /**
    * The theme handler service.
    *
    * @var \Drupal\Core\Extension\ThemeHandlerInterface
    */
-  protected readonly ThemeHandlerInterface $themeHandler;
+  protected ThemeHandlerInterface $themeHandler;
 
   /**
    * The file system service.
    *
    * @var \Drupal\Core\File\FileSystemInterface
    */
-  protected readonly FileSystemInterface $fileSystem;
+  protected FileSystemInterface $fileSystem;
 
   /**
    * The component plugin manager service.
    *
    * @var \Drupal\Core\Theme\ComponentPluginManager
    */
-  protected readonly ComponentPluginManager $componentPluginManager;
+  protected ComponentPluginManager $componentPluginManager;
 
   /**
    * The application root path.
    *
    * @var string
    */
-  protected readonly string $appRoot;
+  protected string $appRoot;
 
   /**
    * {@inheritdoc}

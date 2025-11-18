@@ -6,16 +6,11 @@ namespace Drupal\tool_sdc\Plugin\tool\Tool;
 
 use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Access\AccessResultInterface;
-use Drupal\Core\Extension\ModuleHandlerInterface;
-use Drupal\Core\Extension\ThemeHandlerInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
-use Drupal\Core\Theme\ComponentPluginManager;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
-use Drupal\tool\Tool\ToolBase;
 use Drupal\tool\TypedData\InputDefinition;
-use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
  * Plugin implementation of the delete component file tool.
@@ -63,52 +58,12 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     ),
   ],
 )]
-class DeleteComponentFile extends ToolBase {
+class DeleteComponentFile extends SdcToolBase {
 
   /**
    * Protected file extensions that cannot be deleted.
    */
   protected const PROTECTED_EXTENSIONS = ['twig', 'yml', 'yaml'];
-
-  /**
-   * The module handler service.
-   *
-   * @var \Drupal\Core\Extension\ModuleHandlerInterface
-   */
-  protected ModuleHandlerInterface $moduleHandler;
-
-  /**
-   * The theme handler service.
-   *
-   * @var \Drupal\Core\Extension\ThemeHandlerInterface
-   */
-  protected ThemeHandlerInterface $themeHandler;
-
-  /**
-   * The component plugin manager service.
-   *
-   * @var \Drupal\Core\Theme\ComponentPluginManager
-   */
-  protected ComponentPluginManager $componentPluginManager;
-
-  /**
-   * The application root path.
-   *
-   * @var string
-   */
-  protected string $appRoot;
-
-  /**
-   * {@inheritdoc}
-   */
-  public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
-    $instance = parent::create($container, $configuration, $plugin_id, $plugin_definition);
-    $instance->moduleHandler = \Drupal::moduleHandler();
-    $instance->themeHandler = \Drupal::service('theme_handler');
-    $instance->componentPluginManager = \Drupal::service('plugin.manager.sdc');
-    $instance->appRoot = \Drupal::root();
-    return $instance;
-  }
 
   /**
    * {@inheritdoc}
@@ -141,14 +96,11 @@ class DeleteComponentFile extends ToolBase {
       }
 
       // Build the full file path.
-      $component_dir = $extension_path . '/components/' . $component_name;
+      $component_dir = $this->getComponentDirectory($extension_path, $component_name);
       $full_path = $component_dir . '/' . ltrim($file_path, '/');
 
       // Security check: Ensure the file is within the component directory.
-      $real_component_dir = realpath($component_dir);
-      $real_file_path = realpath($full_path);
-
-      if (!$real_file_path || !str_starts_with($real_file_path, $real_component_dir)) {
+      if (!$this->validateFilePath($component_dir, $full_path)) {
         return ExecutableResult::failure($this->t('Invalid file path. File must be within the component directory.'));
       }
 
@@ -168,7 +120,7 @@ class DeleteComponentFile extends ToolBase {
       }
 
       // Clear component cache.
-      $this->componentPluginManager->clearCachedDefinitions();
+      $this->clearComponentCache();
 
       return ExecutableResult::success($this->t('Successfully deleted file "@file" from component "@component"', [
         '@file' => $file_path,
@@ -181,31 +133,6 @@ class DeleteComponentFile extends ToolBase {
         '@message' => $e->getMessage(),
       ]));
     }
-  }
-
-  /**
-   * Validates that the extension exists and returns its path.
-   *
-   * @param string $extension_type
-   *   The extension type (theme or module).
-   * @param string $extension_name
-   *   The extension machine name.
-   *
-   * @return string|null
-   *   The extension path or NULL if not found.
-   */
-  protected function validateExtension(string $extension_type, string $extension_name): ?string {
-    if ($extension_type === 'module') {
-      if ($this->moduleHandler->moduleExists($extension_name)) {
-        return $this->appRoot . '/' . $this->moduleHandler->getModule($extension_name)->getPath();
-      }
-    }
-    elseif ($extension_type === 'theme') {
-      if ($this->themeHandler->themeExists($extension_name)) {
-        return $this->appRoot . '/' . $this->themeHandler->getTheme($extension_name)->getPath();
-      }
-    }
-    return NULL;
   }
 
   /**

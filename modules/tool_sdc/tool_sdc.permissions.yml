@@ -1,0 +1,5 @@
+write filesystem components:
+  title: 'Write filesystem components'
+  description: 'Create, modify, and delete Single Directory Component files.'
+  restrict access: true
+

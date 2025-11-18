@@ -6,15 +6,11 @@ namespace Drupal\tool_sdc\Plugin\tool\Tool;
 
 use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Access\AccessResultInterface;
-use Drupal\Core\Extension\ModuleHandlerInterface;
-use Drupal\Core\Extension\ThemeHandlerInterface;
 use Drupal\Core\File\FileSystemInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
-use Drupal\Core\Theme\ComponentPluginManager;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
-use Drupal\tool\Tool\ToolBase;
 use Drupal\tool\TypedData\InputDefinition;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Twig\Environment;
@@ -66,35 +62,7 @@ use Twig\Source;
     ),
   ],
 )]
-class WriteSdcTwig extends ToolBase {
-
-  /**
-   * The module handler service.
-   *
-   * @var \Drupal\Core\Extension\ModuleHandlerInterface
-   */
-  protected ModuleHandlerInterface $moduleHandler;
-
-  /**
-   * The theme handler service.
-   *
-   * @var \Drupal\Core\Extension\ThemeHandlerInterface
-   */
-  protected ThemeHandlerInterface $themeHandler;
-
-  /**
-   * The file system service.
-   *
-   * @var \Drupal\Core\File\FileSystemInterface
-   */
-  protected FileSystemInterface $fileSystem;
-
-  /**
-   * The component plugin manager service.
-   *
-   * @var \Drupal\Core\Theme\ComponentPluginManager
-   */
-  protected ComponentPluginManager $componentPluginManager;
+class WriteSdcTwig extends SdcToolBase {
 
   /**
    * The Twig environment.
@@ -104,23 +72,13 @@ class WriteSdcTwig extends ToolBase {
   protected Environment $twig;
 
   /**
-   * The application root path.
-   *
-   * @var string
-   */
-  protected string $appRoot;
-
-  /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
     $instance = parent::create($container, $configuration, $plugin_id, $plugin_definition);
-    $instance->moduleHandler = \Drupal::moduleHandler();
-    $instance->themeHandler = \Drupal::service('theme_handler');
-    $instance->fileSystem = \Drupal::service('file_system');
-    $instance->componentPluginManager = \Drupal::service('plugin.manager.sdc');
-    $instance->twig = \Drupal::service('twig');
-    $instance->appRoot = \Drupal::root();
+    $twig = $container->get('twig');
+    assert($twig instanceof Environment);
+    $instance->twig = $twig;
     return $instance;
   }
 
@@ -157,7 +115,7 @@ class WriteSdcTwig extends ToolBase {
       }
 
       // Ensure component directory exists.
-      $component_dir = $extension_path . '/components/' . $component_name;
+      $component_dir = $this->getComponentDirectory($extension_path, $component_name);
       if (!$this->fileSystem->prepareDirectory($component_dir, FileSystemInterface::CREATE_DIRECTORY | FileSystemInterface::MODIFY_PERMISSIONS)) {
         return ExecutableResult::failure($this->t('Failed to create component directory: @dir', [
           '@dir' => $component_dir,
@@ -175,7 +133,7 @@ class WriteSdcTwig extends ToolBase {
       }
 
       // Clear component cache.
-      $this->componentPluginManager->clearCachedDefinitions();
+      $this->clearComponentCache();
 
       return ExecutableResult::success($this->t('Successfully wrote Twig template for "@component" in @type "@extension"', [
         '@component' => $component_name,
@@ -192,37 +150,11 @@ class WriteSdcTwig extends ToolBase {
   }
 
   /**
-   * Validates that the extension exists and returns its path.
-   *
-   * @param string $extension_type
-   *   The extension type (theme or module).
-   * @param string $extension_name
-   *   The extension machine name.
-   *
-   * @return string|null
-   *   The extension path or NULL if not found.
-   */
-  protected function validateExtension(string $extension_type, string $extension_name): ?string {
-    if ($extension_type === 'module') {
-      if ($this->moduleHandler->moduleExists($extension_name)) {
-        return $this->appRoot . '/' . $this->moduleHandler->getModule($extension_name)->getPath();
-      }
-    }
-    elseif ($extension_type === 'theme') {
-      if ($this->themeHandler->themeExists($extension_name)) {
-        return $this->appRoot . '/' . $this->themeHandler->getTheme($extension_name)->getPath();
-      }
-    }
-    return NULL;
-  }
-
-  /**
    * {@inheritdoc}
    */
   protected function checkAccess(array $values, AccountInterface $account, bool $return_as_object = FALSE): bool|AccessResultInterface {
     // Check if user has permission to write filesystem components.
     $result = AccessResult::allowedIfHasPermission($account, 'write filesystem components');
-
     return $return_as_object ? $result : $result->isAllowed();
   }
 

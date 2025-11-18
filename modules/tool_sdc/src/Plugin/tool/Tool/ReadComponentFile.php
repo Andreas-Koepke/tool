@@ -6,16 +6,12 @@ namespace Drupal\tool_sdc\Plugin\tool\Tool;
 
 use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Access\AccessResultInterface;
-use Drupal\Core\Extension\ModuleHandlerInterface;
-use Drupal\Core\Extension\ThemeHandlerInterface;
 use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
-use Drupal\tool\Tool\ToolBase;
 use Drupal\tool\TypedData\InputDefinition;
-use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
  * Plugin implementation of the read component file tool.
@@ -70,44 +66,12 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     ),
   ],
 )]
-class ReadComponentFile extends ToolBase {
+class ReadComponentFile extends SdcToolBase {
 
   /**
    * Allowed file extensions for reading.
    */
   protected const ALLOWED_EXTENSIONS = ['css', 'js', 'scss', 'twig', 'yml', 'yaml', 'json'];
-
-  /**
-   * The module handler service.
-   *
-   * @var \Drupal\Core\Extension\ModuleHandlerInterface
-   */
-  protected ModuleHandlerInterface $moduleHandler;
-
-  /**
-   * The theme handler service.
-   *
-   * @var \Drupal\Core\Extension\ThemeHandlerInterface
-   */
-  protected ThemeHandlerInterface $themeHandler;
-
-  /**
-   * The application root path.
-   *
-   * @var string
-   */
-  protected string $appRoot;
-
-  /**
-   * {@inheritdoc}
-   */
-  public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
-    $instance = parent::create($container, $configuration, $plugin_id, $plugin_definition);
-    $instance->moduleHandler = \Drupal::moduleHandler();
-    $instance->themeHandler = \Drupal::service('theme_handler');
-    $instance->appRoot = \Drupal::root();
-    return $instance;
-  }
 
   /**
    * {@inheritdoc}
@@ -140,14 +104,11 @@ class ReadComponentFile extends ToolBase {
       }
 
       // Build the full file path.
-      $component_dir = $extension_path . '/components/' . $component_name;
+      $component_dir = $this->getComponentDirectory($extension_path, $component_name);
       $full_path = $component_dir . '/' . ltrim($file_path, '/');
 
       // Security check: Ensure the file is within the component directory.
-      $real_component_dir = realpath($component_dir);
-      $real_file_path = realpath($full_path);
-
-      if (!$real_file_path || !str_starts_with($real_file_path, $real_component_dir)) {
+      if (!$this->validateFilePath($component_dir, $full_path)) {
         return ExecutableResult::failure($this->t('Invalid file path. File must be within the component directory.'));
       }
 
@@ -181,31 +142,6 @@ class ReadComponentFile extends ToolBase {
         '@message' => $e->getMessage(),
       ]));
     }
-  }
-
-  /**
-   * Validates that the extension exists and returns its path.
-   *
-   * @param string $extension_type
-   *   The extension type (theme or module).
-   * @param string $extension_name
-   *   The extension machine name.
-   *
-   * @return string|null
-   *   The extension path or NULL if not found.
-   */
-  protected function validateExtension(string $extension_type, string $extension_name): ?string {
-    if ($extension_type === 'module') {
-      if ($this->moduleHandler->moduleExists($extension_name)) {
-        return $this->appRoot . '/' . $this->moduleHandler->getModule($extension_name)->getPath();
-      }
-    }
-    elseif ($extension_type === 'theme') {
-      if ($this->themeHandler->themeExists($extension_name)) {
-        return $this->appRoot . '/' . $this->themeHandler->getTheme($extension_name)->getPath();
-      }
-    }
-    return NULL;
   }
 
   /**

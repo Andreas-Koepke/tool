@@ -9,11 +9,8 @@ use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
-use Drupal\Core\Theme\ComponentPluginManager;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
-use Drupal\tool\Tool\ToolBase;
-use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
  * Plugin implementation of the list components tool.
@@ -31,25 +28,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     ),
   ],
 )]
-class ListComponents extends ToolBase {
-
-  /**
-   * The component plugin manager service.
-   *
-   * @var \Drupal\Core\Theme\ComponentPluginManager
-   */
-  protected ComponentPluginManager $componentPluginManager;
-
-  /**
-   * {@inheritdoc}
-   */
-  public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
-    $instance = parent::create($container, $configuration, $plugin_id, $plugin_definition);
-    $component_manager = $container->get('plugin.manager.sdc');
-    assert($component_manager instanceof ComponentPluginManager);
-    $instance->componentPluginManager = $component_manager;
-    return $instance;
-  }
+class ListComponents extends SdcToolBase {
 
   /**
    * {@inheritdoc}
@@ -112,31 +91,6 @@ class ListComponents extends ToolBase {
         '@message' => $e->getMessage(),
       ]));
     }
-  }
-
-  /**
-   * Determines the provider type (module or theme).
-   *
-   * @param string $provider
-   *   The provider name.
-   *
-   * @return string
-   *   The provider type ('module', 'theme', or 'unknown').
-   */
-  protected function getProviderType(string $provider): string {
-    // Try to determine if the provider is a module or theme.
-    $module_handler = \Drupal::moduleHandler();
-    $theme_handler = \Drupal::service('theme_handler');
-
-    if ($module_handler->moduleExists($provider)) {
-      return 'module';
-    }
-
-    if ($theme_handler->themeExists($provider)) {
-      return 'theme';
-    }
-
-    return 'unknown';
   }
 
   /**

@@ -176,6 +176,8 @@ abstract class SdcToolBase extends ToolBase {
    * Provides a default access check for write-oriented SDC tools.
    *
    * Write tools will inherit this. Read/list tools should override.
+   *
+   * @todo once operation types exist, this can be improved.
    */
   protected function checkAccess(array $values, AccountInterface $account, bool $return_as_object = FALSE): bool|AccessResultInterface {
     $result = AccessResult::allowedIfHasPermission($account, 'write filesystem components');

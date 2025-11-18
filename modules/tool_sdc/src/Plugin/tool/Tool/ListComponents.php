@@ -97,10 +97,7 @@ class ListComponents extends SdcToolBase {
    * {@inheritdoc}
    */
   protected function checkAccess(array $values, AccountInterface $account, bool $return_as_object = FALSE): bool|AccessResultInterface {
-    // Check if user has permission to view components.
-    $result = AccessResult::allowedIfHasPermission($account, 'administer themes')
-      ->orIf(AccessResult::allowedIfHasPermission($account, 'administer site configuration'));
-
+    $result = AccessResult::allowedIfHasPermission($account, 'read filesystem components');
     return $return_as_object ? $result : $result->isAllowed();
   }
 

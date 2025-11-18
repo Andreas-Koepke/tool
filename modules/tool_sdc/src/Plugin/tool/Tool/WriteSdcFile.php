@@ -4,10 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\tool_sdc\Plugin\tool\Tool;
 
-use Drupal\Core\Access\AccessResult;
-use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\File\FileSystemInterface;
-use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
@@ -19,7 +16,7 @@ use Drupal\tool\TypedData\InputDefinition;
 #[Tool(
   id: 'write_sdc_file',
   label: new TranslatableMarkup('Write SDC file'),
-  description: new TranslatableMarkup('Writes a CSS, JS, or other file in a component directory.'),
+  description: new TranslatableMarkup('Writes a (S)CSS, JS, or other file in a component directory.'),
   input_definitions: [
     'component_name' => new InputDefinition(
       data_type: 'string',
@@ -55,14 +52,14 @@ use Drupal\tool\TypedData\InputDefinition;
       data_type: 'string',
       label: new TranslatableMarkup('Subdirectory'),
       required: FALSE,
-      description: new TranslatableMarkup('Optional subdirectory within the component directory (e.g., "css", "js"). Leave empty for root.'),
+      description: new TranslatableMarkup('Optional subdirectory within the component directory (e.g., "css", "js"). Usually empty for root.'),
       default_value: '',
     ),
     'file_name' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup('File Name'),
       required: TRUE,
-      description: new TranslatableMarkup('The name of the file to create (e.g., "styles.css", "script.js").'),
+      description: new TranslatableMarkup('The name of the file to create, usually matching the component name (e.g., "my_button.css", "my_button.js").'),
     ),
     'content' => new InputDefinition(
       data_type: 'string',
@@ -146,6 +143,5 @@ class WriteSdcFile extends SdcToolBase {
       ]));
     }
   }
-
 
 }

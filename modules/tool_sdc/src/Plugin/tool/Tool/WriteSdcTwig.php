@@ -66,15 +66,15 @@ class WriteSdcTwig extends SdcToolBase {
    *
    * @var \Twig\Environment
    */
-  protected Environment $twig;
+  protected readonly Environment $twig;
 
   /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
     $instance = parent::create($container, $configuration, $plugin_id, $plugin_definition);
+    /** @var \Twig\Environment $twig */
     $twig = $container->get('twig');
-    assert($twig instanceof Environment);
     $instance->twig = $twig;
     return $instance;
   }

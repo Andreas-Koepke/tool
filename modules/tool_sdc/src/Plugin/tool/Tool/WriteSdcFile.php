@@ -108,6 +108,11 @@ class WriteSdcFile extends SdcToolBase {
         ]));
       }
 
+      // Sanitize file name to prevent path traversal.
+      if (!$file_name = $this->sanitizeFileName($file_name)) {
+        return ExecutableResult::failure($this->t('Invalid file name.'));
+      }
+
       // Build the target directory path.
       $component_dir = $this->getComponentDirectory($extension_path, $component_name, $subdirectory);
 
@@ -120,6 +125,12 @@ class WriteSdcFile extends SdcToolBase {
 
       // Write the file.
       $file_path = $component_dir . '/' . $file_name;
+
+      // Security check: Ensure the file path is within the component directory.
+      if (!$this->validateFilePath($component_dir, $file_path)) {
+        return ExecutableResult::failure($this->t('Invalid file path. File must be within the component directory.'));
+      }
+
       $result = file_put_contents($file_path, $content);
 
       if ($result === FALSE) {

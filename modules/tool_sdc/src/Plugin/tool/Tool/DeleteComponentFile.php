@@ -92,9 +92,14 @@ class DeleteComponentFile extends SdcToolBase {
         ]));
       }
 
+      // Sanitize file path to prevent path traversal.
+      if (!$file_path = $this->sanitizeFilePath($file_path)) {
+        return ExecutableResult::failure($this->t('Invalid file path.'));
+      }
+
       // Build the full file path.
       $component_dir = $this->getComponentDirectory($extension_path, $component_name);
-      $full_path = $component_dir . '/' . ltrim($file_path, '/');
+      $full_path = $component_dir . '/' . $file_path;
 
       // Security check: Ensure the file is within the component directory.
       if (!$this->validateFilePath($component_dir, $full_path)) {

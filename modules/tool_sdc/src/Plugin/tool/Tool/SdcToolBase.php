@@ -27,35 +27,35 @@ abstract class SdcToolBase extends ToolBase {
    *
    * @var \Drupal\Core\Extension\ModuleHandlerInterface
    */
-  protected ModuleHandlerInterface $moduleHandler;
+  protected readonly ModuleHandlerInterface $moduleHandler;
 
   /**
    * The theme handler service.
    *
    * @var \Drupal\Core\Extension\ThemeHandlerInterface
    */
-  protected ThemeHandlerInterface $themeHandler;
+  protected readonly ThemeHandlerInterface $themeHandler;
 
   /**
    * The file system service.
    *
    * @var \Drupal\Core\File\FileSystemInterface
    */
-  protected FileSystemInterface $fileSystem;
+  protected readonly FileSystemInterface $fileSystem;
 
   /**
    * The component plugin manager service.
    *
    * @var \Drupal\Core\Theme\ComponentPluginManager
    */
-  protected ComponentPluginManager $componentPluginManager;
+  protected readonly ComponentPluginManager $componentPluginManager;
 
   /**
    * The application root path.
    *
    * @var string
    */
-  protected string $appRoot;
+  protected readonly string $appRoot;
 
   /**
    * {@inheritdoc}
@@ -64,11 +64,11 @@ abstract class SdcToolBase extends ToolBase {
     $instance = parent::create($container, $configuration, $plugin_id, $plugin_definition);
     $instance->moduleHandler = $container->get('module_handler');
     $instance->themeHandler = $container->get('theme_handler');
+    /** @var \Drupal\Core\File\FileSystemInterface $file_system */
     $file_system = $container->get('file_system');
-    assert($file_system instanceof FileSystemInterface);
     $instance->fileSystem = $file_system;
+    /** @var \Drupal\Core\Theme\ComponentPluginManager $component_plugin_manager */
     $component_plugin_manager = $container->get('plugin.manager.sdc');
-    assert($component_plugin_manager instanceof ComponentPluginManager);
     $instance->componentPluginManager = $component_plugin_manager;
     $instance->appRoot = $container->getParameter('app.root');
     return $instance;
@@ -86,16 +86,14 @@ abstract class SdcToolBase extends ToolBase {
    *   The extension path or NULL if not found.
    */
   protected function validateExtension(string $extension_type, string $extension_name): ?string {
-    if ($extension_type === 'module') {
-      if ($this->moduleHandler->moduleExists($extension_name)) {
-        return $this->appRoot . '/' . $this->moduleHandler->getModule($extension_name)->getPath();
-      }
+    $handler = $extension_type === 'module' ? $this->moduleHandler : $this->themeHandler;
+    $exists_method = $extension_type === 'module' ? 'moduleExists' : 'themeExists';
+    $get_method = $extension_type === 'module' ? 'getModule' : 'getTheme';
+
+    if ($handler->$exists_method($extension_name)) {
+      return $this->appRoot . '/' . $handler->$get_method($extension_name)->getPath();
     }
-    elseif ($extension_type === 'theme') {
-      if ($this->themeHandler->themeExists($extension_name)) {
-        return $this->appRoot . '/' . $this->themeHandler->getTheme($extension_name)->getPath();
-      }
-    }
+
     return NULL;
   }
 
@@ -115,9 +113,53 @@ abstract class SdcToolBase extends ToolBase {
   protected function getComponentDirectory(string $extension_path, string $component_name, ?string $subdirectory = NULL): string {
     $component_dir = $extension_path . '/components/' . $component_name;
     if (!empty($subdirectory)) {
+      // Sanitize subdirectory to prevent path traversal.
+      $subdirectory = str_replace(['..', "\0"], '', $subdirectory);
       $component_dir .= '/' . trim($subdirectory, '/');
     }
     return $component_dir;
+  }
+
+  /**
+   * Sanitizes a relative file path to prevent path traversal attacks.
+   *
+   * @param string $file_path
+   *   The relative file path to sanitize.
+   *
+   * @return string|null
+   *   The sanitized path, or NULL if the path contains traversal patterns.
+   */
+  protected function sanitizeFilePath(string $file_path): ?string {
+    // Remove leading slashes and sanitize null bytes.
+    $file_path = str_replace(["\0"], '', ltrim($file_path, '/'));
+
+    // Check for directory traversal patterns.
+    if (str_contains($file_path, '..')) {
+      return NULL;
+    }
+
+    return $file_path;
+  }
+
+  /**
+   * Sanitizes a file name to prevent path traversal attacks.
+   *
+   * @param string $file_name
+   *   The file name to sanitize.
+   *
+   * @return string|null
+   *   The sanitized file name, or NULL if invalid.
+   */
+  protected function sanitizeFileName(string $file_name): ?string {
+    // Use basename to strip any path components.
+    $file_name = basename($file_name);
+
+    // Check for traversal patterns and null bytes.
+    if (str_contains($file_name, '..') || str_contains($file_name, "\0")) {
+      return NULL;
+    }
+
+    return $file_name;
   }
 
   /**
@@ -134,7 +176,28 @@ abstract class SdcToolBase extends ToolBase {
    *   TRUE if the file is within the component directory, FALSE otherwise.
    */
   protected function validateFilePath(string $component_dir, string $file_path): bool {
+    // Normalize paths for comparison.
     $real_component_dir = realpath($component_dir);
+
+    // For new files that don't exist yet, validate the directory of the file.
+    if (!file_exists($file_path)) {
+      $file_dir = dirname($file_path);
+      $real_file_dir = realpath($file_dir);
+
+      // If directory doesn't exist yet, check parent directories.
+      if (!$real_file_dir) {
+        // Check that the path doesn't contain traversal patterns.
+        if (str_contains($file_path, '..') || str_contains($file_path, "\0")) {
+          return FALSE;
+        }
+        // Build the expected path and ensure it starts with component dir.
+        return str_starts_with($file_path, $component_dir);
+      }
+
+      return $real_component_dir && str_starts_with($real_file_dir, $real_component_dir);
+    }
+
+    // For existing files, use realpath for both.
     $real_file_path = realpath($file_path);
 
     if (!$real_component_dir || !$real_file_path) {

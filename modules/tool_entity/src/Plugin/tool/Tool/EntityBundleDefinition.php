@@ -7,7 +7,6 @@ namespace Drupal\tool_entity\Plugin\tool\Tool;
 use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Config\Entity\ConfigEntityTypeInterface;
-use Drupal\Core\Config\Schema\SequenceDataDefinition;
 use Drupal\Core\Config\TypedConfigManagerInterface;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\EntityTypeBundleInfoInterface;
@@ -17,15 +16,11 @@ use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\Render\Element;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
-use Drupal\Core\TypedData\Attribute\DataType;
-use Drupal\Core\TypedData\MapDataDefinition;
 use Drupal\serialization\Serializer\Serializer;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
 use Drupal\tool\TypedData\InputDefinition;
-use Drupal\tool\TypedData\InputDefinitionInterface;
-use Drupal\tool\TypedData\ListInputDefinition;
 use Drupal\tool\TypedData\MapInputDefinition;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
@@ -201,7 +196,7 @@ class EntityBundleDefinition extends ToolBase implements ContainerFactoryPluginI
         if (in_array($name, $excluded_keys, TRUE)) {
           continue;
         }
-        $properties[$name] = self::resolveInputDefinitionFromConfigSchema($config_schema);
+        $properties[$name] = InputDefinition::fromConfigSchema($config_schema);
       }
     }
 
@@ -259,71 +254,6 @@ class EntityBundleDefinition extends ToolBase implements ContainerFactoryPluginI
       required: FALSE,
       description: new TranslatableMarkup('Additional properties to set on the bundle configuration entity.'),
       property_definitions: $properties,
-    );
-  }
-
-  /**
-   * Get input definition from config schema.
-   *
-   * @param array $config_schema
-   *   The config schema.
-   *
-   * @return \Drupal\tool\TypedData\InputDefinitionInterface
-   *   The input definition.
-   */
-  public static function resolveInputDefinitionFromConfigSchema(array $config_schema): InputDefinitionInterface {
-    $definition = \Drupal::service('config.typed')->buildDataDefinition($config_schema, NULL);
-    // @phpstan-ignore-next-line
-    $config_data_definition = $definition->toArray();
-    $data_type = $config_data_definition['type'];
-    $description = (string) $definition->getDescription() ?? 'The property definition for ' . (string) $definition->getLabel();
-    if ($definition instanceof MapDataDefinition) {
-      $map_definition = new MapInputDefinition(
-        data_type: 'map',
-        label: $definition->getLabel(),
-        required: $definition->isRequired(),
-        description: $description,
-        default_value: $config_schema['default_value'] ?? NULL,
-      );
-      if (!empty($config_schema['mapping'])) {
-        $property_definitions = [];
-        foreach ($config_schema['mapping'] as $name => $nested_config_schema) {
-          $property_definitions[$name] = self::resolveInputDefinitionFromConfigSchema($nested_config_schema);
-        }
-        $map_definition->setPropertyDefinitions($property_definitions);
-      }
-      return $map_definition;
-
-    }
-    elseif ($definition instanceof SequenceDataDefinition) {
-      return new ListInputDefinition(
-        data_type: 'list',
-        label: $definition->getLabel(),
-        required: $definition->isRequired(),
-        description: $description,
-        default_value: $config_schema['default_value'] ?? NULL,
-        item_definition: self::resolveInputDefinitionFromConfigSchema($config_schema['sequence']),
-      );
-    }
-    elseif ($config_data_definition['unwrap_for_canonical_representation']) {
-      try {
-        $reflection = new \ReflectionClass($config_data_definition['class']);
-        $plugin_attribute = $reflection->getAttributes(DataType::class)[0] ?? NULL;
-        if (!$plugin_attribute) {
-          throw new \RuntimeException("Data type class {$config_data_definition['class']} is missing the DataType attribute.");
-        }
-        $data_type = $plugin_attribute->newInstance()->getId();
-      }
-      catch (\ReflectionException $e) {
-        throw new \RuntimeException("Error reflecting data type class {$config_data_definition['class']}: " . $e->getMessage());
-      }
-    }
-    return new InputDefinition(
-      data_type: $data_type,
-      label: $definition->getLabel(),
-      required: $definition->isRequired(),
-      description: $description,
-      default_value: $config_schema['default_value'] ?? NULL,
     );
   }
 

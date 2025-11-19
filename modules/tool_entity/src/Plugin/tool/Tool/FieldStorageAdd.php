@@ -65,11 +65,25 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
         ],
       ],
     ),
+    'cardinality' => new InputDefinition(
+      data_type: 'integer',
+      label: new TranslatableMarkup('Cardinality'),
+      required: FALSE,
+      description: new TranslatableMarkup('The number of values the field can hold. Use -1 for unlimited.'),
+      default_value: 1,
+    ),
+    'translatable' => new InputDefinition(
+      data_type: 'boolean',
+      label: new TranslatableMarkup('Translatable'),
+      required: FALSE,
+      description: new TranslatableMarkup('Whether the field is translatable. Only needed if Content Translation is enabled.'),
+      default_value: FALSE,
+    ),
     'settings' => new MapInputDefinition(
       data_type: 'map',
       label: new TranslatableMarkup('Storage Settings'),
       required: FALSE,
-      description: new TranslatableMarkup('Field storage settings including cardinality and type-specific settings.'),
+      description: new TranslatableMarkup('Field type-specific storage settings.'),
     ),
   ],
   input_definition_refiners: [
@@ -110,6 +124,8 @@ class FieldStorageAdd extends ToolBase implements ContainerFactoryPluginInterfac
       'entity_type_id' => $entity_type_id,
       'field_name' => $field_name,
       'field_type' => $field_type,
+      'cardinality' => $cardinality,
+      'translatable' => $translatable,
       'settings' => $settings,
     ] = $values;
 
@@ -137,13 +153,6 @@ class FieldStorageAdd extends ToolBase implements ContainerFactoryPluginInterfac
           '@type' => $field_type,
         ]));
       }
-
-      // Extract cardinality and translatable from settings if provided.
-      $cardinality = $settings['cardinality'] ?? 1;
-      $translatable = $settings['translatable'] ?? FALSE;
-
-      // Remove settings that are separate properties.
-      unset($settings['cardinality'], $settings['translatable']);
 
       // Prepare field storage values.
       $storage_values = [

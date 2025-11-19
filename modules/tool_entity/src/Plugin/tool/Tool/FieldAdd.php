@@ -80,6 +80,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
       label: new TranslatableMarkup('Field Settings'),
       required: FALSE,
       description: new TranslatableMarkup('Field instance settings (not storage settings).'),
+      default_value: [],
     ),
   ],
   input_definition_refiners: [

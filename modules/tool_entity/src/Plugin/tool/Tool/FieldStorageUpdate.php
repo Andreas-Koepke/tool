@@ -48,11 +48,23 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
       required: TRUE,
       description: new TranslatableMarkup('The machine name of the field to update (e.g., field_tags).'),
     ),
+    'cardinality' => new InputDefinition(
+      data_type: 'integer',
+      label: new TranslatableMarkup('Cardinality'),
+      required: FALSE,
+      description: new TranslatableMarkup('The number of values the field can hold. Use -1 for unlimited. Note: Can only be changed if field has no data.'),
+    ),
+    'translatable' => new InputDefinition(
+      data_type: 'boolean',
+      label: new TranslatableMarkup('Translatable'),
+      required: FALSE,
+      description: new TranslatableMarkup('Whether the field is translatable. Note: Can only be changed if field has no data.'),
+    ),
     'settings' => new MapInputDefinition(
       data_type: 'map',
       label: new TranslatableMarkup('Storage Settings'),
       required: FALSE,
-      description: new TranslatableMarkup('Field storage settings to update. Note: Some settings may be locked and cannot be changed after field storage creation.'),
+      description: new TranslatableMarkup('Field type-specific storage settings to update. Note: Some settings may be locked and cannot be changed after field storage creation.'),
     ),
   ],
   input_definition_refiners: [
@@ -89,7 +101,13 @@ class FieldStorageUpdate extends ToolBase implements ContainerFactoryPluginInter
    * {@inheritdoc}
    */
   protected function doExecute(array $values): ExecutableResult {
-    ['entity_type_id' => $entity_type_id, 'field_name' => $field_name, 'settings' => $settings] = $values;
+    [
+      'entity_type_id' => $entity_type_id,
+      'field_name' => $field_name,
+      'cardinality' => $cardinality,
+      'translatable' => $translatable,
+      'settings' => $settings,
+    ] = $values;
 
     try {
       // Validate entity type exists.
@@ -121,26 +139,22 @@ class FieldStorageUpdate extends ToolBase implements ContainerFactoryPluginInter
       $updated = [];
 
       // Update cardinality if provided.
-      if (isset($settings['cardinality'])) {
-        $field_storage->setCardinality($settings['cardinality']);
+      if (isset($cardinality)) {
+        $field_storage->setCardinality($cardinality);
         $updated[] = 'cardinality';
       }
 
       // Update translatable if provided.
-      if (isset($settings['translatable'])) {
-        $field_storage->setTranslatable($settings['translatable']);
+      if (isset($translatable)) {
+        $field_storage->setTranslatable($translatable);
         $updated[] = 'translatable';
       }
 
-      // Update type-specific settings.
-      // Remove settings that are handled separately.
-      $type_settings = $settings;
-      unset($type_settings['cardinality'], $type_settings['translatable']);
-
-      if (!empty($type_settings)) {
+      // Update type-specific settings if provided.
+      if (!empty($settings)) {
         // Get current settings and merge with new ones.
         $current_settings = $field_storage->getSettings();
-        $merged_settings = array_merge($current_settings, $type_settings);
+        $merged_settings = array_merge($current_settings, $settings);
         $field_storage->setSettings($merged_settings);
         $updated[] = 'settings';
       }

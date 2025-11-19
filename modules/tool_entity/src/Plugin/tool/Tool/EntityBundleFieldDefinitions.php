@@ -246,50 +246,35 @@ class EntityBundleFieldDefinitions extends ToolBase {
     if ($settings_type !== 'storage' && $settings_type !== 'field') {
       throw new \InvalidArgumentException('Settings type must be either "storage" or "field".');
     }
-    $settings = [];
     $typed_config_manager = \Drupal::service('config.typed');
     $config_id = 'field.' . $settings_type . '_settings.' . $field_type_definition['id'];
     // @todo Consider adding defaults for common entity keys.
-    if ($typed_config_manager->hasConfigSchema($config_id)) {
-      $definition = $typed_config_manager->getDefinition($config_id);
-      foreach ($definition['mapping'] as $name => $config_schema) {
-        $settings[$name] = EntityBundleDefinition::resolveInputDefinitionFromConfigSchema($config_schema);
-      }
-    }
     if ($settings_type === 'storage') {
-      $settings['cardinality'] = new ContextDefinition(
-        data_type: 'integer',
-        label: new TranslatableMarkup('Cardinality'),
-        required: FALSE,
-        description: new TranslatableMarkup('The cardinality of the field. Use -1 for unlimited.'),
-        default_value: 1,
-      );
-      if (\Drupal::moduleHandler()->moduleExists('content_translation')) {
-        $settings['translatable'] = new ContextDefinition(
-          data_type: 'boolean',
-          label: new TranslatableMarkup('Translatable'),
-          required: FALSE,
-          description: new TranslatableMarkup('Whether the field is translatable.'),
-          default_value: FALSE,
-        );
-      }
-    }
-    if ($settings_type === 'field') {
-      $label = new TranslatableMarkup('Field Instance Settings');
-      $description = new TranslatableMarkup('Settings for the field instance.');
-    }
-    else {
       $label = new TranslatableMarkup('Field Storage Settings');
       $description = new TranslatableMarkup('Settings for field storage.');
+      $default_value = $field_type_definition['class']::defaultStorageSettings();
     }
-    // Add translatable property.
-    return new MapInputDefinition(
-      data_type: 'map',
-      label: $label,
-      required: FALSE,
-      description: $description,
-      property_definitions: $settings,
-    );
+    else {
+      $label = new TranslatableMarkup('Field Instance Settings');
+      $description = new TranslatableMarkup('Settings for the field instance.');
+      $default_value = $field_type_definition['class']::defaultFieldSettings();
+    }
+    if ($typed_config_manager->hasConfigSchema($config_id)) {
+      $config_schema = $typed_config_manager->getDefinition($config_id);
+      /** @var \Drupal\tool\TypedData\MapInputDefinition $input_definition */
+      $input_definition = InputDefinition::fromConfigSchema($config_schema);
+    }
+    else {
+      // Add translatable property.
+      $input_definition = new MapInputDefinition(
+        data_type: 'map',
+        label: $label,
+        required: FALSE,
+        description: $description,
+        default_value: $default_value,
+      );
+    }
+    return $input_definition;
   }
 
 }

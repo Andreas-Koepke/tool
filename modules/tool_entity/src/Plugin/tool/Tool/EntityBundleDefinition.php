@@ -37,7 +37,6 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     'entity_type_id' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup("Entity Type ID"),
-      required: TRUE,
       description: new TranslatableMarkup("The machine name of the entity type."),
       constraints: [
         'PluginExists' => [
@@ -251,10 +250,9 @@ class EntityBundleDefinition extends ToolBase implements ContainerFactoryPluginI
       }
     }
     return new MapInputDefinition(
-      data_type: 'map',
       label: new TranslatableMarkup('Properties'),
-      required: FALSE,
       description: new TranslatableMarkup('Additional properties to set on the bundle configuration entity.'),
+      required: FALSE,
       property_definitions: $properties,
     );
   }

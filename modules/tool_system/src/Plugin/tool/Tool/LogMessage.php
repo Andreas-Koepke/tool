@@ -46,15 +46,15 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     'channel' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup("Channel"),
-      required: FALSE,
       description: new TranslatableMarkup("The log channel (defaults to 'tool')."),
+      required: FALSE,
       default_value: 'tool',
     ),
     'context' => new InputDefinition(
       data_type: 'map',
       label: new TranslatableMarkup("Context"),
-      required: FALSE,
       description: new TranslatableMarkup("Additional context data to include with the log message."),
+      required: FALSE,
     ),
   ],
   output_definitions: [

@@ -50,9 +50,9 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 // @todo Create a token data type?
       data_type: 'entity',
       label: new TranslatableMarkup("Token Data"),
+      description: new TranslatableMarkup("The associative array of data for token replacements, avoid using 'recipient', 'subject' and 'message' as keys as they are already used."),
       required: FALSE,
       multiple: TRUE,
-      description: new TranslatableMarkup("The associative array of data for token replacements, avoid using 'recipient', 'subject' and 'message' as keys as they are already used."),
     ),
   ],
 )]

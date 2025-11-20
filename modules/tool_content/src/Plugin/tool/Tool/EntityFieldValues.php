@@ -32,9 +32,9 @@ use Drupal\tool\Tool\ToolOperation;
     'fields' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup("Fields"),
+      description: new TranslatableMarkup("Array of field names to retrieve. Leave empty to get all fields."),
       required: FALSE,
-      multiple: TRUE,
-      description: new TranslatableMarkup("Array of field names to retrieve. Leave empty to get all fields.")
+      multiple: TRUE
     ),
   ],
   output_definitions: [

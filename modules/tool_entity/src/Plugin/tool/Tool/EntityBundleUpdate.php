@@ -34,26 +34,23 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     'entity_type_id' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup("Entity Type ID"),
-      required: TRUE,
       description: new TranslatableMarkup("The machine name of the entity type."),
     ),
     'bundle' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup('Bundle ID'),
-      required: TRUE,
       description: new TranslatableMarkup('The machine name of the bundle to update.'),
     ),
     'label' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup('Label'),
-      required: FALSE,
       description: new TranslatableMarkup('The human-readable label for the bundle.'),
+      required: FALSE,
     ),
     'properties' => new MapInputDefinition(
-      data_type: 'map',
       label: new TranslatableMarkup('Properties'),
-      required: FALSE,
       description: new TranslatableMarkup('Additional properties to update on the bundle configuration entity.'),
+      required: FALSE,
     ),
   ],
   input_definition_refiners: [

@@ -35,7 +35,6 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     'entity_type_id' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup("Entity Type ID"),
-      required: TRUE,
       description: new TranslatableMarkup("The machine name of the entity type."),
       constraints: [
         'PluginExists' => [
@@ -47,7 +46,6 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     'field_name' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup('Field Name'),
-      required: TRUE,
       description: new TranslatableMarkup('The machine name for the field (e.g., field_tags).'),
       constraints: [
         'Regex' => [
@@ -59,7 +57,6 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     'field_type' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup('Field Type'),
-      required: TRUE,
       description: new TranslatableMarkup('The field type (e.g., string, text, entity_reference).'),
       constraints: [
         'PluginExists' => [
@@ -70,22 +67,21 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     'cardinality' => new InputDefinition(
       data_type: 'integer',
       label: new TranslatableMarkup('Cardinality'),
-      required: FALSE,
       description: new TranslatableMarkup('The number of values the field can hold. Use -1 for unlimited.'),
+      required: FALSE,
       default_value: 1,
     ),
     'translatable' => new InputDefinition(
       data_type: 'boolean',
       label: new TranslatableMarkup('Translatable'),
-      required: FALSE,
       description: new TranslatableMarkup('Whether the field is translatable. Only needed if Content Translation is enabled.'),
+      required: FALSE,
       default_value: FALSE,
     ),
     'settings' => new MapInputDefinition(
-      data_type: 'map',
       label: new TranslatableMarkup('Storage Settings'),
-      required: FALSE,
       description: new TranslatableMarkup('Field type-specific storage settings.'),
+      required: FALSE,
     ),
   ],
   input_definition_refiners: [

@@ -36,13 +36,11 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     'entity_type_id' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup("Entity Type ID"),
-      required: TRUE,
-      description: new TranslatableMarkup("The entity type ID (e.g., node, user, taxonomy_term).")
+      description: new TranslatableMarkup("The entity type ID (e.g., node, user, taxonomy_term)."),
     ),
     'bundle' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup("Bundle"),
-      required: TRUE,
       description: new TranslatableMarkup("The bundle name (e.g., article, page for nodes).")
     ),
   ],

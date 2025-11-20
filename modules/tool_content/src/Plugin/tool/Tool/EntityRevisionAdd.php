@@ -30,14 +30,13 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     'entity' => new InputDefinition(
       data_type: 'entity',
       label: new TranslatableMarkup("Entity"),
-      required: TRUE,
       description: new TranslatableMarkup("The entity to create a new revision for."),
     ),
     'revision_log' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup("Revision Log Message"),
-      required: FALSE,
       description: new TranslatableMarkup("Description of the changes made in this revision."),
+      required: FALSE,
     ),
   ],
   output_definitions: [

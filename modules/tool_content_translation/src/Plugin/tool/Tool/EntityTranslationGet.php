@@ -33,13 +33,11 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     'entity' => new InputDefinition(
       data_type: 'entity',
       label: new TranslatableMarkup("Entity"),
-      required: TRUE,
       description: new TranslatableMarkup("The entity to get the translation for."),
     ),
     'langcode' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup("Language Code"),
-      required: TRUE,
       description: new TranslatableMarkup("The language code for the translation (e.g., 'es', 'fr', 'de')."),
     ),
   ],

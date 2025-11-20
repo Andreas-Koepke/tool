@@ -24,7 +24,7 @@ class ToolDefinition extends PluginDefinition implements DerivablePluginDefiniti
   protected TranslatableMarkup $label;
 
   /**
-   * An optional description for advanced layouts.
+   * A description of the tool.
    *
    * @var \Drupal\Core\StringTranslation\TranslatableMarkup
    */
@@ -72,7 +72,7 @@ class ToolDefinition extends PluginDefinition implements DerivablePluginDefiniti
   protected ToolOperation $operation;
 
   /**
-   * The name of the deriver of this layout definition, if any.
+   * The name of the deriver of this tool definition, if any.
    *
    * @var string|null
    */
@@ -229,20 +229,20 @@ class ToolDefinition extends PluginDefinition implements DerivablePluginDefiniti
   }
 
   /**
-   * Gets the human-readable name of the layout definition.
+   * Gets the human-readable name of the tool definition.
    *
-   * @return \Drupal\Core\StringTranslation\TranslatableMarkup|string
-   *   The human-readable name of the layout definition.
+   * @return \Drupal\Core\StringTranslation\TranslatableMarkup
+   *   The human-readable name of the tool definition.
    */
-  public function getLabel(): TranslatableMarkup|string {
-    return $this->label ?? '';
+  public function getLabel(): TranslatableMarkup {
+    return $this->label;
   }
 
   /**
-   * Sets the human-readable name of the layout definition.
+   * Sets the human-readable name of the tool definition.
    *
    * @param \Drupal\Core\StringTranslation\TranslatableMarkup $label
-   *   The human-readable name of the layout definition.
+   *   The human-readable name of the tool definition.
    *
    * @return $this
    */
@@ -252,20 +252,20 @@ class ToolDefinition extends PluginDefinition implements DerivablePluginDefiniti
   }
 
   /**
-   * Gets the description of the layout definition.
+   * Gets the description of the tool definition.
    *
-   * @return string|\Drupal\Core\StringTranslation\TranslatableMarkup
-   *   The description of the layout definition.
+   * @return \Drupal\Core\StringTranslation\TranslatableMarkup
+   *   The description of the tool definition.
    */
-  public function getDescription(): TranslatableMarkup|string {
-    return $this->description ?? '';
+  public function getDescription(): TranslatableMarkup {
+    return $this->description;
   }
 
   /**
-   * Sets the description of the layout definition.
+   * Sets the description of the tool definition.
    *
    * @param \Drupal\Core\StringTranslation\TranslatableMarkup $description
-   *   The description of the layout definition.
+   *   The description of the tool definition.
    *
    * @return $this
    */

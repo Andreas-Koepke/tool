@@ -32,13 +32,11 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     'user' => new EntityInputDefinition(
       data_type: 'entity:user',
       label: new TranslatableMarkup("User"),
-      required: TRUE,
       description: new TranslatableMarkup("The user entity to remove the role from.")
     ),
     'role_id' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup("Role ID"),
-      required: TRUE,
       description: new TranslatableMarkup("The machine name of the role to remove (e.g., editor, administrator).")
     ),
   ],

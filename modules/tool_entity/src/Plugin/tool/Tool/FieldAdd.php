@@ -37,7 +37,6 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     'entity_type_id' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup("Entity Type ID"),
-      required: TRUE,
       description: new TranslatableMarkup("The machine name of the entity type."),
       constraints: [
         'PluginExists' => [
@@ -49,39 +48,35 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     'bundle' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup('Bundle'),
-      required: TRUE,
       description: new TranslatableMarkup('The bundle to add the field to (e.g., article, page).'),
     ),
     'field_name' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup('Field Name'),
-      required: TRUE,
       description: new TranslatableMarkup('The machine name of an existing field storage (e.g., field_tags).'),
     ),
     'label' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup('Field Label'),
-      required: TRUE,
       description: new TranslatableMarkup('The human-readable label for the field on this bundle.'),
     ),
     'description' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup('Field Description'),
-      required: FALSE,
       description: new TranslatableMarkup('Help text to display for the field.'),
+      required: FALSE,
     ),
     'required' => new InputDefinition(
       data_type: 'boolean',
       label: new TranslatableMarkup('Required'),
-      required: FALSE,
       description: new TranslatableMarkup('Whether the field is required (boolean).'),
+      required: FALSE,
       default_value: FALSE,
     ),
     'settings' => new MapInputDefinition(
-      data_type: 'map',
       label: new TranslatableMarkup('Field Settings'),
-      required: FALSE,
       description: new TranslatableMarkup('Field instance settings (not storage settings).'),
+      required: FALSE,
       default_value: [],
     ),
   ],

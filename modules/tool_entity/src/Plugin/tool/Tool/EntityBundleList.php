@@ -33,7 +33,6 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     'entity_type_id' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup("Entity Type ID"),
-      required: TRUE,
       description: new TranslatableMarkup("The machine name of the entity type."),
       constraints: [
         'PluginExists' => [
@@ -47,7 +46,6 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     'bundles' => new ContextDefinition(
       data_type: 'map',
       label: new TranslatableMarkup("Bundles"),
-      required: TRUE,
       description: new TranslatableMarkup("Array of bundles keyed by bundle name with their settings."),
     ),
   ],

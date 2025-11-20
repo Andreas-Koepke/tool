@@ -4,6 +4,7 @@ namespace Drupal\tool\TypedData;
 
 use Drupal\Core\Config\Schema\SequenceDataDefinition;
 use Drupal\Core\Config\TypedConfigManagerInterface;
+use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\TypedData\Attribute\DataType;
 use Drupal\Core\TypedData\DataDefinitionInterface;
 use Drupal\Core\Plugin\Context\ContextDefinition;
@@ -21,14 +22,14 @@ class InputDefinition extends ContextDefinition implements InputDefinitionInterf
    *
    * @param string $data_type
    *   The required data type.
-   * @param \Drupal\Core\StringTranslation\TranslatableMarkup|string|null $label
+   * @param string|\Drupal\Core\StringTranslation\TranslatableMarkup $label
    *   The label of this context definition for the UI.
+   * @param string|\Drupal\Core\StringTranslation\TranslatableMarkup $description
+   *   The description of this context definition for the UI.
    * @param bool $required
    *   Whether the context definition is required.
    * @param bool $multiple
    *   Whether the context definition is multivalue.
-   * @param \Drupal\Core\StringTranslation\TranslatableMarkup|string|null $description
-   *   The description of this context definition for the UI.
    * @param mixed $default_value
    *   The default value of this definition.
    * @param array<string, mixed> $constraints
@@ -38,7 +39,7 @@ class InputDefinition extends ContextDefinition implements InputDefinitionInterf
    *   Whether the input is locked, meaning it cannot be changed by context or
    *   configuration.
    */
-  public function __construct($data_type = 'any', $label = NULL, $required = TRUE, $multiple = FALSE, $description = NULL, $default_value = NULL, ?array $constraints = [], bool $locked = FALSE) {
+  public function __construct($data_type, string|TranslatableMarkup $label, string|TranslatableMarkup $description, $required = TRUE, $multiple = FALSE, $default_value = NULL, ?array $constraints = [], bool $locked = FALSE) {
     parent::__construct($data_type, $label, $required, $multiple, $description, $default_value, $constraints);
     $this->isLocked = $locked;
   }
@@ -77,7 +78,7 @@ class InputDefinition extends ContextDefinition implements InputDefinitionInterf
    *   The data definition.
    */
   public static function fromDataDefinition(DataDefinitionInterface $definition): InputDefinitionInterface {
-    $description = (string) $definition->getDescription() ?? 'The input definition for ' . (string) $definition->getLabel();
+    $description = $definition->getDescription() ?? new TranslatableMarkup('The input definition for @label', ['@label' => $definition->getLabel()]);
     // @phpstan-ignore-next-line
     $definition_array = $definition->toArray();
     // @phpstan-ignore-next-line
@@ -87,10 +88,9 @@ class InputDefinition extends ContextDefinition implements InputDefinitionInterf
     // @todo Allow hook_alter here to modify the created InputDefinition.
     if ($definition instanceof MapDataDefinition) {
       $map_definition = new MapInputDefinition(
-        data_type: 'map',
         label: $definition->getLabel(),
-        required: $definition->isRequired(),
         description: $description,
+        required: $definition->isRequired(),
       );
       if ($is_config_based) {
         if (!empty($definition_array['mapping'])) {
@@ -118,10 +118,9 @@ class InputDefinition extends ContextDefinition implements InputDefinitionInterf
       // @todo A sequence is more like a map with dynamic properties, but we
       // we don't have a DynamicMapInputDefinition option.
       $list_definition = new ListInputDefinition(
-        data_type: 'list',
         label: $definition->getLabel(),
-        required: $definition->isRequired(),
         description: $description,
+        required: $definition->isRequired(),
         default_value: $definition_array['default_value'] ?? NULL,
       );
 
@@ -135,10 +134,9 @@ class InputDefinition extends ContextDefinition implements InputDefinitionInterf
     }
     elseif ($definition instanceof ListDataDefinitionInterface) {
       $list_definition = new ListInputDefinition(
-        data_type: 'list',
         label: $definition->getLabel(),
-        required: $definition->isRequired(),
         description: $description,
+        required: $definition->isRequired(),
         default_value: $definition_array['default_value'] ?? NULL,
       );
       if (!$is_config_based) {
@@ -164,8 +162,8 @@ class InputDefinition extends ContextDefinition implements InputDefinitionInterf
     return new InputDefinition(
       data_type: $data_type,
       label: $definition->getLabel(),
-      required: $definition->isRequired(),
       description: $description,
+      required: $definition->isRequired(),
       default_value: $default_value,
     );
   }

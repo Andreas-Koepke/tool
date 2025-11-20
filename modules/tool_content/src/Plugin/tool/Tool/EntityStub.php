@@ -44,14 +44,13 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     'bundle' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup('Bundle'),
-      required: TRUE,
       description: new TranslatableMarkup('The bundle of the entity to create.'),
     ),
     'base_fields' => new InputDefinition(
       data_type: 'map',
       label: new TranslatableMarkup('Entity Base Fields'),
-      required: FALSE,
       description: new TranslatableMarkup('An associative array of base field values to set on the new entity.'),
+      required: FALSE,
     ),
   ],
   input_definition_refiners: [
@@ -235,8 +234,8 @@ class EntityStub extends ToolBase implements InputDefinitionRefinerInterface {
     }
     return new MapInputDefinition(
       label: new TranslatableMarkup('Entity Base Fields'),
-      required: FALSE,
       description: new TranslatableMarkup('An associative array of base field values to set on the new entity.'),
+      required: FALSE,
       property_definitions: $settings_definitions,
     );
   }

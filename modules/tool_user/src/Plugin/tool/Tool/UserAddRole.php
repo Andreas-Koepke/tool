@@ -32,13 +32,11 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     'user' => new EntityInputDefinition(
       data_type: 'entity:user',
       label: new TranslatableMarkup("User"),
-      required: TRUE,
       description: new TranslatableMarkup("The user entity to add the role to.")
     ),
     'role_id' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup("Role ID"),
-      required: TRUE,
       description: new TranslatableMarkup("The machine name of the role to add (e.g., editor, administrator).")
     ),
   ],

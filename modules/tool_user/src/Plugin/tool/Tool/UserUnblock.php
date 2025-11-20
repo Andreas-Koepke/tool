@@ -28,7 +28,6 @@ use Drupal\user\UserInterface;
     'user' => new EntityInputDefinition(
       data_type: 'entity:user',
       label: new TranslatableMarkup("User"),
-      required: TRUE,
       description: new TranslatableMarkup("The user entity to unblock.")
     ),
   ],

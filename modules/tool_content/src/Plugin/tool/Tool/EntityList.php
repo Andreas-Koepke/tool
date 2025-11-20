@@ -44,41 +44,41 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     'bundle' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup("Bundle"),
-      required: FALSE,
-      description: new TranslatableMarkup("The name of the bundle type to filter entities by.")
+      description: new TranslatableMarkup("The name of the bundle type to filter entities by."),
+      required: FALSE
     ),
     'amount' => new InputDefinition(
       data_type: 'integer',
       label: new TranslatableMarkup("Amount"),
-      required: FALSE,
       description: new TranslatableMarkup("The amount of entities to fetch. 0 means all."),
+      required: FALSE,
       default_value: 10
     ),
     'offset' => new InputDefinition(
       data_type: 'integer',
       label: new TranslatableMarkup("Offset"),
-      required: FALSE,
       description: new TranslatableMarkup("The offset of entities to fetch."),
+      required: FALSE,
       default_value: 0
     ),
     'fields' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup("Fields"),
+      description: new TranslatableMarkup("The fields to include in the output. Leave empty to include title, id, and bundle."),
       required: FALSE,
       multiple: TRUE,
-      description: new TranslatableMarkup("The fields to include in the output. Leave empty to include title, id, and bundle."),
     ),
     'sort_field' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup("Sort Field"),
-      required: FALSE,
-      description: new TranslatableMarkup("The field to sort by.")
+      description: new TranslatableMarkup("The field to sort by."),
+      required: FALSE
     ),
     'sort_order' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup("Sort Order"),
-      required: FALSE,
       description: new TranslatableMarkup("The sort order (ASC or DESC)."),
+      required: FALSE,
       default_value: 'DESC',
       constraints: [
         'Choice' => [

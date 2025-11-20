@@ -33,7 +33,6 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     'entity_type_id' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup("Entity Type ID"),
-      required: TRUE,
       description: new TranslatableMarkup("The machine name of the entity type."),
       constraints: [
         'PluginExists' => [
@@ -45,13 +44,11 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     'bundle' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup('Bundle'),
-      required: TRUE,
       description: new TranslatableMarkup('The bundle to delete the field from (e.g., article, page).'),
     ),
     'field_name' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup('Field Name'),
-      required: TRUE,
       description: new TranslatableMarkup('The machine name of the field to delete (e.g., field_tags).'),
     ),
   ],

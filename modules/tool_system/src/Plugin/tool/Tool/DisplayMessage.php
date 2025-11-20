@@ -45,8 +45,8 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     'repeat' => new InputDefinition(
       data_type: 'boolean',
       label: new TranslatableMarkup("Allow Repeat"),
-      required: FALSE,
       description: new TranslatableMarkup("Whether to allow duplicate messages to be displayed."),
+      required: FALSE,
       default_value: FALSE,
     ),
   ],

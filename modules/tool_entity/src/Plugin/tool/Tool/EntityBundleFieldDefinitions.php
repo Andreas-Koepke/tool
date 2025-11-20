@@ -36,13 +36,11 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     'entity_type_id' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup("Entity Type ID"),
-      required: TRUE,
       description: new TranslatableMarkup("The entity type ID (e.g., node, user, taxonomy_term).")
     ),
     'bundle' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup("Bundle"),
-      required: TRUE,
       description: new TranslatableMarkup("The bundle name (e.g., article, page for nodes).")
     ),
   ],
@@ -269,10 +267,9 @@ class EntityBundleFieldDefinitions extends ToolBase {
     else {
       // Add translatable property.
       $input_definition = new MapInputDefinition(
-        data_type: 'map',
         label: $label,
-        required: FALSE,
         description: $description,
+        required: FALSE,
         default_value: $default_value,
       );
     }

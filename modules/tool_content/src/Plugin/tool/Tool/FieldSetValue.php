@@ -41,8 +41,8 @@ use Drupal\tool\TypedData\MapInputDefinition;
     'value' => new InputDefinition(
       data_type: 'map',
       label: new TranslatableMarkup("Value"),
-      required: FALSE,
       description: new TranslatableMarkup("The value(s) to set for the field. Can be a single value or multiple values for multi-value fields. Should follow accepted field definition schema."),
+      required: FALSE,
     ),
   ],
   input_definition_refiners: [
@@ -225,21 +225,24 @@ final class FieldSetValue extends ToolBase implements InputDefinitionRefinerInte
         // Skip computed properties.
         continue;
       }
+      $description = $property_definition->getDescription() ?? new TranslatableMarkup('The @property property of the field "@field".', [
+        '@property' => $property_name,
+        '@field' => $field_definition->getName(),
+      ]);
       $property_definitions[$property_name] = new InputDefinition(
         data_type: $property_definition->getDataType(),
         label: $property_definition->getLabel(),
+        description: $description,
         required: $property_definition->isRequired(),
-        description: $property_definition->getDescription(),
         constraints: $property_definition->getConstraints()
       );
     }
 
     return new MapInputDefinition(
-      data_type: 'map',
       label: new TranslatableMarkup('Value (@field_label)', ['@field_label' => $field_definition->getLabel()]),
+      description: new TranslatableMarkup('The value(s) to set for the field "@field".', ['@field' => $field_definition->getName()]),
       required: $field_definition->isRequired(),
       multiple: $field_definition->getFieldStorageDefinition()->getCardinality() !== 1,
-      description: new TranslatableMarkup('The value(s) to set for the field "@field".', ['@field' => $field_definition->getName()]),
       property_definitions: $property_definitions
     );
   }

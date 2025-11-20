@@ -36,7 +36,6 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     'entity_type_id' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup("Entity Type ID"),
-      required: TRUE,
       description: new TranslatableMarkup("The machine name of the entity type."),
       constraints: [
         'PluginExists' => [
@@ -48,38 +47,35 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     'bundle' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup('Bundle'),
-      required: TRUE,
       description: new TranslatableMarkup('The bundle containing the field (e.g., article, page).'),
     ),
     'field_name' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup('Field Name'),
-      required: TRUE,
       description: new TranslatableMarkup('The machine name of the field to update (e.g., field_tags).'),
     ),
     'label' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup('Field Label'),
-      required: FALSE,
       description: new TranslatableMarkup('The human-readable label for the field.'),
+      required: FALSE,
     ),
     'description' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup('Field Description'),
-      required: FALSE,
       description: new TranslatableMarkup('Help text to display for the field.'),
+      required: FALSE,
     ),
     'required' => new InputDefinition(
       data_type: 'boolean',
       label: new TranslatableMarkup('Required'),
-      required: FALSE,
       description: new TranslatableMarkup('Whether the field is required  (boolean).'),
+      required: FALSE,
     ),
     'settings' => new MapInputDefinition(
-      data_type: 'map',
       label: new TranslatableMarkup('Field Settings'),
-      required: FALSE,
       description: new TranslatableMarkup('Field instance settings to update (not storage settings).'),
+      required: FALSE,
     ),
   ],
   input_definition_refiners: [

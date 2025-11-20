@@ -29,8 +29,8 @@ final class Tool extends Plugin {
    * @param \Drupal\Core\StringTranslation\TranslatableMarkup $description
    *   A brief description of the plugin.
    * @param \Drupal\tool\Tool\ToolOperation $operation
-   *   (optional) The operation type that defines the nature and expectations
-   *    of the tool. Defaults to ToolOperation::Transform if not specified.
+   *   The operation type that defines the nature and expectations
+   *    of the tool.
    * @param bool $destructive
    *   (optional) Whether the tool is destructive. Encourage confirmation.
    * @param \Drupal\tool\TypedData\InputDefinitionInterface[] $input_definitions
@@ -49,7 +49,7 @@ final class Tool extends Plugin {
     public readonly string $id,
     public readonly TranslatableMarkup $label,
     public readonly TranslatableMarkup $description,
-    public readonly ToolOperation $operation = ToolOperation::Transform,
+    public readonly ToolOperation $operation,
     public readonly bool $destructive = FALSE,
     public readonly ?array $input_definitions = [],
     public readonly ?array $input_definition_refiners = [],

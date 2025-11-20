@@ -15,6 +15,7 @@ use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
+use Drupal\tool\Tool\ToolOperation;
 
 use Drupal\user\UserInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
@@ -26,6 +27,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
   id: 'user_remove_role',
   label: new TranslatableMarkup('Remove role from user'),
   description: new TranslatableMarkup('Remove a role from a user account.'),
+  operation: ToolOperation::Write,
   input_definitions: [
     'user' => new EntityInputDefinition(
       data_type: 'entity:user',

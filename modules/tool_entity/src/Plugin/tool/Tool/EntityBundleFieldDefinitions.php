@@ -19,6 +19,7 @@ use Drupal\serialization\Serializer\Serializer;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
+use Drupal\tool\Tool\ToolOperation;
 use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\TypedData\MapInputDefinition;
 use Symfony\Component\DependencyInjection\ContainerInterface;
@@ -30,6 +31,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
   id: 'entity_bundle_field_definitions',
   label: new TranslatableMarkup('Get field configuration definitions'),
   description: new TranslatableMarkup('Get detailed field and storage configuration, and settings schemas for an entity type and bundle.'),
+  operation: ToolOperation::Explain,
   input_definitions: [
     'entity_type_id' => new InputDefinition(
       data_type: 'string',

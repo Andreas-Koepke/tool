@@ -18,6 +18,7 @@ use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\field\FieldConfigInterface;
 use Drupal\serialization\Serializer\Serializer;
 use Drupal\tool\Tool\ToolBase;
+use Drupal\tool\Tool\ToolOperation;
 use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
@@ -30,6 +31,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
   id: 'entity_field_value_definitions',
   label: new TranslatableMarkup('Get field value definitions'),
   description: new TranslatableMarkup('Get base field and configurable field value schema for an entity type and bundle.'),
+  operation: ToolOperation::Explain,
   input_definitions: [
     'entity_type_id' => new InputDefinition(
       data_type: 'string',

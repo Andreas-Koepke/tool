@@ -14,6 +14,7 @@ use Drupal\field\Entity\FieldConfig;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
+use Drupal\tool\Tool\ToolOperation;
 use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\TypedData\InputDefinitionInterface;
 use Drupal\tool\TypedData\InputDefinitionRefinerInterface;
@@ -26,6 +27,8 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
   id: 'field_delete',
   label: new TranslatableMarkup('Delete field from bundle'),
   description: new TranslatableMarkup('Deletes a field instance from a specific bundle. The field storage will remain unless no other bundles use it.'),
+  operation: ToolOperation::Write,
+  destructive: TRUE,
   input_definitions: [
     'entity_type_id' => new InputDefinition(
       data_type: 'string',
@@ -52,7 +55,6 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
       description: new TranslatableMarkup('The machine name of the field to delete (e.g., field_tags).'),
     ),
   ],
-  destructive: TRUE,
   input_definition_refiners: [
     'bundle' => ['entity_type_id'],
     'field_name' => ['entity_type_id', 'bundle'],

@@ -13,6 +13,7 @@ use Drupal\tool\TypedData\EntityInputDefinition;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
+use Drupal\tool\Tool\ToolOperation;
 use Drupal\user\UserInterface;
 
 /**
@@ -22,6 +23,7 @@ use Drupal\user\UserInterface;
   id: 'user_block',
   label: new TranslatableMarkup('Block user'),
   description: new TranslatableMarkup('Block a user account.'),
+  operation: ToolOperation::Write,
   input_definitions: [
     'user' => new EntityInputDefinition(
       data_type: 'entity:user',

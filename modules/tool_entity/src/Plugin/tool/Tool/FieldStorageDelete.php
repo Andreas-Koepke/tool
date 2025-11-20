@@ -15,6 +15,7 @@ use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
+use Drupal\tool\Tool\ToolOperation;
 use Drupal\tool\TypedData\InputDefinition;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
@@ -25,6 +26,8 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
   id: 'field_storage_delete',
   label: new TranslatableMarkup('Delete field from entity type'),
   description: new TranslatableMarkup('Deletes an existing field storage configuration(and all instances) from an entity type.'),
+  operation: ToolOperation::Write,
+  destructive: TRUE,
   input_definitions: [
     'entity_type_id' => new InputDefinition(
       data_type: 'string',
@@ -45,7 +48,6 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
       description: new TranslatableMarkup('The machine name of the field to delete (e.g., field_tags).'),
     ),
   ],
-  destructive: TRUE,
 )]
 class FieldStorageDelete extends ToolBase implements ContainerFactoryPluginInterface {
 

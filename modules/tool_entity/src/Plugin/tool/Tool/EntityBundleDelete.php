@@ -8,6 +8,7 @@ use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\tool\Tool\ToolOperation;
 use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
@@ -25,6 +26,8 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
   id: 'entity_bundle_delete',
   label: new TranslatableMarkup('Delete bundle'),
   description: new TranslatableMarkup('Delete the entity bundle by entity type ID and bundle machine name.'),
+  operation: ToolOperation::Write,
+  destructive: TRUE,
   input_definitions: [
     'entity_type_id' => new InputDefinition(
       data_type: 'string',
@@ -38,7 +41,6 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
       description: new TranslatableMarkup("The bundle machine name (e.g., article, page).")
     ),
   ],
-  destructive: TRUE,
   input_definition_refiners: [
     'bundle' => ['entity_type_id'],
   ],

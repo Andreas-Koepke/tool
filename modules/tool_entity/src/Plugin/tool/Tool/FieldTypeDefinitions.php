@@ -14,6 +14,7 @@ use Drupal\serialization\Serializer\Serializer;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
+use Drupal\tool\Tool\ToolOperation;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
@@ -23,7 +24,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
   id: 'field_type_definitions',
   label: new TranslatableMarkup('Get field type definitions'),
   description: new TranslatableMarkup('Get definitions of all available field types on the site with their settings schemas'),
-  input_definitions: [],
+  operation: ToolOperation::Explain,
   output_definitions: [
     'field_types' => new ContextDefinition(
       data_type: 'map',

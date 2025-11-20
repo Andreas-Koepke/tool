@@ -20,6 +20,7 @@ use Drupal\serialization\Serializer\Serializer;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
+use Drupal\tool\Tool\ToolOperation;
 use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\TypedData\MapInputDefinition;
 use Symfony\Component\DependencyInjection\ContainerInterface;
@@ -31,6 +32,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
   id: 'entity_bundle_definition',
   label: new TranslatableMarkup('Get bundle definition'),
   description: new TranslatableMarkup('Returns the bundle definition and properties schema for a given entity type.'),
+  operation: ToolOperation::Explain,
   input_definitions: [
     'entity_type_id' => new InputDefinition(
       data_type: 'string',

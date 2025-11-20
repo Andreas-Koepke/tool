@@ -17,6 +17,7 @@ use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
+use Drupal\tool\Tool\ToolOperation;
 use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\TypedData\InputDefinitionInterface;
 use Drupal\tool\TypedData\InputDefinitionRefinerInterface;
@@ -30,6 +31,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
   id: 'field_update',
   label: new TranslatableMarkup('Update field on bundle'),
   description: new TranslatableMarkup('Updates a field instance on a bundle.'),
+  operation: ToolOperation::Write,
   input_definitions: [
     'entity_type_id' => new InputDefinition(
       data_type: 'string',

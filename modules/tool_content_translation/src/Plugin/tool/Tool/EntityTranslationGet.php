@@ -17,6 +17,7 @@ use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
+use Drupal\tool\Tool\ToolOperation;
 
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
@@ -27,6 +28,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
   id: 'entity_translation_get',
   label: new TranslatableMarkup('Get an entity translation'),
   description: new TranslatableMarkup('Load or create a translated version of an entity for a specific language.'),
+  operation: ToolOperation::Read,
   input_definitions: [
     'entity' => new InputDefinition(
       data_type: 'entity',

@@ -16,6 +16,7 @@ use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
+use Drupal\tool\Tool\ToolOperation;
 use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\TypedData\InputDefinitionInterface;
 use Drupal\tool\TypedData\InputDefinitionRefinerInterface;
@@ -29,6 +30,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
   id: 'field_storage_add',
   label: new TranslatableMarkup('Add field storage'),
   description: new TranslatableMarkup('Creates a new field storage configuration for an entity type.'),
+  operation: ToolOperation::Write,
   input_definitions: [
     'entity_type_id' => new InputDefinition(
       data_type: 'string',

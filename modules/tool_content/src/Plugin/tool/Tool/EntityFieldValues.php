@@ -13,6 +13,7 @@ use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
+use Drupal\tool\Tool\ToolOperation;
 
 /**
  * Plugin implementation of the entity field values tool.
@@ -21,6 +22,7 @@ use Drupal\tool\Tool\ToolBase;
   id: 'entity_field_values',
   label: new TranslatableMarkup('Get field values'),
   description: new TranslatableMarkup('Get field values from an entity with optional field filtering.'),
+  operation: ToolOperation::Read,
   input_definitions: [
     'entity' => new InputDefinition(
       data_type: 'entity',

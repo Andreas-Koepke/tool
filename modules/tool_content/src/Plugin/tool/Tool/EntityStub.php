@@ -14,6 +14,7 @@ use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
+use Drupal\tool\Tool\ToolOperation;
 use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\TypedData\InputDefinitionInterface;
 use Drupal\tool\TypedData\InputDefinitionRefinerInterface;
@@ -27,6 +28,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
   id: 'entity_stub',
   label: new TranslatableMarkup('Create unsaved entity'),
   description: new TranslatableMarkup('Create a new unsaved entity with properties.  Best when used with additional tools to modify the entity and save it.'),
+  operation: ToolOperation::Transform,
   input_definitions: [
     'entity_type_id' => new InputDefinition(
       data_type: 'string',
@@ -52,16 +54,16 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
       description: new TranslatableMarkup('An associative array of base field values to set on the new entity.'),
     ),
   ],
+  input_definition_refiners: [
+    'bundle' => ['entity_type_id'],
+    'base_fields' => ['entity_type_id'],
+  ],
   output_definitions: [
     'created_entity' => new ContextDefinition(
       data_type: 'entity',
       label: new TranslatableMarkup("Created Entity"),
       description: new TranslatableMarkup("The unsaved entity.")
     ),
-  ],
-  input_definition_refiners: [
-    'bundle' => ['entity_type_id'],
-    'base_fields' => ['entity_type_id'],
   ],
 )]
 class EntityStub extends ToolBase implements InputDefinitionRefinerInterface {

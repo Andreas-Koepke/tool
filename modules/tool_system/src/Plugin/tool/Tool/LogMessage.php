@@ -13,6 +13,7 @@ use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
+use Drupal\tool\Tool\ToolOperation;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
@@ -23,6 +24,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
   id: 'log_message',
   label: new TranslatableMarkup('Log message'),
   description: new TranslatableMarkup('Log a message to the Drupal logging system.'),
+  operation: ToolOperation::Trigger,
   input_definitions: [
     'message' => new InputDefinition(
       data_type: 'string',

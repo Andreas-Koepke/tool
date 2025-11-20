@@ -14,6 +14,7 @@ use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
+use Drupal\tool\Tool\ToolOperation;
 use Drupal\tool\TypedData\InputDefinitionInterface;
 use Drupal\tool\TypedData\InputDefinitionRefinerInterface;
 use Drupal\tool\TypedData\MapInputDefinition;
@@ -25,6 +26,7 @@ use Drupal\tool\TypedData\MapInputDefinition;
   id: 'field_set_value',
   label: new TranslatableMarkup('Set field value'),
   description: new TranslatableMarkup('Set a field value on an entity.'),
+  operation: ToolOperation::Write,
   input_definitions: [
     'entity' => new InputDefinition(
       data_type: 'entity',
@@ -43,16 +45,16 @@ use Drupal\tool\TypedData\MapInputDefinition;
       description: new TranslatableMarkup("The value(s) to set for the field. Can be a single value or multiple values for multi-value fields. Should follow accepted field definition schema."),
     ),
   ],
+  input_definition_refiners: [
+    'field_name' => ['entity'],
+    'value' => ['entity', 'field_name'],
+  ],
   output_definitions: [
     'updated_entity' => new ContextDefinition(
       data_type: 'entity',
       label: new TranslatableMarkup("Updated Entity"),
       description: new TranslatableMarkup("The entity with the updated field value.")
     ),
-  ],
-  input_definition_refiners: [
-    'field_name' => ['entity'],
-    'value' => ['entity', 'field_name'],
   ],
 )]
 final class FieldSetValue extends ToolBase implements InputDefinitionRefinerInterface {

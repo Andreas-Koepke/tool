@@ -15,6 +15,7 @@ use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
+use Drupal\tool\Tool\ToolOperation;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
@@ -24,6 +25,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
   id: 'entity_type_list',
   label: new TranslatableMarkup('List entity types'),
   description: new TranslatableMarkup('Get a list of all content entity types with their bundles'),
+  operation: ToolOperation::Explain,
   input_definitions: [],
   output_definitions: [
     'entity_types' => new ContextDefinition(

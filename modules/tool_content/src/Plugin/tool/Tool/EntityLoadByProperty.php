@@ -11,6 +11,7 @@ use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\tool\Tool\ToolOperation;
 use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
@@ -25,6 +26,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
   id: 'entity_load_by_property',
   label: new TranslatableMarkup('Load entity by property'),
   description: new TranslatableMarkup('Load entities by matching a property/field value.'),
+  operation: ToolOperation::Read,
   input_definitions: [
     'entity_type_id' => new InputDefinition(
       data_type: 'string',

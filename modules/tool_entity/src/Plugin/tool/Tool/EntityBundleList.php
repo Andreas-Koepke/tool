@@ -18,6 +18,7 @@ use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
 use Drupal\tool\TypedData\InputDefinition;
+use Drupal\tool\Tool\ToolOperation;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
@@ -27,6 +28,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
   id: 'entity_bundle_list',
   label: new TranslatableMarkup('List entity bundles'),
   description: new TranslatableMarkup('Returns a list of bundles and their settings for a given entity type.'),
+  operation: ToolOperation::Explain,
   input_definitions: [
     'entity_type_id' => new InputDefinition(
       data_type: 'string',

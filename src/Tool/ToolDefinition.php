@@ -65,6 +65,13 @@ class ToolDefinition extends PluginDefinition implements DerivablePluginDefiniti
   protected array $inputDefinitionRefiners = [];
 
   /**
+   * The operation type that defines the nature and expectations of the tool.
+   *
+   * @var \Drupal\tool\Tool\ToolOperation
+   */
+  protected ToolOperation $operation;
+
+  /**
    * The name of the deriver of this layout definition, if any.
    *
    * @var string|null
@@ -424,6 +431,29 @@ class ToolDefinition extends PluginDefinition implements DerivablePluginDefiniti
    */
   public function removeInputDefinitionRefiner(string $input_name): static {
     unset($this->inputDefinitionRefiners[$input_name]);
+    return $this;
+  }
+
+  /**
+   * Gets the operation type for this tool.
+   *
+   * @return \Drupal\tool\Tool\ToolOperation
+   *   The operation type that defines the nature and expectations of the tool.
+   */
+  public function getOperation(): ToolOperation {
+    return $this->operation ?? ToolOperation::Transform;
+  }
+
+  /**
+   * Sets the operation type for this tool.
+   *
+   * @param \Drupal\tool\Tool\ToolOperation $operation
+   *   The operation type that defines the nature and expectations of the tool.
+   *
+   * @return $this
+   */
+  public function setOperation(ToolOperation $operation): static {
+    $this->operation = $operation;
     return $this;
   }
 

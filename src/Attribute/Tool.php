@@ -7,6 +7,7 @@ namespace Drupal\tool\Attribute;
 use Drupal\Component\Plugin\Attribute\Plugin;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\tool\Tool\ToolDefinition;
+use Drupal\tool\Tool\ToolOperation;
 use Drupal\tool\TypedData\InputDefinitionRefinerInterface;
 
 /**
@@ -27,30 +28,34 @@ final class Tool extends Plugin {
    *   The human-readable name of the plugin.
    * @param \Drupal\Core\StringTranslation\TranslatableMarkup $description
    *   A brief description of the plugin.
+   * @param \Drupal\tool\Tool\ToolOperation $operation
+   *   (optional) The operation type that defines the nature and expectations
+   *    of the tool. Defaults to ToolOperation::Transform if not specified.
+   * @param bool $destructive
+   *   (optional) Whether the tool is destructive. Encourage confirmation.
    * @param \Drupal\tool\TypedData\InputDefinitionInterface[] $input_definitions
    *   (optional) An array of context definitions describing the context.
+   * @param array|null $input_definition_refiners
+   *   (optional) Input definition refiners configuration for dynamic input
+   *    refinement.
    * @param \Drupal\Core\Plugin\Context\ContextDefinitionInterface[] $output_definitions
    *   (optional) Leave empty, will be auto filled by $input_definitions.
    * @param class-string|null $deriver
    *   (optional) The deriver class.
    * @param array<string, string|false> $forms
    *   (optional) An array of form class names or FALSE, keyed by a string.
-   * @param bool $destructive
-   *   (optional) Whether the tool is destructive. Encourage confirmation.
-   * @param array $input_definition_refiners
-   *   (optional) Input definition refiners configuration for dynamic input
-   *   refinement.
    */
   public function __construct(
     public readonly string $id,
     public readonly TranslatableMarkup $label,
     public readonly TranslatableMarkup $description,
+    public readonly ToolOperation $operation = ToolOperation::Transform,
+    public readonly bool $destructive = FALSE,
     public readonly ?array $input_definitions = [],
+    public readonly ?array $input_definition_refiners = [],
     public readonly ?array $output_definitions = [],
     public readonly ?string $deriver = NULL,
     public readonly ?array $forms = [],
-    public readonly bool $destructive = FALSE,
-    public readonly array $input_definition_refiners = [],
   ) {}
 
   /**

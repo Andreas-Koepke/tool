@@ -16,6 +16,7 @@ use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
+use Drupal\tool\Tool\ToolOperation;
 use Drupal\tool\TypedData\InputDefinitionInterface;
 use Drupal\tool\TypedData\InputDefinitionRefinerInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
@@ -27,6 +28,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
   id: 'entity_list',
   label: new TranslatableMarkup('List entities'),
   description: new TranslatableMarkup('List content entities with filtering, sorting, and field selection.'),
+  operation: ToolOperation::Read,
   input_definitions: [
     'entity_type_id' => new InputDefinition(
       data_type: 'string',
@@ -85,17 +87,17 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
       ],
     ),
   ],
+  input_definition_refiners: [
+    'bundle' => ['entity_type_id'],
+    'fields' => ['entity_type_id', 'bundle'],
+    'sort_field' => ['entity_type_id', 'bundle'],
+  ],
   output_definitions: [
     'results' => new ContextDefinition(
       data_type: 'map',
       label: new TranslatableMarkup("Results"),
       description: new TranslatableMarkup("Array of entity data matching the criteria.")
     ),
-  ],
-  input_definition_refiners: [
-    'bundle' => ['entity_type_id'],
-    'fields' => ['entity_type_id', 'bundle'],
-    'sort_field' => ['entity_type_id', 'bundle'],
   ],
 )]
 class EntityList extends ToolBase implements InputDefinitionRefinerInterface {

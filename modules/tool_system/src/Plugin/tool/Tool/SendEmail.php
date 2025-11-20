@@ -18,6 +18,7 @@ use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
+use Drupal\tool\Tool\ToolOperation;
 
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
@@ -28,6 +29,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
   id: 'send_email',
   label: new TranslatableMarkup('Send email'),
   description: new TranslatableMarkup('Send an email with specified recipient, subject and body.'),
+  operation: ToolOperation::Trigger,
   input_definitions: [
     'recipient' => new InputDefinition(
       data_type: 'email',

@@ -46,4 +46,81 @@ final class ToolManager extends DefaultPluginManager {
     }
   }
 
+  /**
+   * {@inheritdoc}
+   */
+  public function getDefinitions() {
+    $definitions = parent::getDefinitions();
+    return $this->flagExecutableDefinitions($definitions);
+  }
+
+  /**
+   * Gets only executable tool plugin definitions.
+   *
+   * @return array
+   *   An array of executable tool plugin definitions (fully built by
+   *   getDefinition()).
+   */
+  public function getExecutableDefinitions(): array {
+    $definitions = $this->getDefinitions();
+    return $this->filterExecutableDefinitions($definitions);
+  }
+
+  /**
+   * Flags definitions with their executable status.
+   *
+   * @param array $definitions
+   *   An array of plugin definitions.
+   *
+   * @return array
+   *   The definitions array with executable flag set.
+   */
+  protected function flagExecutableDefinitions(array $definitions): array {
+    foreach ($definitions as $plugin_id => $definition) {
+      if ($definition instanceof ToolDefinition && $definition->isExecutable() === NULL) {
+        $is_executable = $this->checkIfExecutable($plugin_id);
+        $definition->setExecutable($is_executable);
+      }
+    }
+    return $definitions;
+  }
+
+  /**
+   * Filters definitions to only include executable plugins.
+   *
+   * @param array $definitions
+   *   An array of plugin definitions.
+   *
+   * @return array
+   *   An array of only executable plugin definitions.
+   */
+  protected function filterExecutableDefinitions(array $definitions): array {
+    return array_filter($definitions, function ($definition) {
+      return $definition instanceof ToolDefinition && $definition->isExecutable() === TRUE;
+    });
+  }
+
+  /**
+   * Checks if a plugin is executable.
+   *
+   * @param string $plugin_id
+   *   The plugin ID to check.
+   *
+   * @return bool
+   *   TRUE if the plugin is executable, FALSE otherwise.
+   */
+  protected function checkIfExecutable(string $plugin_id): bool {
+    try {
+      $instance = $this->createInstance($plugin_id);
+      if ($instance instanceof ToolInterface) {
+        return $instance->isExecutable();
+      }
+    }
+    catch (\Exception $e) {
+      // If we can't instantiate the plugin, it's not executable.
+      return FALSE;
+    }
+    return FALSE;
+  }
+
 }

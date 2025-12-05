@@ -8,6 +8,7 @@ use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Cache\CacheableDependencyInterface;
 use Drupal\Core\Plugin\PluginWithFormsInterface;
 use Drupal\Core\Session\AccountInterface;
+use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\tool\ExecutableResultInterface;
 use Drupal\tool\TypedInputsInterface;
 use Drupal\tool\TypedOutputsInterface;
@@ -29,5 +30,13 @@ interface ToolInterface extends ExecutableResultInterface, TypedInputsInterface,
    *   The Result.
    */
   public function access(?AccountInterface $account = NULL, bool $return_as_object = FALSE): bool|AccessResultInterface;
+
+  /**
+   * Gets extended help text for the tool.
+   *
+   * @return \Drupal\Core\StringTranslation\TranslatableMarkup|null
+   *   Extended help text providing verbose documentation, or NULL if not set.
+   */
+  public static function getHelp(): ?TranslatableMarkup;
 
 }

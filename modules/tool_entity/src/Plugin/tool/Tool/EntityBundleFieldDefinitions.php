@@ -15,7 +15,6 @@ use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\field\FieldConfigInterface;
-use Drupal\serialization\Serializer\Serializer;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
@@ -88,11 +87,11 @@ class EntityBundleFieldDefinitions extends ToolBase {
   protected FieldTypePluginManagerInterface $fieldTypePluginManager;
 
   /**
-   * The serializer service.
+   * The serializer.
    *
-   * @var \Drupal\serialization\Serializer\Serializer
+   * @var \Symfony\Component\Serializer\Normalizer\NormalizerInterface
    */
-  protected Serializer $serializer;
+  protected $serializer;
 
   /**
    * {@inheritdoc}

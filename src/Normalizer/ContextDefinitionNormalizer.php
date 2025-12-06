@@ -11,10 +11,9 @@ use Drupal\Core\TypedData\DataDefinitionInterface;
 use Drupal\Core\TypedData\ListDataDefinitionInterface;
 use Drupal\Core\TypedData\TypedDataTrait;
 use Drupal\serialization\Normalizer\ComplexDataNormalizer;
-use Drupal\serialization\Normalizer\SchematicNormalizerTrait;
-use Drupal\serialization\Serializer\JsonSchemaProviderSerializerInterface;
 use Drupal\tool\TypedData\ListContextDefinition;
 use Drupal\tool\TypedData\MapContextDefinition;
+use Symfony\Component\Serializer\Normalizer\NormalizerInterface;
 use Symfony\Component\Validator\Constraints\Choice;
 
 /**
@@ -23,11 +22,21 @@ use Symfony\Component\Validator\Constraints\Choice;
  * This normalizer extends ComplexDataNormalizer to provide specialized
  * normalization for ContextDefinition objects, which are commonly used
  * in plugin systems and typed data definitions.
+ *
+ * @property-read \Symfony\Component\Serializer\Normalizer\NormalizerInterface $serializer
  */
 class ContextDefinitionNormalizer extends ComplexDataNormalizer {
-
-  use SchematicNormalizerTrait;
   use TypedDataTrait;
+
+  /**
+   * {@inheritdoc}
+   */
+  public function normalize($object, $format = NULL, array $context = []): array|string|int|float|bool|\ArrayObject|NULL {
+    if ($format === 'json_schema') {
+      return $this->getNormalizationSchema($object, $context);
+    }
+    return $this->doNormalize($object, $format, $context);
+  }
 
   /**
    * {@inheritdoc}
@@ -62,8 +71,9 @@ class ContextDefinitionNormalizer extends ComplexDataNormalizer {
    * {@inheritdoc}
    */
   protected function getNormalizationSchema(mixed $object, array $context = []): array {
-    assert($this->serializer instanceof JsonSchemaProviderSerializerInterface);
     assert($object instanceof ContextDefinitionInterface);
+    assert($this->serializer instanceof NormalizerInterface);
+
     // If multiple or a list, handle item definition.
     if ($object->getDataDefinition() instanceof ListDataDefinitionInterface) {
       $schema = [
@@ -73,7 +83,7 @@ class ContextDefinitionNormalizer extends ComplexDataNormalizer {
         // If multiple, clone and set multiple to false for item schema.
         $item_definition = clone $object;
         $item_definition->setMultiple(FALSE);
-        $schema['items'] = $this->serializer->getJsonSchema($item_definition, $context);
+        $schema['items'] = $this->serializer->normalize($item_definition, 'json_schema', $context);
         if ($description = $this->getDescription($object)) {
           $schema['items']['description'] = (string) $description;
           $schema['description'] = 'Array of ' . (string) $object->getLabel();
@@ -82,7 +92,7 @@ class ContextDefinitionNormalizer extends ComplexDataNormalizer {
       elseif ($object instanceof ListContextDefinition) {
         $schema['description'] = $this->getDescription($object);
         if ($object->getItemDefinition()) {
-          $schema['items'] = $this->serializer->getJsonSchema($object->getItemDefinition(), $context);
+          $schema['items'] = $this->serializer->normalize($object->getItemDefinition(), 'json_schema', $context);
         }
       }
     }
@@ -90,8 +100,7 @@ class ContextDefinitionNormalizer extends ComplexDataNormalizer {
       // Handle MapContextDefinition specifically.
       $schema = ['type' => 'object'];
       foreach ($object->getPropertyDefinitions() as $property_name => $property) {
-        assert($this->serializer instanceof JsonSchemaProviderSerializerInterface);
-        $property_schema = $this->serializer->getJsonSchema($property, $context);
+        $property_schema = $this->serializer->normalize($property, 'json_schema', $context);
         if (empty($property_schema['description']) && $description = $this->getDescription($property)) {
           $property_schema['description'] = (string) $description;
         }
@@ -102,7 +111,7 @@ class ContextDefinitionNormalizer extends ComplexDataNormalizer {
         }
       }
     }
-    elseif ($schema = $this->serializer->getJsonSchema($this->getTypedData($object->getDataDefinition()), $context)) {
+    elseif ($schema = $this->serializer->normalize($this->getTypedData($object->getDataDefinition()), 'json_schema', $context)) {
       if ($default_value = $object->getDefaultValue()) {
         $schema['default'] = $default_value;
       }
@@ -201,8 +210,22 @@ class ContextDefinitionNormalizer extends ComplexDataNormalizer {
     if (empty($schema['description']) && $description = $this->getDescription($object)) {
       $schema['description'] = (string) $description;
     }
-
+    if (!$object->isRequired()) {
+      if (isset($schema['type']) && is_string($schema['type'])) {
+        $schema['type'] = [$schema['type'], 'null'];
+      }
+    }
     return $schema;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  protected function checkFormat($format = NULL) {
+    if ($format === 'json_schema') {
+      return TRUE;
+    }
+    return parent::checkFormat($format);
   }
 
   /**

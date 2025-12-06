@@ -16,7 +16,6 @@ use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\field\FieldConfigInterface;
-use Drupal\serialization\Serializer\Serializer;
 use Drupal\tool\Tool\ToolBase;
 use Drupal\tool\Tool\ToolOperation;
 use Drupal\tool\TypedData\InputDefinition;
@@ -88,11 +87,11 @@ class EntityFieldValueDefinitions extends ToolBase {
   protected ModuleHandlerInterface $moduleHandler;
 
   /**
-   * The serializer service.
+   * The serializer.
    *
-   * @var \Drupal\serialization\Serializer\Serializer
+   * @var \Symfony\Component\Serializer\SerializerInterface|\Symfony\Component\Serializer\Encoder\DecoderInterface|\Symfony\Component\Serializer\Normalizer\NormalizerInterface
    */
-  protected Serializer $serializer;
+  protected $serializer;
 
   /**
    * The content translation manager service.

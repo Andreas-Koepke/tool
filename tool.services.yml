@@ -16,3 +16,8 @@ services:
     class: Drupal\tool\Normalizer\MapDefinitionNormalizer
     tags:
       - { name: normalizer, priority: 100 }
+
+  tool.normalizer.legacy_data_definition:
+    class: Drupal\tool\Normalizer\LegacyTypedDataNormalizer
+    tags:
+      - { name: normalizer, priority: 1000 }

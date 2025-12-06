@@ -10,7 +10,6 @@ use Drupal\Core\Field\FieldTypePluginManagerInterface;
 use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
-use Drupal\serialization\Serializer\Serializer;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
@@ -43,11 +42,11 @@ class FieldTypeDefinitions extends ToolBase {
   protected FieldTypePluginManagerInterface $fieldTypePluginManager;
 
   /**
-   * The serializer service.
+   * The serializer.
    *
-   * @var \Drupal\serialization\Serializer\Serializer
+   * @var \Symfony\Component\Serializer\SerializerInterface|\Symfony\Component\Serializer\Encoder\DecoderInterface
    */
-  protected Serializer $serializer;
+  protected $serializer;
 
   /**
    * {@inheritdoc}

@@ -139,6 +139,13 @@ final class ToolPluginBase extends FunctionCallBase implements ExecutableFunctio
           $entity = $this->getPluginInstance()->getOutputValue($key);
           $output .= "\n";
 
+          // Skip artifact creation if the output is not an object.
+          if (!is_object($entity)) {
+            $value = $this->getPluginInstance()->getOutputValue($key);
+            $output .= "Output for " . $key . ": " . (is_array($value) ? json_encode($value) : $value);
+            continue;
+          }
+
           // Get the entity's langcode for the artifact.
           // Default to 'undefined' if no language.
           $langcode = 'und';

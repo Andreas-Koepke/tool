@@ -153,10 +153,7 @@ class EntityFieldValues extends ToolBase {
       // height for image fields.
       foreach ($properties as $property_name => $property) {
         if (!$property->getDataDefinition()->isComputed() && $property_name !== 'target_id') {
-          $value = $property->getValue();
-          if ($value !== NULL && $value !== '') {
-            $result[$property_name] = $value;
-          }
+          $result[$property_name] = $property->getValue();
         }
       }
       return $result;

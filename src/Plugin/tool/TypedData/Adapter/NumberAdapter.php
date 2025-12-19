@@ -2,24 +2,31 @@
 
 declare(strict_types=1);
 
-namespace Drupal\tool\Plugin\tool\TypedData\SchemaWidget;
+namespace Drupal\tool\Plugin\tool\TypedData\Adapter;
 
 use Drupal\Core\Form\SubformStateInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\Core\TypedData\DataDefinitionInterface;
 use Drupal\Core\TypedData\TypedDataInterface;
-use Drupal\tool\TypedData\SchemaWidget\TypedDataSchemaWidgetBase;
-use Drupal\tool\Attribute\TypedDataSchemaWidget;
+use Drupal\tool\TypedData\Adapter\TypedDataAdapterBase;
+use Drupal\tool\Attribute\TypedDataAdapter;
 
 /**
- * Plugin implementation of the data_type_form_widget.
+ * Plugin implementation of the data_type_adapter.
  */
-#[TypedDataSchemaWidget(
+#[TypedDataAdapter(
   id: 'number',
   label: new TranslatableMarkup('Number'),
   description: new TranslatableMarkup('Number input for number data types.'),
-  data_types: ['integer', 'decimal', 'float'],
 )]
-final class NumberWidget extends TypedDataSchemaWidgetBase {
+final class NumberAdapter extends TypedDataAdapterBase {
+
+  /**
+   * {@inheritdoc}
+   */
+  public static function isApplicable(DataDefinitionInterface $data_definition): bool {
+    return in_array($data_definition->getDataType(), ['integer', 'decimal', 'float'], TRUE);
+  }
 
   /**
    * {@inheritdoc}

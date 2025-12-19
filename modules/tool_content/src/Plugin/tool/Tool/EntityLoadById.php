@@ -15,6 +15,7 @@ use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
+use Drupal\tool\Tool\ToolOperation;
 
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
@@ -23,8 +24,9 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  */
 #[Tool(
   id: 'entity_load_by_id',
-  label: new TranslatableMarkup('Entity Load By ID'),
+  label: new TranslatableMarkup('Load entity by ID'),
   description: new TranslatableMarkup('Load a content entity by its type and ID.'),
+  operation: ToolOperation::Read,
   input_definitions: [
     'entity_type_id' => new InputDefinition(
       data_type: 'string',

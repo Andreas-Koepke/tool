@@ -16,8 +16,8 @@ use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\field\FieldConfigInterface;
-use Drupal\serialization\Serializer\Serializer;
 use Drupal\tool\Tool\ToolBase;
+use Drupal\tool\Tool\ToolOperation;
 use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
@@ -27,14 +27,20 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  * Plugin implementation of the field definitions by entity tool.
  */
 #[Tool(
-  id: 'entity_field_definitions',
-  label: new TranslatableMarkup('Entity Field Definitions'),
-  description: new TranslatableMarkup('Get base field and field definitions and value schema for a given entity and bundle. Usually used before creating or modifying entity content and field values.'),
+  id: 'entity_field_value_definitions',
+  label: new TranslatableMarkup('Get field value definitions'),
+  description: new TranslatableMarkup('Get base field and configurable field value schema for an entity type and bundle.'),
+  operation: ToolOperation::Explain,
   input_definitions: [
-    'entity' => new InputDefinition(
-      data_type: 'entity',
-      label: new TranslatableMarkup("Entity"),
-      description: new TranslatableMarkup("The entity to get field definitions for.")
+    'entity_type_id' => new InputDefinition(
+      data_type: 'string',
+      label: new TranslatableMarkup("Entity Type ID"),
+      description: new TranslatableMarkup("The entity type ID (e.g., node, user, taxonomy_term)."),
+    ),
+    'bundle' => new InputDefinition(
+      data_type: 'string',
+      label: new TranslatableMarkup("Bundle"),
+      description: new TranslatableMarkup("The bundle name (e.g., article, page for nodes).")
     ),
   ],
   output_definitions: [
@@ -50,7 +56,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     ),
   ],
 )]
-class EntityFieldDefinitions extends ToolBase {
+class EntityFieldValueDefinitions extends ToolBase {
 
   /**
    * The entity field manager service.
@@ -81,11 +87,11 @@ class EntityFieldDefinitions extends ToolBase {
   protected ModuleHandlerInterface $moduleHandler;
 
   /**
-   * The serializer service.
+   * The serializer.
    *
-   * @var \Drupal\serialization\Serializer\Serializer
+   * @var \Symfony\Component\Serializer\SerializerInterface|\Symfony\Component\Serializer\Encoder\DecoderInterface|\Symfony\Component\Serializer\Normalizer\NormalizerInterface
    */
-  protected Serializer $serializer;
+  protected $serializer;
 
   /**
    * The content translation manager service.
@@ -112,10 +118,8 @@ class EntityFieldDefinitions extends ToolBase {
    * {@inheritdoc}
    */
   protected function doExecute(array $values): ExecutableResult {
-    ['entity' => $entity] = $values;
-    $entity_type_id = $entity->getEntityTypeId();
-    $bundle = $entity->bundle();
-
+    ['entity_type_id' => $entity_type_id, 'bundle' => $bundle] = $values;
+    // @todo Simplify with normalizer.
     try {
       // Validate entity type exists.
       if (!$this->entityTypeManager->hasDefinition($entity_type_id)) {
@@ -155,6 +159,8 @@ class EntityFieldDefinitions extends ToolBase {
         }
         $field_info[$field_name] = $this->getFieldInfo($field_definition, $entity_type_id, $bundle);
         $field_input_definition = FieldSetValue::getFieldInputDefinition($field_definition);
+        // Stub version of entity to get default field values.
+        $entity = $this->entityTypeManager->getStorage($entity_type_id)->create(['type' => $bundle]);
         $field_input_definition->setDefaultValue($field_definition->getDefaultValue($entity));
         $field_info[$field_name]['value_schema'] = $this->serializer->normalize($field_input_definition, 'json_schema');
       }

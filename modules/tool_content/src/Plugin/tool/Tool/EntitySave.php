@@ -14,14 +14,16 @@ use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
+use Drupal\tool\Tool\ToolOperation;
 
 /**
  * Plugin implementation of the entity save tool.
  */
 #[Tool(
   id: 'entity_save',
-  label: new TranslatableMarkup('Entity Save'),
+  label: new TranslatableMarkup('Save entity'),
   description: new TranslatableMarkup('Save an entity.'),
+  operation: ToolOperation::Write,
   input_definitions: [
     'entity' => new InputDefinition(
       data_type: 'entity',

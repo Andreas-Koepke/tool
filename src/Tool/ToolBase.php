@@ -121,8 +121,7 @@ abstract class ToolBase extends PluginBase implements ToolInterface, ContainerFa
    * @param array $values
    *   The values to check access against.
    * @param \Drupal\Core\Session\AccountInterface $account
-   *   The account to check access for. Defaults to NULL, which means the
-   *   current user.
+   *   The account to check access for. Defaults to current user.
    * @param bool $return_as_object
    *   Whether to return the result as an AccessResult object or a boolean.
    *
@@ -165,15 +164,9 @@ abstract class ToolBase extends PluginBase implements ToolInterface, ContainerFa
    * {@inheritdoc}
    */
   public function getFormClass($operation) {
-    // phpcs:disable
-    // If ($this->getPluginDefinition()->getForm($operation)) {
-    //    return $this->getPluginDefinition()->getForm($operation);
-    //  }
-    //  elseif ($operation === 'configure' && $this instanceof PluginFormInterface) {
-    //    return static::class;
-    //  }.
-    // phpcs:enable
-    return NULL;
+    /** @var \Drupal\tool\Tool\ToolDefinition $tool_definition */
+    $tool_definition = $this->getPluginDefinition();
+    return $tool_definition->getForm($operation);
   }
 
   /**

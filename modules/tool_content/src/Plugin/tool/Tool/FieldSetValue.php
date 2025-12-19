@@ -14,6 +14,7 @@ use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
+use Drupal\tool\Tool\ToolOperation;
 use Drupal\tool\TypedData\InputDefinitionInterface;
 use Drupal\tool\TypedData\InputDefinitionRefinerInterface;
 use Drupal\tool\TypedData\MapInputDefinition;
@@ -23,8 +24,9 @@ use Drupal\tool\TypedData\MapInputDefinition;
  */
 #[Tool(
   id: 'field_set_value',
-  label: new TranslatableMarkup('Field Set Value'),
+  label: new TranslatableMarkup('Set field value'),
   description: new TranslatableMarkup('Set a field value on an entity.'),
+  operation: ToolOperation::Write,
   input_definitions: [
     'entity' => new InputDefinition(
       data_type: 'entity',
@@ -39,9 +41,13 @@ use Drupal\tool\TypedData\MapInputDefinition;
     'value' => new InputDefinition(
       data_type: 'map',
       label: new TranslatableMarkup("Value"),
-      required: FALSE,
       description: new TranslatableMarkup("The value(s) to set for the field. Can be a single value or multiple values for multi-value fields. Should follow accepted field definition schema."),
+      required: FALSE,
     ),
+  ],
+  input_definition_refiners: [
+    'field_name' => ['entity'],
+    'value' => ['entity', 'field_name'],
   ],
   output_definitions: [
     'updated_entity' => new ContextDefinition(
@@ -49,10 +55,6 @@ use Drupal\tool\TypedData\MapInputDefinition;
       label: new TranslatableMarkup("Updated Entity"),
       description: new TranslatableMarkup("The entity with the updated field value.")
     ),
-  ],
-  input_definition_refiners: [
-    'field_name' => ['entity'],
-    'value' => ['entity', 'field_name'],
   ],
 )]
 final class FieldSetValue extends ToolBase implements InputDefinitionRefinerInterface {
@@ -127,16 +129,7 @@ final class FieldSetValue extends ToolBase implements InputDefinitionRefinerInte
       try {
         $entity = $this->getExecutableValue('entity');
         $field_name = $this->getExecutableValue('field_name');
-        // Create a detached item (not bound to an entity).
-        $field_item = $this->getTypedDataManager()->create(
-          $entity->getFieldDefinition($field_name)->getItemDefinition()
-        );
-        $field_item->setValue($value);
-        $field_value = $field_item->getValue();
-        if ($this->validateInputValue($definition, $value)->count() > 0) {
-          throw new \InvalidArgumentException('Value does not conform to field definition.');
-        }
-        $value = $field_value;
+        $value = self::upcastFieldValue($entity->getFieldDefinition($field_name), $value);
       }
       catch (\Exception $e) {
       }
@@ -180,6 +173,33 @@ final class FieldSetValue extends ToolBase implements InputDefinitionRefinerInte
   }
 
   /**
+   * Upcast a field value according to its field definition.
+   *
+   * @param \Drupal\Core\Field\FieldDefinitionInterface $field_definition
+   *   The field definition to use for upcasting.
+   * @param mixed $value
+   *   The value to upcast.
+   *
+   * @return mixed
+   *   The upcasted value.
+   */
+  public static function upcastFieldValue(FieldDefinitionInterface $field_definition, mixed $value): mixed {
+    $typed_data_manager = \Drupal::service('typed_data_manager');
+
+    // Create a detached item (not bound to an entity).
+    /** @var \Drupal\Core\TypedData\ComplexDataInterface $field_item */
+    $field_item = $typed_data_manager->create($field_definition->getItemDefinition());
+    try {
+      $field_item->setValue($value);
+      $value = $field_item->getValue();
+    }
+    catch (\Exception $e) {
+      // Ignore exceptions during upcasting.
+    }
+    return $value;
+  }
+
+  /**
    * Get an input definition for a field based on its field definition.
    *
    * @param \Drupal\Core\Field\FieldDefinitionInterface $field_definition
@@ -205,21 +225,24 @@ final class FieldSetValue extends ToolBase implements InputDefinitionRefinerInte
         // Skip computed properties.
         continue;
       }
+      $description = $property_definition->getDescription() ?? new TranslatableMarkup('The @property property of the field "@field".', [
+        '@property' => $property_name,
+        '@field' => $field_definition->getName(),
+      ]);
       $property_definitions[$property_name] = new InputDefinition(
         data_type: $property_definition->getDataType(),
         label: $property_definition->getLabel(),
+        description: $description,
         required: $property_definition->isRequired(),
-        description: $property_definition->getDescription(),
         constraints: $property_definition->getConstraints()
       );
     }
 
     return new MapInputDefinition(
-      data_type: 'map',
       label: new TranslatableMarkup('Value (@field_label)', ['@field_label' => $field_definition->getLabel()]),
+      description: new TranslatableMarkup('The value(s) to set for the field "@field".', ['@field' => $field_definition->getName()]),
       required: $field_definition->isRequired(),
       multiple: $field_definition->getFieldStorageDefinition()->getCardinality() !== 1,
-      description: new TranslatableMarkup('The value(s) to set for the field "@field".', ['@field' => $field_definition->getName()]),
       property_definitions: $property_definitions
     );
   }

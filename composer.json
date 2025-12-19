@@ -8,10 +8,7 @@
     "source": "https://drupal.org/project/tool"
   },
    "require": {
-    "php": ">=8.2",
-    "ext-dom": "*",
-    "ext-json": "*",
-    "drupal/core": "^10.3||^11"
+    "php": ">=8.2"
   },
   "require-dev": {
     "drupal/ai": "^1.2",

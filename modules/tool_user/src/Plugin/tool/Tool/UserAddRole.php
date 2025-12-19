@@ -15,6 +15,7 @@ use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
+use Drupal\tool\Tool\ToolOperation;
 
 use Drupal\user\UserInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
@@ -24,19 +25,18 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  */
 #[Tool(
   id: 'user_add_role',
-  label: new TranslatableMarkup('User Add Role'),
+  label: new TranslatableMarkup('Add role to user'),
   description: new TranslatableMarkup('Add a role to a user account.'),
+  operation: ToolOperation::Write,
   input_definitions: [
     'user' => new EntityInputDefinition(
       data_type: 'entity:user',
       label: new TranslatableMarkup("User"),
-      required: TRUE,
       description: new TranslatableMarkup("The user entity to add the role to.")
     ),
     'role_id' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup("Role ID"),
-      required: TRUE,
       description: new TranslatableMarkup("The machine name of the role to add (e.g., editor, administrator).")
     ),
   ],

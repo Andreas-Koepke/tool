@@ -13,6 +13,7 @@ use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
+use Drupal\tool\Tool\ToolOperation;
 
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
@@ -21,8 +22,10 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  */
 #[Tool(
   id: 'entity_delete',
-  label: new TranslatableMarkup('Entity Delete'),
+  label: new TranslatableMarkup('Delete entity'),
   description: new TranslatableMarkup('Delete an entity by type and ID.'),
+  operation: ToolOperation::Write,
+  destructive: TRUE,
   input_definitions: [
     'entity' => new InputDefinition(
       data_type: 'entity',
@@ -37,7 +40,6 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
       description: new TranslatableMarkup("Information about the deleted entity.")
     ),
   ],
-  destructive: TRUE,
 )]
 class EntityDelete extends ToolBase {
 

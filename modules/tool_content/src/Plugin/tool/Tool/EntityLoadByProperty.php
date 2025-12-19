@@ -11,6 +11,7 @@ use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\tool\Tool\ToolOperation;
 use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
@@ -23,38 +24,36 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  */
 #[Tool(
   id: 'entity_load_by_property',
-  label: new TranslatableMarkup('Entity Load By Property'),
+  label: new TranslatableMarkup('Load entity by property'),
   description: new TranslatableMarkup('Load entities by matching a property/field value.'),
+  operation: ToolOperation::Read,
   input_definitions: [
     'entity_type_id' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup("Entity Type ID"),
-      required: TRUE,
-      description: new TranslatableMarkup("The entity type machine name (e.g., node, user, taxonomy_term).")
+      description: new TranslatableMarkup("The entity type machine name (e.g., node, user, taxonomy_term)."),
     ),
     'property_name' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup("Property Name"),
-      required: TRUE,
-      description: new TranslatableMarkup("The field or property name to search by.")
+      description: new TranslatableMarkup("The field or property name to search by."),
     ),
     'property_value' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup("Property Value"),
-      required: TRUE,
-      description: new TranslatableMarkup("The value to match against the property.")
+      description: new TranslatableMarkup("The value to match against the property."),
     ),
     'bundle' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup("Bundle"),
-      required: FALSE,
-      description: new TranslatableMarkup("Optional bundle to filter by.")
+      description: new TranslatableMarkup("Optional bundle to filter by."),
+      required: FALSE
     ),
     'limit' => new InputDefinition(
       data_type: 'integer',
       label: new TranslatableMarkup("Limit"),
-      required: FALSE,
       description: new TranslatableMarkup("Maximum number of entities to return. 0 means no limit."),
+      required: FALSE,
       default_value: 10
     ),
   ],

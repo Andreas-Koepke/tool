@@ -2,21 +2,20 @@
 
 declare(strict_types=1);
 
-namespace Drupal\tool\TypedData\SchemaWidget;
+namespace Drupal\tool\TypedData\Adapter;
 
 use Drupal\Component\Plugin\ConfigurableInterface;
 use Drupal\Component\Plugin\PluginBase;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Form\SubformStateInterface;
 use Drupal\Core\StringTranslation\StringTranslationTrait;
-use Drupal\Core\TypedData\DataDefinitionInterface;
 use Drupal\Core\TypedData\TypedDataInterface;
 use Symfony\Component\Validator\ConstraintViolationInterface;
 
 /**
- * Base class for data_type_form_widget plugins.
+ * Base class for data_type_adapter plugins.
  */
-abstract class TypedDataSchemaWidgetBase extends PluginBase implements TypedDataSchemaWidgetInterface, ConfigurableInterface {
+abstract class TypedDataAdapterBase extends PluginBase implements TypedDataAdapterInterface, ConfigurableInterface {
 
   use StringTranslationTrait;
 
@@ -31,20 +30,10 @@ abstract class TypedDataSchemaWidgetBase extends PluginBase implements TypedData
   /**
    * {@inheritdoc}
    */
-  public static function isApplicable(DataDefinitionInterface $data_definition): bool {
-    $reflection_class = new \ReflectionClass(get_called_class());
-    $data_types = $reflection_class->getAttributes('Drupal\tool\Attribute\TypedDataSchemaWidget')[0]->getArguments()['data_types'] ?? [];
-    // @todo Decide if better to check subclass vs exact data_type match.
-    return in_array($data_definition->getDataType(), $data_types, TRUE);
-  }
-
-  /**
-   * {@inheritdoc}
-   */
   public function validateElement(array $element, TypedDataInterface $data, SubformStateInterface $form_state) {
     // @todo come back to clone part.
     //   $data = clone $data;
-    $this->extractFormValues($data, $form_state);
+    $this->extractFormValues($data, $element, $form_state);
     $violations = $data->validate();
     foreach ($violations as $violation) {
       $error_element = $this->errorElement($element, $violation, $form_state);
@@ -72,7 +61,7 @@ abstract class TypedDataSchemaWidgetBase extends PluginBase implements TypedData
   /**
    * {@inheritdoc}
    */
-  public function extractFormValues(TypedDataInterface $data, FormStateInterface $form_state): void {
+  public function extractFormValues(TypedDataInterface $data, array &$form, FormStateInterface $form_state): void {
     // Ensure empty values correctly end up as NULL value.
     $value = $form_state->getValue('value');
     if ($value === '') {

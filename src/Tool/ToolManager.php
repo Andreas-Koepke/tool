@@ -36,7 +36,7 @@ final class ToolManager extends DefaultPluginManager {
         $definition->addForm('configure', 'Drupal\tool\Form\ConfigureToolPluginForm');
       }
       if (!isset($forms['execute'])) {
-        $definition->addForm('configure', 'Drupal\tool\Form\ExecuteToolPluginForm');
+        $definition->addForm('execute', 'Drupal\tool\Form\ExecuteToolPluginForm');
       }
       if (is_subclass_of($definition->getClass(), ConditionToolInterface::class)) {
         foreach ($definition->getClass()::defineOutputDefinitions() as $name => $output_definition) {

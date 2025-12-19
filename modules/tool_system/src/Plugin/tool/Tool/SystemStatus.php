@@ -14,6 +14,7 @@ use Drupal\system\SystemManager;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
+use Drupal\tool\Tool\ToolOperation;
 
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
@@ -22,8 +23,9 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  */
 #[Tool(
   id: 'system_status',
-  label: new TranslatableMarkup('System Status'),
+  label: new TranslatableMarkup('Get system status'),
   description: new TranslatableMarkup('Get the Drupal system status information including warnings and errors.'),
+  operation: ToolOperation::Read,
   input_definitions: [],
   output_definitions: [
     'status_report' => new ContextDefinition(

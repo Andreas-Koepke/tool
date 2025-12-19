@@ -13,6 +13,7 @@ use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
+use Drupal\tool\Tool\ToolOperation;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
@@ -21,8 +22,9 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  */
 #[Tool(
   id: 'log_message',
-  label: new TranslatableMarkup('Log Message'),
+  label: new TranslatableMarkup('Log message'),
   description: new TranslatableMarkup('Log a message to the Drupal logging system.'),
+  operation: ToolOperation::Trigger,
   input_definitions: [
     'message' => new InputDefinition(
       data_type: 'string',
@@ -44,15 +46,15 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     'channel' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup("Channel"),
-      required: FALSE,
       description: new TranslatableMarkup("The log channel (defaults to 'tool')."),
+      required: FALSE,
       default_value: 'tool',
     ),
     'context' => new InputDefinition(
       data_type: 'map',
       label: new TranslatableMarkup("Context"),
-      required: FALSE,
       description: new TranslatableMarkup("Additional context data to include with the log message."),
+      required: FALSE,
     ),
   ],
   output_definitions: [

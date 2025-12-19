@@ -2,30 +2,37 @@
 
 declare(strict_types=1);
 
-namespace Drupal\tool\Plugin\tool\TypedData\SchemaWidget;
+namespace Drupal\tool\Plugin\tool\TypedData\Adapter;
 
 use Drupal\Core\Form\SubformStateInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\Core\TypedData\DataDefinitionInterface;
 use Drupal\Core\TypedData\TypedDataInterface;
-use Drupal\tool\TypedData\SchemaWidget\TypedDataSchemaWidgetBase;
-use Drupal\tool\Attribute\TypedDataSchemaWidget;
+use Drupal\tool\TypedData\Adapter\TypedDataAdapterBase;
+use Drupal\tool\Attribute\TypedDataAdapter;
 
 /**
- * Plugin implementation of the data_type_form_widget.
+ * Plugin implementation of the data_type_adapter.
  */
-#[TypedDataSchemaWidget(
+#[TypedDataAdapter(
   id: 'text',
   label: new TranslatableMarkup('Text'),
   description: new TranslatableMarkup('Textarea input for text data types.'),
-  data_types: ['text'],
 )]
-final class TextWidget extends TypedDataSchemaWidgetBase {
+final class TextAdapter extends TypedDataAdapterBase {
+
+  /**
+   * {@inheritdoc}
+   */
+  public static function isApplicable(DataDefinitionInterface $data_definition): bool {
+    return $data_definition->getDataType() === 'text';
+  }
 
   /**
    * {@inheritdoc}
    */
   public function formElement(TypedDataInterface $data, array $element, SubformStateInterface $form_state): array {
-    $form['value'] = [
+    $element['value'] = [
       '#type' => 'textarea',
       '#title' => $data->getDataDefinition()->getLabel(),
       '#default_value' => $data->getValue(),
@@ -34,7 +41,7 @@ final class TextWidget extends TypedDataSchemaWidgetBase {
       '#description_display' => 'after',
       '#disabled' => $data->getDataDefinition()->isReadOnly(),
     ];
-    return $form;
+    return $element;
   }
 
 }

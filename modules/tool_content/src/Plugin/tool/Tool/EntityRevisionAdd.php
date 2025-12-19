@@ -11,6 +11,7 @@ use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\tool\Tool\ToolOperation;
 use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
@@ -22,20 +23,20 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  */
 #[Tool(
   id: 'entity_revision_add',
-  label: new TranslatableMarkup('Entity Revision Add'),
+  label: new TranslatableMarkup('Add new entity revision'),
   description: new TranslatableMarkup('Adds a new unsaved revision of an existing entity.  This should always be used when editing existing content entities prior to saving.'),
+  operation: ToolOperation::Transform,
   input_definitions: [
     'entity' => new InputDefinition(
       data_type: 'entity',
       label: new TranslatableMarkup("Entity"),
-      required: TRUE,
       description: new TranslatableMarkup("The entity to create a new revision for."),
     ),
     'revision_log' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup("Revision Log Message"),
-      required: FALSE,
       description: new TranslatableMarkup("Description of the changes made in this revision."),
+      required: FALSE,
     ),
   ],
   output_definitions: [

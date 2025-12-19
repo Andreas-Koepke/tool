@@ -13,6 +13,7 @@ use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
+use Drupal\tool\Tool\ToolOperation;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
@@ -20,8 +21,9 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  */
 #[Tool(
   id: 'display_message',
-  label: new TranslatableMarkup('Display Message'),
+  label: new TranslatableMarkup('Display message'),
   description: new TranslatableMarkup("Display a message to the user via Drupal's messenger system."),
+  operation: ToolOperation::Trigger,
   input_definitions: [
     'message' => new InputDefinition(
       data_type: 'string',
@@ -43,8 +45,8 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     'repeat' => new InputDefinition(
       data_type: 'boolean',
       label: new TranslatableMarkup("Allow Repeat"),
-      required: FALSE,
       description: new TranslatableMarkup("Whether to allow duplicate messages to be displayed."),
+      required: FALSE,
       default_value: FALSE,
     ),
   ],

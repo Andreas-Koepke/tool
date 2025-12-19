@@ -11,10 +11,10 @@ use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
-use Drupal\Core\TypedData\PrimitiveInterface;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
+use Drupal\tool\Tool\ToolOperation;
 use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\TypedData\InputDefinitionInterface;
 use Drupal\tool\TypedData\InputDefinitionRefinerInterface;
@@ -26,8 +26,9 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  */
 #[Tool(
   id: 'entity_stub',
-  label: new TranslatableMarkup('Entity Stub'),
+  label: new TranslatableMarkup('Create unsaved entity'),
   description: new TranslatableMarkup('Create a new unsaved entity with properties.  Best when used with additional tools to modify the entity and save it.'),
+  operation: ToolOperation::Transform,
   input_definitions: [
     'entity_type_id' => new InputDefinition(
       data_type: 'string',
@@ -43,15 +44,18 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     'bundle' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup('Bundle'),
-      required: TRUE,
       description: new TranslatableMarkup('The bundle of the entity to create.'),
     ),
     'base_fields' => new InputDefinition(
       data_type: 'map',
       label: new TranslatableMarkup('Entity Base Fields'),
-      required: FALSE,
       description: new TranslatableMarkup('An associative array of base field values to set on the new entity.'),
+      required: FALSE,
     ),
+  ],
+  input_definition_refiners: [
+    'bundle' => ['entity_type_id'],
+    'base_fields' => ['entity_type_id'],
   ],
   output_definitions: [
     'created_entity' => new ContextDefinition(
@@ -59,10 +63,6 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
       label: new TranslatableMarkup("Created Entity"),
       description: new TranslatableMarkup("The unsaved entity.")
     ),
-  ],
-  input_definition_refiners: [
-    'bundle' => ['entity_type_id'],
-    'base_fields' => ['entity_type_id'],
   ],
 )]
 class EntityStub extends ToolBase implements InputDefinitionRefinerInterface {
@@ -150,33 +150,10 @@ class EntityStub extends ToolBase implements InputDefinitionRefinerInterface {
           unset($value[$field_name]);
           continue;
         }
-        $input_definition = $definitions[$field_name];
-        if ($input_definition instanceof MapInputDefinition) {
-          foreach ($input_definition->getPropertyDefinitions() as $property_name => $property_definition) {
-            if (isset($field_value[$property_name])) {
-              $property_item = $this->getTypedDataManager()->create($property_definition->getDataDefinition());
-              try {
-                $property_item->setValue($field_value[$property_name]);
-                if ($property_item instanceof PrimitiveInterface) {
-                  $field_value[$property_name] = $property_item->getCastedValue();
-                }
-              }
-              catch (\Exception $e) {
-                // Ignore invalid property values.
-              }
-            }
-          }
+        $base_field_definitions = $this->entityFieldManager->getBaseFieldDefinitions($this->getExecutableValue('entity_type_id'));
+        if (isset($base_field_definitions[$field_name])) {
+          $value[$field_name] = FieldSetValue::upcastFieldValue($base_field_definitions[$field_name], $field_value);
         }
-        // Create a detached item (not bound to an entity).
-        $field_item = $this->getTypedDataManager()->create($input_definition->getDataDefinition());
-        try {
-          $field_item->setValue($field_value);
-          $field_value = $field_item->getValue();
-        }
-        catch (\Exception $e) {
-
-        }
-        $value[$field_name] = $field_value;
       }
       // Apply default values for missing properties.
       foreach ($definitions as $field_name => $input_definition) {
@@ -257,8 +234,8 @@ class EntityStub extends ToolBase implements InputDefinitionRefinerInterface {
     }
     return new MapInputDefinition(
       label: new TranslatableMarkup('Entity Base Fields'),
-      required: FALSE,
       description: new TranslatableMarkup('An associative array of base field values to set on the new entity.'),
+      required: FALSE,
       property_definitions: $settings_definitions,
     );
   }

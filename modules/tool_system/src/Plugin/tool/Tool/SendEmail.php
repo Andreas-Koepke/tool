@@ -18,6 +18,7 @@ use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
+use Drupal\tool\Tool\ToolOperation;
 
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
@@ -26,8 +27,9 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  */
 #[Tool(
   id: 'send_email',
-  label: new TranslatableMarkup('Send Email'),
+  label: new TranslatableMarkup('Send email'),
   description: new TranslatableMarkup('Send an email with specified recipient, subject and body.'),
+  operation: ToolOperation::Trigger,
   input_definitions: [
     'recipient' => new InputDefinition(
       data_type: 'email',
@@ -48,9 +50,9 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 // @todo Create a token data type?
       data_type: 'entity',
       label: new TranslatableMarkup("Token Data"),
+      description: new TranslatableMarkup("The associative array of data for token replacements, avoid using 'recipient', 'subject' and 'message' as keys as they are already used."),
       required: FALSE,
       multiple: TRUE,
-      description: new TranslatableMarkup("The associative array of data for token replacements, avoid using 'recipient', 'subject' and 'message' as keys as they are already used."),
     ),
   ],
 )]

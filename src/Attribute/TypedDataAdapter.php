@@ -8,13 +8,13 @@ use Drupal\Component\Plugin\Attribute\AttributeBase;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 
 /**
- * The data_type_form_widget attribute.
+ * The data_type_adapter attribute.
  */
 #[\Attribute(\Attribute::TARGET_CLASS)]
-final class TypedDataSchemaWidget extends AttributeBase {
+final class TypedDataAdapter extends AttributeBase {
 
   /**
-   * Constructs a new TypedDataSchemaWidget instance.
+   * Constructs a new TypedDataAdapter instance.
    *
    * @param string $id
    *   The plugin ID. There are some implementation bugs that make the plugin
@@ -25,8 +25,6 @@ final class TypedDataSchemaWidget extends AttributeBase {
    *   (optional) The human-readable name of the plugin.
    * @param \Drupal\Core\StringTranslation\TranslatableMarkup|null $description
    *   (optional) A brief description of the plugin.
-   * @param array $data_types
-   *   (optional) The data types this widget applies to.
    * @param int|null $weight
    *   (optional) The weight of the plugin. Used to order plugins in lists.
    * @param class-string|null $deriver
@@ -36,7 +34,6 @@ final class TypedDataSchemaWidget extends AttributeBase {
     public readonly string $id,
     public readonly ?TranslatableMarkup $label,
     public readonly ?TranslatableMarkup $description = NULL,
-    public readonly array $data_types = [],
     public readonly ?int $weight = 0,
     public readonly ?string $deriver = NULL,
   ) {}

@@ -3,8 +3,8 @@ services:
     class: Drupal\tool\Tool\ToolManager
     parent: default_plugin_manager
 
-  plugin.manager.typed_data_schema_widget:
-    class: Drupal\tool\TypedData\SchemaWidget\TypedDataSchemaWidgetPluginManager
+  plugin.manager.tool.typed_data_adapter:
+    class: Drupal\tool\TypedData\Adapter\TypedDataAdapterManager
     parent: default_plugin_manager
 
   tool.normalizer.context_definition:
@@ -16,3 +16,8 @@ services:
     class: Drupal\tool\Normalizer\MapDefinitionNormalizer
     tags:
       - { name: normalizer, priority: 100 }
+
+  tool.normalizer.legacy_data_definition:
+    class: Drupal\tool\Normalizer\LegacyTypedDataNormalizer
+    tags:
+      - { name: normalizer, priority: 1000 }

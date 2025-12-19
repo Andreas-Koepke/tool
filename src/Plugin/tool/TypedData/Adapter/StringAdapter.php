@@ -2,31 +2,38 @@
 
 declare(strict_types=1);
 
-namespace Drupal\tool\Plugin\tool\TypedData\SchemaWidget;
+namespace Drupal\tool\Plugin\tool\TypedData\Adapter;
 
 use Drupal\Core\Form\SubformStateInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\Core\TypedData\DataDefinitionInterface;
 use Drupal\Core\TypedData\TypedDataInterface;
-use Drupal\tool\TypedData\SchemaWidget\TypedDataSchemaWidgetBase;
-use Drupal\tool\Attribute\TypedDataSchemaWidget;
+use Drupal\tool\TypedData\Adapter\TypedDataAdapterBase;
+use Drupal\tool\Attribute\TypedDataAdapter;
 
 /**
- * Plugin implementation of the data_type_form_widget.
+ * Plugin implementation of the data_type_adapter.
  */
-#[TypedDataSchemaWidget(
-  id: 'boolean',
+#[TypedDataAdapter(
+  id: 'string',
   label: new TranslatableMarkup('String'),
   description: new TranslatableMarkup('Textfield input for string data types.'),
-  data_types: ['boolean'],
 )]
-final class BooleanWidget extends TypedDataSchemaWidgetBase {
+final class StringAdapter extends TypedDataAdapterBase {
+
+  /**
+   * {@inheritdoc}
+   */
+  public static function isApplicable(DataDefinitionInterface $data_definition): bool {
+    return $data_definition->getDataType() === 'string';
+  }
 
   /**
    * {@inheritdoc}
    */
   public function formElement(TypedDataInterface $data, array $element, SubformStateInterface $form_state): array {
-    $form['value'] = [
-      '#type' => 'checkbox',
+    $element['value'] = [
+      '#type' => 'textfield',
       '#title' => $data->getDataDefinition()->getLabel(),
       '#default_value' => $data->getValue(),
       '#description' => $data->getDataDefinition()->getDescription(),
@@ -34,7 +41,8 @@ final class BooleanWidget extends TypedDataSchemaWidgetBase {
       '#description_display' => 'after',
       '#disabled' => $data->getDataDefinition()->isReadOnly(),
     ];
-    return $form;
+
+    return $element;
   }
 
 }

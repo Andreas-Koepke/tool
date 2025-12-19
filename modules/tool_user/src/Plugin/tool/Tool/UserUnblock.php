@@ -13,6 +13,7 @@ use Drupal\tool\TypedData\EntityInputDefinition;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
+use Drupal\tool\Tool\ToolOperation;
 use Drupal\user\UserInterface;
 
 /**
@@ -20,13 +21,13 @@ use Drupal\user\UserInterface;
  */
 #[Tool(
   id: 'user_unblock',
-  label: new TranslatableMarkup('User Unblock'),
+  label: new TranslatableMarkup('Unblock user'),
   description: new TranslatableMarkup('Unblock a user account.'),
+  operation: ToolOperation::Write,
   input_definitions: [
     'user' => new EntityInputDefinition(
       data_type: 'entity:user',
       label: new TranslatableMarkup("User"),
-      required: TRUE,
       description: new TranslatableMarkup("The user entity to unblock.")
     ),
   ],

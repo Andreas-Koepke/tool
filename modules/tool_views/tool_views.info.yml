@@ -1,0 +1,7 @@
+name: 'Tool - Views'
+type: module
+description: 'Provides tools for views creation, modification, execution and removal.'
+package: Tools
+core_version_requirement: ^10.3 || ^11
+dependencies:
+  - tool:tool

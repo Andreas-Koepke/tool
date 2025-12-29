@@ -15,8 +15,6 @@ use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
 use Drupal\tool\Tool\ToolOperation;
 use Drupal\views\Views;
-use Drupal\views\ViewExecutable;
-use Drupal\views\Plugin\views\display\DisplayPluginBase;
 
 /**
  * Plugin implementation of the Views execute tool.
@@ -49,8 +47,8 @@ use Drupal\views\Plugin\views\display\DisplayPluginBase;
   output_definitions: [
     'results' => new ContextDefinition(
       data_type: 'map',
-      label: new TranslatableMarkup('Results'),
-      description: new TranslatableMarkup('The results returned by the View execution.')
+      label: new TranslatableMarkup('Rendered Output'),
+      description: new TranslatableMarkup('The rendered output of the View execution (HTML, JSON, etc.).')
     ),
   ],
 )]
@@ -64,37 +62,37 @@ class ViewsExecute extends ToolBase {
     $display_id = $values['display_id'] ?? 'default';
     $arguments = $values['arguments'] ?? [];
 
-    // Load the view using the Views service.
     /** @var \Drupal\views\ViewExecutable|null $view */
     $view = Views::getView($view_name);
     if (!$view) {
-      $this->result = ExecutableResult::failure(new TranslatableMarkup('View %name not found.', ['%name' => $view_name]));
-      return $this->result;
+      return ExecutableResult::failure(new TranslatableMarkup('View %name not found.', ['%name' => $view_name]));
     }
     if (!$view->setDisplay($display_id)) {
-      $this->result = ExecutableResult::failure(new TranslatableMarkup('Display %display not found on view %name.', ['%display' => $display_id, '%name' => $view_name]));
-      return $this->result;
+      return ExecutableResult::failure(new TranslatableMarkup('Display %display not found on view %name.', ['%display' => $display_id, '%name' => $view_name]));
     }
     // Set arguments if provided.
     if (!empty($arguments) && is_array($arguments)) {
       $view->setArguments($arguments);
     }
-    // Execute the view.
+
+    // Execute and render the view.
     $view->execute();
-    // Get the results (convert to associative array for output schema).
-    $results = $view->result ?? [];
-    $results_array = [];
-    foreach ($results as $i => $row) {
-      $results_array['row_' . $i] = (array) $row;
+    $rendered_output = $view->render();
+
+    // If the output is a render array, render it to a string.
+    if (is_array($rendered_output)) {
+      $rendered_output = \Drupal::service('renderer')->renderRoot($rendered_output);
     }
-    // Ensure results is never empty, to avoid JSON serialization as a list.
-    if (empty($results_array)) {
-      $results_array = ['empty' => []];
+
+    // Ensure output is always a non-empty string.
+    $output_string = (string) $rendered_output;
+    if ($output_string === '') {
+      $output_string = '[No output returned by view]';
     }
-    dpm($results_array, 'View Results');
+
     return ExecutableResult::success(
       new TranslatableMarkup('View %name executed successfully.', ['%name' => $view_name]),
-      ['results' => $results_array]
+      ['results' => ['output' => $output_string]]
     );
   }
 
@@ -106,19 +104,16 @@ class ViewsExecute extends ToolBase {
     $display_id = $values['display_id'] ?? 'default';
     $view = Views::getView($view_name);
     if (!$view) {
-      \Drupal::logger('tool_views')->warning('Access denied: View not found: @view', ['@view' => $view_name]);
       $result = AccessResult::forbidden('View not found');
       return $return_as_object ? $result : $result->isAllowed();
     }
     if (!$view->setDisplay($display_id)) {
-      \Drupal::logger('tool_views')->warning('Access denied: Display not found: @display on view @view', ['@display' => $display_id, '@view' => $view_name]);
       $result = AccessResult::forbidden('Display not found');
       return $return_as_object ? $result : $result->isAllowed();
     }
     // Use the display plugin's access check.
     $access = $view->display_handler->access($account);
     if (!$access instanceof AccessResultInterface) {
-      // Normalize: treat TRUE as allowed, FALSE as forbidden.
       $access = $access ? AccessResult::allowed() : AccessResult::forbidden('Non-standard access result');
     }
     return $return_as_object ? $access : $access->isAllowed();

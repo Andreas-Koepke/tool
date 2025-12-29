@@ -15,6 +15,8 @@ use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
 use Drupal\tool\Tool\ToolOperation;
 use Drupal\views\Views;
+use Drupal\Core\Render\RendererInterface;
+use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
  * Plugin implementation of the Views execute tool.
@@ -53,6 +55,19 @@ use Drupal\views\Views;
   ],
 )]
 class ViewsExecute extends ToolBase {
+  /**
+   * The renderer service.
+   */
+  protected RendererInterface $renderer;
+
+  /**
+   * {@inheritdoc}
+   */
+  public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
+    $instance = parent::create($container, $configuration, $plugin_id, $plugin_definition);
+    $instance->renderer = $container->get('renderer');
+    return $instance;
+  }
 
   /**
    * {@inheritdoc}
@@ -81,7 +96,7 @@ class ViewsExecute extends ToolBase {
 
     // If the output is a render array, render it to a string.
     if (is_array($rendered_output)) {
-      $rendered_output = \Drupal::service('renderer')->renderRoot($rendered_output);
+      $rendered_output = $this->renderer->renderRoot($rendered_output);
     }
 
     // Ensure output is always a non-empty string.

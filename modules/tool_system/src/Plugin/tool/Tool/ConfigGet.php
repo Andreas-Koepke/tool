@@ -13,6 +13,7 @@ use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
+use Drupal\tool\Tool\ToolOperation;
 use Drupal\tool\TypedData\InputDefinition;
 
 use Symfony\Component\DependencyInjection\ContainerInterface;
@@ -24,6 +25,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
   id: 'config_get',
   label: new TranslatableMarkup('Get Configuration'),
   description: new TranslatableMarkup('Get a configuration value from the Drupal configuration system.'),
+  operation: ToolOperation::Read,
   input_definitions: [
     'config_name' => new InputDefinition(
       data_type: 'string',
@@ -55,19 +57,11 @@ final class ConfigGet extends ToolBase {
   protected ConfigFactoryInterface $configFactory;
 
   /**
-   * The current user.
-   *
-   * @var \Drupal\Core\Session\AccountInterface
-   */
-  protected AccountInterface $currentUser;
-
-  /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
     $instance = parent::create($container, $configuration, $plugin_id, $plugin_definition);
     $instance->configFactory = $container->get('config.factory');
-    $instance->currentUser = $container->get('current_user');
     return $instance;
   }
 
@@ -92,15 +86,14 @@ final class ConfigGet extends ToolBase {
       // Get the value.
       if ($key !== NULL && $key !== '') {
         $value = $config->get($key);
-        $message = $this->t('Successfully retrieved @config.@key: "@value"', [
+        $message = $this->t('Successfully retrieved @config.@key.', [
           '@config' => $config_name,
           '@key' => $key,
-          '@value' => is_scalar($value) ? $value : json_encode($value),
         ]);
       }
       else {
-        // Get all config data if no key specified.
-        $value = $config->getRawData();
+        // Use get() instead of getRawData() to include overrides.
+        $value = $config->get();
         $message = $this->t('Successfully retrieved all data from @config', [
           '@config' => $config_name,
         ]);
@@ -122,8 +115,8 @@ final class ConfigGet extends ToolBase {
    * {@inheritdoc}
    */
   protected function checkAccess(array $values, AccountInterface $account, bool $return_as_object = FALSE): bool|AccessResultInterface {
-    // Check if user has permission to access administration pages.
-    $access = AccessResult::allowedIfHasPermission($account, 'administer site configuration');
+    // Check if user has permission to access our custom 'use config_get tool'.
+    $access = AccessResult::allowedIfHasPermission($account, 'use config_get tool');
     return $return_as_object ? $access : $access->isAllowed();
   }
 

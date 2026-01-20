@@ -88,4 +88,16 @@ class LegacyTypedDataNormalizer extends ComplexDataNormalizer {
     ];
   }
 
+  public function supportsNormalization($data, $format = NULL, array $context = []): bool {
+    if ($format === 'api_json') {
+        return FALSE;
+    }
+
+    if (!empty($context['api_json'])) {
+        return FALSE;
+    }
+
+    return $data instanceof TypedDataInterface;
+  }
+
 }

@@ -88,6 +88,9 @@ class LegacyTypedDataNormalizer extends ComplexDataNormalizer {
     ];
   }
 
+    /**
+     * {@inheritdoc}
+     */
   public function supportsNormalization($data, $format = NULL, array $context = []): bool {
     if ($format === 'api_json') {
         return FALSE;

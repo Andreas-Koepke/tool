@@ -80,13 +80,27 @@ class LegacyTypedDataNormalizer extends ComplexDataNormalizer {
    * {@inheritdoc}
    */
   public function getSupportedTypes(?string $format): array {
-    if ($format !== 'json_schema') {
-      return [];
+    // Add check if core supported instead.
+    return [
+      '*' => !class_exists("Drupal\Core\Serialization\Attributes\JsonSchema"),
+      TypedDataInterface::class => ($format === 'json_schema'),
+      Map::class => FALSE,
+    ];
+  }
+
+    /**
+     * {@inheritdoc}
+     */
+  public function supportsNormalization($data, $format = NULL, array $context = []): bool {
+    if ($format === 'api_json') {
+        return FALSE;
     }
-    if (!class_exists("Drupal\Core\Serialization\Attribute\JsonSchema")) {
-      return ['*' => TRUE];
+
+    if (!empty($context['api_json'])) {
+        return FALSE;
     }
-    return [TypedDataInterface::class => TRUE];
+
+    return $data instanceof TypedDataInterface;
   }
 
 }

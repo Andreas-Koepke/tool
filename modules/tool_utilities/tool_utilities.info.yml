@@ -1,4 +1,4 @@
-name: 'Tool = Utilities'
+name: 'Tool - Utilities'
 type: module
 description: 'Provides collection of generic utility tools for common operations.'
 package: Tools

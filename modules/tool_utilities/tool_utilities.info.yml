@@ -1,0 +1,7 @@
+name: 'Tool = Utilities'
+type: module
+description: 'Provides collection of generic utility tools for common operations.'
+package: Tools
+core_version_requirement: ^10.3 || ^11
+dependencies:
+  - tool:tool

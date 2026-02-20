@@ -66,6 +66,13 @@ abstract class ToolBase extends PluginBase implements ToolInterface, ContainerFa
   /**
    * {@inheritdoc}
    */
+  public function checkRequirements(): void {
+    // No requirements by default.
+  }
+
+  /**
+   * {@inheritdoc}
+   */
   public function execute(): static {
     try {
       $args = $this->getExecutableValues();

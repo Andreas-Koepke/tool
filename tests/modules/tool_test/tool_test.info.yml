@@ -1,0 +1,7 @@
+name: 'Tool Test'
+type: module
+description: 'Provides test plugins for the Tool module tests.'
+package: Testing
+core_version_requirement: ^10.3 || ^11
+dependencies:
+  - tool:tool

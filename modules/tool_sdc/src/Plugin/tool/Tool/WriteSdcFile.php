@@ -17,7 +17,7 @@ use Drupal\tool\TypedData\InputDefinition;
 #[Tool(
   id: 'write_sdc_file',
   label: new TranslatableMarkup('Write SDC file'),
-  description: new TranslatableMarkup('Writes a (S)CSS, JS, or other file in a component directory.'),
+  description: new TranslatableMarkup('Writes a (s)css, js, or json file in a component directory.'),
   operation: ToolOperation::Write,
   input_definitions: [
     'component_name' => new InputDefinition(
@@ -117,6 +117,9 @@ class WriteSdcFile extends SdcToolBase {
 
       // Build the target directory path.
       $component_dir = $this->getComponentDirectory($extension_path, $component_name, $subdirectory);
+      if (!$component_dir) {
+        return ExecutableResult::failure($this->t('Invalid component directory path.'));
+      }
 
       // Ensure directory exists.
       if (!$this->fileSystem->prepareDirectory($component_dir, FileSystemInterface::CREATE_DIRECTORY | FileSystemInterface::MODIFY_PERMISSIONS)) {
@@ -133,7 +136,7 @@ class WriteSdcFile extends SdcToolBase {
         return ExecutableResult::failure($this->t('Invalid file path. File must be within the component directory.'));
       }
 
-      $result = file_put_contents($file_path, $content);
+      $result = $this->fileSystem->saveData($content, $file_path, FileSystemInterface::EXISTS_REPLACE);
 
       if ($result === FALSE) {
         return ExecutableResult::failure($this->t('Failed to write file: @file', [

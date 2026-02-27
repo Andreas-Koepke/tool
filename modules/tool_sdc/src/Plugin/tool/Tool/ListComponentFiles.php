@@ -87,6 +87,9 @@ class ListComponentFiles extends SdcToolBase {
 
       // Check if component directory exists.
       $component_dir = $this->getComponentDirectory($extension_path, $component_name);
+      if (!$component_dir) {
+        return ExecutableResult::failure($this->t('Invalid component directory path.'));
+      }
       if (!is_dir($component_dir)) {
         return ExecutableResult::failure($this->t('Component "@component" does not exist in @type "@extension".', [
           '@component' => $component_name,

@@ -112,6 +112,9 @@ class ReadComponentFile extends SdcToolBase {
 
       // Build the full file path.
       $component_dir = $this->getComponentDirectory($extension_path, $component_name);
+      if (!$component_dir) {
+        return ExecutableResult::failure($this->t('Invalid component directory path.'));
+      }
       $full_path = $component_dir . '/' . $file_path;
 
       // Security check: Ensure the file is within the component directory.

@@ -94,6 +94,9 @@ class WriteSdcDefinition extends SdcToolBase {
 
       // Ensure component directory exists.
       $component_dir = $this->getComponentDirectory($extension_path, $component_name);
+      if (!$component_dir) {
+        return ExecutableResult::failure($this->t('Invalid component directory path.'));
+      }
       if (!$this->fileSystem->prepareDirectory($component_dir, FileSystemInterface::CREATE_DIRECTORY | FileSystemInterface::MODIFY_PERMISSIONS)) {
         return ExecutableResult::failure($this->t('Failed to create component directory: @dir', [
           '@dir' => $component_dir,
@@ -102,7 +105,7 @@ class WriteSdcDefinition extends SdcToolBase {
 
       // Write the definition file.
       $definition_file = $component_dir . '/' . $component_name . '.component.yml';
-      $result = file_put_contents($definition_file, $definition);
+      $result = $this->fileSystem->saveData($definition, $definition_file, FileSystemInterface::EXISTS_REPLACE);
 
       if ($result === FALSE) {
         return ExecutableResult::failure($this->t('Failed to write definition file: @file', [

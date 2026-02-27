@@ -109,16 +109,36 @@ abstract class SdcToolBase extends ToolBase {
    * @param string|null $subdirectory
    *   Optional subdirectory within the component.
    *
-   * @return string
-   *   The full component directory path.
+   * @return string|null
+   *   The resolved component directory path, or NULL if path traversal is
+   *   detected.
    */
-  protected function getComponentDirectory(string $extension_path, string $component_name, ?string $subdirectory = NULL): string {
-    $component_dir = $extension_path . '/components/' . $component_name;
+  protected function getComponentDirectory(string $extension_path, string $component_name, ?string $subdirectory = NULL): ?string {
+    $components_base = $extension_path . '/components';
+    $component_dir = $components_base . '/' . $component_name;
+
     if (!empty($subdirectory)) {
-      // Sanitize subdirectory to prevent path traversal.
-      $subdirectory = str_replace(['..', "\0"], '', $subdirectory);
       $component_dir .= '/' . trim($subdirectory, '/');
     }
+
+    // Use realpath if the directory already exists (most reliable).
+    $real_dir = realpath($component_dir);
+    $real_base = realpath($components_base);
+
+    if ($real_dir && $real_base) {
+      // Confirm the resolved path is still within the components base.
+      if (!str_starts_with($real_dir, rtrim($real_base, '/') . '/')) {
+        return NULL;
+      }
+      return $real_dir;
+    }
+
+    // Directory doesn't exist yet (will be created). Fall back to a
+    // string-level check on the un-resolved path for obvious traversal.
+    if (str_contains($component_dir, "\0") || str_contains($component_dir, '..')) {
+      return NULL;
+    }
+
     return $component_dir;
   }
 
@@ -193,10 +213,10 @@ abstract class SdcToolBase extends ToolBase {
           return FALSE;
         }
         // Build the expected path and ensure it starts with component dir.
-        return str_starts_with($file_path, $component_dir);
+        return str_starts_with($file_path, rtrim($component_dir, '/') . '/');
       }
 
-      return $real_component_dir && str_starts_with($real_file_dir, $real_component_dir);
+      return $real_component_dir && str_starts_with($real_file_dir, rtrim($real_component_dir, '/') . '/');
     }
 
     // For existing files, use realpath for both.
@@ -206,7 +226,7 @@ abstract class SdcToolBase extends ToolBase {
       return FALSE;
     }
 
-    return str_starts_with($real_file_path, $real_component_dir);
+    return str_starts_with($real_file_path, rtrim($real_component_dir, '/') . '/');
   }
 
   /**

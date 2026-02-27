@@ -115,6 +115,9 @@ class WriteSdcTwig extends SdcToolBase {
 
       // Ensure component directory exists.
       $component_dir = $this->getComponentDirectory($extension_path, $component_name);
+      if (!$component_dir) {
+        return ExecutableResult::failure($this->t('Invalid component directory path.'));
+      }
       if (!$this->fileSystem->prepareDirectory($component_dir, FileSystemInterface::CREATE_DIRECTORY | FileSystemInterface::MODIFY_PERMISSIONS)) {
         return ExecutableResult::failure($this->t('Failed to create component directory: @dir', [
           '@dir' => $component_dir,

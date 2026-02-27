@@ -8,6 +8,7 @@ use Drupal\Core\File\FileSystemInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
+use Drupal\tool\Tool\ToolOperation;
 use Drupal\tool\TypedData\InputDefinition;
 use Symfony\Component\Yaml\Yaml;
 
@@ -18,15 +19,16 @@ use Symfony\Component\Yaml\Yaml;
   id: 'write_sdc_definition',
   label: new TranslatableMarkup('Write SDC definition'),
   description: new TranslatableMarkup('Writes the definition file (.yml) of a Single Directory Component (sdc).'),
+  operation: ToolOperation::Write,
   input_definitions: [
     'component_name' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup('Component Name'),
-      required: TRUE,
       description: new TranslatableMarkup('The machine name of the component (e.g., my_button).'),
+      required: TRUE,
       constraints: [
         'Regex' => [
-          'pattern' => '/^[a-z][a-z0-9_]*$/',
+          'pattern' => '/^[a-z][a-z0-9_-]*$/',
           'message' => 'Component name must start with a lowercase letter and contain only lowercase letters, numbers, and underscores.',
         ],
       ],
@@ -34,8 +36,8 @@ use Symfony\Component\Yaml\Yaml;
     'extension_type' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup('Extension Type'),
-      required: TRUE,
       description: new TranslatableMarkup('The type of extension (theme or module).'),
+      required: TRUE,
       constraints: [
         'Choice' => [
           'choices' => ['theme', 'module'],
@@ -46,14 +48,14 @@ use Symfony\Component\Yaml\Yaml;
     'extension_name' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup('Extension Name'),
-      required: TRUE,
       description: new TranslatableMarkup('The machine name of the theme or module where the component should be created.'),
+      required: TRUE,
     ),
     'definition' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup('Definition'),
-      required: TRUE,
       description: new TranslatableMarkup('The YAML component definition, containing the props and slots of the component.'),
+      required: TRUE,
     ),
   ],
 )]

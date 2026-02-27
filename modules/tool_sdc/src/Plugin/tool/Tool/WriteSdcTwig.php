@@ -8,6 +8,7 @@ use Drupal\Core\File\FileSystemInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
+use Drupal\tool\Tool\ToolOperation;
 use Drupal\tool\TypedData\InputDefinition;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Twig\Environment;
@@ -20,15 +21,16 @@ use Twig\Source;
   id: 'write_sdc_twig',
   label: new TranslatableMarkup('Write SDC Twig template'),
   description: new TranslatableMarkup('Writes the Twig template file of a Single Directory Component.'),
+  operation: ToolOperation::Write,
   input_definitions: [
     'component_name' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup('Component Name'),
-      required: TRUE,
       description: new TranslatableMarkup('The machine name of the component (e.g., my_button).'),
+      required: TRUE,
       constraints: [
         'Regex' => [
-          'pattern' => '/^[a-z][a-z0-9_]*$/',
+          'pattern' => '/^[a-z][a-z0-9_-]*$/',
           'message' => 'Component name must start with a lowercase letter and contain only lowercase letters, numbers, and underscores.',
         ],
       ],
@@ -36,8 +38,8 @@ use Twig\Source;
     'extension_type' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup('Extension Type'),
-      required: TRUE,
       description: new TranslatableMarkup('The type of extension (theme or module).'),
+      required: TRUE,
       constraints: [
         'Choice' => [
           'choices' => ['theme', 'module'],
@@ -48,14 +50,14 @@ use Twig\Source;
     'extension_name' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup('Extension Name'),
-      required: TRUE,
       description: new TranslatableMarkup('The machine name of the theme or module where the component should be created.'),
+      required: TRUE,
     ),
     'twig_content' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup('Twig Content'),
-      required: TRUE,
       description: new TranslatableMarkup('The Twig template content for the component.'),
+      required: TRUE,
     ),
   ],
 )]

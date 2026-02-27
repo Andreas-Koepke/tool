@@ -11,6 +11,7 @@ use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
+use Drupal\tool\Tool\ToolOperation;
 use Drupal\tool\TypedData\InputDefinition;
 use Symfony\Component\Finder\Finder;
 
@@ -21,15 +22,16 @@ use Symfony\Component\Finder\Finder;
   id: 'list_component_files',
   label: new TranslatableMarkup('List component files'),
   description: new TranslatableMarkup('Lists all files in a Single Directory Component.'),
+  operation: ToolOperation::Read,
   input_definitions: [
     'component_name' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup('Component Name'),
-      required: TRUE,
       description: new TranslatableMarkup('The machine name of the component (e.g., my_button).'),
+      required: TRUE,
       constraints: [
         'Regex' => [
-          'pattern' => '/^[a-z][a-z0-9_]*$/',
+          'pattern' => '/^[a-z][a-z0-9_-]*$/',
           'message' => 'Component name must start with a lowercase letter and contain only lowercase letters, numbers, and underscores.',
         ],
       ],
@@ -37,8 +39,8 @@ use Symfony\Component\Finder\Finder;
     'extension_type' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup('Extension Type'),
-      required: TRUE,
       description: new TranslatableMarkup('The type of extension (theme or module).'),
+      required: TRUE,
       constraints: [
         'Choice' => [
           'choices' => ['theme', 'module'],
@@ -49,8 +51,8 @@ use Symfony\Component\Finder\Finder;
     'extension_name' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup('Extension Name'),
-      required: TRUE,
       description: new TranslatableMarkup('The machine name of the theme or module where the component exists.'),
+      required: TRUE,
     ),
   ],
   output_definitions: [

@@ -8,6 +8,7 @@ use Drupal\Core\File\FileSystemInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
+use Drupal\tool\Tool\ToolOperation;
 use Drupal\tool\TypedData\InputDefinition;
 
 /**
@@ -17,15 +18,16 @@ use Drupal\tool\TypedData\InputDefinition;
   id: 'write_sdc_file',
   label: new TranslatableMarkup('Write SDC file'),
   description: new TranslatableMarkup('Writes a (S)CSS, JS, or other file in a component directory.'),
+  operation: ToolOperation::Write,
   input_definitions: [
     'component_name' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup('Component Name'),
-      required: TRUE,
       description: new TranslatableMarkup('The machine name of the component (e.g., my_button).'),
+      required: TRUE,
       constraints: [
         'Regex' => [
-          'pattern' => '/^[a-z][a-z0-9_]*$/',
+          'pattern' => '/^[a-z][a-z0-9_-]*$/',
           'message' => 'Component name must start with a lowercase letter and contain only lowercase letters, numbers, and underscores.',
         ],
       ],
@@ -33,8 +35,8 @@ use Drupal\tool\TypedData\InputDefinition;
     'extension_type' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup('Extension Type'),
-      required: TRUE,
       description: new TranslatableMarkup('The type of extension (theme or module).'),
+      required: TRUE,
       constraints: [
         'Choice' => [
           'choices' => ['theme', 'module'],
@@ -45,27 +47,27 @@ use Drupal\tool\TypedData\InputDefinition;
     'extension_name' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup('Extension Name'),
-      required: TRUE,
       description: new TranslatableMarkup('The machine name of the theme or module where the component exists.'),
+      required: TRUE,
     ),
     'subdirectory' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup('Subdirectory'),
-      required: FALSE,
       description: new TranslatableMarkup('Optional subdirectory within the component directory (e.g., "css", "js"). Usually empty for root.'),
+      required: FALSE,
       default_value: '',
     ),
     'file_name' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup('File Name'),
-      required: TRUE,
       description: new TranslatableMarkup('The name of the file to create, usually matching the component name (e.g., "my_button.css", "my_button.js").'),
+      required: TRUE,
     ),
     'content' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup('Content'),
-      required: TRUE,
       description: new TranslatableMarkup('The file content to write.'),
+      required: TRUE,
     ),
   ],
 )]

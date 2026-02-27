@@ -7,6 +7,7 @@ namespace Drupal\tool_sdc\Plugin\tool\Tool;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
+use Drupal\tool\Tool\ToolOperation;
 use Drupal\tool\TypedData\InputDefinition;
 
 /**
@@ -16,15 +17,16 @@ use Drupal\tool\TypedData\InputDefinition;
   id: 'delete_component_file',
   label: new TranslatableMarkup('Delete component file'),
   description: new TranslatableMarkup('Deletes a file from a Single Directory Component (excluding .twig and .yml files).'),
+  operation: ToolOperation::Write,
   input_definitions: [
     'component_name' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup('Component Name'),
-      required: TRUE,
       description: new TranslatableMarkup('The machine name of the component (e.g., my_button).'),
+      required: TRUE,
       constraints: [
         'Regex' => [
-          'pattern' => '/^[a-z][a-z0-9_]*$/',
+          'pattern' => '/^[a-z][a-z0-9_-]*$/',
           'message' => 'Component name must start with a lowercase letter and contain only lowercase letters, numbers, and underscores.',
         ],
       ],
@@ -32,8 +34,8 @@ use Drupal\tool\TypedData\InputDefinition;
     'extension_type' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup('Extension Type'),
-      required: TRUE,
       description: new TranslatableMarkup('The type of extension (theme or module).'),
+      required: TRUE,
       constraints: [
         'Choice' => [
           'choices' => ['theme', 'module'],
@@ -44,14 +46,14 @@ use Drupal\tool\TypedData\InputDefinition;
     'extension_name' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup('Extension Name'),
-      required: TRUE,
       description: new TranslatableMarkup('The machine name of the theme or module where the component exists.'),
+      required: TRUE,
     ),
     'file_path' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup('File Path'),
-      required: TRUE,
       description: new TranslatableMarkup('The relative path to the file within the component directory (e.g., "styles.css", "js/script.js").'),
+      required: TRUE,
     ),
   ],
 )]

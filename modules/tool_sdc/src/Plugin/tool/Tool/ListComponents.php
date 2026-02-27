@@ -11,6 +11,7 @@ use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
+use Drupal\tool\Tool\ToolOperation;
 
 /**
  * Plugin implementation of the list components tool.
@@ -19,6 +20,7 @@ use Drupal\tool\ExecutableResult;
   id: 'list_components',
   label: new TranslatableMarkup('List components'),
   description: new TranslatableMarkup('Lists all available Single Directory Components with their provider information.'),
+  operation: ToolOperation::Read,
   input_definitions: [],
   output_definitions: [
     'components' => new ContextDefinition(

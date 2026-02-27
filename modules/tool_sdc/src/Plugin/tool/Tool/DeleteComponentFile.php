@@ -18,6 +18,7 @@ use Drupal\tool\TypedData\InputDefinition;
   label: new TranslatableMarkup('Delete component file'),
   description: new TranslatableMarkup('Deletes a file from a Single Directory Component (excluding .twig and .yml files).'),
   operation: ToolOperation::Write,
+  destructive: TRUE,
   input_definitions: [
     'component_name' => new InputDefinition(
       data_type: 'string',

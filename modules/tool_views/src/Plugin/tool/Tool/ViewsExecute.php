@@ -83,7 +83,10 @@ class ViewsExecute extends ToolBase {
       return ExecutableResult::failure(new TranslatableMarkup('View %name not found.', ['%name' => $view_name]));
     }
     if (!$view->setDisplay($display_id)) {
-      return ExecutableResult::failure(new TranslatableMarkup('Display %display not found on view %name.', ['%display' => $display_id, '%name' => $view_name]));
+      return ExecutableResult::failure(new TranslatableMarkup('Display %display not found on view %name.', [
+        '%display' => $display_id,
+        '%name' => $view_name,
+      ]));
     }
     // Set arguments if provided.
     if (!empty($arguments) && is_array($arguments)) {
@@ -133,4 +136,5 @@ class ViewsExecute extends ToolBase {
     }
     return $return_as_object ? $access : $access->isAllowed();
   }
+
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\tool_sdc\Plugin\tool\Tool;
 
+use Drupal\Core\File\FileExists;
 use Drupal\Core\File\FileSystemInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\tool\Attribute\Tool;
@@ -136,7 +137,7 @@ class WriteSdcFile extends SdcToolBase {
         return ExecutableResult::failure($this->t('Invalid file path. File must be within the component directory.'));
       }
 
-      $result = $this->fileSystem->saveData($content, $file_path, FileSystemInterface::EXISTS_REPLACE);
+      $result = $this->fileSystem->saveData($content, $file_path, FileExists::Replace);
 
       if ($result === FALSE) {
         return ExecutableResult::failure($this->t('Failed to write file: @file', [

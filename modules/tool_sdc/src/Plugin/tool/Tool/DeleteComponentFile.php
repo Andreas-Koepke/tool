@@ -121,9 +121,13 @@ class DeleteComponentFile extends SdcToolBase {
       }
 
       // Delete the file.
-      if (!unlink($full_path)) {
-        return ExecutableResult::failure($this->t('Failed to delete file: @file', [
+      try {
+        $this->fileSystem->delete($full_path);
+      }
+      catch (\Exception $e) {
+        return ExecutableResult::failure($this->t('Failed to delete file "@file": @message', [
           '@file' => $file_path,
+          '@message' => $e->getMessage(),
         ]));
       }
 

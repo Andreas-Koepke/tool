@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Drupal\tool_sdc\Plugin\tool\Tool;
 
-use Drupal\ai\Attribute\OperationType;
 use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Extension\ModuleHandlerInterface;

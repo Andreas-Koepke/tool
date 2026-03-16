@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\tool_sdc\Plugin\tool\Tool;
 
+use Drupal\Core\File\FileExists;
 use Drupal\Core\File\FileSystemInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\tool\Attribute\Tool;
@@ -126,7 +127,7 @@ class WriteSdcTwig extends SdcToolBase {
 
       // Write the Twig file.
       $twig_file = $component_dir . '/' . $component_name . '.twig';
-      $result = file_put_contents($twig_file, $twig_content);
+      $result = $this->fileSystem->saveData($twig_content, $twig_file, FileExists::Replace);
 
       if ($result === FALSE) {
         return ExecutableResult::failure($this->t('Failed to write Twig file: @file', [

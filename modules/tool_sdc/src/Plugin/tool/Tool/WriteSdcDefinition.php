@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\tool_sdc\Plugin\tool\Tool;
 
+use Drupal\Core\File\FileExists;
 use Drupal\Core\File\FileSystemInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\tool\Attribute\Tool;
@@ -105,7 +106,7 @@ class WriteSdcDefinition extends SdcToolBase {
 
       // Write the definition file.
       $definition_file = $component_dir . '/' . $component_name . '.component.yml';
-      $result = $this->fileSystem->saveData($definition, $definition_file, FileSystemInterface::EXISTS_REPLACE);
+      $result = $this->fileSystem->saveData($definition, $definition_file, FileExists::Replace);
 
       if ($result === FALSE) {
         return ExecutableResult::failure($this->t('Failed to write definition file: @file', [

@@ -161,6 +161,12 @@ abstract class ToolBase extends PluginBase implements ToolInterface, ContainerFa
    * {@inheritdoc}
    */
   public function getResult(): ExecutableResult {
+    if (!isset($this->result)) {
+      $this->result = new ExecutableResult(
+        FALSE,
+        new TranslatableMarkup('Tool has not been executed yet.')
+      );
+    }
     if ($this->result === NULL) {
       throw new \BadMethodCallException('The action result cannot be retrieved until the action ::execute() method has been called.');
     }

@@ -1,5 +1,10 @@
 # Permissions for tool_system module tools
 
+# Get Config Tool
+use config_get tool:
+  title: 'Use Config Get Tool'
+  description: 'Allows users to fetch any configuration from Drupal.'
+
 # Display Message Tool
 use display_message tool:
   title: 'Use Display Message Tool'

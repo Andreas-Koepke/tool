@@ -160,7 +160,11 @@ class EntityFieldValueDefinitions extends ToolBase {
         $field_info[$field_name] = $this->getFieldInfo($field_definition, $entity_type_id, $bundle);
         $field_input_definition = FieldSetValue::getFieldInputDefinition($field_definition);
         // Stub version of entity to get default field values.
-        $entity = $this->entityTypeManager->getStorage($entity_type_id)->create(['type' => $bundle]);
+        $entity_type = $this->entityTypeManager->getDefinition($entity_type_id);
+        $bundle_key = $entity_type->getKey('bundle');
+        $entity = $this->entityTypeManager->getStorage($entity_type_id)->create([
+          $bundle_key => $bundle,
+        ]);
         $field_input_definition->setDefaultValue($field_definition->getDefaultValue($entity));
         $field_info[$field_name]['value_schema'] = $this->serializer->normalize($field_input_definition, 'json_schema');
       }

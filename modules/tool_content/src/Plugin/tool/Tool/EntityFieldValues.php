@@ -139,9 +139,9 @@ class EntityFieldValues extends ToolBase {
       return $field_item->value;
     }
 
-    // For entity reference fields, get target_id.
+    // For entity reference fields, get target_id and other properties.
     if (isset($properties['target_id'])) {
-      return [
+      $result = [
         'target_id' => $field_item->target_id,
         'entity' => $field_item->entity ? [
           'id' => $field_item->entity->id(),
@@ -149,6 +149,14 @@ class EntityFieldValues extends ToolBase {
           'type' => $field_item->entity->getEntityTypeId(),
         ] : NULL,
       ];
+      // Add additional properties like alt, title, width,
+      // height for image fields.
+      foreach ($properties as $property_name => $property) {
+        if (!$property->getDataDefinition()->isComputed() && $property_name !== 'target_id') {
+          $result[$property_name] = $property->getValue();
+        }
+      }
+      return $result;
     }
 
     // For complex fields, return all non-computed properties.

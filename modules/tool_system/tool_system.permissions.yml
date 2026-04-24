@@ -1,0 +1,4 @@
+use log_message tool:
+  title: 'Use Log Message Tool'
+  description: 'Allows users to log messages to the Tool API logging channel.'
+  restrict access: true

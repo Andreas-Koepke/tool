@@ -6,12 +6,12 @@ use Drupal\Core\Plugin\Context\EntityContextDefinition;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\ai\Attribute\FunctionCall;
 use Drupal\ai\Base\FunctionCallBase;
-use Drupal\Core\TempStore\PrivateTempStoreFactory;
-use Drupal\tool_ai_connector\Plugin\AiFunctionCall\Derivative\ToolPluginDeriver;
-use Drupal\ai\Service\FunctionCalling\ExecutableFunctionCallInterface;
 use Drupal\ai\Service\FunctionCalling\FunctionCallInterface;
+use Drupal\ai\Service\FunctionCalling\StructuredExecutableFunctionCallInterface;
+use Drupal\Core\TempStore\PrivateTempStoreFactory;
 use Drupal\tool\Tool\ToolInterface;
 use Drupal\tool\Tool\ToolManager;
+use Drupal\tool_ai_connector\Plugin\AiFunctionCall\Derivative\ToolPluginDeriver;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\Validator\ConstraintViolationList;
 
@@ -25,7 +25,7 @@ use Symfony\Component\Validator\ConstraintViolationList;
   description: '',
   deriver: ToolPluginDeriver::class
 )]
-final class ToolPluginBase extends FunctionCallBase implements ExecutableFunctionCallInterface {
+final class ToolPluginBase extends FunctionCallBase implements StructuredExecutableFunctionCallInterface {
   /**
    * The context values.
    *
@@ -111,21 +111,16 @@ final class ToolPluginBase extends FunctionCallBase implements ExecutableFunctio
    * {@inheritdoc}
    */
   public function getReadableOutput(): string {
+    if (!empty($this->structuredOutput)) {
+      return $this->formatStructuredOutput($this->structuredOutput);
+    }
+
     // @todo move to unified artifact solution.
     $tempstore = $this->privateTempStore->get('ai_tool_artifacts');
 
     if (isset($this->errorMessage)) {
       $output = $this->errorMessage;
-      $properties = [];
-
-      foreach ($this->contextDefinitionNormalizer->normalize($this->getPluginInstance()->getInputDefinitions()) as $property) {
-        $properties[$property->getName()] = $property->renderPropertyArray();
-      }
-
-      $object = [
-        'type' => 'object',
-        'properties' => $properties,
-      ];
+      $object = $this->getInputSchema();
       $output .= "\nThe tool input schema is: " . json_encode($object);
     }
     elseif ($this->getPluginInstance()?->getResult()?->isSuccess()) {
@@ -183,6 +178,92 @@ final class ToolPluginBase extends FunctionCallBase implements ExecutableFunctio
         ]);
     }
     return $output;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function getStructuredOutput(): array {
+    if (!empty($this->structuredOutput)) {
+      return $this->structuredOutput;
+    }
+
+    if (isset($this->errorMessage)) {
+      return [
+        'success' => FALSE,
+        'message' => $this->errorMessage,
+        'outputs' => [],
+        'input_schema' => $this->getInputSchema(),
+      ];
+    }
+
+    try {
+      $result = $this->getPluginInstance()->getResult();
+    }
+    catch (\BadMethodCallException) {
+      return [];
+    }
+
+    $outputs = [];
+    if ($result->isSuccess()) {
+      foreach (array_keys($this->getPluginInstance()->getOutputDefinitions()) as $key) {
+        $outputs[$key] = $this->getPluginInstance()->getOutputValue($key);
+      }
+    }
+
+    return [
+      'success' => $result->isSuccess(),
+      'message' => (string) $result->getMessage(),
+      'outputs' => $outputs,
+    ];
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function setStructuredOutput(array $output): void {
+    $this->structuredOutput = $output + [
+      'success' => FALSE,
+      'message' => '',
+      'outputs' => [],
+    ];
+  }
+
+  /**
+   * Builds the input schema array used for tool execution errors.
+   */
+  protected function getInputSchema(): array {
+    $properties = [];
+    foreach ($this->contextDefinitionNormalizer->normalize($this->getPluginInstance()->getInputDefinitions()) as $property) {
+      $properties[$property->getName()] = $property->renderPropertyArray();
+    }
+
+    return [
+      'type' => 'object',
+      'properties' => $properties,
+    ];
+  }
+
+  /**
+   * Formats restored structured output as readable tool output.
+   */
+  protected function formatStructuredOutput(array $structured_output): string {
+    if ($structured_output['success']) {
+      $output = (string) $this->t('Tool Plugin executed successfully: @result',
+        [
+          '@result' => $structured_output['message'],
+        ]);
+      foreach ($structured_output['outputs'] as $key => $value) {
+        $output .= "\n";
+        $output .= "Output for " . $key . ": " . (is_array($value) ? json_encode($value) : $value);
+      }
+      return $output;
+    }
+
+    return (string) $this->t('Tool Plugin executed unsuccessfully: @result',
+      [
+        '@result' => $structured_output['message'],
+      ]);
   }
 
   /**

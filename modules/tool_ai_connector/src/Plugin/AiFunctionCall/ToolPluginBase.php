@@ -167,7 +167,7 @@ final class ToolPluginBase extends FunctionCallBase implements StructuredExecuta
         else {
           $value = $this->getPluginInstance()->getOutputValue($key);
           $output .= "\n";
-          $output .= "Output for " . $key . ": " . (is_array($value) ? json_encode($value) : $value);
+          $output .= "Output for " . $key . ": " . $this->stringifyOutputValue($value);
         }
       }
     }
@@ -201,7 +201,11 @@ final class ToolPluginBase extends FunctionCallBase implements StructuredExecuta
       $result = $this->getPluginInstance()->getResult();
     }
     catch (\BadMethodCallException) {
-      return [];
+      return [
+        'success' => FALSE,
+        'message' => 'Tool has not executed yet.',
+        'outputs' => [],
+      ];
     }
 
     $outputs = [];
@@ -255,15 +259,31 @@ final class ToolPluginBase extends FunctionCallBase implements StructuredExecuta
         ]);
       foreach ($structured_output['outputs'] as $key => $value) {
         $output .= "\n";
-        $output .= "Output for " . $key . ": " . (is_array($value) ? json_encode($value) : $value);
+        $output .= "Output for " . $key . ": " . $this->stringifyOutputValue($value);
       }
       return $output;
     }
 
-    return (string) $this->t('Tool Plugin executed unsuccessfully: @result',
+    $output = (string) $this->t('Tool Plugin executed unsuccessfully: @result',
       [
         '@result' => $structured_output['message'],
       ]);
+    if (isset($structured_output['input_schema'])) {
+      $output .= "\nThe tool input schema is: " . json_encode($structured_output['input_schema']);
+    }
+    return $output;
+  }
+
+  /**
+   * Converts a tool output value to readable text.
+   */
+  protected function stringifyOutputValue(mixed $value): string {
+    if ($value === NULL || is_scalar($value)) {
+      return (string) $value;
+    }
+
+    $encoded = json_encode($value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    return $encoded !== FALSE ? $encoded : print_r($value, TRUE);
   }
 
   /**

@@ -90,6 +90,12 @@ class MapContextDefinition extends ContextDefinition {
   public function getDefaultValue() {
     $default = parent::getDefaultValue();
     // @todo multiple?
+    // If the map is not required and has no explicit default, return NULL
+    // rather than building a partially-filled array from property defaults
+    // that would fail validation.
+    if ($default === NULL && !$this->isRequired()) {
+      return NULL;
+    }
     if ($default === NULL) {
       foreach ($this->getPropertyDefinitions() as $name => $property_definition) {
         $default[$name] = $property_definition->getDefaultValue();

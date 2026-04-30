@@ -2,3 +2,8 @@ michaellander
 marcus_johansson
 yautja_cetanu
 jurgenhaas
+tinfo
+trun
+tsearch
+nonexistentkeyword
+tlist

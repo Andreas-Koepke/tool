@@ -21,7 +21,7 @@ class LegacyTypedDataNormalizer extends ComplexDataNormalizer {
   /**
    * {@inheritdoc}
    */
-  public function normalize($object, $format = NULL, array $context = []): array|string|int|float|bool|\ArrayObject|NULL {
+  public function normalize($object, $format = NULL, array $context = []): array {
     if ($format === 'json_schema') {
       return $this->getNormalizationSchema($object, $context);
     }
@@ -31,8 +31,8 @@ class LegacyTypedDataNormalizer extends ComplexDataNormalizer {
   /**
    * {@inheritdoc}
    */
-  protected function doNormalize($object, $format = NULL, array $context = []): array|string|int|float|bool|\ArrayObject|null {
-    return NULL;
+  protected function doNormalize($object, $format = NULL, array $context = []): array {
+    return [];
   }
 
   /**

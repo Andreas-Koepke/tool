@@ -189,14 +189,27 @@ final class ToolPluginBase extends FunctionCallBase implements ExecutableFunctio
    * {@inheritdoc}
    */
   public function getContextDefinitions() {
-    return $this->getPluginInstance()->getInputDefinitions();
+    // phpcs:ignore
+    // @see https://git.drupalcode.org/project/ai/-/work_items/3584421
+    // Merge parent context definitions (overrides + annotation definitions)
+    // with the tool plugin's input definitions. The + operator gives
+    // precedence to the left operand, so overrides always win.
+    return parent::getContextDefinitions() + $this->getPluginInstance()->getInputDefinitions();
   }
 
   /**
    * {@inheritdoc}
    */
   public function getContextDefinition($name) {
-    return $this->getPluginInstance()->getInputDefinition($name);
+    // phpcs:ignore
+    // @see https://git.drupalcode.org/project/ai/-/work_items/3584421
+    // Derive from getContextDefinitions() so both methods share the same
+    // source of truth (overrides + annotation defs + plugin input defs).
+    // The parent fallback is only reached when $name is absent from all
+    // three sources, at which point parent::getContextDefinition() throws
+    // the appropriate exception.
+    $definitions = $this->getContextDefinitions();
+    return $definitions[$name] ?? parent::getContextDefinition($name);
   }
 
   /**

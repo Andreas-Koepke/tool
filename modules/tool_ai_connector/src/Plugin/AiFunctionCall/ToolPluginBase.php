@@ -210,16 +210,23 @@ final class ToolPluginBase extends FunctionCallBase implements StructuredExecuta
 
     $outputs = [];
     if ($result->isSuccess()) {
-      foreach (array_keys($this->getPluginInstance()->getOutputDefinitions()) as $key) {
+      foreach ($this->getPluginInstance()->getOutputDefinitions() as $key => $definition) {
+        if ($definition instanceof EntityContextDefinition || $definition->getDataType() === 'entity') {
+          continue;
+        }
         $outputs[$key] = $this->getPluginInstance()->getOutputValue($key);
       }
     }
 
-    return [
+    $structured = [
       'success' => $result->isSuccess(),
       'message' => (string) $result->getMessage(),
       'outputs' => $outputs,
     ];
+    if (!$result->isSuccess()) {
+      $structured['input_schema'] = $this->getInputSchema();
+    }
+    return $structured;
   }
 
   /**
@@ -235,6 +242,10 @@ final class ToolPluginBase extends FunctionCallBase implements StructuredExecuta
 
   /**
    * Builds the input schema array used for tool execution errors.
+   *
+   * @return array
+   *   An associative array with a 'type' key set to 'object' and a
+   *   'properties' key containing per-input definitions.
    */
   protected function getInputSchema(): array {
     $properties = [];
@@ -250,6 +261,12 @@ final class ToolPluginBase extends FunctionCallBase implements StructuredExecuta
 
   /**
    * Formats restored structured output as readable tool output.
+   *
+   * @param array $structured_output
+   *   The structured output array as returned by getStructuredOutput().
+   *
+   * @return string
+   *   A human-readable string representation of the structured output.
    */
   protected function formatStructuredOutput(array $structured_output): string {
     if ($structured_output['success']) {
@@ -276,6 +293,13 @@ final class ToolPluginBase extends FunctionCallBase implements StructuredExecuta
 
   /**
    * Converts a tool output value to readable text.
+   *
+   * @param mixed $value
+   *   The output value to stringify. May be scalar, array, or object.
+   *
+   * @return string
+   *   The string representation: scalars are cast directly; arrays and objects
+   *   are JSON-encoded, falling back to print_r() if encoding fails.
    */
   protected function stringifyOutputValue(mixed $value): string {
     if ($value === NULL || is_scalar($value)) {

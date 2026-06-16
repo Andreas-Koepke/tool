@@ -88,12 +88,13 @@ final class ToolPluginBaseStructuredOutputTest extends KernelTestBase {
     $this->assertInstanceOf(StructuredExecutableFunctionCallInterface::class, $function_call);
 
     $function_call->execute();
+    $structured_output = $function_call->getStructuredOutput();
 
-    $this->assertSame([
-      'success' => FALSE,
-      'message' => 'This tool failed.',
-      'outputs' => [],
-    ], $function_call->getStructuredOutput());
+    $this->assertFalse($structured_output['success']);
+    $this->assertSame('This tool failed.', $structured_output['message']);
+    $this->assertSame([], $structured_output['outputs']);
+    $this->assertArrayHasKey('input_schema', $structured_output);
+    $this->assertSame('object', $structured_output['input_schema']['type']);
   }
 
   /**
@@ -159,6 +160,24 @@ final class ToolPluginBaseStructuredOutputTest extends KernelTestBase {
 
     $this->assertStringContainsString('Tool Plugin executed unsuccessfully: Tool plugin execution failed.', $function_call->getReadableOutput());
     $this->assertStringContainsString('The tool input schema is: ' . json_encode($input_schema), $function_call->getReadableOutput());
+  }
+
+  /**
+   * Tests that entity outputs are excluded from structured output.
+   */
+  public function testStructuredOutputExcludesEntityOutputs(): void {
+    $this->installEntitySchema('user');
+
+    $function_call = $this->functionCallManager->createInstance('tool:entity_output_tool');
+    $this->assertInstanceOf(StructuredExecutableFunctionCallInterface::class, $function_call);
+
+    $function_call->execute();
+    $structured_output = $function_call->getStructuredOutput();
+
+    $this->assertTrue($structured_output['success']);
+    $this->assertArrayHasKey('count', $structured_output['outputs']);
+    $this->assertSame(7, $structured_output['outputs']['count']);
+    $this->assertArrayNotHasKey('owner', $structured_output['outputs']);
   }
 
   /**

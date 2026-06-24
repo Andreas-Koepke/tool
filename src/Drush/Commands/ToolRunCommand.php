@@ -141,7 +141,11 @@ final class ToolRunCommand extends DrushCommands {
     // Get result.
     $success = $tool->getResultStatus();
     $message = (string) $tool->getResultMessage();
-    $outputs = $tool->getOutputValues();
+    // Outputs are only populated on success. A failed tool leaves its declared
+    // output contexts unset, and getOutputValues() throws a ContextException on
+    // those, which would mask the failure message. Mirror the MCP bridge, which
+    // reads outputs only when the result is successful.
+    $outputs = $success ? $tool->getOutputValues() : [];
 
     if ($options['json']) {
       $result = [

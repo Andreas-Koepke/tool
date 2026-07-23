@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace Drupal\tool_test\EventSubscriber;
 
+use Drupal\tool\Event\ToolDefinitionNormalizeEvent;
 use Drupal\tool\Event\ToolInputTransformEvent;
 use Drupal\tool\Event\ToolOutputTransformEvent;
 use Drupal\tool\Event\ToolResultTransformEvent;
 use Drupal\tool\ExecutableResult;
+use Drupal\tool\Tool\ToolDefinitionNormalizeDirection;
+use Drupal\tool\TypedData\InputDefinition;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 
@@ -31,6 +34,7 @@ final class TestToolTransformSubscriber implements EventSubscriberInterface {
       ToolInputTransformEvent::class => 'onInputTransform',
       ToolOutputTransformEvent::class => 'onOutputTransform',
       ToolResultTransformEvent::class => 'onResultTransform',
+      ToolDefinitionNormalizeEvent::class => 'onDefinitionNormalize',
     ];
   }
 
@@ -98,6 +102,40 @@ final class TestToolTransformSubscriber implements EventSubscriberInterface {
       new TranslatableMarkup('Encoded: @data', ['@data' => $encoded]),
       ['encoded' => $encoded],
     ));
+  }
+
+  /**
+   * Transforms definitions during normalization for the test invoker.
+   *
+   * Simulates schema transformation: when the invoker is 'test_invoker' and
+   * the input 'name' is being normalized, replace the description to indicate
+   * it accepts an email address (since onInputTransform will upcast it).
+   *
+   * @param \Drupal\tool\Event\ToolDefinitionNormalizeEvent $event
+   *   The definition normalize event.
+   */
+  public function onDefinitionNormalize(ToolDefinitionNormalizeEvent $event): void {
+    if ($event->getInvoker() !== self::INVOKER_ID) {
+      return;
+    }
+
+    if ($event->getDirection() === ToolDefinitionNormalizeDirection::Input && $event->getName() === 'name') {
+      // Replace the definition with one that describes email input.
+      $event->setDefinition(new InputDefinition(
+        data_type: 'string',
+        label: new TranslatableMarkup('Email'),
+        description: new TranslatableMarkup('The email address of the user. Will be resolved to a username.'),
+      ));
+    }
+
+    if ($event->getDirection() === ToolDefinitionNormalizeDirection::Output && $event->getName() === 'message') {
+      // Replace output definition to describe token format.
+      $event->setDefinition(new InputDefinition(
+        data_type: 'string',
+        label: new TranslatableMarkup('Token'),
+        description: new TranslatableMarkup('A token reference that can be used in subsequent calls.'),
+      ));
+    }
   }
 
 }

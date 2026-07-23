@@ -11,10 +11,13 @@ use Drupal\Core\TypedData\DataDefinitionInterface;
 use Drupal\Core\TypedData\ListDataDefinitionInterface;
 use Drupal\Core\TypedData\TypedDataTrait;
 use Drupal\serialization\Normalizer\ComplexDataNormalizer;
+use Drupal\tool\Event\ToolDefinitionNormalizeEvent;
+use Drupal\tool\Tool\ToolDefinitionNormalizeDirection;
 use Drupal\tool\TypedData\ListContextDefinition;
 use Drupal\tool\TypedData\MapContextDefinition;
 use Symfony\Component\Serializer\Normalizer\NormalizerInterface;
 use Symfony\Component\Validator\Constraints\Choice;
+use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 /**
  * Normalizes ContextDefinition objects.
@@ -27,6 +30,17 @@ use Symfony\Component\Validator\Constraints\Choice;
  */
 class ContextDefinitionNormalizer extends ComplexDataNormalizer {
   use TypedDataTrait;
+
+  /**
+   * Constructs a ContextDefinitionNormalizer.
+   *
+   * @param \Symfony\Contracts\EventDispatcher\EventDispatcherInterface $eventDispatcher
+   *   The event dispatcher.
+   */
+  public function __construct(
+    protected readonly EventDispatcherInterface $eventDispatcher,
+  ) {
+  }
 
   /**
    * {@inheritdoc}
@@ -74,6 +88,18 @@ class ContextDefinitionNormalizer extends ComplexDataNormalizer {
     assert($object instanceof ContextDefinitionInterface);
     assert($this->serializer instanceof NormalizerInterface);
 
+    // If invoker context is provided, dispatch event to allow definition
+    // transformation before normalization. This lets subscribers swap
+    // definitions at any depth (e.g., entity:user → string/email for AI).
+    if (!empty($context['tool_invoker']) && !empty($context['tool_id']) && !empty($context['tool_definition_name']) && !empty($context['tool_direction'])) {
+      $direction = $context['tool_direction'] instanceof ToolDefinitionNormalizeDirection
+        ? $context['tool_direction']
+        : ToolDefinitionNormalizeDirection::from($context['tool_direction']);
+      $event = new ToolDefinitionNormalizeEvent($object, $context['tool_definition_name'], $context['tool_id'], $direction, $context['tool_invoker']);
+      $this->eventDispatcher->dispatch($event);
+      $object = $event->getDefinition();
+    }
+
     // If multiple or a list, handle item definition.
     if ($object->getDataDefinition() instanceof ListDataDefinitionInterface) {
       $schema = [
@@ -100,7 +126,9 @@ class ContextDefinitionNormalizer extends ComplexDataNormalizer {
       // Handle MapContextDefinition specifically.
       $schema = ['type' => 'object'];
       foreach ($object->getPropertyDefinitions() as $property_name => $property) {
-        $property_schema = $this->serializer->normalize($property, 'json_schema', $context);
+        $child_context = $context;
+        $child_context['tool_definition_name'] = $property_name;
+        $property_schema = $this->serializer->normalize($property, 'json_schema', $child_context);
         if (empty($property_schema['description']) && $description = $this->getDescription($property)) {
           $property_schema['description'] = (string) $description;
         }

@@ -9,8 +9,13 @@ services:
 
   tool.normalizer.context_definition:
     class: Drupal\tool\Normalizer\ContextDefinitionNormalizer
+    arguments: ['@event_dispatcher']
     tags:
       - { name: normalizer, priority: 100 }
+
+  tool.definition_serializer:
+    class: Drupal\tool\Normalizer\ToolDefinitionSerializer
+    arguments: ['@serializer']
 
   tool.normalizer.map_data_definition:
     class: Drupal\tool\Normalizer\MapDefinitionNormalizer

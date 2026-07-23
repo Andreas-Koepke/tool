@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\tool\Kernel\Tool;
 
+use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\tool\Event\ToolInputDefinitionNormalizeEvent;
 use Drupal\tool\Event\ToolOutputDefinitionNormalizeEvent;
+use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool_test\EventSubscriber\TestToolTransformSubscriber;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
@@ -233,10 +235,10 @@ class ToolDefinitionNormalizeTest extends KernelTestBase {
         $dispatched[] = $event->getName();
         // Swap the nested 'color' property to an 'integer' type.
         if ($event->getName() === 'color') {
-          $event->setDefinition(new \Drupal\tool\TypedData\InputDefinition(
+          $event->setDefinition(new InputDefinition(
             data_type: 'integer',
-            label: new \Drupal\Core\StringTranslation\TranslatableMarkup('Color Code'),
-            description: new \Drupal\Core\StringTranslation\TranslatableMarkup('Numeric color code.'),
+            label: new TranslatableMarkup('Color Code'),
+            description: new TranslatableMarkup('Numeric color code.'),
             required: FALSE,
           ));
         }

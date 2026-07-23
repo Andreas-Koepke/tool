@@ -20,11 +20,11 @@ class ToolDefinitionSerializer {
   /**
    * Constructs a ToolDefinitionSerializer.
    *
-   * @param \Symfony\Component\Serializer\Normalizer\NormalizerInterface $serializer
-   *   The serializer service.
+   * @param \Symfony\Component\Serializer\Normalizer\NormalizerInterface|null $serializer
+   *   The serializer service, or NULL if serialization module is not installed.
    */
   public function __construct(
-    protected readonly NormalizerInterface $serializer,
+    protected readonly ?NormalizerInterface $serializer,
   ) {
   }
 
@@ -46,6 +46,7 @@ class ToolDefinitionSerializer {
    *   An array of normalized input definitions keyed by their names.
    */
   public function normalizeInputDefinitions(ToolInterface $tool, string $format = 'json_schema', bool $include_locked = FALSE): array {
+    $this->assertSerializerAvailable();
     $normalized = [];
     $baseContext = $this->buildBaseContext($tool);
 
@@ -76,6 +77,7 @@ class ToolDefinitionSerializer {
    *   An array of normalized output definitions keyed by their names.
    */
   public function normalizeOutputDefinitions(ToolInterface $tool, string $format = 'json_schema'): array {
+    $this->assertSerializerAvailable();
     $normalized = [];
     $baseContext = $this->buildBaseContext($tool);
 
@@ -104,6 +106,18 @@ class ToolDefinitionSerializer {
       'tool_id' => $tool->getPluginId(),
       'tool_invoker' => $tool->getInvoker(),
     ];
+  }
+
+  /**
+   * Asserts that the serializer is available.
+   *
+   * @throws \LogicException
+   *   If the serialization module is not installed.
+   */
+  protected function assertSerializerAvailable(): void {
+    if ($this->serializer === NULL) {
+      throw new \LogicException('The serialization module must be installed to use ToolDefinitionSerializer.');
+    }
   }
 
 }

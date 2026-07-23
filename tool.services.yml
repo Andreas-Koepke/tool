@@ -15,7 +15,7 @@ services:
 
   tool.definition_serializer:
     class: Drupal\tool\Normalizer\ToolDefinitionSerializer
-    arguments: ['@serializer']
+    arguments: ['@?serializer']
 
   tool.normalizer.map_data_definition:
     class: Drupal\tool\Normalizer\MapDefinitionNormalizer

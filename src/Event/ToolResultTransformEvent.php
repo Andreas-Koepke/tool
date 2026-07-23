@@ -9,8 +9,7 @@ use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolInterface;
 
 /**
- * Event dispatched after individual output transforms when formatted results
- * are requested.
+ * Event dispatched after individual output transforms when formatted results are requested.
  *
  * Subscribers can use this event to transform the entire result based on the
  * invoker identity. For example, encoding the full result for reduced token

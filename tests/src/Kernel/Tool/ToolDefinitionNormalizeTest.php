@@ -50,8 +50,7 @@ class ToolDefinitionNormalizeTest extends KernelTestBase {
   }
 
   /**
-   * Tests that input definitions are normalized without transformation when
-   * no invoker is set.
+   * Tests input definitions are not transformed when no invoker is set.
    */
   public function testInputDefinitionsWithoutInvoker(): void {
     $tool = $this->toolManager->createInstance('greeting_tool');
@@ -212,7 +211,7 @@ class ToolDefinitionNormalizeTest extends KernelTestBase {
     $this->definitionSerializer->normalizeInputDefinitions($tool);
     $this->definitionSerializer->normalizeOutputDefinitions($tool);
 
-    // No invoker set = no events dispatched (context check fails in normalizer).
+    // No invoker = no events dispatched (context check fails).
     $this->assertEquals(0, $eventCount);
   }
 

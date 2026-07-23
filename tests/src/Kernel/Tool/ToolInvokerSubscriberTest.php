@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\Tests\tool\Kernel\Tool;
 
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\tool\Event\ToolOutputTransformEvent;
 use Drupal\tool_test\EventSubscriber\TestToolTransformSubscriber;
 
 /**
@@ -161,7 +162,7 @@ class ToolInvokerSubscriberTest extends KernelTestBase {
   }
 
   /**
-   * Tests that setInvoker() after creation works the same as passing to createInstance().
+   * Tests that setInvoker() after creation works the same as createInstance().
    */
   public function testSetInvokerAfterCreation(): void {
     $tool = $this->toolManager->createInstance('greeting_tool');
@@ -207,8 +208,8 @@ class ToolInvokerSubscriberTest extends KernelTestBase {
     // Register an inline subscriber that adds a message but doesn't do
     // a full result transform.
     $this->container->get('event_dispatcher')->addListener(
-      \Drupal\tool\Event\ToolOutputTransformEvent::class,
-      function (\Drupal\tool\Event\ToolOutputTransformEvent $event) {
+      ToolOutputTransformEvent::class,
+      function (ToolOutputTransformEvent $event) {
         if ($event->getInvoker() === 'message_test_invoker') {
           $event->addMessage('Note: this value was transformed.');
           $event->addMessage('Additional context here.');

@@ -215,4 +215,53 @@ class ToolDefinitionNormalizeTest extends KernelTestBase {
     $this->assertEquals(0, $eventCount);
   }
 
+  /**
+   * Tests that events fire for nested properties within a MapDefinition.
+   *
+   * Uses the optional_map_tool which has a 'settings' map input containing
+   * 'color' and 'enabled' child properties. Verifies a subscriber can
+   * target and swap a nested child definition.
+   */
+  public function testNestedDefinitionTransform(): void {
+    $dispatched = [];
+
+    $this->container->get('event_dispatcher')->addListener(
+      ToolInputDefinitionNormalizeEvent::class,
+      function (ToolInputDefinitionNormalizeEvent $event) use (&$dispatched) {
+        $dispatched[] = $event->getName();
+        // Swap the nested 'color' property to an 'integer' type.
+        if ($event->getName() === 'color') {
+          $event->setDefinition(new \Drupal\tool\TypedData\InputDefinition(
+            data_type: 'integer',
+            label: new \Drupal\Core\StringTranslation\TranslatableMarkup('Color Code'),
+            description: new \Drupal\Core\StringTranslation\TranslatableMarkup('Numeric color code.'),
+            required: FALSE,
+          ));
+        }
+      }
+    );
+
+    $tool = $this->toolManager->createInstance(
+      'optional_map_tool',
+      [],
+      'nested_test_invoker'
+    );
+    $normalized = $this->definitionSerializer->normalizeInputDefinitions($tool);
+
+    // The event should have fired for nested properties.
+    $this->assertContains('color', $dispatched);
+    $this->assertContains('enabled', $dispatched);
+
+    // The 'settings' map should contain the transformed 'color' property.
+    $this->assertArrayHasKey('settings', $normalized);
+    $this->assertArrayHasKey('properties', $normalized['settings']);
+    $this->assertArrayHasKey('color', $normalized['settings']['properties']);
+
+    // The 'color' property should now be integer type.
+    $this->assertEquals(
+      'integer',
+      $normalized['settings']['properties']['color']['type']
+    );
+  }
+
 }

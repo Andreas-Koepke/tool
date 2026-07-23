@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace Drupal\tool_test\EventSubscriber;
 
-use Drupal\tool\Event\ToolDefinitionNormalizeEvent;
+use Drupal\tool\Event\ToolInputDefinitionNormalizeEvent;
 use Drupal\tool\Event\ToolInputTransformEvent;
+use Drupal\tool\Event\ToolOutputDefinitionNormalizeEvent;
 use Drupal\tool\Event\ToolOutputTransformEvent;
 use Drupal\tool\Event\ToolResultTransformEvent;
 use Drupal\tool\ExecutableResult;
-use Drupal\tool\Tool\ToolDefinitionNormalizeDirection;
 use Drupal\tool\TypedData\InputDefinition;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
@@ -34,7 +34,8 @@ final class TestToolTransformSubscriber implements EventSubscriberInterface {
       ToolInputTransformEvent::class => 'onInputTransform',
       ToolOutputTransformEvent::class => 'onOutputTransform',
       ToolResultTransformEvent::class => 'onResultTransform',
-      ToolDefinitionNormalizeEvent::class => 'onDefinitionNormalize',
+      ToolInputDefinitionNormalizeEvent::class => 'onInputDefinitionNormalize',
+      ToolOutputDefinitionNormalizeEvent::class => 'onOutputDefinitionNormalize',
     ];
   }
 
@@ -105,31 +106,43 @@ final class TestToolTransformSubscriber implements EventSubscriberInterface {
   }
 
   /**
-   * Transforms definitions during normalization for the test invoker.
+   * Transforms input definitions during normalization for the test invoker.
    *
-   * Simulates schema transformation: when the invoker is 'test_invoker' and
-   * the input 'name' is being normalized, replace the description to indicate
-   * it accepts an email address (since onInputTransform will upcast it).
+   * Simulates schema transformation: replaces the 'name' input definition
+   * to indicate it accepts an email address (since onInputTransform will
+   * upcast it).
    *
-   * @param \Drupal\tool\Event\ToolDefinitionNormalizeEvent $event
-   *   The definition normalize event.
+   * @param \Drupal\tool\Event\ToolInputDefinitionNormalizeEvent $event
+   *   The input definition normalize event.
    */
-  public function onDefinitionNormalize(ToolDefinitionNormalizeEvent $event): void {
+  public function onInputDefinitionNormalize(ToolInputDefinitionNormalizeEvent $event): void {
     if ($event->getInvoker() !== self::INVOKER_ID) {
       return;
     }
 
-    if ($event->getDirection() === ToolDefinitionNormalizeDirection::Input && $event->getName() === 'name') {
-      // Replace the definition with one that describes email input.
+    if ($event->getName() === 'name') {
       $event->setDefinition(new InputDefinition(
         data_type: 'string',
         label: new TranslatableMarkup('Email'),
         description: new TranslatableMarkup('The email address of the user. Will be resolved to a username.'),
       ));
     }
+  }
 
-    if ($event->getDirection() === ToolDefinitionNormalizeDirection::Output && $event->getName() === 'message') {
-      // Replace output definition to describe token format.
+  /**
+   * Transforms output definitions during normalization for the test invoker.
+   *
+   * Replaces the 'message' output definition to describe token format.
+   *
+   * @param \Drupal\tool\Event\ToolOutputDefinitionNormalizeEvent $event
+   *   The output definition normalize event.
+   */
+  public function onOutputDefinitionNormalize(ToolOutputDefinitionNormalizeEvent $event): void {
+    if ($event->getInvoker() !== self::INVOKER_ID) {
+      return;
+    }
+
+    if ($event->getName() === 'message') {
       $event->setDefinition(new InputDefinition(
         data_type: 'string',
         label: new TranslatableMarkup('Token'),

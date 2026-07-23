@@ -11,7 +11,8 @@ use Drupal\Core\TypedData\DataDefinitionInterface;
 use Drupal\Core\TypedData\ListDataDefinitionInterface;
 use Drupal\Core\TypedData\TypedDataTrait;
 use Drupal\serialization\Normalizer\ComplexDataNormalizer;
-use Drupal\tool\Event\ToolDefinitionNormalizeEvent;
+use Drupal\tool\Event\ToolInputDefinitionNormalizeEvent;
+use Drupal\tool\Event\ToolOutputDefinitionNormalizeEvent;
 use Drupal\tool\Tool\ToolDefinitionNormalizeDirection;
 use Drupal\tool\TypedData\ListContextDefinition;
 use Drupal\tool\TypedData\MapContextDefinition;
@@ -95,7 +96,10 @@ class ContextDefinitionNormalizer extends ComplexDataNormalizer {
       $direction = $context['tool_direction'] instanceof ToolDefinitionNormalizeDirection
         ? $context['tool_direction']
         : ToolDefinitionNormalizeDirection::from($context['tool_direction']);
-      $event = new ToolDefinitionNormalizeEvent($object, $context['tool_definition_name'], $context['tool_id'], $direction, $context['tool_invoker']);
+      $event = match ($direction) {
+        ToolDefinitionNormalizeDirection::Input => new ToolInputDefinitionNormalizeEvent($context['tool_definition_name'], $object, $context['tool_id'], $context['tool_invoker']),
+        ToolDefinitionNormalizeDirection::Output => new ToolOutputDefinitionNormalizeEvent($context['tool_definition_name'], $object, $context['tool_id'], $context['tool_invoker']),
+      };
       $this->eventDispatcher->dispatch($event);
       $object = $event->getDefinition();
     }

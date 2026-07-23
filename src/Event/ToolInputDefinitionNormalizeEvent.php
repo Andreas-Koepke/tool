@@ -6,12 +6,11 @@ namespace Drupal\tool\Event;
 
 use Drupal\Component\EventDispatcher\Event;
 use Drupal\Core\Plugin\Context\ContextDefinitionInterface;
-use Drupal\tool\Tool\ToolDefinitionNormalizeDirection;
 
 /**
- * Event dispatched during normalization of a tool definition.
+ * Event dispatched during normalization of a tool input definition.
  *
- * This event fires for each definition node as the normalizer walks the
+ * This event fires for each input definition node as the normalizer walks the
  * definition tree. Subscribers can replace definitions at any depth based
  * on the invoker and tool context.
  *
@@ -20,29 +19,36 @@ use Drupal\tool\Tool\ToolDefinitionNormalizeDirection;
  * corresponding ToolInputTransformEvent subscriber will upcast the email
  * to an entity at runtime.
  */
-final class ToolDefinitionNormalizeEvent extends Event {
+final class ToolInputDefinitionNormalizeEvent extends Event {
 
   /**
-   * Constructs a ToolDefinitionNormalizeEvent.
+   * Constructs a ToolInputDefinitionNormalizeEvent.
    *
-   * @param \Drupal\Core\Plugin\Context\ContextDefinitionInterface $definition
-   *   The definition being normalized.
    * @param string $name
    *   The name/key of this definition within its parent context.
+   * @param \Drupal\Core\Plugin\Context\ContextDefinitionInterface $definition
+   *   The definition being normalized.
    * @param string $toolId
    *   The tool plugin ID.
-   * @param \Drupal\tool\Tool\ToolDefinitionNormalizeDirection $direction
-   *   Whether this is an input or output definition.
    * @param string|null $invoker
    *   The invoker identifier, or NULL if no invoker context is set.
    */
   public function __construct(
-    protected ContextDefinitionInterface $definition,
     protected readonly string $name,
+    protected ContextDefinitionInterface $definition,
     protected readonly string $toolId,
-    protected readonly ToolDefinitionNormalizeDirection $direction,
     protected readonly ?string $invoker = NULL,
   ) {
+  }
+
+  /**
+   * Gets the name/key of this definition.
+   *
+   * @return string
+   *   The name of the definition within its parent context.
+   */
+  public function getName(): string {
+    return $this->name;
   }
 
   /**
@@ -72,16 +78,6 @@ final class ToolDefinitionNormalizeEvent extends Event {
   }
 
   /**
-   * Gets the name/key of this definition.
-   *
-   * @return string
-   *   The name of the definition within its parent context.
-   */
-  public function getName(): string {
-    return $this->name;
-  }
-
-  /**
    * Gets the tool plugin ID.
    *
    * @return string
@@ -89,16 +85,6 @@ final class ToolDefinitionNormalizeEvent extends Event {
    */
   public function getToolId(): string {
     return $this->toolId;
-  }
-
-  /**
-   * Gets the direction (input or output).
-   *
-   * @return \Drupal\tool\Tool\ToolDefinitionNormalizeDirection
-   *   The direction enum value.
-   */
-  public function getDirection(): ToolDefinitionNormalizeDirection {
-    return $this->direction;
   }
 
   /**

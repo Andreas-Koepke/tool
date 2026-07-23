@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Drupal\Tests\tool\Kernel\Tool;
 
 use Drupal\KernelTests\KernelTestBase;
-use Drupal\tool\Event\ToolDefinitionNormalizeEvent;
-use Drupal\tool\Tool\ToolDefinitionNormalizeDirection;
+use Drupal\tool\Event\ToolInputDefinitionNormalizeEvent;
+use Drupal\tool\Event\ToolOutputDefinitionNormalizeEvent;
 use Drupal\tool_test\EventSubscriber\TestToolTransformSubscriber;
 
 /**
@@ -111,45 +111,45 @@ class ToolDefinitionNormalizeTest extends KernelTestBase {
   }
 
   /**
-   * Tests that the event carries the correct direction for inputs.
+   * Tests that the correct event type is dispatched for inputs.
    */
   public function testEventDirectionForInputs(): void {
-    $directions = [];
+    $dispatched = [];
 
     $this->container->get('event_dispatcher')->addListener(
-      ToolDefinitionNormalizeEvent::class,
-      function (ToolDefinitionNormalizeEvent $event) use (&$directions) {
-        $directions[] = $event->getDirection();
+      ToolInputDefinitionNormalizeEvent::class,
+      function (ToolInputDefinitionNormalizeEvent $event) use (&$dispatched) {
+        $dispatched[] = $event->getName();
       }
     );
 
     $tool = $this->toolManager->createInstance('greeting_tool', [], 'test_direction');
     $this->definitionSerializer->normalizeInputDefinitions($tool);
 
-    foreach ($directions as $direction) {
-      $this->assertSame(ToolDefinitionNormalizeDirection::Input, $direction);
-    }
+    // Should have dispatched for input definitions.
+    $this->assertNotEmpty($dispatched);
+    $this->assertContains('name', $dispatched);
   }
 
   /**
-   * Tests that the event carries the correct direction for outputs.
+   * Tests that the correct event type is dispatched for outputs.
    */
   public function testEventDirectionForOutputs(): void {
-    $directions = [];
+    $dispatched = [];
 
     $this->container->get('event_dispatcher')->addListener(
-      ToolDefinitionNormalizeEvent::class,
-      function (ToolDefinitionNormalizeEvent $event) use (&$directions) {
-        $directions[] = $event->getDirection();
+      ToolOutputDefinitionNormalizeEvent::class,
+      function (ToolOutputDefinitionNormalizeEvent $event) use (&$dispatched) {
+        $dispatched[] = $event->getName();
       }
     );
 
     $tool = $this->toolManager->createInstance('greeting_tool', [], 'test_direction');
     $this->definitionSerializer->normalizeOutputDefinitions($tool);
 
-    foreach ($directions as $direction) {
-      $this->assertSame(ToolDefinitionNormalizeDirection::Output, $direction);
-    }
+    // Should have dispatched for output definitions.
+    $this->assertNotEmpty($dispatched);
+    $this->assertContains('message', $dispatched);
   }
 
   /**
@@ -159,8 +159,8 @@ class ToolDefinitionNormalizeTest extends KernelTestBase {
     $events = [];
 
     $this->container->get('event_dispatcher')->addListener(
-      ToolDefinitionNormalizeEvent::class,
-      function (ToolDefinitionNormalizeEvent $event) use (&$events) {
+      ToolInputDefinitionNormalizeEvent::class,
+      function (ToolInputDefinitionNormalizeEvent $event) use (&$events) {
         $events[] = [
           'name' => $event->getName(),
           'tool_id' => $event->getToolId(),
@@ -195,7 +195,14 @@ class ToolDefinitionNormalizeTest extends KernelTestBase {
     $eventCount = 0;
 
     $this->container->get('event_dispatcher')->addListener(
-      ToolDefinitionNormalizeEvent::class,
+      ToolInputDefinitionNormalizeEvent::class,
+      function () use (&$eventCount) {
+        $eventCount++;
+      }
+    );
+
+    $this->container->get('event_dispatcher')->addListener(
+      ToolOutputDefinitionNormalizeEvent::class,
       function () use (&$eventCount) {
         $eventCount++;
       }
@@ -203,6 +210,7 @@ class ToolDefinitionNormalizeTest extends KernelTestBase {
 
     $tool = $this->toolManager->createInstance('greeting_tool');
     $this->definitionSerializer->normalizeInputDefinitions($tool);
+    $this->definitionSerializer->normalizeOutputDefinitions($tool);
 
     // No invoker set = no events dispatched (context check fails in normalizer).
     $this->assertEquals(0, $eventCount);

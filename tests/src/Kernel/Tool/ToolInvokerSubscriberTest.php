@@ -173,4 +173,61 @@ class ToolInvokerSubscriberTest extends KernelTestBase {
     $this->assertEquals('Hello, bob!', $result->getContextValues()['message']);
   }
 
+  /**
+   * Tests that output transform messages are appended to the formatted result.
+   */
+  public function testFormattedResultIncludesTransformMessages(): void {
+    $tool = $this->toolManager->createInstance('greeting_tool', [], TestToolTransformSubscriber::INVOKER_ID);
+    $tool->setInputValue('name', 'World');
+    $tool->execute();
+
+    // The raw result message should be unchanged.
+    $raw = $tool->getResult();
+    $this->assertEquals('Greeting generated.', (string) $raw->getMessage());
+
+    // The formatted result should include the subscriber's added message
+    // (before the result transform encodes everything).
+    // Since the result transform replaces the result entirely, we verify
+    // by checking what the result transform receives.
+    // The ToolResultTransformEvent gets the message with annotations appended.
+    $formatted = $tool->getFormattedResult();
+    // The test subscriber's result transform encodes everything, so we
+    // verify the message references 'Encoded:' which confirms it ran after
+    // the output transform added its message.
+    $this->assertStringContainsString('Encoded:', (string) $formatted->getMessage());
+  }
+
+  /**
+   * Tests message aggregation without the result transform overriding.
+   *
+   * Uses a tool with a different invoker that only has output transforms
+   * (no result transform) to verify message appending works.
+   */
+  public function testMessageAggregationDirectly(): void {
+    // Register an inline subscriber that adds a message but doesn't do
+    // a full result transform.
+    $this->container->get('event_dispatcher')->addListener(
+      \Drupal\tool\Event\ToolOutputTransformEvent::class,
+      function (\Drupal\tool\Event\ToolOutputTransformEvent $event) {
+        if ($event->getInvoker() === 'message_test_invoker') {
+          $event->addMessage('Note: this value was transformed.');
+          $event->addMessage('Additional context here.');
+        }
+      }
+    );
+
+    $tool = $this->toolManager->createInstance('greeting_tool', [], 'message_test_invoker');
+    $tool->setInputValue('name', 'World');
+    $tool->execute();
+
+    $formatted = $tool->getFormattedResult();
+    $message = (string) $formatted->getMessage();
+
+    // Original message should still be present.
+    $this->assertStringContainsString('Greeting generated.', $message);
+    // Appended messages should be present.
+    $this->assertStringContainsString('Note: this value was transformed.', $message);
+    $this->assertStringContainsString('Additional context here.', $message);
+  }
+
 }

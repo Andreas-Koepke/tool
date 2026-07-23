@@ -234,16 +234,27 @@ abstract class ToolBase extends PluginBase implements ToolInterface, ContainerFa
     // Dispatch per-output-value transform events.
     $contextValues = $result->getContextValues();
     $transformedValues = [];
+    $messages = [];
     foreach ($contextValues as $name => $value) {
       $outputEvent = new ToolOutputTransformEvent($name, $value, $this, $this->invoker);
       $this->eventDispatcher->dispatch($outputEvent);
       $transformedValues[$name] = $outputEvent->getValue();
+      if ($outputEvent->getMessages()) {
+        $messages = array_merge($messages, $outputEvent->getMessages());
+      }
     }
 
-    // Build a result with the transformed output values.
+    // Compose the formatted message: original message + any transform messages.
+    $message = $result->getMessage();
+    if ($messages) {
+      $combined = (string) $message . "\n" . implode("\n", $messages);
+      $message = new TranslatableMarkup('@message', ['@message' => $combined]);
+    }
+
+    // Build a result with the transformed output values and composed message.
     $result = $result->isSuccess()
-      ? ExecutableResult::success($result->getMessage(), $transformedValues)
-      : ExecutableResult::failure($result->getMessage(), $transformedValues);
+      ? ExecutableResult::success($message, $transformedValues)
+      : ExecutableResult::failure($message, $transformedValues);
 
     // Dispatch full result transform event.
     $resultEvent = new ToolResultTransformEvent($result, $this, $this->invoker);

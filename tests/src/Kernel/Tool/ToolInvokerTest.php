@@ -368,4 +368,49 @@ class ToolInvokerTest extends KernelTestBase {
     $this->assertEquals(100, $formatted->getContextValues()['doubled']);
   }
 
+  /**
+   * Tests that messages added during output transform are appended to result.
+   *
+   * @covers ::getFormattedResult
+   */
+  public function testOutputTransformMessagesAggregated(): void {
+    $this->container->get('event_dispatcher')->addListener(
+      ToolOutputTransformEvent::class,
+      function (ToolOutputTransformEvent $event) {
+        if ($event->getOutputName() === 'message') {
+          $event->addMessage('First annotation.');
+          $event->addMessage('Second annotation.');
+        }
+      }
+    );
+
+    $tool = $this->toolManager->createInstance('greeting_tool', [], 'ai_agents');
+    $tool->setInputValue('name', 'World');
+    $tool->execute();
+
+    $formatted = $tool->getFormattedResult();
+    $message = (string) $formatted->getMessage();
+
+    // Original message present.
+    $this->assertStringContainsString('Greeting generated.', $message);
+    // Appended messages present.
+    $this->assertStringContainsString('First annotation.', $message);
+    $this->assertStringContainsString('Second annotation.', $message);
+  }
+
+  /**
+   * Tests that no messages results in original message unchanged.
+   *
+   * @covers ::getFormattedResult
+   */
+  public function testNoMessagesKeepsOriginalMessage(): void {
+    $tool = $this->toolManager->createInstance('greeting_tool', [], 'ai_agents');
+    $tool->setInputValue('name', 'World');
+    $tool->execute();
+
+    $formatted = $tool->getFormattedResult();
+    // No subscribers adding messages, so message should match the raw result.
+    $this->assertEquals((string) $tool->getResult()->getMessage(), (string) $formatted->getMessage());
+  }
+
 }

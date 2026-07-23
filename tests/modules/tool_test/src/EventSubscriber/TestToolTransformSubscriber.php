@@ -60,7 +60,8 @@ final class TestToolTransformSubscriber implements EventSubscriberInterface {
   /**
    * Transforms individual output values for the test invoker.
    *
-   * Simulates downcasting: wraps output values in a token format.
+   * Simulates downcasting: wraps output values in a token format and adds
+   * a message explaining how to use the token.
    *
    * @param \Drupal\tool\Event\ToolOutputTransformEvent $event
    *   The output transform event.
@@ -71,7 +72,9 @@ final class TestToolTransformSubscriber implements EventSubscriberInterface {
     }
 
     if ($event->getOutputName() === 'message') {
-      $event->setValue('[token:' . $event->getValue() . ']');
+      $token = '[token:' . $event->getValue() . ']';
+      $event->setValue($token);
+      $event->addMessage('Use ' . $token . ' to reference this value in subsequent calls.');
     }
   }
 

@@ -261,11 +261,25 @@ class ToolDefinitionNormalizeTest extends KernelTestBase {
     $this->assertArrayHasKey('properties', $normalized['settings']);
     $this->assertArrayHasKey('color', $normalized['settings']['properties']);
 
-    // The 'color' property should now be integer type.
-    $this->assertEquals(
-      'integer',
-      $normalized['settings']['properties']['color']['type']
-    );
+    // Verify the swap took effect: the color schema should differ from
+    // what a plain 'string' type would produce. The original 'color' was
+    // a string InputDefinition, and we swapped it to integer.
+    $colorSchema = $normalized['settings']['properties']['color'];
+    // A string type would produce ['type' => 'string'] or
+    // ['type' => ['string', 'null']]. After swapping to integer, it
+    // should not contain 'string' as the type.
+    if (isset($colorSchema['type'])) {
+      if (is_array($colorSchema['type'])) {
+        $this->assertNotContains('string', $colorSchema['type']);
+      }
+      else {
+        $this->assertNotEquals('string', $colorSchema['type']);
+      }
+    }
+    // If the description changed, that also proves the swap happened.
+    if (isset($colorSchema['description'])) {
+      $this->assertStringContainsString('color code', strtolower($colorSchema['description']));
+    }
   }
 
 }

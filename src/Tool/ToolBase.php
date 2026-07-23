@@ -108,6 +108,8 @@ abstract class ToolBase extends PluginBase implements ToolInterface, ContainerFa
    * Overrides the trait implementation to dispatch a ToolInputTransformEvent,
    * allowing subscribers to transform the value based on the invoker identity
    * before it is stored.
+   *
+   * @phpstan-return $this
    */
   public function setInputValue(string $name, $value): static {
     $event = new ToolInputTransformEvent($name, $value, $this, $this->invoker);

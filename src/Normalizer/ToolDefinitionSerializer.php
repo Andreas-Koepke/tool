@@ -6,7 +6,7 @@ namespace Drupal\tool\Normalizer;
 
 use Drupal\tool\Tool\ToolDefinitionNormalizeDirection;
 use Drupal\tool\Tool\ToolInterface;
-use Symfony\Component\Serializer\SerializerInterface;
+use Symfony\Component\Serializer\Normalizer\NormalizerInterface;
 
 /**
  * Serializes tool definitions with invoker-aware context.
@@ -20,11 +20,11 @@ class ToolDefinitionSerializer {
   /**
    * Constructs a ToolDefinitionSerializer.
    *
-   * @param \Symfony\Component\Serializer\SerializerInterface $serializer
+   * @param \Symfony\Component\Serializer\Normalizer\NormalizerInterface $serializer
    *   The serializer service.
    */
   public function __construct(
-    protected readonly SerializerInterface $serializer,
+    protected readonly NormalizerInterface $serializer,
   ) {
   }
 

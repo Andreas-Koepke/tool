@@ -8,12 +8,14 @@ use Drupal\KernelTests\KernelTestBase;
 use Drupal\tool\Event\ToolInputDefinitionNormalizeEvent;
 use Drupal\tool\Event\ToolOutputDefinitionNormalizeEvent;
 use Drupal\tool_test\EventSubscriber\TestToolTransformSubscriber;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests invoker-aware definition normalization via ToolDefinitionSerializer.
  *
  * @group tool
  */
+#[RunTestsInSeparateProcesses]
 class ToolDefinitionNormalizeTest extends KernelTestBase {
 
   /**

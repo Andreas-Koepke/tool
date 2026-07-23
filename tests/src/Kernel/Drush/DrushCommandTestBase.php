@@ -7,6 +7,7 @@ namespace Drupal\Tests\tool\Kernel\Drush;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\tool\Tool\ToolManager;
 use Drush\Style\DrushStyle;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Psr\Log\NullLogger;
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\BufferedOutput;
@@ -14,6 +15,7 @@ use Symfony\Component\Console\Output\BufferedOutput;
 /**
  * Base class for Drush command kernel tests.
  */
+#[RunTestsInSeparateProcesses]
 abstract class DrushCommandTestBase extends KernelTestBase {
 
   /**

@@ -10,6 +10,7 @@ use Drupal\tool\Event\ToolOutputTransformEvent;
 use Drupal\tool\Event\ToolResultTransformEvent;
 use Drupal\tool\ExecutableResult;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests invoker-aware input/output transformations for tools.
@@ -17,6 +18,7 @@ use Drupal\Core\StringTranslation\TranslatableMarkup;
  * @group tool
  * @coversDefaultClass \Drupal\tool\Tool\ToolBase
  */
+#[RunTestsInSeparateProcesses]
 class ToolInvokerTest extends KernelTestBase {
 
   /**

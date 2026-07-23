@@ -7,12 +7,14 @@ namespace Drupal\Tests\tool\Kernel\Tool;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\tool\Event\ToolOutputTransformEvent;
 use Drupal\tool_test\EventSubscriber\TestToolTransformSubscriber;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests invoker-aware transformations with a real event subscriber.
  *
  * @group tool
  */
+#[RunTestsInSeparateProcesses]
 class ToolInvokerSubscriberTest extends KernelTestBase {
 
   /**

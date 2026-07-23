@@ -8,6 +8,7 @@ use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\ai\Service\FunctionCalling\OverridableFunctionCallInterface;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests per-instance context definition overrides on ToolPluginBase.
@@ -17,6 +18,7 @@ use Drupal\ai\Service\FunctionCalling\OverridableFunctionCallInterface;
  * @covers \Drupal\tool_ai_connector\Plugin\AiFunctionCall\ToolPluginBase::getContextDefinition
  * @covers \Drupal\tool_ai_connector\Plugin\AiFunctionCall\ToolPluginBase::getContextDefinitions
  */
+#[RunTestsInSeparateProcesses]
 final class ToolPluginBaseOverrideTest extends KernelTestBase {
 
   /**

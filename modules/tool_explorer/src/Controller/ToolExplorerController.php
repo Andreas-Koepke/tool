@@ -13,7 +13,7 @@ use Drupal\tool\Tool\ToolManager;
 use Drupal\tool\TypedData\Adapter\TypedDataAdapterTrait;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
-use Symfony\Component\Yaml\Yaml;
+use Drupal\Component\Serialization\Yaml;
 
 /**
  * Controller for Tool Explorer pages.
@@ -205,12 +205,12 @@ class ToolExplorerController extends ControllerBase {
           ];
 
           // Parse and display the actual schema.
-          $all_schemas = Yaml::parse($schema_content);
+          $all_schemas = Yaml::decode($schema_content);
           if (isset($all_schemas[$schema_key])) {
             $build['config_schema']['actual'] = [
               '#type' => 'item',
               '#title' => $this->t('Actual Schema'),
-              '#markup' => '<pre>' . Yaml::dump([$schema_key => $all_schemas[$schema_key]], 10, 2) . '</pre>',
+              '#markup' => '<pre>' . Yaml::encode([$schema_key => $all_schemas[$schema_key]]) . '</pre>',
             ];
           }
         }
@@ -227,7 +227,7 @@ class ToolExplorerController extends ControllerBase {
           $build['config_schema']['suggested'] = [
             '#type' => 'item',
             '#title' => $this->t('Suggested Schema to Add'),
-            '#markup' => '<pre>' . Yaml::dump([$schema_key => $suggested_schema], 10, 2) . '</pre>',
+            '#markup' => '<pre>' . Yaml::encode([$schema_key => $suggested_schema]) . '</pre>',
           ];
         }
       }
@@ -245,7 +245,7 @@ class ToolExplorerController extends ControllerBase {
         $build['config_schema']['suggested'] = [
           '#type' => 'item',
           '#title' => $this->t('Suggested Schema'),
-          '#markup' => '<pre>' . Yaml::dump([$schema_key => $suggested_schema], 10, 2) . '</pre>',
+          '#markup' => '<pre>' . Yaml::encode([$schema_key => $suggested_schema]) . '</pre>',
         ];
       }
     }

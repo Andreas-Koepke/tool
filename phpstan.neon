@@ -6,8 +6,6 @@ includes:
 parameters:
   level: 3
   reportUnmatchedIgnoredErrors: false
-  scanDirectories:
-    - ../../../../vendor/drush/drush/src-symfony-compatibility
   paths:
     - .
   fileExtensions:

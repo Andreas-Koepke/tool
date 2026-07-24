@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace Drupal\Tests\tool\Kernel\Drush;
 
 use Drupal\tool\Drush\Commands\ToolSearchCommand;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\BufferedOutput;
 
 /**
  * Tests the tool:search Drush command.
  */
+#[RunTestsInSeparateProcesses]
 class ToolSearchCommandTest extends DrushCommandTestBase {
 
   /**

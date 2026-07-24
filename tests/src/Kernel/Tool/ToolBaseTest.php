@@ -6,6 +6,7 @@ namespace Drupal\Tests\tool\Kernel\Tool;
 
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\tool\Exception\RequirementsException;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests ToolBase plugin behavior.
@@ -13,6 +14,7 @@ use Drupal\tool\Exception\RequirementsException;
  * @group tool
  * @coversDefaultClass \Drupal\tool\Tool\ToolBase
  */
+#[RunTestsInSeparateProcesses]
 class ToolBaseTest extends KernelTestBase {
 
   /**

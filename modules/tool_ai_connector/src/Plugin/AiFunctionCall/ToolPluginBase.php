@@ -34,11 +34,11 @@ final class ToolPluginBase extends FunctionCallBase implements ExecutableFunctio
   protected array $values = [];
 
   /**
-   * The status of the action execution.
+   * Whether the underlying tool plugin has been executed this request.
    *
-   * @var string|null
+   * @var bool
    */
-  protected $executionStatus;
+  protected bool $executed = FALSE;
 
   /**
    * The error message, if any.
@@ -97,6 +97,7 @@ final class ToolPluginBase extends FunctionCallBase implements ExecutableFunctio
       }
       if ($this->getPluginInstance()->access()) {
         $this->getPluginInstance()->execute();
+        $this->executed = TRUE;
       }
       else {
         $this->errorMessage = 'Tool plugin access denied.';
@@ -127,6 +128,10 @@ final class ToolPluginBase extends FunctionCallBase implements ExecutableFunctio
         'properties' => $properties,
       ];
       $output .= "\nThe tool input schema is: " . json_encode($object);
+    }
+    // Only read the underlying tool's result once it has actually executed.
+    elseif (!$this->executed) {
+      $output = parent::getReadableOutput();
     }
     elseif ($this->getPluginInstance()?->getResult()?->isSuccess()) {
       $output = (string) $this->t('Tool Plugin executed successfully: @result',

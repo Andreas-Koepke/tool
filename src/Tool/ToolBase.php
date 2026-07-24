@@ -10,17 +10,23 @@ use Drupal\Core\Plugin\PluginBase;
 use Drupal\Core\Plugin\PluginWithFormsTrait;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
-use Drupal\tool\TypedOutputsTrait;
+use Drupal\tool\Event\ToolInputTransformEvent;
+use Drupal\tool\Event\ToolOutputTransformEvent;
 use Drupal\tool\ExecutableResult;
+use Drupal\tool\FormattedExecutableResult;
 use Drupal\tool\TypedInputsTrait;
+use Drupal\tool\TypedOutputsTrait;
 use Symfony\Component\DependencyInjection\ContainerInterface;
+use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 /**
  * Base class for tool plugins.
  */
 abstract class ToolBase extends PluginBase implements ToolInterface, ContainerFactoryPluginInterface {
   use PluginWithFormsTrait;
-  use TypedInputsTrait;
+  use TypedInputsTrait {
+    TypedInputsTrait::setInputValue as doSetInputValue;
+  }
   use TypedOutputsTrait;
 
   /**
@@ -29,6 +35,13 @@ abstract class ToolBase extends PluginBase implements ToolInterface, ContainerFa
    * @var \Drupal\tool\ExecutableResult|null
    */
   protected ?ExecutableResult $result;
+
+  /**
+   * The invoker identifier.
+   *
+   * @var string|null
+   */
+  protected ?string $invoker = NULL;
 
   /**
    * Constructs a ToolBase object.
@@ -41,12 +54,15 @@ abstract class ToolBase extends PluginBase implements ToolInterface, ContainerFa
    *   The plugin implementation definition.
    * @param \Drupal\Core\Session\AccountInterface $currentUser
    *   The current user.
+   * @param \Symfony\Contracts\EventDispatcher\EventDispatcherInterface $eventDispatcher
+   *   The event dispatcher.
    */
   final public function __construct(
     array $configuration,
     string $plugin_id,
     mixed $plugin_definition,
     protected AccountInterface $currentUser,
+    protected EventDispatcherInterface $eventDispatcher,
   ) {
     parent::__construct($configuration, $plugin_id, $plugin_definition);
   }
@@ -60,7 +76,47 @@ abstract class ToolBase extends PluginBase implements ToolInterface, ContainerFa
       $plugin_id,
       $plugin_definition,
       $container->get('current_user'),
+      $container->get('event_dispatcher'),
     );
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function setInvoker(string $invoker): static {
+    $this->invoker = $invoker;
+    return $this;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function getInvoker(): ?string {
+    return $this->invoker;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function hasInvoker(): bool {
+    return $this->invoker !== NULL;
+  }
+
+  /**
+   * {@inheritdoc}
+   *
+   * Overrides the trait implementation to dispatch a ToolInputTransformEvent,
+   * allowing subscribers to transform the value based on the invoker identity
+   * before it is stored.
+   */
+  public function setInputValue(string $name, $value): static {
+    $event = new ToolInputTransformEvent($name, $value, $this, $this->invoker);
+    $this->eventDispatcher->dispatch($event);
+    $value = $event->getValue();
+
+    $this->doSetInputValue($name, $value);
+
+    return $this;
   }
 
   /**
@@ -169,6 +225,32 @@ abstract class ToolBase extends PluginBase implements ToolInterface, ContainerFa
       throw new \BadMethodCallException('The action result cannot be retrieved until the action ::execute() method has been called.');
     }
     return $this->result;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function getFormattedResult(): FormattedExecutableResult {
+    $result = $this->getResult();
+
+    // Dispatch per-output-value transform events.
+    $context_values = $result->getContextValues();
+    $transformed_values = [];
+    $hints = [];
+    foreach ($context_values as $name => $value) {
+      $output_event = new ToolOutputTransformEvent($name, $value, $this, $this->invoker);
+      $this->eventDispatcher->dispatch($output_event);
+      $transformed_values[$name] = $output_event->getValue();
+      if ($output_event->getMessages()) {
+        $hints = array_merge($hints, $output_event->getMessages());
+      }
+    }
+
+    return new FormattedExecutableResult(
+      $result,
+      $transformed_values,
+      $hints,
+    );
   }
 
   /**

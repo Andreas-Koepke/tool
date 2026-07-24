@@ -1,0 +1,5 @@
+services:
+  tool_test.test_tool_transform_subscriber:
+    class: Drupal\tool_test\EventSubscriber\TestToolTransformSubscriber
+    tags:
+      - { name: event_subscriber }

@@ -24,6 +24,33 @@ final class ToolManager extends DefaultPluginManager {
   }
 
   /**
+   * Creates a tool plugin instance with an optional invoker.
+   *
+   * @param string $plugin_id
+   *   The ID of the plugin being instantiated.
+   * @param array $configuration
+   *   An array of configuration relevant to the plugin instance.
+   * @param string|null $invoker
+   *   (optional) The invoker identifier. Used to contextually alter tool
+   *   inputs/outputs via events. If provided, it will be set on the tool
+   *   instance after creation.
+   *
+   * @return \Drupal\tool\Tool\ToolInterface
+   *   A fully configured plugin instance.
+   *
+   * @throws \Drupal\Component\Plugin\Exception\PluginException
+   *   If the instance cannot be created, such as if the ID is invalid.
+   */
+  public function createInstance($plugin_id, array $configuration = [], ?string $invoker = NULL): ToolInterface {
+    $instance = parent::createInstance($plugin_id, $configuration);
+    assert($instance instanceof ToolInterface);
+    if ($invoker !== NULL) {
+      $instance->setInvoker($invoker);
+    }
+    return $instance;
+  }
+
+  /**
    * {@inheritdoc}
    */
   public function processDefinition(&$definition, $plugin_id): void {

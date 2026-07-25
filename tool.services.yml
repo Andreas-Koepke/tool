@@ -17,6 +17,16 @@ services:
     class: Drupal\tool\Normalizer\ToolDefinitionSerializer
     arguments: ['@?serializer']
 
+  tool.handle_store:
+    class: Drupal\tool\Handle\ToolHandleStore
+    arguments: ['@tempstore.private', '@uuid']
+
+  Drupal\tool\Handle\ToolHandleStoreInterface: '@tool.handle_store'
+
+  tool.entity_handle_transformer:
+    class: Drupal\tool\Handle\EntityHandleTransformer
+    arguments: ['@Drupal\tool\Handle\ToolHandleStoreInterface', '@entity_type.manager']
+
   tool.recursive_tool_value_transform_subscriber:
     class: Drupal\tool\EventSubscriber\RecursiveToolValueTransformSubscriber
     arguments: ['@event_dispatcher']

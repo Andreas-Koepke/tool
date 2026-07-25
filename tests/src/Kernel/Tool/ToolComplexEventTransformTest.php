@@ -7,13 +7,17 @@ namespace Drupal\Tests\tool\Kernel\Tool;
 use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\node\Entity\Node;
+use Drupal\node\Entity\NodeType;
 use Drupal\tool\Event\ToolInputDefinitionNormalizeEvent;
 use Drupal\tool\Event\ToolInputTransformEvent;
 use Drupal\tool\Event\ToolOutputDefinitionNormalizeEvent;
 use Drupal\tool\Event\ToolOutputTransformEvent;
+use Drupal\tool\Handle\ToolHandleStore;
 use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\TypedData\ListContextDefinition;
 use Drupal\tool\TypedData\MapContextDefinition;
+use Drupal\tool_test\EventSubscriber\TestEntityHandleTransformSubscriber;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
@@ -35,7 +39,11 @@ class ToolComplexEventTransformTest extends KernelTestBase {
   protected static $modules = [
     'tool',
     'tool_test',
+    'node',
     'user',
+    'system',
+    'field',
+    'text',
     'serialization',
   ];
 
@@ -54,12 +62,29 @@ class ToolComplexEventTransformTest extends KernelTestBase {
   protected $definitionSerializer;
 
   /**
+   * The handle store.
+   *
+   * @var \Drupal\tool\Handle\ToolHandleStore
+   */
+  protected ToolHandleStore $handleStore;
+
+  /**
    * {@inheritdoc}
    */
   protected function setUp(): void {
     parent::setUp();
+    $this->installEntitySchema('node');
+    $this->installEntitySchema('user');
+    $this->installSchema('node', ['node_access']);
+
+    NodeType::create([
+      'type' => 'article',
+      'name' => 'Article',
+    ])->save();
+
     $this->toolManager = $this->container->get('plugin.manager.tool');
     $this->definitionSerializer = $this->container->get('tool.definition_serializer');
+    $this->handleStore = $this->container->get('tool.handle_store');
   }
 
   /**
@@ -235,6 +260,7 @@ class ToolComplexEventTransformTest extends KernelTestBase {
       ],
     ]);
     $tool->execute();
+    $this->assertTrue($tool->getResultStatus(), (string) $tool->getResultMessage());
 
     $rawReport = $tool->getResult()->getContextValues()['report'];
     $this->assertSame('input-title:Launch / input-alias:Ada', $rawReport['summary']);
@@ -269,6 +295,69 @@ class ToolComplexEventTransformTest extends KernelTestBase {
 
     $this->assertContains('Transformed summary.', $formatted->getHints());
     $this->assertContains('Transformed note.', $formatted->getHints());
+  }
+
+  /**
+   * Tests nested entity handles transform through complex values end-to-end.
+   */
+  public function testNestedEntityHandlesTransformThroughComplexValuesEndToEnd(): void {
+    $featured = Node::create([
+      'type' => 'article',
+      'title' => 'Featured entity input',
+    ]);
+    $featured->save();
+    $related = Node::create([
+      'type' => 'article',
+      'title' => 'Related entity input',
+    ]);
+    $related->save();
+
+    $featured_handle = $this->handleStore->store($featured);
+    $related_handle = $this->handleStore->store($related);
+
+    $tool = $this->toolManager->createInstance('complex_entity_event_tool', [], TestEntityHandleTransformSubscriber::INVOKER_ID);
+    $inputSchema = $this->definitionSerializer->normalizeInputDefinitions($tool);
+    $outputSchema = $this->definitionSerializer->normalizeOutputDefinitions($tool);
+
+    $featuredInputSchema = $inputSchema['payload']['properties']['profile']['properties']['featured_entity'];
+    $this->assertSame('string', $featuredInputSchema['type']);
+    $this->assertStringContainsString('pass a handle', $featuredInputSchema['description']);
+
+    $relatedOutputSchema = $outputSchema['report']['properties']['items']['items']['properties']['metadata']['properties']['related_entity'];
+    $this->assertSame('string', $relatedOutputSchema['type']);
+    $this->assertStringContainsString('returns a handle', $relatedOutputSchema['description']);
+
+    $tool->setInputValue('payload', [
+      'title' => 'Launch',
+      'profile' => [
+        'alias' => 'Ada',
+        'featured_entity' => $featured_handle,
+      ],
+      'items' => [
+        [
+          'label' => 'First',
+          'metadata' => [
+            'related_entity' => $related_handle,
+          ],
+        ],
+      ],
+    ]);
+    $tool->execute();
+    $this->assertTrue($tool->getResultStatus(), (string) $tool->getResultMessage());
+
+    $rawReport = $tool->getResult()->getContextValues()['report'];
+    $this->assertInstanceOf(Node::class, $rawReport['profile']['featured_entity']);
+    $this->assertInstanceOf(Node::class, $rawReport['items'][0]['metadata']['related_entity']);
+    $this->assertSame('Featured entity returned', $rawReport['profile']['featured_entity']->getTitle());
+    $this->assertSame('Related entity returned 1', $rawReport['items'][0]['metadata']['related_entity']->getTitle());
+
+    $formatted = $tool->getFormattedResult();
+    $formattedReport = $formatted->getContextValues()['report'];
+    $this->assertSame($featured_handle, $formattedReport['profile']['featured_entity']);
+    $this->assertSame($related_handle, $formattedReport['items'][0]['metadata']['related_entity']);
+
+    $this->assertSame('Featured entity returned', $this->handleStore->resolve($featured_handle)->getTitle());
+    $this->assertSame('Related entity returned 1', $this->handleStore->resolve($related_handle)->getTitle());
   }
 
   /**
@@ -435,6 +524,7 @@ class ToolComplexEventTransformTest extends KernelTestBase {
       ['8', '9'],
     ]);
     $tool->execute();
+    $this->assertTrue($tool->getResultStatus(), (string) $tool->getResultMessage());
 
     $rawValues = $tool->getResult()->getContextValues();
     $this->assertSame([1, 2], $rawValues['multiple_numbers']);

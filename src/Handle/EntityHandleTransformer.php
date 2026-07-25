@@ -1,0 +1,211 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Drupal\tool\Handle;
+
+use Drupal\Core\Entity\ContentEntityInterface;
+use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\Core\Plugin\Context\ContextDefinition;
+use Drupal\Core\Plugin\Context\ContextDefinitionInterface;
+use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\tool\TypedData\InputDefinition;
+use Drupal\tool\TypedData\InputDefinitionInterface;
+
+/**
+ * Handles entity handle upcasting/downcasting logic.
+ *
+ * This service provides reusable methods for resolving handles to entities
+ * (input) and storing entities as handles (output). Connector modules
+ * delegate to this after their own invoker checks.
+ */
+class EntityHandleTransformer {
+
+  /**
+   * Constructs an EntityHandleTransformer.
+   *
+   * @param \Drupal\tool\Handle\ToolHandleStoreInterface $handleStore
+   *   The handle store service.
+   * @param \Drupal\Core\Entity\EntityTypeManagerInterface $entityTypeManager
+   *   The entity type manager.
+   */
+  public function __construct(
+    protected readonly ToolHandleStoreInterface $handleStore,
+    protected readonly EntityTypeManagerInterface $entityTypeManager,
+  ) {
+  }
+
+  /**
+   * Resolves a handle to its stored value.
+   *
+   * If the value is a handle string, resolves it to a content entity. If not a
+   * handle, returns the value as-is.
+   *
+   * @param mixed $value
+   *   The input value (possibly a handle string).
+   *
+   * @return mixed
+   *   The resolved value, or the original if not a handle.
+   *
+   * @throws \Drupal\tool\Handle\InvalidHandleException
+   *   Thrown if the value has the handle prefix but is malformed.
+   * @throws \Drupal\tool\Handle\UnexpectedHandleValueException
+   *   Thrown if the handle resolves to a non-content-entity value.
+   */
+  public function resolveInput(mixed $value): mixed {
+    if (!$this->handleStore->hasHandlePrefix($value)) {
+      return $value;
+    }
+    if (!$this->handleStore->isHandle($value)) {
+      throw new InvalidHandleException(sprintf(
+        'The handle "%s" is not a valid handle.',
+        $value,
+      ));
+    }
+
+    $resolved = $this->handleStore->resolve($value);
+    if (!$resolved instanceof ContentEntityInterface) {
+      throw new UnexpectedHandleValueException(sprintf(
+        'The handle "%s" does not reference a content entity.',
+        $value,
+      ));
+    }
+
+    return $resolved;
+  }
+
+  /**
+   * Transforms an entity output value into a handle.
+   *
+   * If the value is a ContentEntityInterface, stores it and returns a
+   * HandleTransformResult with the handle string and a hint. If not an
+   * entity, returns NULL (no transformation needed).
+   *
+   * @param string $output_name
+   *   The output key name.
+   * @param mixed $value
+   *   The output value.
+   *
+   * @return \Drupal\tool\Handle\HandleTransformResult|null
+   *   The transform result, or NULL if the value is not an entity.
+   */
+  public function transformOutput(string $output_name, mixed $value): ?HandleTransformResult {
+    if (!$value instanceof ContentEntityInterface) {
+      return NULL;
+    }
+
+    $handle = $this->handleStore->store($value);
+
+    // Build a minimal identity hint.
+    $hint = '`' . $handle . '` (output `' . $output_name . '`) is a '
+      . $value->getEntityTypeId() . ' entity';
+
+    if ($value->bundle() !== $value->getEntityTypeId()) {
+      $hint .= ' (bundle: ' . $value->bundle() . ')';
+    }
+
+    if ($value->isNew()) {
+      $hint .= ' (new, unsaved)';
+    }
+    else {
+      $hint .= ' (id: ' . $value->id() . ')';
+    }
+
+    if (method_exists($value, 'language') && $value->language()) {
+      $hint .= ' (language: ' . $value->language()->getId() . ')';
+    }
+
+    $hint .= '. Pass this handle to subsequent tool calls'
+      . ' that accept entity inputs.';
+
+    return new HandleTransformResult($handle, $hint);
+  }
+
+  /**
+   * Transforms an entity input definition to a string for schema.
+   *
+   * If the definition is a content entity type, returns a string
+   * InputDefinition describing it as a handle. Otherwise, returns NULL.
+   *
+   * @param \Drupal\tool\TypedData\InputDefinitionInterface $definition
+   *   The input definition.
+   *
+   * @return \Drupal\tool\TypedData\InputDefinitionInterface|null
+   *   The transformed definition, or NULL if not a content entity type.
+   */
+  public function transformInputDefinition(InputDefinitionInterface $definition): ?InputDefinitionInterface {
+    if (!$this->isContentEntityDefinition($definition)) {
+      return NULL;
+    }
+
+    $description = (string) $definition->getLabel();
+    if ((string) $definition->getDescription()) {
+      $description .= ': ' . (string) $definition->getDescription();
+    }
+    $description .= ' (pass a handle from a previous tool call)';
+
+    return new InputDefinition(
+      'string',
+      $definition->getLabel() ?: new TranslatableMarkup('Entity'),
+      new TranslatableMarkup('@description', ['@description' => $description]),
+      $definition->isRequired(),
+    );
+  }
+
+  /**
+   * Transforms an entity output definition to a string for schema.
+   *
+   * If the definition is a content entity type, returns a string context
+   * definition describing it as a handle. Otherwise, returns NULL.
+   *
+   * @param \Drupal\Core\Plugin\Context\ContextDefinitionInterface $definition
+   *   The output definition.
+   *
+   * @return \Drupal\Core\Plugin\Context\ContextDefinitionInterface|null
+   *   The transformed definition, or NULL if not a content entity type.
+   */
+  public function transformOutputDefinition(ContextDefinitionInterface $definition): ?ContextDefinitionInterface {
+    if (!$this->isContentEntityDefinition($definition)) {
+      return NULL;
+    }
+
+    $description = (string) $definition->getLabel();
+    if ((string) $definition->getDescription()) {
+      $description .= ': ' . (string) $definition->getDescription();
+    }
+    $description .= ' (returns a handle for use in subsequent tool calls)';
+
+    return new ContextDefinition(
+      'string',
+      $definition->getLabel() ?: new TranslatableMarkup('Entity handle'),
+      $definition->isRequired(),
+      FALSE,
+      new TranslatableMarkup('@description', ['@description' => $description]),
+    );
+  }
+
+  /**
+   * Determines whether a definition represents a content entity.
+   *
+   * @param \Drupal\Core\Plugin\Context\ContextDefinitionInterface $definition
+   *   The context definition.
+   *
+   * @return bool
+   *   TRUE if the definition represents a content entity.
+   */
+  protected function isContentEntityDefinition(ContextDefinitionInterface $definition): bool {
+    $data_type = $definition->getDataType();
+    if ($data_type === 'entity') {
+      return TRUE;
+    }
+    if (!str_starts_with($data_type, 'entity:')) {
+      return FALSE;
+    }
+
+    $entity_type_id = substr($data_type, strlen('entity:'));
+    $entity_type = $this->entityTypeManager->getDefinition($entity_type_id, FALSE);
+    return $entity_type !== NULL
+      && is_subclass_of($entity_type->getClass(), ContentEntityInterface::class);
+  }
+
+}

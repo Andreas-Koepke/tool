@@ -17,6 +17,12 @@ services:
     class: Drupal\tool\Normalizer\ToolDefinitionSerializer
     arguments: ['@?serializer']
 
+  tool.recursive_tool_value_transform_subscriber:
+    class: Drupal\tool\EventSubscriber\RecursiveToolValueTransformSubscriber
+    arguments: ['@event_dispatcher']
+    tags:
+      - { name: event_subscriber }
+
   tool.normalizer.map_data_definition:
     class: Drupal\tool\Normalizer\MapDefinitionNormalizer
     tags:

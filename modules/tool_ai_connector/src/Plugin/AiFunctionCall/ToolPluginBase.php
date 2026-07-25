@@ -2,16 +2,19 @@
 
 namespace Drupal\tool_ai_connector\Plugin\AiFunctionCall;
 
-use Drupal\Core\Plugin\Context\EntityContextDefinition;
+use Drupal\Core\Plugin\Context\ContextDefinitionInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\ai\Attribute\FunctionCall;
 use Drupal\ai\Base\FunctionCallBase;
-use Drupal\Core\TempStore\PrivateTempStoreFactory;
-use Drupal\tool_ai_connector\Plugin\AiFunctionCall\Derivative\ToolPluginDeriver;
-use Drupal\ai\Service\FunctionCalling\ExecutableFunctionCallInterface;
+use Drupal\ai\OperationType\Chat\Tools\ToolsFunctionInput;
 use Drupal\ai\Service\FunctionCalling\FunctionCallInterface;
+use Drupal\ai\Service\FunctionCalling\StructuredExecutableFunctionCallInterface;
+use Drupal\tool\Normalizer\ToolDefinitionSerializer;
 use Drupal\tool\Tool\ToolInterface;
 use Drupal\tool\Tool\ToolManager;
+use Drupal\tool_ai_connector\EventSubscriber\ToolAiConnectorEntityHandleTransformSubscriber;
+use Drupal\tool_ai_connector\Plugin\AiFunctionCall\Derivative\ToolPluginDeriver;
+use Drupal\tool_ai_connector\SchemaToolsPropertyConverter;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\Validator\ConstraintViolationList;
 
@@ -25,7 +28,8 @@ use Symfony\Component\Validator\ConstraintViolationList;
   description: '',
   deriver: ToolPluginDeriver::class
 )]
-final class ToolPluginBase extends FunctionCallBase implements ExecutableFunctionCallInterface {
+final class ToolPluginBase extends FunctionCallBase implements StructuredExecutableFunctionCallInterface {
+
   /**
    * The context values.
    *
@@ -34,18 +38,11 @@ final class ToolPluginBase extends FunctionCallBase implements ExecutableFunctio
   protected array $values = [];
 
   /**
-   * The status of the action execution.
-   *
-   * @var string|null
-   */
-  protected $executionStatus;
-
-  /**
    * The error message, if any.
    *
    * @var string|null
    */
-  protected $errorMessage;
+  protected ?string $errorMessage = NULL;
 
   /**
    * The tool plugin instance.
@@ -62,11 +59,18 @@ final class ToolPluginBase extends FunctionCallBase implements ExecutableFunctio
   protected ToolManager $toolManager;
 
   /**
-   * The private temp store.
+   * The tool definition serializer.
    *
-   * @var \Drupal\Core\TempStore\PrivateTempStoreFactory
+   * @var \Drupal\tool\Normalizer\ToolDefinitionSerializer
    */
-  protected PrivateTempStoreFactory $privateTempStore;
+  protected ToolDefinitionSerializer $toolDefinitionSerializer;
+
+  /**
+   * The schema to AI tools property converter.
+   *
+   * @var \Drupal\tool_ai_connector\SchemaToolsPropertyConverter
+   */
+  protected SchemaToolsPropertyConverter $schemaToolsPropertyConverter;
 
   /**
    * Load from dependency injection container.
@@ -79,7 +83,8 @@ final class ToolPluginBase extends FunctionCallBase implements ExecutableFunctio
       $plugin_definition,
     );
     $instance->toolManager = $container->get('plugin.manager.tool');
-    $instance->privateTempStore = $container->get('tempstore.private');
+    $instance->toolDefinitionSerializer = $container->get('tool.definition_serializer');
+    $instance->schemaToolsPropertyConverter = $container->get('tool_ai_connector.schema_tools_property_converter');
     return $instance;
   }
 
@@ -87,12 +92,13 @@ final class ToolPluginBase extends FunctionCallBase implements ExecutableFunctio
    * {@inheritdoc}
    */
   public function execute() {
+    $this->errorMessage = NULL;
+    $this->structuredOutput = [];
+
     try {
-      // We defer upcasting until execution time, so that any context
-      // modifications are taken into account.
-      foreach ($this->getPluginInstance()->getInputDefinitions() as $name => $definition) {
-        if (isset($this->values[$name])) {
-          $this->setInputValue($name, $this->values[$name]);
+      foreach (array_keys($this->getPluginInstance()->getInputDefinitions()) as $name) {
+        if (array_key_exists($name, $this->values)) {
+          $this->getPluginInstance()->setInputValue($name, $this->values[$name]);
         }
       }
       if ($this->getPluginInstance()->access()) {
@@ -111,78 +117,127 @@ final class ToolPluginBase extends FunctionCallBase implements ExecutableFunctio
    * {@inheritdoc}
    */
   public function getReadableOutput(): string {
-    // @todo move to unified artifact solution.
-    $tempstore = $this->privateTempStore->get('ai_tool_artifacts');
+    $structured_output = $this->getStructuredOutput();
+    $message = (string) ($structured_output['message'] ?? '');
 
-    if (isset($this->errorMessage)) {
-      $output = $this->errorMessage;
-      $properties = [];
-
-      foreach ($this->contextDefinitionNormalizer->normalize($this->getPluginInstance()->getInputDefinitions()) as $property) {
-        $properties[$property->getName()] = $property->renderPropertyArray();
-      }
-
-      $object = [
-        'type' => 'object',
-        'properties' => $properties,
-      ];
-      $output .= "\nThe tool input schema is: " . json_encode($object);
-    }
-    elseif ($this->getPluginInstance()?->getResult()?->isSuccess()) {
-      $output = (string) $this->t('Tool Plugin executed successfully: @result',
-        [
-          '@result' => (string) $this->getPluginInstance()->getResult()->getMessage(),
-        ]);
-      foreach ($this->getPluginInstance()->getOutputDefinitions() as $key => $definition) {
-        if ($definition instanceof EntityContextDefinition || $definition->getDataType() === 'entity') {
-          // If the output is an entity, we can provide a link to it.
-          $entity = $this->getPluginInstance()->getOutputValue($key);
-          if (!$entity) {
-            $output .= "\nOutput for " . $key . ": NULL (no entity)";
-            continue;
-          }
-          $output .= "\n";
-
-          // Get the entity's langcode for the artifact.
-          // Default to 'undefined' if no language.
-          $langcode = 'und';
-          if (method_exists($entity, 'language')) {
-            $langcode = $entity->language()->getId();
-          }
-
-          if ($entity->isNew()) {
-            if (!isset($entity->ai_hash)) {
-              $hash = substr(md5(serialize($entity)), 0, 6);
-              $entity->ai_hash = $hash;
-            }
-            $artifact_key = "{{entity:" . $entity->getEntityTypeId() . ":new:" . $entity->ai_hash . ":" . $langcode . "}}";
-            $output .= "An artifact has been created for the returned " . $key . " output.  To use this new entity for subsequent tool input arguments, pass the artifact string '" . $artifact_key . "' for entity inputs.\n";
-          }
-          else {
-            $artifact_key = "{{entity:" . $entity->getEntityTypeId() . ":" . $entity->id() . ":" . $langcode . "}}";
-            $output .= "An artifact has been created for the returned " . $key . " output.  To use this entity for subsequent tool input arguments, pass the artifact string '" . $artifact_key . "' for entity inputs.\n";
-            $output .= "The artifact entity(" . $entity->getEntityTypeId() . ") id(" . $entity->id() . ") langcode(" . $langcode . ") and revision id(" . $entity->getRevisionId() . ")\n";
-          }
-
-          $artifact_key = str_replace('{{', 'artifact__', $artifact_key);
-          $artifact_key = str_replace('}}', '', $artifact_key);
-          $tempstore->delete($artifact_key);
-          $tempstore->set($artifact_key, $entity);
-        }
-        else {
-          $value = $this->getPluginInstance()->getOutputValue($key);
-          $output .= "\n";
-          $output .= "Output for " . $key . ": " . (is_array($value) ? json_encode($value) : $value);
-        }
-      }
+    if (!empty($structured_output['success'])) {
+      $output = (string) $this->t('Tool Plugin executed successfully: @result', [
+        '@result' => $message,
+      ]);
     }
     else {
-      $output = (string) $this->t('Tool Plugin executed unsuccessfully: @result',
-        [
-          '@result' => (string) $this->getPluginInstance()->getResult()->getMessage(),
-        ]);
+      $output = (string) $this->t('Tool Plugin executed unsuccessfully: @result', [
+        '@result' => $message,
+      ]);
     }
+
+    foreach ($structured_output['outputs'] ?? [] as $key => $value) {
+      $output .= "\nOutput for " . $key . ": " . $this->stringifyOutputValue($value);
+    }
+
+    foreach ($structured_output['hints'] ?? [] as $hint) {
+      $output .= "\n" . $hint;
+    }
+
+    if (isset($structured_output['input_schema'])) {
+      $output .= "\nThe tool input schema is: " . json_encode($structured_output['input_schema']);
+    }
+
     return $output;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function getStructuredOutput(): array {
+    if ($this->structuredOutput !== [] && $this->errorMessage === NULL && !$this->hasToolResult()) {
+      return $this->structuredOutput + $this->getDefaultStructuredOutput();
+    }
+
+    if ($this->errorMessage !== NULL) {
+      return [
+        'success' => FALSE,
+        'message' => $this->errorMessage,
+        'outputs' => [],
+        'input_schema' => $this->getInputSchema(),
+      ];
+    }
+
+    if (!$this->hasToolResult()) {
+      return $this->getDefaultStructuredOutput();
+    }
+
+    $formatted_result = $this->getPluginInstance()->getFormattedResult();
+    $output = [
+      'success' => $formatted_result->isSuccess(),
+      'message' => (string) $formatted_result->getMessage(),
+      'outputs' => $formatted_result->getContextValues(),
+    ];
+
+    if ($formatted_result->getHints() !== []) {
+      $output['hints'] = $formatted_result->getHints();
+    }
+
+    if (!$formatted_result->isSuccess()) {
+      $output['input_schema'] = $this->getInputSchema();
+    }
+
+    return $output;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function setStructuredOutput(array $output): void {
+    $this->structuredOutput = $output + $this->getDefaultStructuredOutput();
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function normalize(): ToolsFunctionInput {
+    $function_attributes = $this->pluginDefinition;
+    $function = new ToolsFunctionInput($function_attributes['function_name'], []);
+    $function->setDescription($function_attributes['description']);
+
+    $input_schema = $this->getInputSchema();
+    $required = $input_schema['required'] ?? [];
+    foreach ($input_schema['properties'] ?? [] as $name => $property_schema) {
+      $function->setProperty($this->schemaToolsPropertyConverter->convert($name, $property_schema, in_array($name, $required, TRUE)));
+    }
+
+    return $function;
+  }
+
+  /**
+   * Gets the invoker-aware tool input schema.
+   *
+   * @return array
+   *   A JSON schema object describing the tool inputs.
+   */
+  public function getInputSchema(): array {
+    $tool = $this->getPluginInstance();
+    $schema = [
+      'type' => 'object',
+      'properties' => $this->toolDefinitionSerializer->normalizeInputDefinitions($tool),
+    ];
+
+    foreach ($tool->getInputDefinitions() as $name => $definition) {
+      if ($definition->isRequired()) {
+        $schema['required'] ??= [];
+        $schema['required'][] = $name;
+      }
+    }
+
+    if ($this->contextDefinitionOverrides !== []) {
+      $this->applyContextDefinitionOverridesToInputSchema($schema);
+    }
+
+    if (isset($schema['required'])) {
+      $schema['required'] = array_values(array_unique($schema['required']));
+    }
+
+    return $schema;
   }
 
   /**
@@ -228,29 +283,15 @@ final class ToolPluginBase extends FunctionCallBase implements ExecutableFunctio
   }
 
   /**
-   * Set the input value with proper upcasting.
-   */
-  protected function setInputValue($name, $value) {
-    if ($this->getContextDefinition($name)->isMultiple()) {
-      $value = $this->dataTypeConverterManager()->convert('list', $value);
-      foreach ($value as $delta => $item) {
-        $value[$delta] = $this->dataTypeConverterManager()->convert($this->getContextDefinition($name)->getDataType(), $item);
-        $value[$delta] = static::handleArtifactConversion($value[$delta]);
-      }
-    }
-    else {
-      $value = $this->dataTypeConverterManager()->convert($this->getContextDefinition($name)->getDataType(), $value);
-      $value = static::handleArtifactConversion($value);
-    }
-    $this->getPluginInstance()->setInputValue($name, $value);
-  }
-
-  /**
    * Gets the tool plugin instance.
    */
-  public function getPluginInstance(): ?ToolInterface {
+  public function getPluginInstance(): ToolInterface {
     if (!isset($this->toolPluginInstance)) {
-      $this->toolPluginInstance = $this->toolManager->createInstance($this->getDerivativeId());
+      $this->toolPluginInstance = $this->toolManager->createInstance(
+        $this->getDerivativeId(),
+        [],
+        ToolAiConnectorEntityHandleTransformSubscriber::INVOKER_ID,
+      );
     }
     return $this->toolPluginInstance;
   }
@@ -263,28 +304,79 @@ final class ToolPluginBase extends FunctionCallBase implements ExecutableFunctio
   }
 
   /**
-   * A short term solution to handle artifact conversion for tool inputs.
+   * Applies per-instance context definition overrides to the input schema.
    *
-   * @todo move to unified solution.
-   *
-   * @param mixed $value
-   *   The value to check for artifact conversion.
-   *
-   * @return mixed
-   *   The converted value if artifact was found, otherwise the original value.
+   * @param array $schema
+   *   The schema to alter.
    */
-  public static function handleArtifactConversion(mixed $value) {
-    if (is_string($value) && str_starts_with($value, '{{') && str_ends_with($value, '}}')) {
-      if (preg_match('/{{(.*?)}}/', $value, $matches)) {
-        $artifact_id = trim($matches[1]);
+  protected function applyContextDefinitionOverridesToInputSchema(array &$schema): void {
+    $schema['properties'] ??= [];
+    $schema['required'] ??= [];
 
-        $tempstore = \Drupal::service('tempstore.private')
-          ->get('ai_tool_artifacts');
-        // Load the artifact from the temp store.
-        $value = $tempstore->get('artifact__' . $artifact_id);
+    $tool = $this->getPluginInstance();
+    foreach ($this->contextDefinitionOverrides as $name => $definition) {
+      $schema['properties'][$name] = $this->toolDefinitionSerializer->normalizeInputDefinition(
+        $tool,
+        $name,
+        $definition,
+      );
+      if ($definition instanceof ContextDefinitionInterface && $definition->isRequired()) {
+        $schema['required'][] = $name;
+      }
+      else {
+        $schema['required'] = array_values(array_diff($schema['required'], [$name]));
       }
     }
-    return $value;
+  }
+
+  /**
+   * Determines whether the wrapped tool has executed.
+   *
+   * @return bool
+   *   TRUE if a tool result is available, FALSE otherwise.
+   */
+  protected function hasToolResult(): bool {
+    try {
+      $this->getPluginInstance()->getResult();
+      return TRUE;
+    }
+    catch (\BadMethodCallException) {
+      return FALSE;
+    }
+  }
+
+  /**
+   * Gets the default structured output shape.
+   *
+   * @return array
+   *   The default structured output.
+   */
+  protected function getDefaultStructuredOutput(): array {
+    return [
+      'success' => FALSE,
+      'message' => 'Tool has not executed yet.',
+      'outputs' => [],
+    ];
+  }
+
+  /**
+   * Formats an output value for readable text.
+   *
+   * @param mixed $value
+   *   The value to format.
+   *
+   * @return string
+   *   The formatted value.
+   */
+  protected function stringifyOutputValue(mixed $value): string {
+    if ($value === NULL) {
+      return 'NULL';
+    }
+    if (is_scalar($value)) {
+      return (string) $value;
+    }
+    $encoded = json_encode($value);
+    return $encoded === FALSE ? '' : $encoded;
   }
 
 }

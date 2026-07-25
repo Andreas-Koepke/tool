@@ -2,3 +2,12 @@ services:
   Drupal\tool_ai_connector\Hook\AiToolsPropertyHooks:
     class: Drupal\tool_ai_connector\Hook\AiToolsPropertyHooks
     autowire: true
+
+  tool_ai_connector.schema_tools_property_converter:
+    class: Drupal\tool_ai_connector\SchemaToolsPropertyConverter
+
+  tool_ai_connector.entity_handle_transform_subscriber:
+    class: Drupal\tool_ai_connector\EventSubscriber\ToolAiConnectorEntityHandleTransformSubscriber
+    arguments: ['@tool.entity_handle_transformer']
+    tags:
+      - { name: event_subscriber }

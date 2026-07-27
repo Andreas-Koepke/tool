@@ -191,9 +191,9 @@ final class ToolPluginBase extends FunctionCallBase implements StructuredExecuta
    *   error message and input schema.
    * - If the tool hasn't executed yet, returns the default "not executed" shape.
    *
-   * Hints (e.g., entity handle metadata) are appended directly to 'message'
-   * rather than a separate key, because the AI module renders 'message' as
-   * the tool response content seen by the LLM.
+   * Hints (e.g., entity handle metadata) are appended directly to
+   * 'message' rather than a separate key, because the AI module renders
+   * 'message' as the tool response content seen by the LLM.
    */
   public function getStructuredOutput(): array {
     // External override (e.g., replayed from a previous execution).

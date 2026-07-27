@@ -136,18 +136,15 @@ final class ToolPluginBaseStructuredOutputTest extends KernelTestBase {
     $function_call = $this->functionCallManager->createInstance('tool:numeric_input_tool');
     $function_call->setStructuredOutput([
       'success' => TRUE,
-      'message' => 'Replayed result.',
+      'message' => "Replayed result.\nA replay hint.",
       'outputs' => [
         'doubled' => 12,
-      ],
-      'hints' => [
-        'A replay hint.',
       ],
     ]);
 
     $structured_output = $function_call->getStructuredOutput();
     $this->assertTrue($structured_output['success']);
-    $this->assertSame('Replayed result.', $structured_output['message']);
+    $this->assertSame("Replayed result.\nA replay hint.", $structured_output['message']);
     $this->assertSame(['doubled' => 12], $structured_output['outputs']);
 
     $readable_output = $function_call->getReadableOutput();
@@ -218,7 +215,7 @@ final class ToolPluginBaseStructuredOutputTest extends KernelTestBase {
 
     $structured_output = $function_call->getStructuredOutput();
     $this->assertTrue($structured_output['success'], $structured_output['message']);
-    $this->assertSame('Complex entity report generated.', $structured_output['message']);
+    $this->assertStringContainsString('Complex entity report generated.', $structured_output['message']);
 
     $report = $structured_output['outputs']['report'];
     $this->assertSame('Launch / Ada', $report['summary']);
@@ -232,9 +229,9 @@ final class ToolPluginBaseStructuredOutputTest extends KernelTestBase {
     $this->assertSame('Featured entity returned', $resolved_featured->getTitle());
     $this->assertSame('Related entity returned 1', $resolved_related->getTitle());
 
-    $hints = implode("\n", $structured_output['hints']);
-    $this->assertStringContainsString($featured_handle, $hints);
-    $this->assertStringContainsString($related_handle, $hints);
+    // Hints are now embedded in the message rather than a separate key.
+    $this->assertStringContainsString($featured_handle, $structured_output['message']);
+    $this->assertStringContainsString($related_handle, $structured_output['message']);
 
     $readable_output = $function_call->getReadableOutput();
     $this->assertStringContainsString($featured_handle, $readable_output);

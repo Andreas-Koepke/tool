@@ -214,7 +214,7 @@ class EntityHandleTransformer {
   }
 
   /**
-   * Gets the entity label if the current user has view access to the label field.
+   * Gets the entity label if the user has view access to the label field.
    *
    * @param \Drupal\Core\Entity\ContentEntityInterface $entity
    *   The entity to get the label from.

@@ -113,6 +113,16 @@ final class ToolPluginBase extends FunctionCallBase implements ExecutableFunctio
   public function getReadableOutput(): string {
     // @todo move to unified artifact solution.
     $tempstore = $this->privateTempStore->get('ai_tool_artifacts');
+    $result = NULL;
+
+    if (!isset($this->errorMessage)) {
+      try {
+        $result = $this->getPluginInstance()?->getResult();
+      }
+      catch (\BadMethodCallException $e) {
+        $result = NULL;
+      }
+    }
 
     if (isset($this->errorMessage)) {
       $output = $this->errorMessage;
@@ -128,10 +138,10 @@ final class ToolPluginBase extends FunctionCallBase implements ExecutableFunctio
       ];
       $output .= "\nThe tool input schema is: " . json_encode($object);
     }
-    elseif ($this->getPluginInstance()?->getResult()?->isSuccess()) {
+    elseif ($result?->isSuccess()) {
       $output = (string) $this->t('Tool Plugin executed successfully: @result',
         [
-          '@result' => (string) $this->getPluginInstance()->getResult()->getMessage(),
+          '@result' => (string) $result->getMessage(),
         ]);
       foreach ($this->getPluginInstance()->getOutputDefinitions() as $key => $definition) {
         if ($definition instanceof EntityContextDefinition || $definition->getDataType() === 'entity') {
@@ -176,11 +186,14 @@ final class ToolPluginBase extends FunctionCallBase implements ExecutableFunctio
         }
       }
     }
-    else {
+    elseif ($result) {
       $output = (string) $this->t('Tool Plugin executed unsuccessfully: @result',
         [
-          '@result' => (string) $this->getPluginInstance()->getResult()->getMessage(),
+          '@result' => (string) $result->getMessage(),
         ]);
+    }
+    else {
+      $output = (string) $this->t('Tool Plugin was not executed.');
     }
     return $output;
   }

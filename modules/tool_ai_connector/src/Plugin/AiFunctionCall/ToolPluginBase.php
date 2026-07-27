@@ -12,14 +12,32 @@ use Drupal\ai\Service\FunctionCalling\StructuredExecutableFunctionCallInterface;
 use Drupal\tool\Normalizer\ToolDefinitionSerializer;
 use Drupal\tool\Tool\ToolInterface;
 use Drupal\tool\Tool\ToolManager;
-use Drupal\tool_ai_connector\EventSubscriber\ToolAiConnectorEntityHandleTransformSubscriber;
 use Drupal\tool_ai_connector\Plugin\AiFunctionCall\Derivative\ToolPluginDeriver;
 use Drupal\tool_ai_connector\SchemaToolsPropertyConverter;
+use Drupal\tool_ai_connector\ToolAiConnectorInvoker;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\Validator\ConstraintViolationList;
 
 /**
- * Plugin implementation of the action plugin function.
+ * Bridges Tool module plugins into the AI module's function calling system.
+ *
+ * Each Tool plugin is exposed as an AI function call via a deriver
+ * (ToolPluginDeriver). This class wraps the underlying Tool plugin, translating
+ * between the AI module's context/execute/output contract and the Tool module's
+ * typed input/output/event pipeline.
+ *
+ * Lifecycle:
+ * 1. The AI module sets context values via setContextValue() (LLM arguments).
+ * 2. execute() passes those values to the wrapped Tool plugin as typed inputs,
+ *    checks access, and triggers Tool::execute().
+ * 3. getStructuredOutput() retrieves the formatted result (which has already
+ *    passed through the invoker-aware output transform pipeline) and returns
+ *    a normalized array the AI module can serialize as a tool response.
+ * 4. getReadableOutput() produces a human-readable string from the structured
+ *    output for display in explorer UIs or text-based LLM responses.
+ *
+ * The invoker identity (INVOKER_ID) is set on the Tool plugin so that event
+ * subscribers (e.g., entity handle transforms) know to activate for AI calls.
  */
 #[FunctionCall(
   id: 'tool',
@@ -31,49 +49,58 @@ use Symfony\Component\Validator\ConstraintViolationList;
 final class ToolPluginBase extends FunctionCallBase implements StructuredExecutableFunctionCallInterface {
 
   /**
-   * The context values.
+   * Input values received from the AI module (LLM arguments).
+   *
+   * Keyed by input name. These are passed to the wrapped Tool plugin's
+   * setInputValue() during execute().
    *
    * @var array
    */
   protected array $values = [];
 
   /**
-   * The error message, if any.
+   * An error message captured during execution, if any.
+   *
+   * When set, getStructuredOutput() returns a failure response with this
+   * message instead of querying the Tool plugin for a result.
    *
    * @var string|null
    */
   protected ?string $errorMessage = NULL;
 
   /**
-   * The tool plugin instance.
+   * The lazily-instantiated wrapped Tool plugin.
+   *
+   * Created on first access via getPluginInstance(). The derivative ID
+   * determines which Tool plugin to instantiate.
    *
    * @var \Drupal\tool\Tool\ToolInterface|null
    */
   protected ?ToolInterface $toolPluginInstance;
 
   /**
-   * The tool manager.
+   * The tool plugin manager.
    *
    * @var \Drupal\tool\Tool\ToolManager
    */
   protected ToolManager $toolManager;
 
   /**
-   * The tool definition serializer.
+   * Serializes Tool input/output definitions into JSON Schema format.
    *
    * @var \Drupal\tool\Normalizer\ToolDefinitionSerializer
    */
   protected ToolDefinitionSerializer $toolDefinitionSerializer;
 
   /**
-   * The schema to AI tools property converter.
+   * Converts JSON Schema properties into the AI module's ToolsPropertyInput.
    *
    * @var \Drupal\tool_ai_connector\SchemaToolsPropertyConverter
    */
   protected SchemaToolsPropertyConverter $schemaToolsPropertyConverter;
 
   /**
-   * Load from dependency injection container.
+   * {@inheritdoc}
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition): FunctionCallInterface|static {
     $instance = parent::create(
@@ -90,12 +117,21 @@ final class ToolPluginBase extends FunctionCallBase implements StructuredExecuta
 
   /**
    * {@inheritdoc}
+   *
+   * Passes each context value to the Tool plugin as a typed input (triggering
+   * input transform events for handle resolution, etc.), checks access, and
+   * then executes. Any exception is caught and stored as an error message
+   * rather than propagating — the AI module expects a result, not an exception.
    */
   public function execute() {
     $this->errorMessage = NULL;
     $this->structuredOutput = [];
 
     try {
+      // Pass LLM-provided values to the Tool plugin as typed inputs.
+      // Only values matching declared input definitions are forwarded.
+      // Each setInputValue() dispatches a ToolInputTransformEvent, allowing
+      // subscribers to resolve handles, validate formats, etc.
       foreach (array_keys($this->getPluginInstance()->getInputDefinitions()) as $name) {
         if (array_key_exists($name, $this->values)) {
           $this->getPluginInstance()->setInputValue($name, $this->values[$name]);
@@ -115,6 +151,9 @@ final class ToolPluginBase extends FunctionCallBase implements StructuredExecuta
 
   /**
    * {@inheritdoc}
+   *
+   * Delegates to getStructuredOutput() so both methods share the same source
+   * of truth (including hints already embedded in the message).
    */
   public function getReadableOutput(): string {
     $structured_output = $this->getStructuredOutput();
@@ -135,10 +174,6 @@ final class ToolPluginBase extends FunctionCallBase implements StructuredExecuta
       $output .= "\nOutput for " . $key . ": " . $this->stringifyOutputValue($value);
     }
 
-    foreach ($structured_output['hints'] ?? [] as $hint) {
-      $output .= "\n" . $hint;
-    }
-
     if (isset($structured_output['input_schema'])) {
       $output .= "\nThe tool input schema is: " . json_encode($structured_output['input_schema']);
     }
@@ -148,12 +183,25 @@ final class ToolPluginBase extends FunctionCallBase implements StructuredExecuta
 
   /**
    * {@inheritdoc}
+   *
+   * State handling:
+   * - If setStructuredOutput() was called externally (replay/override), that
+   *   takes precedence over computing from the Tool plugin.
+   * - If an error was captured during execute(), returns a failure with the
+   *   error message and input schema.
+   * - If the tool hasn't executed yet, returns the default "not executed" shape.
+   *
+   * Hints (e.g., entity handle metadata) are appended directly to 'message'
+   * rather than a separate key, because the AI module renders 'message' as
+   * the tool response content seen by the LLM.
    */
   public function getStructuredOutput(): array {
+    // External override (e.g., replayed from a previous execution).
     if ($this->structuredOutput !== [] && $this->errorMessage === NULL && !$this->hasToolResult()) {
       return $this->structuredOutput + $this->getDefaultStructuredOutput();
     }
 
+    // Execution failed before the Tool plugin could produce a result.
     if ($this->errorMessage !== NULL) {
       return [
         'success' => FALSE,
@@ -163,21 +211,30 @@ final class ToolPluginBase extends FunctionCallBase implements StructuredExecuta
       ];
     }
 
+    // Tool hasn't been executed yet.
     if (!$this->hasToolResult()) {
       return $this->getDefaultStructuredOutput();
     }
 
+    // Normal path: get the formatted result from the Tool plugin.
+    // getFormattedResult() dispatches ToolOutputTransformEvent per output,
+    // which transforms entities to handles and collects hints.
     $formatted_result = $this->getPluginInstance()->getFormattedResult();
+    $message = (string) $formatted_result->getMessage();
+
+    // Append hints (handle metadata, usage instructions) directly to the
+    // message so they appear in the tool response the LLM sees.
+    if ($formatted_result->getHints() !== []) {
+      $message .= "\n" . implode("\n", $formatted_result->getHints());
+    }
+
     $output = [
       'success' => $formatted_result->isSuccess(),
-      'message' => (string) $formatted_result->getMessage(),
+      'message' => $message,
       'outputs' => $formatted_result->getContextValues(),
     ];
 
-    if ($formatted_result->getHints() !== []) {
-      $output['hints'] = $formatted_result->getHints();
-    }
-
+    // On failure, include the input schema so the LLM can self-correct.
     if (!$formatted_result->isSuccess()) {
       $output['input_schema'] = $this->getInputSchema();
     }
@@ -194,6 +251,9 @@ final class ToolPluginBase extends FunctionCallBase implements StructuredExecuta
 
   /**
    * {@inheritdoc}
+   *
+   * Converts the Tool plugin's input definitions (via JSON Schema) into
+   * the AI module's ToolsFunctionInput property objects.
    */
   public function normalize(): ToolsFunctionInput {
     $function_attributes = $this->pluginDefinition;
@@ -210,10 +270,19 @@ final class ToolPluginBase extends FunctionCallBase implements StructuredExecuta
   }
 
   /**
-   * Gets the invoker-aware tool input schema.
+   * Builds the JSON Schema for this tool's inputs, including overrides.
+   *
+   * The schema is built from the Tool plugin's input definitions, serialized
+   * through the definition normalizer (which dispatches
+   * ToolInputDefinitionNormalizeEvent to allow entity definitions to be
+   * rewritten as handle string descriptions).
+   *
+   * Context definition overrides (set by the AI module for agent-level
+   * constraints) are applied on top, potentially adding/removing required
+   * fields or replacing definitions entirely.
    *
    * @return array
-   *   A JSON schema object describing the tool inputs.
+   *   A JSON Schema object with 'type', 'properties', and 'required'.
    */
   public function getInputSchema(): array {
     $tool = $this->getPluginInstance();
@@ -229,6 +298,8 @@ final class ToolPluginBase extends FunctionCallBase implements StructuredExecuta
       }
     }
 
+    // Apply per-instance overrides (e.g., agent pinning a value or changing
+    // a field's required status).
     if ($this->contextDefinitionOverrides !== []) {
       $this->applyContextDefinitionOverridesToInputSchema($schema);
     }
@@ -242,27 +313,26 @@ final class ToolPluginBase extends FunctionCallBase implements StructuredExecuta
 
   /**
    * {@inheritdoc}
+   *
+   * Merges the AI module's context definition overrides with the Tool plugin's
+   * input definitions. The + operator gives precedence to the left operand,
+   * so overrides always win over the tool's declared inputs.
    */
   public function getContextDefinitions() {
     // phpcs:ignore
     // @see https://git.drupalcode.org/project/ai/-/work_items/3584421
-    // Merge parent context definitions (overrides + annotation definitions)
-    // with the tool plugin's input definitions. The + operator gives
-    // precedence to the left operand, so overrides always win.
     return parent::getContextDefinitions() + $this->getPluginInstance()->getInputDefinitions();
   }
 
   /**
    * {@inheritdoc}
+   *
+   * Derives from getContextDefinitions() so both methods share the same
+   * source of truth (overrides + annotation defs + plugin input defs).
    */
   public function getContextDefinition($name) {
     // phpcs:ignore
     // @see https://git.drupalcode.org/project/ai/-/work_items/3584421
-    // Derive from getContextDefinitions() so both methods share the same
-    // source of truth (overrides + annotation defs + plugin input defs).
-    // The parent fallback is only reached when $name is absent from all
-    // three sources, at which point parent::getContextDefinition() throws
-    // the appropriate exception.
     $definitions = $this->getContextDefinitions();
     return $definitions[$name] ?? parent::getContextDefinition($name);
   }
@@ -283,14 +353,18 @@ final class ToolPluginBase extends FunctionCallBase implements StructuredExecuta
   }
 
   /**
-   * Gets the tool plugin instance.
+   * Gets or lazily creates the wrapped Tool plugin instance.
+   *
+   * The derivative ID maps 1:1 to a Tool plugin ID. The invoker is set so
+   * that event subscribers (handle transforms, definition normalizers) know
+   * this execution originates from the AI connector.
    */
   public function getPluginInstance(): ToolInterface {
     if (!isset($this->toolPluginInstance)) {
       $this->toolPluginInstance = $this->toolManager->createInstance(
         $this->getDerivativeId(),
         [],
-        ToolAiConnectorEntityHandleTransformSubscriber::INVOKER_ID,
+        ToolAiConnectorInvoker::ID,
       );
     }
     return $this->toolPluginInstance;
@@ -306,8 +380,12 @@ final class ToolPluginBase extends FunctionCallBase implements StructuredExecuta
   /**
    * Applies per-instance context definition overrides to the input schema.
    *
+   * Overrides can add new properties, change required status, or replace
+   * existing definitions. This is used by the AI module when an agent or
+   * automation needs to pin certain inputs or alter the tool's interface.
+   *
    * @param array $schema
-   *   The schema to alter.
+   *   The schema to alter (passed by reference).
    */
   protected function applyContextDefinitionOverridesToInputSchema(array &$schema): void {
     $schema['properties'] ??= [];
@@ -330,7 +408,10 @@ final class ToolPluginBase extends FunctionCallBase implements StructuredExecuta
   }
 
   /**
-   * Determines whether the wrapped tool has executed.
+   * Checks whether the wrapped Tool plugin has produced an execution result.
+   *
+   * Tool plugins throw BadMethodCallException from getResult() if execute()
+   * hasn't been called yet. This method uses that as a detection mechanism.
    *
    * @return bool
    *   TRUE if a tool result is available, FALSE otherwise.
@@ -346,7 +427,7 @@ final class ToolPluginBase extends FunctionCallBase implements StructuredExecuta
   }
 
   /**
-   * Gets the default structured output shape.
+   * Returns the default structured output shape for "not yet executed" state.
    *
    * @return array
    *   The default structured output.
@@ -360,13 +441,13 @@ final class ToolPluginBase extends FunctionCallBase implements StructuredExecuta
   }
 
   /**
-   * Formats an output value for readable text.
+   * Converts an output value to a string for human-readable rendering.
    *
    * @param mixed $value
    *   The value to format.
    *
    * @return string
-   *   The formatted value.
+   *   The formatted value (scalar cast, JSON for arrays/objects, 'NULL').
    */
   protected function stringifyOutputValue(mixed $value): string {
     if ($value === NULL) {

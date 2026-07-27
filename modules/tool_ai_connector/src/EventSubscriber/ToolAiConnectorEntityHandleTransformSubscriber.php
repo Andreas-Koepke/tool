@@ -13,6 +13,7 @@ use Drupal\tool\Event\ToolOutputTransformEvent;
 use Drupal\tool\Handle\EntityHandleTransformer;
 use Drupal\tool\TypedData\InputDefinitionInterface;
 use Drupal\tool\TypedData\ListContextDefinition;
+use Drupal\tool_ai_connector\ToolAiConnectorInvoker;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 
 /**
@@ -27,8 +28,11 @@ final class ToolAiConnectorEntityHandleTransformSubscriber implements EventSubsc
 
   /**
    * The invoker ID this subscriber responds to.
+   *
+   * @deprecated in tool_ai_connector:1.0.0 and is removed from
+   *   tool_ai_connector:2.0.0. Use \Drupal\tool_ai_connector\ToolAiConnectorInvoker::ID instead.
    */
-  public const INVOKER_ID = 'tool_ai_connector';
+  public const INVOKER_ID = ToolAiConnectorInvoker::ID;
 
   /**
    * Constructs a ToolAiConnectorEntityHandleTransformSubscriber object.
@@ -63,7 +67,7 @@ final class ToolAiConnectorEntityHandleTransformSubscriber implements EventSubsc
    *   The input transform event.
    */
   public function onInputTransform(ToolInputTransformEvent $event): void {
-    if ($event->getInvoker() !== self::INVOKER_ID) {
+    if ($event->getInvoker() !== ToolAiConnectorInvoker::ID) {
       return;
     }
 
@@ -97,7 +101,7 @@ final class ToolAiConnectorEntityHandleTransformSubscriber implements EventSubsc
    *   The output transform event.
    */
   public function onOutputTransform(ToolOutputTransformEvent $event): void {
-    if ($event->getInvoker() !== self::INVOKER_ID) {
+    if ($event->getInvoker() !== ToolAiConnectorInvoker::ID) {
       return;
     }
 
@@ -126,7 +130,7 @@ final class ToolAiConnectorEntityHandleTransformSubscriber implements EventSubsc
    *   The input definition normalize event.
    */
   public function onInputDefinitionNormalize(ToolInputDefinitionNormalizeEvent $event): void {
-    if ($event->getInvoker() !== self::INVOKER_ID) {
+    if ($event->getInvoker() !== ToolAiConnectorInvoker::ID) {
       return;
     }
 
@@ -148,7 +152,7 @@ final class ToolAiConnectorEntityHandleTransformSubscriber implements EventSubsc
    *   The output definition normalize event.
    */
   public function onOutputDefinitionNormalize(ToolOutputDefinitionNormalizeEvent $event): void {
-    if ($event->getInvoker() !== self::INVOKER_ID) {
+    if ($event->getInvoker() !== ToolAiConnectorInvoker::ID) {
       return;
     }
 

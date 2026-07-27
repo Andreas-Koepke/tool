@@ -115,6 +115,11 @@ class EntityHandleTransformer {
       $hint .= ' (language: ' . $value->language()->getId() . ')';
     }
 
+    $label = $this->getAccessibleLabel($value);
+    if ($label !== NULL) {
+      $hint .= ' (label: ' . $label . ')';
+    }
+
     $hint .= '. Pass this handle to subsequent tool calls'
       . ' that accept entity inputs.';
 
@@ -193,7 +198,7 @@ class EntityHandleTransformer {
    * @return bool
    *   TRUE if the definition represents a content entity.
    */
-  protected function isContentEntityDefinition(ContextDefinitionInterface $definition): bool {
+  public function isContentEntityDefinition(ContextDefinitionInterface $definition): bool {
     $data_type = $definition->getDataType();
     if ($data_type === 'entity') {
       return TRUE;
@@ -206,6 +211,29 @@ class EntityHandleTransformer {
     $entity_type = $this->entityTypeManager->getDefinition($entity_type_id, FALSE);
     return $entity_type !== NULL
       && is_subclass_of($entity_type->getClass(), ContentEntityInterface::class);
+  }
+
+  /**
+   * Gets the entity label if the current user has view access to the label field.
+   *
+   * @param \Drupal\Core\Entity\ContentEntityInterface $entity
+   *   The entity to get the label from.
+   *
+   * @return string|null
+   *   The entity label, or NULL if no label key exists or access is denied.
+   */
+  public function getAccessibleLabel(ContentEntityInterface $entity): ?string {
+    $label_key = $entity->getEntityType()->getKey('label');
+    if (!$label_key || !$entity->hasField($label_key)) {
+      return NULL;
+    }
+
+    if (!$entity->get($label_key)->access('view')) {
+      return NULL;
+    }
+
+    $label = $entity->label();
+    return $label !== NULL && $label !== '' ? (string) $label : NULL;
   }
 
 }

@@ -189,7 +189,8 @@ final class ToolPluginBase extends FunctionCallBase implements StructuredExecuta
    *   takes precedence over computing from the Tool plugin.
    * - If an error was captured during execute(), returns a failure with the
    *   error message and input schema.
-   * - If the tool hasn't executed yet, returns the default "not executed" shape.
+   * - If the tool hasn't executed yet, returns the default
+   *   "not executed" shape.
    *
    * Hints (e.g., entity handle metadata) are appended directly to
    * 'message' rather than a separate key, because the AI module renders

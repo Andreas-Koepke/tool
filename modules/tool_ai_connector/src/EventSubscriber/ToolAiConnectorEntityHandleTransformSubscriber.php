@@ -27,16 +27,6 @@ use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 final class ToolAiConnectorEntityHandleTransformSubscriber implements EventSubscriberInterface {
 
   /**
-   * The invoker ID this subscriber responds to.
-   *
-   * @deprecated in tool_ai_connector:1.0.0 and is removed from
-   *   tool_ai_connector:2.0.0. Use
-   *   \Drupal\tool_ai_connector\ToolAiConnectorInvoker::ID instead.
-   * @see \Drupal\tool_ai_connector\ToolAiConnectorInvoker::ID
-   */
-  public const INVOKER_ID = ToolAiConnectorInvoker::ID;
-
-  /**
    * Constructs a ToolAiConnectorEntityHandleTransformSubscriber object.
    *
    * @param \Drupal\tool\Handle\EntityHandleTransformer $entityHandleTransformer

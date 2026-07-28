@@ -7,3 +7,5 @@ trun
 tsearch
 nonexistentkeyword
 tlist
+pymdownx
+superfences

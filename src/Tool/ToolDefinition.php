@@ -122,7 +122,7 @@ class ToolDefinition extends PluginDefinition implements DerivablePluginDefiniti
    *   The value for that property, or NULL if the property does not exist.
    */
   public function get(string $property): mixed {
-    return $this?->{$property};
+    return property_exists($this, $property) ? $this->{$property} : NULL;
   }
 
   /**

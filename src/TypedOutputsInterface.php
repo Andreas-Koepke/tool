@@ -50,10 +50,12 @@ interface TypedOutputsInterface {
    *   The name of the output context.
    *
    * @return mixed
-   *   The value of the output context.
+   *   The value of the output context. An optional output the tool did not
+   *   set reads as its default value (usually NULL).
    *
    * @throws \Drupal\Component\Plugin\Exception\ContextException
-   *   If the context does not exist.
+   *   If the output is not declared by the tool, or is required but was
+   *   never set.
    */
   public function getOutputValue(string $name): mixed;
 
@@ -61,10 +63,11 @@ interface TypedOutputsInterface {
    * Gets all output values.
    *
    * @return array<string, mixed>
-   *   An array of output values keyed by their names.
+   *   An array of output values keyed by their names. Optional outputs the
+   *   tool did not set read as their default values (usually NULL).
    *
    * @throws \Drupal\Component\Plugin\Exception\ContextException
-   *    If the context does not exist.
+   *   If a required output was never set.
    */
   public function getOutputValues(): array;
 

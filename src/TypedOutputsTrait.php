@@ -4,7 +4,6 @@ namespace Drupal\tool;
 
 use Drupal\Core\Plugin\Context\ContextDefinitionInterface;
 use Drupal\Core\Plugin\Context\ContextInterface;
-use Drupal\Component\Plugin\Exception\ContextException;
 use Drupal\Core\Plugin\Context\Context;
 use Symfony\Component\Validator\ConstraintViolationList;
 
@@ -55,10 +54,12 @@ trait TypedOutputsTrait {
    * {@inheritdoc}
    */
   public function getOutputValue(string $name): mixed {
-    if (!isset($this->outputs[$name]) || !$this->outputs[$name] instanceof ContextInterface) {
-      throw new ContextException(sprintf("The provided context '%s' is not valid.", $name));
-    }
-    return $this->outputs[$name]->getContextValue();
+    // Delegate to getOutput() so unset outputs behave consistently with
+    // getOutputs(): an optional output a tool did not fill in reads as its
+    // default value (usually NULL), while core's Context still throws for a
+    // required output that was never set, and an undeclared name throws from
+    // the definition lookup.
+    return $this->getOutput($name)->getContextValue();
   }
 
   /**

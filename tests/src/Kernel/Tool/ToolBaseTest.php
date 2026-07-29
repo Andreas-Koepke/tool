@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\tool\Kernel\Tool;
 
+use Drupal\Component\Plugin\Exception\ContextException;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\tool\Exception\RequirementsException;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -256,6 +257,56 @@ class ToolBaseTest extends KernelTestBase {
     $formatted = $tool->getFormattedResult();
     $this->assertSame('declared value', $formatted->getContextValues()['declared']);
     $this->assertSame('undeclared value', $formatted->getContextValues()['extra_debug']);
+  }
+
+  /**
+   * Tests that a skipped optional output reads as NULL.
+   *
+   * Regression test for a successful execution turning into a crash at read
+   * time: getOutputValues() previously threw ContextException for any
+   * declared output the tool did not set, even optional ones, disagreeing
+   * with getOutputs() which tolerates the same state.
+   *
+   * @covers ::getOutputValue
+   * @covers ::getOutputValues
+   */
+  public function testOptionalOutputSkippedByToolReadsAsNull(): void {
+    $tool = $this->toolManager->createInstance('extra_output_tool');
+    $tool->execute();
+    $this->assertTrue($tool->getResult()->isSuccess());
+
+    // Reading the skipped optional output individually returns NULL.
+    $this->assertNull($tool->getOutputValue('optional_note'));
+
+    // Reading all values no longer crashes on the skipped optional output.
+    $this->assertSame([
+      'declared' => 'declared value',
+      'optional_note' => NULL,
+    ], $tool->getOutputValues());
+  }
+
+  /**
+   * Tests that a required output that was never set still throws.
+   *
+   * @covers ::getOutputValue
+   */
+  public function testRequiredUnsetOutputStillThrows(): void {
+    $tool = $this->toolManager->createInstance('greeting_tool');
+    // The 'message' output is required and the tool has not executed.
+    $this->expectException(ContextException::class);
+    $tool->getOutputValue('message');
+  }
+
+  /**
+   * Tests that reading an undeclared output still throws.
+   *
+   * @covers ::getOutputValue
+   */
+  public function testUndeclaredOutputNameThrows(): void {
+    $tool = $this->toolManager->createInstance('greeting_tool');
+    $this->expectException(ContextException::class);
+    $this->expectExceptionMessage("does not define a 'nonexistent' output");
+    $tool->getOutputValue('nonexistent');
   }
 
 }

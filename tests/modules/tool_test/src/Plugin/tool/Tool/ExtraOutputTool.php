@@ -15,11 +15,12 @@ use Drupal\tool\Tool\ToolBase;
 use Drupal\tool\Tool\ToolOperation;
 
 /**
- * A test tool whose result contains an undeclared context value.
+ * A test tool whose result does not line up with its output definitions.
  *
- * Used to verify that result context values without a matching output
- * definition are tolerated (passed through untransformed) rather than
- * causing errors.
+ * Its result contains an undeclared context value, and it declares an
+ * optional output that it never sets. Used to verify that both mismatches
+ * are tolerated: undeclared values pass through untransformed, and skipped
+ * optional outputs read as NULL.
  */
 #[Tool(
   id: 'extra_output_tool',
@@ -31,6 +32,12 @@ use Drupal\tool\Tool\ToolOperation;
       data_type: 'string',
       label: new TranslatableMarkup('Declared'),
       description: new TranslatableMarkup('A declared output.'),
+    ),
+    'optional_note' => new ContextDefinition(
+      data_type: 'string',
+      label: new TranslatableMarkup('Optional note'),
+      required: FALSE,
+      description: new TranslatableMarkup('An optional output the tool never sets.'),
     ),
   ],
 )]

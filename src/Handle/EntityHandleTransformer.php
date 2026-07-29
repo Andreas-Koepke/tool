@@ -85,40 +85,72 @@ class EntityHandleTransformer {
    *   The output key name.
    * @param mixed $value
    *   The output value.
+   * @param bool $with_hint
+   *   (optional) Whether to build the identity hint. Callers that aggregate
+   *   their own hint (e.g. batch transforms) can pass FALSE to skip the hint
+   *   construction and its label access check.
    *
    * @return \Drupal\tool\Handle\HandleTransformResult|null
    *   The transform result, or NULL if the value is not an entity.
    */
-  public function transformOutput(string $output_name, mixed $value): ?HandleTransformResult {
+  public function transformOutput(string $output_name, mixed $value, bool $with_hint = TRUE): ?HandleTransformResult {
     if (!$value instanceof ContentEntityInterface) {
       return NULL;
     }
 
     $handle = $this->handleStore->store($value);
 
-    // Build a minimal identity hint.
-    $hint = '`' . $handle . '` (output `' . $output_name . '`) is a '
-      . $value->getEntityTypeId() . ' entity';
-
-    if ($value->bundle() !== $value->getEntityTypeId()) {
-      $hint .= ' (bundle: ' . $value->bundle() . ')';
+    if (!$with_hint) {
+      return new HandleTransformResult($handle);
     }
 
-    if ($value->isNew()) {
-      $hint .= ' (new, unsaved)';
-    }
-    else {
-      $hint .= ' (id: ' . $value->id() . ')';
-    }
-
-    if (method_exists($value, 'language') && $value->language()) {
-      $hint .= ' (language: ' . $value->language()->getId() . ')';
-    }
-
-    $hint .= '. Pass this handle to subsequent tool calls'
-      . ' that accept entity inputs.';
+    // Build a markdown-kv identity hint for LLM accuracy.
+    $hint = "Output `{$output_name}` entity handle:\n";
+    $hint .= $this->buildEntityHintLines($value, $handle);
+    $hint .= 'Pass this handle to subsequent tool calls that accept entity inputs.';
 
     return new HandleTransformResult($handle, $hint);
+  }
+
+  /**
+   * Builds the markdown-kv identity lines for one entity handle.
+   *
+   * Shared by the single-entity hint and batch hint builders so the per-entity
+   * format cannot drift between them.
+   *
+   * @param \Drupal\Core\Entity\ContentEntityInterface $entity
+   *   The entity.
+   * @param string $handle
+   *   The handle referencing the entity.
+   *
+   * @return string
+   *   The identity lines, each terminated by a newline.
+   */
+  public function buildEntityHintLines(ContentEntityInterface $entity, string $handle): string {
+    $hint = "- handle: `{$handle}`\n";
+    $hint .= "  type: {$entity->getEntityTypeId()}\n";
+
+    if ($entity->bundle() !== $entity->getEntityTypeId()) {
+      $hint .= "  bundle: {$entity->bundle()}\n";
+    }
+
+    if ($entity->isNew()) {
+      $hint .= "  status: new, unsaved\n";
+    }
+    else {
+      $hint .= "  id: {$entity->id()}\n";
+    }
+
+    if ($entity->language()) {
+      $hint .= "  language: {$entity->language()->getId()}\n";
+    }
+
+    $label = $this->getAccessibleLabel($entity);
+    if ($label !== NULL) {
+      $hint .= "  label: {$label}\n";
+    }
+
+    return $hint;
   }
 
   /**
@@ -149,6 +181,7 @@ class EntityHandleTransformer {
       $definition->getLabel() ?: new TranslatableMarkup('Entity'),
       new TranslatableMarkup('@description', ['@description' => $description]),
       $definition->isRequired(),
+      $definition->isMultiple(),
     );
   }
 
@@ -179,7 +212,7 @@ class EntityHandleTransformer {
       'string',
       $definition->getLabel() ?: new TranslatableMarkup('Entity handle'),
       $definition->isRequired(),
-      FALSE,
+      $definition->isMultiple(),
       new TranslatableMarkup('@description', ['@description' => $description]),
     );
   }
@@ -193,7 +226,7 @@ class EntityHandleTransformer {
    * @return bool
    *   TRUE if the definition represents a content entity.
    */
-  protected function isContentEntityDefinition(ContextDefinitionInterface $definition): bool {
+  public function isContentEntityDefinition(ContextDefinitionInterface $definition): bool {
     $data_type = $definition->getDataType();
     if ($data_type === 'entity') {
       return TRUE;
@@ -206,6 +239,29 @@ class EntityHandleTransformer {
     $entity_type = $this->entityTypeManager->getDefinition($entity_type_id, FALSE);
     return $entity_type !== NULL
       && is_subclass_of($entity_type->getClass(), ContentEntityInterface::class);
+  }
+
+  /**
+   * Gets the entity label if the user has view access to the label field.
+   *
+   * @param \Drupal\Core\Entity\ContentEntityInterface $entity
+   *   The entity to get the label from.
+   *
+   * @return string|null
+   *   The entity label, or NULL if no label key exists or access is denied.
+   */
+  public function getAccessibleLabel(ContentEntityInterface $entity): ?string {
+    $label_key = $entity->getEntityType()->getKey('label');
+    if (!$label_key || !$entity->hasField($label_key)) {
+      return NULL;
+    }
+
+    if (!$entity->get($label_key)->access('view')) {
+      return NULL;
+    }
+
+    $label = $entity->label();
+    return $label !== NULL && $label !== '' ? (string) $label : NULL;
   }
 
 }

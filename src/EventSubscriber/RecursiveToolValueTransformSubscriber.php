@@ -62,14 +62,12 @@ final class RecursiveToolValueTransformSubscriber implements EventSubscriberInte
 
     $tool = $event->getTool();
     $name = $event->getInputName();
-    if (!$tool->hasInputDefinition($name)) {
-      return;
-    }
+    $definition = $event->getDefinition();
 
     $event->setValue($this->transformInputChildren(
       $tool,
       $name,
-      $tool->getInputDefinition($name),
+      $definition,
       $event->getValue(),
       $event->getInvoker(),
     ));
@@ -86,16 +84,13 @@ final class RecursiveToolValueTransformSubscriber implements EventSubscriberInte
       return;
     }
 
-    $output_definitions = $event->getTool()->getOutputDefinitions();
+    $definition = $event->getDefinition();
     $name = $event->getOutputName();
-    if (!isset($output_definitions[$name])) {
-      return;
-    }
 
     $event->setValue($this->transformOutputChildren(
       $event,
       $name,
-      $output_definitions[$name],
+      $definition,
       $event->getValue(),
     ));
   }
@@ -170,7 +165,7 @@ final class RecursiveToolValueTransformSubscriber implements EventSubscriberInte
   protected function dispatchInputValue(ToolInterface $tool, string $name, ContextDefinitionInterface $definition, mixed $value, ?string $invoker): mixed {
     $this->dispatchingInputChildren = TRUE;
     try {
-      $event = new ToolInputTransformEvent($name, $value, $tool, $invoker);
+      $event = new ToolInputTransformEvent($name, $value, $tool, $invoker, $definition);
       $this->eventDispatcher->dispatch($event);
       $value = $event->getValue();
     }
@@ -247,7 +242,7 @@ final class RecursiveToolValueTransformSubscriber implements EventSubscriberInte
   protected function dispatchOutputValue(ToolOutputTransformEvent $parent_event, string $name, ContextDefinitionInterface $definition, mixed $value): mixed {
     $this->dispatchingOutputChildren = TRUE;
     try {
-      $event = new ToolOutputTransformEvent($name, $value, $parent_event->getTool(), $parent_event->getInvoker());
+      $event = new ToolOutputTransformEvent($name, $value, $parent_event->getTool(), $parent_event->getInvoker(), $definition);
       $this->eventDispatcher->dispatch($event);
       $value = $event->getValue();
     }

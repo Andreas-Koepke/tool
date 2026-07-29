@@ -1,0 +1,59 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Drupal\tool_test\Plugin\tool\Tool;
+
+use Drupal\Core\Access\AccessResult;
+use Drupal\Core\Access\AccessResultInterface;
+use Drupal\Core\Plugin\Context\ContextDefinition;
+use Drupal\Core\Session\AccountInterface;
+use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\tool\Attribute\Tool;
+use Drupal\tool\ExecutableResult;
+use Drupal\tool\Tool\ToolBase;
+use Drupal\tool\Tool\ToolOperation;
+
+/**
+ * A test tool whose result contains an undeclared context value.
+ *
+ * Used to verify that result context values without a matching output
+ * definition are tolerated (passed through untransformed) rather than
+ * causing errors.
+ */
+#[Tool(
+  id: 'extra_output_tool',
+  label: new TranslatableMarkup('Extra Output Tool'),
+  description: new TranslatableMarkup('A test tool that returns more context values than it declares.'),
+  operation: ToolOperation::Read,
+  output_definitions: [
+    'declared' => new ContextDefinition(
+      data_type: 'string',
+      label: new TranslatableMarkup('Declared'),
+      description: new TranslatableMarkup('A declared output.'),
+    ),
+  ],
+)]
+final class ExtraOutputTool extends ToolBase {
+
+  /**
+   * {@inheritdoc}
+   */
+  protected function doExecute(array $values): ExecutableResult {
+    return ExecutableResult::success(
+      new TranslatableMarkup('Extra output test executed.'),
+      [
+        'declared' => 'declared value',
+        'extra_debug' => 'undeclared value',
+      ],
+    );
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  protected function checkAccess(array $values, AccountInterface $account, bool $return_as_object = FALSE): bool|AccessResultInterface {
+    return $return_as_object ? AccessResult::allowed() : TRUE;
+  }
+
+}

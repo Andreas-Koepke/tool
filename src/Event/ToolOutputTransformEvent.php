@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\tool\Event;
 
 use Drupal\Component\EventDispatcher\Event;
+use Drupal\Core\Plugin\Context\ContextDefinitionInterface;
 use Drupal\tool\Tool\ToolInterface;
 
 /**
@@ -16,6 +17,11 @@ use Drupal\tool\Tool\ToolInterface;
  *
  * Subscribers can also add messages that provide context about the
  * transformation (e.g., explaining how to use a token in subsequent calls).
+ *
+ * The event carries the effective definition for the value at the current
+ * recursion depth. Subscribers should use getDefinition() rather than looking
+ * up the definition from the tool by name, because during recursive dispatch
+ * the event may represent a single item within a list/multiple definition.
  */
 final class ToolOutputTransformEvent extends Event {
 
@@ -37,12 +43,15 @@ final class ToolOutputTransformEvent extends Event {
    *   The tool instance that produced the output.
    * @param string|null $invoker
    *   The invoker identifier, or NULL if no invoker is set.
+   * @param \Drupal\Core\Plugin\Context\ContextDefinitionInterface $definition
+   *   The effective definition for this value at the current recursion depth.
    */
   public function __construct(
     protected readonly string $outputName,
     protected mixed $value,
     protected readonly ToolInterface $tool,
-    protected readonly ?string $invoker = NULL,
+    protected readonly ?string $invoker,
+    protected readonly ContextDefinitionInterface $definition,
   ) {
   }
 
@@ -126,6 +135,20 @@ final class ToolOutputTransformEvent extends Event {
    */
   public function getInvoker(): ?string {
     return $this->invoker;
+  }
+
+  /**
+   * Gets the effective definition for this value.
+   *
+   * During recursive dispatch, this reflects the item-level definition (e.g.,
+   * non-multiple) rather than the top-level definition. Subscribers should
+   * prefer this over looking up the definition from the tool by name.
+   *
+   * @return \Drupal\Core\Plugin\Context\ContextDefinitionInterface
+   *   The effective definition.
+   */
+  public function getDefinition(): ContextDefinitionInterface {
+    return $this->definition;
   }
 
 }

@@ -100,7 +100,7 @@ class EntityHandleTransformerTest extends KernelTestBase {
     // Hint should be present with output name.
     $this->assertNotNull($result->hint);
     $this->assertStringContainsString('`' . $result->value . '`', $result->hint);
-    $this->assertStringContainsString('node entity', $result->hint);
+    $this->assertStringContainsString('type: node', $result->hint);
     $this->assertStringContainsString('loaded_entity', $result->hint);
   }
 
@@ -242,8 +242,8 @@ class EntityHandleTransformerTest extends KernelTestBase {
     // Do not save the entity so it remains new.
     $result = $this->transformer->transformOutput('entity', $node);
 
-    $this->assertStringContainsString('new, unsaved', $result->hint);
-    $this->assertStringNotContainsString('(id:', $result->hint);
+    $this->assertStringContainsString('status: new, unsaved', $result->hint);
+    $this->assertStringNotContainsString('id:', $result->hint);
   }
 
   /**
@@ -260,9 +260,9 @@ class EntityHandleTransformerTest extends KernelTestBase {
 
     $result = $this->transformer->transformOutput('entity', $node);
 
-    $this->assertStringContainsString('(id: ' . $node->id() . ')', $result->hint);
-    $this->assertStringContainsString('(bundle: article)', $result->hint);
-    $this->assertStringContainsString('(language:', $result->hint);
+    $this->assertStringContainsString('id: ' . $node->id(), $result->hint);
+    $this->assertStringContainsString('bundle: article', $result->hint);
+    $this->assertStringContainsString('language:', $result->hint);
     $this->assertStringNotContainsString('new, unsaved', $result->hint);
   }
 

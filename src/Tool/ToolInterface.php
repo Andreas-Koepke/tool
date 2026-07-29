@@ -64,6 +64,17 @@ interface ToolInterface extends ExecutableResultInterface, TypedInputsInterface,
   public function getFormattedResult(): FormattedExecutableResult;
 
   /**
+   * Checks whether the tool has produced an execution result.
+   *
+   * Unlike getResult(), this never throws, so callers can test for the
+   * not-yet-executed state without exception-based control flow.
+   *
+   * @return bool
+   *   TRUE if execute() has been called and a result is available.
+   */
+  public function hasResult(): bool;
+
+  /**
    * Checks that requirements for this tool are met.
    *
    * Override this method to verify static prerequisites such as API keys or

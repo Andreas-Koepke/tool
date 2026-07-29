@@ -1,0 +1,221 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Drupal\tool_test\Plugin\tool\Tool;
+
+use Drupal\Core\Access\AccessResult;
+use Drupal\Core\Access\AccessResultInterface;
+use Drupal\Core\Entity\ContentEntityInterface;
+use Drupal\Core\Plugin\Context\ContextDefinition;
+use Drupal\Core\Plugin\Context\EntityContextDefinition;
+use Drupal\Core\Session\AccountInterface;
+use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\tool\Attribute\Tool;
+use Drupal\tool\ExecutableResult;
+use Drupal\tool\Tool\ToolBase;
+use Drupal\tool\Tool\ToolOperation;
+use Drupal\tool\TypedData\EntityInputDefinition;
+use Drupal\tool\TypedData\InputDefinition;
+use Drupal\tool\TypedData\ListContextDefinition;
+use Drupal\tool\TypedData\ListInputDefinition;
+use Drupal\tool\TypedData\MapContextDefinition;
+use Drupal\tool\TypedData\MapInputDefinition;
+
+/**
+ * A test tool exercising every input/output type combination.
+ *
+ * Used for comprehensive testing of definition normalization, value
+ * transforms (including entity handle transforms), and nested structures.
+ */
+#[Tool(
+  id: 'comprehensive_types_tool',
+  label: new TranslatableMarkup('Comprehensive Types Tool'),
+  description: new TranslatableMarkup('Tests all input/output type combinations.'),
+  operation: ToolOperation::Transform,
+  input_definitions: [
+    // Scalar types.
+    'name' => new InputDefinition(
+      data_type: 'string',
+      label: new TranslatableMarkup('Name'),
+      description: new TranslatableMarkup('A string input.'),
+    ),
+    'count' => new InputDefinition(
+      data_type: 'integer',
+      label: new TranslatableMarkup('Count'),
+      description: new TranslatableMarkup('An integer input.'),
+    ),
+    'enabled' => new InputDefinition(
+      data_type: 'boolean',
+      label: new TranslatableMarkup('Enabled'),
+      description: new TranslatableMarkup('A boolean input.'),
+      required: FALSE,
+    ),
+    // Single entity.
+    'entity' => new EntityInputDefinition(
+      data_type: 'node',
+      label: new TranslatableMarkup('Entity'),
+      description: new TranslatableMarkup('A single entity input.'),
+    ),
+    // Multiple entities (isMultiple=TRUE on entity definition).
+    'multiple_entities' => new EntityInputDefinition(
+      data_type: 'node',
+      label: new TranslatableMarkup('Multiple entities'),
+      description: new TranslatableMarkup('Multiple entity inputs.'),
+      required: FALSE,
+      multiple: TRUE,
+    ),
+    // List of entities (ListInputDefinition with entity items).
+    'entity_list' => new ListInputDefinition(
+      label: new TranslatableMarkup('Entity list'),
+      description: new TranslatableMarkup('A list of entity inputs.'),
+      item_definition: new EntityInputDefinition(
+        data_type: 'node',
+        label: new TranslatableMarkup('Entity item'),
+        description: new TranslatableMarkup('An entity list item.'),
+      ),
+      required: FALSE,
+    ),
+    // Map with mixed properties including nested entity.
+    'metadata' => new MapInputDefinition(
+      label: new TranslatableMarkup('Metadata'),
+      description: new TranslatableMarkup('A map with mixed types.'),
+      required: FALSE,
+      property_definitions: [
+        'label' => new InputDefinition(
+          data_type: 'string',
+          label: new TranslatableMarkup('Label'),
+          description: new TranslatableMarkup('A string in a map.'),
+        ),
+        'related_entity' => new EntityInputDefinition(
+          data_type: 'node',
+          label: new TranslatableMarkup('Related entity'),
+          description: new TranslatableMarkup('An entity nested in a map.'),
+          required: FALSE,
+        ),
+        'tags' => new ListInputDefinition(
+          label: new TranslatableMarkup('Tags'),
+          description: new TranslatableMarkup('A list of strings in a map.'),
+          item_definition: new InputDefinition(
+            data_type: 'string',
+            label: new TranslatableMarkup('Tag'),
+            description: new TranslatableMarkup('A tag.'),
+          ),
+          required: FALSE,
+        ),
+      ],
+    ),
+  ],
+  output_definitions: [
+    // Scalar output.
+    'summary' => new ContextDefinition(
+      data_type: 'string',
+      label: new TranslatableMarkup('Summary'),
+      description: new TranslatableMarkup('A string output.'),
+    ),
+    // Single entity output.
+    'result_entity' => new EntityContextDefinition(
+      data_type: 'entity:node',
+      label: new TranslatableMarkup('Result entity'),
+      description: new TranslatableMarkup('A single entity output.'),
+      required: FALSE,
+    ),
+    // Multiple entity output (isMultiple=TRUE).
+    'result_multiple' => new EntityContextDefinition(
+      data_type: 'entity:node',
+      label: new TranslatableMarkup('Result multiple'),
+      description: new TranslatableMarkup('Multiple entity outputs.'),
+      required: FALSE,
+      multiple: TRUE,
+    ),
+    // List of entities output (ListContextDefinition).
+    'result_list' => new ListContextDefinition(
+      label: new TranslatableMarkup('Result list'),
+      description: new TranslatableMarkup('A list of entity outputs.'),
+      item_definition: new EntityContextDefinition(
+        data_type: 'entity:node',
+        label: new TranslatableMarkup('Entity'),
+        description: new TranslatableMarkup('An entity in the list.'),
+      ),
+      required: FALSE,
+    ),
+    // Map with entity nested inside.
+    'result_map' => new MapContextDefinition(
+      label: new TranslatableMarkup('Result map'),
+      description: new TranslatableMarkup('A map output with nested entity.'),
+      property_definitions: [
+        'note' => new ContextDefinition(
+          data_type: 'string',
+          label: new TranslatableMarkup('Note'),
+          description: new TranslatableMarkup('A string in the map.'),
+        ),
+        'nested_entity' => new EntityContextDefinition(
+          data_type: 'entity:node',
+          label: new TranslatableMarkup('Nested entity'),
+          description: new TranslatableMarkup('An entity nested in the output map.'),
+        ),
+      ],
+      required: FALSE,
+    ),
+  ],
+)]
+final class ComprehensiveTypesTool extends ToolBase {
+
+  /**
+   * {@inheritdoc}
+   */
+  protected function doExecute(array $values): ExecutableResult {
+    $name = $values['name'] ?? '';
+    $count = $values['count'] ?? 0;
+    $entity = $values['entity'] ?? NULL;
+    $multiple_entities = $values['multiple_entities'] ?? [];
+    $entity_list = $values['entity_list'] ?? [];
+    $metadata = $values['metadata'] ?? [];
+
+    // Build outputs that mirror back the inputs in various structures.
+    $outputs = [
+      'summary' => "Processed: {$name}, count={$count}",
+    ];
+
+    // Single entity output — return the first entity with modified title.
+    if ($entity instanceof ContentEntityInterface) {
+      $entity->set('title', 'Output: ' . $entity->label());
+      $outputs['result_entity'] = $entity;
+    }
+
+    // Multiple entity output — return the multiple_entities input.
+    if (!empty($multiple_entities)) {
+      $outputs['result_multiple'] = $multiple_entities;
+    }
+
+    // List output — return the entity_list input.
+    if (!empty($entity_list)) {
+      $outputs['result_list'] = $entity_list;
+    }
+
+    // Map output with nested entity.
+    if (!empty($metadata['related_entity']) && $metadata['related_entity'] instanceof ContentEntityInterface) {
+      $outputs['result_map'] = [
+        'note' => $metadata['label'] ?? 'no label',
+        'nested_entity' => $metadata['related_entity'],
+      ];
+    }
+
+    return ExecutableResult::success(
+      new TranslatableMarkup('Comprehensive tool executed.'),
+      $outputs,
+    );
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  protected function checkAccess(
+    array $values,
+    AccountInterface $account,
+    bool $return_as_object = FALSE,
+  ): bool|AccessResultInterface {
+    return $return_as_object ? AccessResult::allowed() : TRUE;
+  }
+
+}

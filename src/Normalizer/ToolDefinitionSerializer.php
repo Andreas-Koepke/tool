@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\tool\Normalizer;
 
+use Drupal\Core\Plugin\Context\ContextDefinitionInterface;
 use Drupal\tool\Tool\ToolDefinitionNormalizeDirection;
 use Drupal\tool\Tool\ToolInterface;
 use Symfony\Component\Serializer\Normalizer\NormalizerInterface;
@@ -48,17 +49,64 @@ class ToolDefinitionSerializer {
   public function normalizeInputDefinitions(ToolInterface $tool, string $format = 'json_schema', bool $include_locked = FALSE): array {
     $this->assertSerializerAvailable();
     $normalized = [];
-    $base_context = $this->buildBaseContext($tool);
 
     foreach ($tool->getInputDefinitions($include_locked) as $name => $definition) {
-      $context = $base_context + [
-        'tool_definition_name' => $name,
-        'tool_direction' => ToolDefinitionNormalizeDirection::Input,
-      ];
-      $normalized[$name] = $this->serializer->normalize($definition, $format, $context);
+      $normalized[$name] = $this->normalizeInputDefinition($tool, $name, $definition, $format);
     }
 
     return $normalized;
+  }
+
+  /**
+   * Builds a complete JSON Schema object for a tool's inputs.
+   *
+   * Returns the full schema with 'type', 'properties', and 'required' keys
+   * rather than just the properties array.
+   *
+   * @param \Drupal\tool\Tool\ToolInterface $tool
+   *   The tool instance.
+   * @param string $format
+   *   The normalization format. Defaults to 'json_schema'.
+   * @param bool $include_locked
+   *   Whether to include locked input definitions.
+   *
+   * @return array
+   *   A JSON Schema object with 'type', 'properties', and optionally
+   *   'required'.
+   */
+  public function normalizeInputSchema(ToolInterface $tool, string $format = 'json_schema', bool $include_locked = FALSE): array {
+    $schema = [
+      'type' => 'object',
+      'properties' => $this->normalizeInputDefinitions($tool, $format, $include_locked),
+    ];
+
+    foreach ($tool->getInputDefinitions($include_locked) as $name => $definition) {
+      if ($definition->isRequired()) {
+        $schema['required'] ??= [];
+        $schema['required'][] = $name;
+      }
+    }
+
+    return $schema;
+  }
+
+  /**
+   * Normalizes a single input definition for a tool.
+   *
+   * @param \Drupal\tool\Tool\ToolInterface $tool
+   *   The tool instance.
+   * @param string $name
+   *   The input definition name.
+   * @param \Drupal\Core\Plugin\Context\ContextDefinitionInterface $definition
+   *   The input definition.
+   * @param string $format
+   *   The normalization format. Defaults to 'json_schema'.
+   *
+   * @return array
+   *   The normalized input definition.
+   */
+  public function normalizeInputDefinition(ToolInterface $tool, string $name, ContextDefinitionInterface $definition, string $format = 'json_schema'): array {
+    return $this->normalizeDefinition($tool, $name, $definition, ToolDefinitionNormalizeDirection::Input, $format);
   }
 
   /**
@@ -79,17 +127,31 @@ class ToolDefinitionSerializer {
   public function normalizeOutputDefinitions(ToolInterface $tool, string $format = 'json_schema'): array {
     $this->assertSerializerAvailable();
     $normalized = [];
-    $base_context = $this->buildBaseContext($tool);
 
     foreach ($tool->getOutputDefinitions() as $name => $definition) {
-      $context = $base_context + [
-        'tool_definition_name' => $name,
-        'tool_direction' => ToolDefinitionNormalizeDirection::Output,
-      ];
-      $normalized[$name] = $this->serializer->normalize($definition, $format, $context);
+      $normalized[$name] = $this->normalizeOutputDefinition($tool, $name, $definition, $format);
     }
 
     return $normalized;
+  }
+
+  /**
+   * Normalizes a single output definition for a tool.
+   *
+   * @param \Drupal\tool\Tool\ToolInterface $tool
+   *   The tool instance.
+   * @param string $name
+   *   The output definition name.
+   * @param \Drupal\Core\Plugin\Context\ContextDefinitionInterface $definition
+   *   The output definition.
+   * @param string $format
+   *   The normalization format. Defaults to 'json_schema'.
+   *
+   * @return array
+   *   The normalized output definition.
+   */
+  public function normalizeOutputDefinition(ToolInterface $tool, string $name, ContextDefinitionInterface $definition, string $format = 'json_schema'): array {
+    return $this->normalizeDefinition($tool, $name, $definition, ToolDefinitionNormalizeDirection::Output, $format);
   }
 
   /**
@@ -106,6 +168,35 @@ class ToolDefinitionSerializer {
       'tool_id' => $tool->getPluginId(),
       'tool_invoker' => $tool->getInvoker(),
     ];
+  }
+
+  /**
+   * Normalizes a definition with invoker-aware context.
+   *
+   * @param \Drupal\tool\Tool\ToolInterface $tool
+   *   The tool instance.
+   * @param string $name
+   *   The definition name.
+   * @param \Drupal\Core\Plugin\Context\ContextDefinitionInterface $definition
+   *   The definition.
+   * @param \Drupal\tool\Tool\ToolDefinitionNormalizeDirection $direction
+   *   Whether the definition is an input or output definition.
+   * @param string $format
+   *   The normalization format.
+   *
+   * @return array
+   *   The normalized definition.
+   */
+  protected function normalizeDefinition(ToolInterface $tool, string $name, ContextDefinitionInterface $definition, ToolDefinitionNormalizeDirection $direction, string $format): array {
+    $this->assertSerializerAvailable();
+
+    $context = $this->buildBaseContext($tool) + [
+      'tool_definition_name' => $name,
+      'tool_direction' => $direction,
+    ];
+
+    $normalized = $this->serializer->normalize($definition, $format, $context);
+    return is_array($normalized) ? $normalized : [];
   }
 
   /**

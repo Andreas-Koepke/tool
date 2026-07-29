@@ -37,6 +37,17 @@ abstract class ToolBase extends PluginBase implements ToolInterface, ContainerFa
   protected ?ExecutableResult $result;
 
   /**
+   * The memoized formatted result.
+   *
+   * Computed once per execution by getFormattedResult() and reset by
+   * execute(), so repeated getters do not re-run the output transform
+   * event pipeline.
+   *
+   * @var \Drupal\tool\FormattedExecutableResult|null
+   */
+  protected ?FormattedExecutableResult $formattedResult = NULL;
+
+  /**
    * The invoker identifier.
    *
    * @var string|null
@@ -110,7 +121,8 @@ abstract class ToolBase extends PluginBase implements ToolInterface, ContainerFa
    * before it is stored.
    */
   public function setInputValue(string $name, $value): static {
-    $event = new ToolInputTransformEvent($name, $value, $this, $this->invoker);
+    $definition = $this->getInputDefinition($name);
+    $event = new ToolInputTransformEvent($name, $value, $this, $this->invoker, $definition);
     $this->eventDispatcher->dispatch($event);
     $value = $event->getValue();
 
@@ -130,6 +142,7 @@ abstract class ToolBase extends PluginBase implements ToolInterface, ContainerFa
    * {@inheritdoc}
    */
   public function execute(): static {
+    $this->formattedResult = NULL;
     try {
       $args = $this->getExecutableValues();
       $this->result = $this->doExecute($args);
@@ -230,15 +243,32 @@ abstract class ToolBase extends PluginBase implements ToolInterface, ContainerFa
   /**
    * {@inheritdoc}
    */
+  public function hasResult(): bool {
+    return isset($this->result);
+  }
+
+  /**
+   * {@inheritdoc}
+   */
   public function getFormattedResult(): FormattedExecutableResult {
+    if ($this->formattedResult !== NULL) {
+      return $this->formattedResult;
+    }
     $result = $this->getResult();
 
     // Dispatch per-output-value transform events.
     $context_values = $result->getContextValues();
     $transformed_values = [];
     $hints = [];
+    $output_definitions = $this->getOutputDefinitions();
     foreach ($context_values as $name => $value) {
-      $output_event = new ToolOutputTransformEvent($name, $value, $this, $this->invoker);
+      // Result values without a declared output definition pass through
+      // untransformed, mirroring the isset() filter in execute().
+      if (!isset($output_definitions[$name])) {
+        $transformed_values[$name] = $value;
+        continue;
+      }
+      $output_event = new ToolOutputTransformEvent($name, $value, $this, $this->invoker, $output_definitions[$name]);
       $this->eventDispatcher->dispatch($output_event);
       $transformed_values[$name] = $output_event->getValue();
       if ($output_event->getMessages()) {
@@ -246,7 +276,7 @@ abstract class ToolBase extends PluginBase implements ToolInterface, ContainerFa
       }
     }
 
-    return new FormattedExecutableResult(
+    return $this->formattedResult = new FormattedExecutableResult(
       $result,
       $transformed_values,
       $hints,

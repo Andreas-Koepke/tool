@@ -435,7 +435,11 @@ class ToolComplexEventTransformTest extends KernelTestBase {
         if (is_string($value) && in_array($event->getInputName(), $inputNames, TRUE)) {
           $event->setValue((int) $value);
         }
-      }
+      },
+      // Invoker-specific transforms run above the generic type coercion
+      // subscriber (50), which would otherwise coerce the numeric strings
+      // before this listener sees them.
+      100,
     );
 
     $this->container->get('event_dispatcher')->addListener(

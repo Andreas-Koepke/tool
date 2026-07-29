@@ -191,4 +191,71 @@ class ToolBaseTest extends KernelTestBase {
     $this->assertEquals(84, $tool->getOutputValue('doubled'));
   }
 
+  /**
+   * Tests hasResult() before and after execution.
+   *
+   * @covers ::hasResult
+   */
+  public function testHasResult(): void {
+    $tool = $this->toolManager->createInstance('no_requirements_tool');
+    $this->assertFalse($tool->hasResult());
+
+    $tool->execute();
+    $this->assertTrue($tool->hasResult());
+
+    // Failed executions also produce a result.
+    $failing = $this->toolManager->createInstance('failing_tool');
+    $this->assertFalse($failing->hasResult());
+    $failing->execute();
+    $this->assertTrue($failing->hasResult());
+  }
+
+  /**
+   * Tests that the formatted result is memoized per execution.
+   *
+   * Repeated getters must not re-run the output transform event pipeline,
+   * but a fresh execution must produce a fresh formatted result.
+   *
+   * @covers ::getFormattedResult
+   * @covers ::execute
+   */
+  public function testFormattedResultMemoized(): void {
+    $tool = $this->toolManager->createInstance('greeting_tool');
+    $tool->setInputValue('name', 'World');
+    $tool->execute();
+
+    $first = $tool->getFormattedResult();
+    $this->assertSame($first, $tool->getFormattedResult());
+
+    // Re-executing resets the memoized formatted result.
+    $tool->execute();
+    $this->assertNotSame($first, $tool->getFormattedResult());
+  }
+
+  /**
+   * Tests result context values without a declared output definition.
+   *
+   * Regression test: getFormattedResult() previously constructed the output
+   * transform event with a NULL definition for undeclared keys, causing a
+   * TypeError. Undeclared values must pass through untransformed, mirroring
+   * the isset() filter in execute().
+   *
+   * @covers ::getFormattedResult
+   * @covers ::execute
+   */
+  public function testUndeclaredResultContextValuePassesThrough(): void {
+    $tool = $this->toolManager->createInstance('extra_output_tool');
+    $tool->execute();
+
+    $this->assertTrue($tool->getResult()->isSuccess());
+    // Only declared outputs become output values.
+    $this->assertSame('declared value', $tool->getOutputValue('declared'));
+
+    // The formatted result carries both, without a fatal error on the
+    // undeclared key.
+    $formatted = $tool->getFormattedResult();
+    $this->assertSame('declared value', $formatted->getContextValues()['declared']);
+    $this->assertSame('undeclared value', $formatted->getContextValues()['extra_debug']);
+  }
+
 }

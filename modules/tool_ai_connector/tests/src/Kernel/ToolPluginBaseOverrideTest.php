@@ -8,6 +8,9 @@ use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\ai\Service\FunctionCalling\OverridableFunctionCallInterface;
+use Drupal\tool\TypedData\EntityInputDefinition;
+use Drupal\tool\TypedData\MapInputDefinition;
+use Drupal\tool_ai_connector\Plugin\AiFunctionCall\ToolPluginBase;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
@@ -28,10 +31,14 @@ final class ToolPluginBaseOverrideTest extends KernelTestBase {
     'system',
     'user',
     'key',
+    'serialization',
     'ai',
     'tool',
     'tool_test',
     'tool_ai_connector',
+    'node',
+    'field',
+    'text',
   ];
 
   /**
@@ -132,6 +139,36 @@ final class ToolPluginBaseOverrideTest extends KernelTestBase {
 
     $this->assertSame('integer', $instance_a->getContextDefinition('name')->getDataType());
     $this->assertSame('string', $instance_b->getContextDefinition('name')->getDataType());
+  }
+
+  /**
+   * Tests schema overrides use Tool API's invoker-aware normalizer.
+   */
+  public function testInputSchemaOverrideUsesToolDefinitionSerializer(): void {
+    $instance = $this->functionCallManager->createInstance('tool:greeting_tool');
+    $this->assertInstanceOf(ToolPluginBase::class, $instance);
+
+    $instance->setContextDefinitionOverride('name', new MapInputDefinition(
+      label: new TranslatableMarkup('Override payload'),
+      description: new TranslatableMarkup('A tool-style override payload.'),
+      property_definitions: [
+        'featured_entity' => new EntityInputDefinition(
+          data_type: 'node',
+          label: new TranslatableMarkup('Featured entity'),
+          description: new TranslatableMarkup('A nested entity override.'),
+        ),
+      ],
+    ));
+
+    $schema = $instance->getInputSchema();
+    $featured_entity_schema = $schema['properties']['name']['properties']['featured_entity'];
+    $this->assertSame('string', $featured_entity_schema['type']);
+    $this->assertStringContainsString('pass a handle', $featured_entity_schema['description']);
+
+    $rendered = $instance->normalize()->renderFunctionArray();
+    $rendered_featured_entity_schema = $rendered['parameters']['properties']['name']['properties']['featured_entity'];
+    $this->assertSame('string', $rendered_featured_entity_schema['type']);
+    $this->assertStringContainsString('pass a handle', $rendered_featured_entity_schema['description']);
   }
 
 }

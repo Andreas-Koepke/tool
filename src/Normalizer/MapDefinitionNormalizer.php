@@ -66,8 +66,11 @@ class MapDefinitionNormalizer extends ComplexDataNormalizer {
    * {@inheritdoc}
    */
   public function getSupportedTypes(?string $format): array {
+    if ($format !== 'json_schema') {
+      return [];
+    }
     return [
-      Map::class => ($format === 'json_schema'),
+      Map::class => TRUE,
     ];
   }
 

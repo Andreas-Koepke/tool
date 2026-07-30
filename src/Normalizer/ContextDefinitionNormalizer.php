@@ -264,8 +264,11 @@ class ContextDefinitionNormalizer extends ComplexDataNormalizer {
    * {@inheritdoc}
    */
   public function getSupportedTypes(?string $format): array {
+    if ($format !== 'json_schema') {
+      return [];
+    }
     return [
-      ContextDefinitionInterface::class => ($format === 'json_schema'),
+      ContextDefinitionInterface::class => TRUE,
     ];
   }
 

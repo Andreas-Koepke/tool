@@ -48,6 +48,16 @@ abstract class ToolBase extends PluginBase implements ToolInterface, ContainerFa
   protected ?FormattedExecutableResult $formattedResult = NULL;
 
   /**
+   * Whether execute() has been called on this instance.
+   *
+   * Distinct from a result being available: setFailureResult() records a
+   * result without executing.
+   *
+   * @var bool
+   */
+  protected bool $executed = FALSE;
+
+  /**
    * The invoker identifier.
    *
    * @var string|null
@@ -142,6 +152,7 @@ abstract class ToolBase extends PluginBase implements ToolInterface, ContainerFa
    * {@inheritdoc}
    */
   public function execute(): static {
+    $this->executed = TRUE;
     $this->formattedResult = NULL;
     try {
       $args = $this->getExecutableValues();
@@ -245,6 +256,25 @@ abstract class ToolBase extends PluginBase implements ToolInterface, ContainerFa
    */
   public function hasResult(): bool {
     return isset($this->result);
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function hasExecuted(): bool {
+    return $this->executed;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function setFailureResult(TranslatableMarkup $message): static {
+    if (isset($this->result)) {
+      throw new \LogicException('Cannot set a failure result: the tool already has a result.');
+    }
+    $this->result = ExecutableResult::failure($message);
+    $this->formattedResult = NULL;
+    return $this;
   }
 
   /**

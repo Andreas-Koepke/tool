@@ -8,6 +8,7 @@ use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Cache\CacheableDependencyInterface;
 use Drupal\Core\Plugin\PluginWithFormsInterface;
 use Drupal\Core\Session\AccountInterface;
+use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\tool\ExecutableResultInterface;
 use Drupal\tool\FormattedExecutableResult;
 use Drupal\tool\TypedInputsInterface;
@@ -64,15 +65,47 @@ interface ToolInterface extends ExecutableResultInterface, TypedInputsInterface,
   public function getFormattedResult(): FormattedExecutableResult;
 
   /**
-   * Checks whether the tool has produced an execution result.
+   * Checks whether a result is available.
    *
    * Unlike getResult(), this never throws, so callers can test for the
-   * not-yet-executed state without exception-based control flow.
+   * no-result state without exception-based control flow. A result exists
+   * after execute() has run, or after setFailureResult() has recorded a
+   * failure without execution — use hasExecuted() to distinguish the two.
    *
    * @return bool
-   *   TRUE if execute() has been called and a result is available.
+   *   TRUE if a result is available.
    */
   public function hasResult(): bool;
+
+  /**
+   * Checks whether execute() has been called on this instance.
+   *
+   * A tool can have a result without having executed (via
+   * setFailureResult()); this reports actual execution, so consumers such
+   * as retry logic or telemetry can tell the difference.
+   *
+   * @return bool
+   *   TRUE if execute() has been called.
+   */
+  public function hasExecuted(): bool;
+
+  /**
+   * Records a failure result without executing the tool.
+   *
+   * For invokers whose input stage fails before execute() can be called
+   * (invalid input, access denial), so consumers reading the result always
+   * receive the failure rather than a BadMethodCallException.
+   *
+   * @param \Drupal\Core\StringTranslation\TranslatableMarkup $message
+   *   The failure message.
+   *
+   * @return static
+   *   The tool instance.
+   *
+   * @throws \LogicException
+   *   If the tool already has a result.
+   */
+  public function setFailureResult(TranslatableMarkup $message): static;
 
   /**
    * Checks that requirements for this tool are met.

@@ -172,6 +172,15 @@ final class ToolPluginBase extends FunctionCallBase implements StructuredExecuta
     catch (\Exception $e) {
       $this->errorMessage = 'Tool plugin execution failed: ' . $e->getMessage();
     }
+
+    // If the tool never executed (input failure or access denial), record a
+    // failure result on it so external callers that read the result
+    // directly — e.g. ai_agents' image collection loop, which calls
+    // getResult() without checking hasResult() — receive the failure
+    // instead of a BadMethodCallException masking the error feedback above.
+    if ($this->errorMessage !== NULL && !$this->getPluginInstance()->hasResult()) {
+      $this->getPluginInstance()->setFailureResult(new TranslatableMarkup('@message', ['@message' => $this->errorMessage]));
+    }
   }
 
   /**

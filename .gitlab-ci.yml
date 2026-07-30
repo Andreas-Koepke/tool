@@ -17,6 +17,18 @@ variables:
 pages:
   stage: .post
 
+# The previous-major jobs default to Drupal 10's PHP minimum (8.1), but this
+# module requires PHP >= 8.2; run them on a PHP version both support.
+composer (previous major):
+  variables:
+    PHP_VERSION: '8.3'
+phpunit (previous major):
+  variables:
+    PHP_VERSION: '8.3'
+phpstan (previous major):
+  variables:
+    PHP_VERSION: '8.3'
+
 cspell:
   allow_failure: false
 stylelint:

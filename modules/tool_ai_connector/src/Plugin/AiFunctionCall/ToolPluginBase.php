@@ -147,10 +147,22 @@ final class ToolPluginBase extends FunctionCallBase implements StructuredExecuta
       foreach (array_keys($this->getPluginInstance()->getInputDefinitions()) as $name) {
         if (array_key_exists($name, $this->values)) {
           $this->getPluginInstance()->setInputValue($name, $this->unescapePropertyKeys($this->values[$name]));
+          // Mirror the tool's input context into the parent contexts so
+          // context data is readable after execution (#3576586). Done here
+          // rather than in setContextValue() so contexts hold transformed
+          // values (upcasted entities, not handle strings).
+          $this->setContext($name, $this->getPluginInstance()->getInput($name));
         }
       }
       if ($this->getPluginInstance()->access()) {
         $this->getPluginInstance()->execute();
+        // Materialize the formatted result now so output transforms (entity →
+        // handle downcasting into the handle store) run at execute time, not
+        // as a render-time side effect. Later tool calls in the same batch
+        // resolve handles from this call regardless of when the runner
+        // collects its output. getFormattedResult() is memoized, so output
+        // getters reuse this result.
+        $this->getPluginInstance()->getFormattedResult();
       }
       else {
         $this->errorMessage = 'Tool plugin access denied.';

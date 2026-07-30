@@ -93,6 +93,31 @@ final class ToolPluginBaseStructuredOutputTest extends KernelTestBase {
   }
 
   /**
+   * Tests a readable output stored via setOutput() is honored.
+   *
+   * Regression test for #3582948: a serialized/restored function call has
+   * its readable output re-applied via FunctionCallBase::setOutput(), and
+   * reading it back must return that string — without recomputing from the
+   * fresh, un-executed tool instance (which historically threw
+   * BadMethodCallException) and without losing the stored value.
+   */
+  public function testSetOutputStringIsHonoredByReadableOutput(): void {
+    $function_call = $this->functionCallManager->createInstance('tool:numeric_input_tool');
+
+    // Restore a previously produced readable output before any execution.
+    $function_call->setOutput('Restored readable output.');
+    $this->assertSame('Restored readable output.', $function_call->getReadableOutput());
+
+    // The structured shape is unaffected by the string restore.
+    $this->assertSame('Tool has not executed yet.', $function_call->getStructuredOutput()['message']);
+
+    // A fresh execution clears the restored string and produces live output.
+    $function_call->setContextValue('number', 42);
+    $function_call->execute();
+    $this->assertStringContainsString('Executed with number: 42', $function_call->getReadableOutput());
+  }
+
+  /**
    * Tests successful tool output is exposed as structured output.
    */
   public function testStructuredOutputIncludesFormattedToolOutputs(): void {

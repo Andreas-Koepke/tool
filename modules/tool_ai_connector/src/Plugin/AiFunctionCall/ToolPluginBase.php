@@ -138,6 +138,7 @@ final class ToolPluginBase extends FunctionCallBase implements StructuredExecuta
   public function execute() {
     $this->errorMessage = NULL;
     $this->structuredOutputOverride = NULL;
+    $this->stringOutput = '';
 
     try {
       // Pass LLM-provided values to the Tool plugin as typed inputs.
@@ -176,10 +177,18 @@ final class ToolPluginBase extends FunctionCallBase implements StructuredExecuta
   /**
    * {@inheritdoc}
    *
-   * Delegates to getStructuredOutput() so both methods share the same source
-   * of truth (including hints already embedded in the message).
+   * A readable output stored via setOutput() (e.g. restored from a
+   * serialized function call) takes precedence, honoring the
+   * FunctionCallBase contract; execute() clears it so a fresh execution
+   * produces fresh output. Otherwise this delegates to getStructuredOutput()
+   * so both methods share the same source of truth (including hints already
+   * embedded in the message).
    */
   public function getReadableOutput(): string {
+    if ($this->stringOutput !== '') {
+      return $this->stringOutput;
+    }
+
     $structured_output = $this->getStructuredOutput();
     $message = (string) ($structured_output['message'] ?? '');
 

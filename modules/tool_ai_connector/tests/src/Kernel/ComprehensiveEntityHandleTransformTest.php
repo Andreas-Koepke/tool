@@ -182,12 +182,9 @@ final class ComprehensiveEntityHandleTransformTest extends KernelTestBase {
     // Scalar types pass through.
     $this->assertSame('string', $schema['properties']['name']['type']);
     $this->assertSame('integer', $schema['properties']['count']['type']);
-    // Optional boolean — uses oneOf for nullable in Drupal 11.4+.
+    // Optional boolean — nullable form differs by core version.
     $this->assertArrayHasKey('enabled', $schema['properties']);
-    $enabled_schema = $schema['properties']['enabled'];
-    $this->assertArrayHasKey('oneOf', $enabled_schema);
-    $this->assertContains(['type' => 'boolean'], $enabled_schema['oneOf']);
-    $this->assertContains(['type' => 'null'], $enabled_schema['oneOf']);
+    $this->assertNullableType($schema['properties']['enabled'], 'boolean');
     $this->assertNotContains('enabled', $schema['required'] ?? []);
 
     // Single entity → string with handle description.
@@ -249,11 +246,10 @@ final class ComprehensiveEntityHandleTransformTest extends KernelTestBase {
     // Scalar output (required by default).
     $this->assertSame('string', $output_schema['summary']['type']);
 
-    // Single entity output → string (optional, uses oneOf for nullable).
+    // Single entity output → string (optional; nullable form differs by
+    // core version).
     $this->assertArrayHasKey('result_entity', $output_schema);
-    $this->assertArrayHasKey('oneOf', $output_schema['result_entity']);
-    $this->assertContains(['type' => 'string'], $output_schema['result_entity']['oneOf']);
-    $this->assertContains(['type' => 'null'], $output_schema['result_entity']['oneOf']);
+    $this->assertNullableType($output_schema['result_entity'], 'string');
     $this->assertStringContainsString('handle', $output_schema['result_entity']['description']);
 
     // Multiple entity output → array of strings (optional → nullable).

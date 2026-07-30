@@ -82,9 +82,14 @@ class LegacyTypedDataNormalizer extends ComplexDataNormalizer {
     if ($format !== 'json_schema') {
       return [];
     }
-    if (!class_exists("Drupal\Core\Serialization\Attribute\JsonSchema")) {
-      return ['*' => TRUE];
-    }
+    // On cores with native json_schema support (11.1+),
+    // NormalizerBase::checkFormat() denies the format to normalizers without
+    // explicit format support, so supportsNormalization() returns FALSE and
+    // core's schema normalizers win. On older cores checkFormat() is
+    // permissive and this normalizer is selected. The interface must be
+    // declared concretely: a '*' wildcard never matches NormalizerBase's
+    // instanceof-based supportsNormalization() filter, which left this
+    // normalizer unselectable on the old cores it exists for.
     return [TypedDataInterface::class => TRUE];
   }
 

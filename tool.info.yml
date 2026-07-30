@@ -2,4 +2,4 @@ name: 'Tool'
 type: module
 description: 'Provides a tool plugin for creating well defined actions.'
 package: Tools
-core_version_requirement: ^10.3 || ^11
+core_version_requirement: ^10.5 || ^11

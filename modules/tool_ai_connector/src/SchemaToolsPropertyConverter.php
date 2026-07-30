@@ -66,8 +66,42 @@ final class SchemaToolsPropertyConverter {
    *   The property schema with a type value AI can render.
    */
   protected function prepareAiPropertySchema(array $schema): array {
+    // Flatten nullable type unions. ToolsPropertyInput cannot express a type
+    // array or composition in a JSON Schema draft 2020-12-valid way (it
+    // renders them as an object under 'type', which strict providers like
+    // Anthropic reject), and optionality is already conveyed by the property
+    // being absent from 'required'.
+    if (isset($schema['type']) && is_array($schema['type']) && array_is_list($schema['type'])) {
+      $types = array_values(array_diff($schema['type'], ['null']));
+      $schema['type'] = $types[0] ?? 'string';
+    }
+
     if (isset($schema['type'])) {
       return $schema;
+    }
+
+    // A oneOf/anyOf union of bare type schemas (e.g. core's nullable
+    // normalization: oneOf [{type: X}, {type: null}]) flattens to the
+    // non-null type for the same reasons as above.
+    foreach (['oneOf', 'anyOf'] as $composition) {
+      if (isset($schema[$composition]) && is_array($schema[$composition])) {
+        $types = [];
+        foreach ($schema[$composition] as $sub_schema) {
+          if (!is_array($sub_schema) || !isset($sub_schema['type']) || !is_string($sub_schema['type']) || count($sub_schema) !== 1) {
+            $types = NULL;
+            break;
+          }
+          $types[] = $sub_schema['type'];
+        }
+        if ($types !== NULL) {
+          $non_null = array_values(array_diff($types, ['null']));
+          if ($non_null !== []) {
+            $schema['type'] = $non_null[0];
+            unset($schema[$composition]);
+            return $schema;
+          }
+        }
+      }
     }
 
     foreach (['anyOf', 'oneOf', 'allOf', 'not'] as $composition) {

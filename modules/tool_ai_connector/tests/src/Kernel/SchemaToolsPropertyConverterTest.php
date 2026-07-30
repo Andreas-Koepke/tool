@@ -73,21 +73,62 @@ final class SchemaToolsPropertyConverterTest extends KernelTestBase {
    * Tests schema composition is exposed as an AI-compatible type value.
    */
   public function testConvertsCompositionSchemaToAiType(): void {
+    // A nullable union of bare types flattens to the non-null type — a
+    // rendered type object under 'type' is invalid JSON Schema draft 2020-12
+    // and rejected by strict providers (e.g. Anthropic).
     $property = $this->getConverter()->convert('value', [
       'anyOf' => [
         ['type' => 'string'],
         ['type' => 'null'],
       ],
     ]);
-
     $rendered = $property->renderPropertyArray();
     $this->assertSame('value', $rendered['name']);
-    $this->assertSame([
-      'anyOf' => [
-        ['type' => 'string'],
+    $this->assertSame('string', $rendered['type']);
+
+    // Same for oneOf (core's nullable normalization shape).
+    $property = $this->getConverter()->convert('value', [
+      'oneOf' => [
+        ['type' => 'integer'],
         ['type' => 'null'],
       ],
-    ], $rendered['type']);
+    ]);
+    $this->assertSame('integer', $property->renderPropertyArray()['type']);
+
+    // Compositions that are not bare nullable type unions keep the existing
+    // type-composition passthrough.
+    $property = $this->getConverter()->convert('value', [
+      'anyOf' => [
+        ['type' => 'string', 'format' => 'email'],
+        ['type' => 'string', 'format' => 'uri'],
+      ],
+    ]);
+    $this->assertSame([
+      'anyOf' => [
+        ['type' => 'string', 'format' => 'email'],
+        ['type' => 'string', 'format' => 'uri'],
+      ],
+    ], $property->renderPropertyArray()['type']);
+  }
+
+  /**
+   * Tests nullable type arrays flatten to the non-null type.
+   */
+  public function testFlattensNullableTypeArrays(): void {
+    $property = $this->getConverter()->convert('fields', [
+      'type' => ['array', 'null'],
+      'items' => ['type' => 'string'],
+      'description' => 'Array of fields.',
+    ]);
+
+    $rendered = $property->renderPropertyArray();
+    $this->assertSame('array', $rendered['type']);
+    $this->assertSame(['type' => 'string'], $rendered['items']);
+
+    $property = $this->getConverter()->convert('value', [
+      'type' => ['object', 'null'],
+    ]);
+    $this->assertSame('object', $property->renderPropertyArray()['type']);
   }
 
   /**

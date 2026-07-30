@@ -16,6 +16,8 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
  * normalization for non-json_schema formats and swallowing field values.
  *
  * @see https://git.drupalcode.org/project/tool/-/work_items/3582939
+ *
+ * @group tool
  */
 #[Group('tool')]
 #[RunTestsInSeparateProcesses]

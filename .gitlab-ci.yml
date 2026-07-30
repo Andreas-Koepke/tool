@@ -28,6 +28,10 @@ phpunit (previous major):
 phpstan (previous major):
   variables:
     PHP_VERSION: '8.3'
+  # The previous-major stack pins an older phpstan-drupal that lacks the
+  # PHPUnit 11 attribute classes and uses different ignore identifiers;
+  # its report is advisory. The current-core phpstan job remains blocking.
+  allow_failure: true
 
 cspell:
   allow_failure: false

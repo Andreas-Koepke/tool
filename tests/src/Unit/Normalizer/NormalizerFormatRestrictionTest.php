@@ -24,6 +24,8 @@ use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
  * JSON:API requests and produce NULL field values.
  *
  * @see https://git.drupalcode.org/project/tool/-/work_items/3582939
+ *
+ * @group tool
  */
 #[CoversClass(MapDefinitionNormalizer::class)]
 #[CoversClass(ContextDefinitionNormalizer::class)]
@@ -39,6 +41,8 @@ class NormalizerFormatRestrictionTest extends UnitTestCase {
 
   /**
    * Tests MapDefinitionNormalizer rejects non-json_schema formats.
+   *
+   * @dataProvider nonJsonSchemaFormats
    */
   #[DataProvider('nonJsonSchemaFormats')]
   public function testMapDefinitionNormalizerRejectsNonJsonSchemaFormats(?string $format): void {
@@ -58,6 +62,8 @@ class NormalizerFormatRestrictionTest extends UnitTestCase {
 
   /**
    * Tests ContextDefinitionNormalizer rejects non-json_schema formats.
+   *
+   * @dataProvider nonJsonSchemaFormats
    */
   #[DataProvider('nonJsonSchemaFormats')]
   public function testContextDefinitionNormalizerRejectsNonJsonSchemaFormats(?string $format): void {

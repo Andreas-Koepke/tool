@@ -11,6 +11,8 @@ use Symfony\Component\Console\Output\BufferedOutput;
 
 /**
  * Tests the tool:list Drush command.
+ *
+ * @group tool
  */
 #[RunTestsInSeparateProcesses]
 class ToolListCommandTest extends DrushCommandTestBase {

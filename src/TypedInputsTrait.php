@@ -57,8 +57,10 @@ trait TypedInputsTrait {
    */
   public function getConfiguration(): array {
     $configuration = [];
-    foreach (array_keys($this->getInputDefinitions()) as $name) {
-      $configuration[$name] = $this->getConfigurationValue($name);
+    foreach ($this->getInputDefinitions() as $name => $definition) {
+      $configuration[$name] = $this->hasConfigurationValue($name)
+        ? $this->getConfigurationValue($name)
+        : $definition->getDefaultValue();
     }
     return $configuration;
   }
@@ -67,15 +69,15 @@ trait TypedInputsTrait {
    * {@inheritdoc}
    */
   public function setConfiguration(array $configuration): static {
-    $default_values = $this->defaultConfiguration();
+    // Storage holds only explicitly configured values: seeding definition
+    // defaults here would make hasConfigurationValue() conflate "configured"
+    // with "defaulted", mislabel the executable value source, and leave the
+    // default branch of the resolution chain unreachable. Defaults are
+    // applied by getConfiguration() and getExecutableValue() instead.
+    $this->storage[self::STORAGE_CONFIGURATION] = [];
     foreach (array_keys($this->getInputDefinitions()) as $name) {
       if (array_key_exists($name, $configuration)) {
         $this->setConfigurationValue($name, $configuration[$name], TRUE);
-      }
-      else {
-        if (array_key_exists($name, $default_values)) {
-          $this->setConfigurationValue($name, $default_values[$name], TRUE);
-        }
       }
     }
     return $this;
@@ -122,7 +124,7 @@ trait TypedInputsTrait {
     }
     // Next, check if a configuration value has been set.
     elseif ($this->hasConfigurationValue($name)) {
-      $value = $this->prepareExecutableValue($name, $definition, $this->getConfigurationValue($name)->getValue(), self::INPUT_SOURCE_CONFIG);
+      $value = $this->prepareExecutableValue($name, $definition, $this->getConfigurationValue($name), self::INPUT_SOURCE_CONFIG);
     }
     // Finally, use the default value.
     else {
@@ -424,22 +426,27 @@ trait TypedInputsTrait {
   /**
    * Gets a specific configuration value by name.
    *
+   * Raw accessor: reports only explicitly configured values. Unset keys
+   * return NULL — use getConfiguration() for the complete snapshot with
+   * definition defaults applied, or getExecutableValue() for the full
+   * input > configuration > default resolution chain.
+   *
    * @param string $name
    *   The name of the configuration value.
    * @param bool $return_typed_data
-   *   Whether to return the value as typed data.
+   *   TRUE to return the stored Context wrapper, FALSE (default) to return
+   *   the plain value.
    *
    * @return mixed
    *   The configuration value, or NULL if not set.
-   *
-   * @throws \Drupal\tool\Exception\InputException
    */
   public function getConfigurationValue(string $name, bool $return_typed_data = FALSE): mixed {
-    // Get the configuration value for the given name.
-    if ($this->hasConfigurationValue($name)) {
-      return $return_typed_data ? $this->storage[self::STORAGE_CONFIGURATION][$name]->getContextValue() : $this->storage[self::STORAGE_CONFIGURATION][$name];
+    if (!$this->hasConfigurationValue($name)) {
+      return NULL;
     }
-    throw new InputException("Configuration value not set for key: $name");
+    return $return_typed_data
+      ? $this->storage[self::STORAGE_CONFIGURATION][$name]
+      : $this->storage[self::STORAGE_CONFIGURATION][$name]->getContextValue();
   }
 
   /**

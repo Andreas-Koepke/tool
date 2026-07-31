@@ -86,6 +86,7 @@ abstract class ToolBase extends PluginBase implements ToolInterface, ContainerFa
     protected EventDispatcherInterface $eventDispatcher,
   ) {
     parent::__construct($configuration, $plugin_id, $plugin_definition);
+    $this->setConfiguration($configuration);
   }
 
   /**

@@ -123,6 +123,54 @@ interface TypedInputsInterface extends ConfigurableInterface {
   public function defaultConfiguration(): array;
 
   /**
+   * Gets an explicitly configured value.
+   *
+   * Raw accessor: reports only explicitly configured values. Unset keys
+   * return NULL — use getConfiguration() for the complete snapshot with
+   * definition defaults applied, or getExecutableValue() for the full
+   * input > configuration > default resolution chain.
+   *
+   * @param string $name
+   *   The name of the configuration value.
+   * @param bool $return_typed_data
+   *   TRUE to return the stored Context wrapper, FALSE (default) to return
+   *   the plain value.
+   *
+   * @return mixed
+   *   The configuration value, or NULL if not set.
+   */
+  public function getConfigurationValue(string $name, bool $return_typed_data = FALSE): mixed;
+
+  /**
+   * Sets a configuration value.
+   *
+   * @param string $name
+   *   The name of the configuration value.
+   * @param mixed $value
+   *   The value to set for the configuration.
+   * @param bool $skip_validation
+   *   Whether to skip validation for this value.
+   *
+   * @return $this
+   *   The current instance for method chaining.
+   *
+   * @throws \Drupal\tool\Exception\InputException
+   *   If validation fails for the provided value.
+   */
+  public function setConfigurationValue(string $name, mixed $value, bool $skip_validation = FALSE): static;
+
+  /**
+   * Checks if a configuration value has been explicitly set.
+   *
+   * @param string $name
+   *   The name of the configuration value to check.
+   *
+   * @return bool
+   *   TRUE if the configuration value is explicitly set, FALSE otherwise.
+   */
+  public function hasConfigurationValue(string $name): bool;
+
+  /**
    * Gets all input contexts.
    *
    * @return \Drupal\Core\Plugin\Context\ContextInterface[]

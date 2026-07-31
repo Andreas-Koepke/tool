@@ -179,7 +179,10 @@ class EntityHandleTransformer {
     return new InputDefinition(
       'string',
       $definition->getLabel() ?: new TranslatableMarkup('Entity'),
-      new TranslatableMarkup('@description', ['@description' => $description]),
+      // Passed as a plain string: wrapping in a TranslatableMarkup '@'
+      // placeholder would HTML-escape it (apostrophes become &#039; in
+      // LLM-facing schemas), and the fragments are already translated.
+      $description,
       $definition->isRequired(),
       $definition->isMultiple(),
     );
@@ -213,7 +216,10 @@ class EntityHandleTransformer {
       $definition->getLabel() ?: new TranslatableMarkup('Entity handle'),
       $definition->isRequired(),
       $definition->isMultiple(),
-      new TranslatableMarkup('@description', ['@description' => $description]),
+      // Passed as a plain string: wrapping in a TranslatableMarkup '@'
+      // placeholder would HTML-escape it (apostrophes become &#039; in
+      // LLM-facing schemas), and the fragments are already translated.
+      $description,
     );
   }
 

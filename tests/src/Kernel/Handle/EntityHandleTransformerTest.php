@@ -290,6 +290,40 @@ class EntityHandleTransformerTest extends KernelTestBase {
   }
 
   /**
+   * Tests transformed handle descriptions are not HTML-escaped.
+   *
+   * Wrapping the assembled description in a TranslatableMarkup '@'
+   * placeholder ran it through Html::escape(), so apostrophes reached
+   * LLM-facing schemas as &#039; on every invoker path.
+   *
+   * @covers ::transformInputDefinition
+   * @covers ::transformOutputDefinition
+   */
+  public function testTransformedDescriptionsAreNotHtmlEscaped(): void {
+    $input = new EntityInputDefinition(
+      'node',
+      'Token Data',
+      "Avoid using 'recipient' & <keys> here.",
+      FALSE,
+    );
+    $description = (string) $this->transformer->transformInputDefinition($input)->getDescription();
+    $this->assertStringContainsString("'recipient' & <keys>", $description);
+    $this->assertStringNotContainsString('&#039;', $description);
+    $this->assertStringNotContainsString('&amp;', $description);
+
+    $output = new EntityContextDefinition(
+      'node',
+      'Result',
+      TRUE,
+      FALSE,
+      "The node's result.",
+    );
+    $description = (string) $this->transformer->transformOutputDefinition($output)->getDescription();
+    $this->assertStringContainsString("node's result", $description);
+    $this->assertStringNotContainsString('&#039;', $description);
+  }
+
+  /**
    * Tests entity output definitions are transformed to handle strings.
    *
    * @covers ::transformOutputDefinition

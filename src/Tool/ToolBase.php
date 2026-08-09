@@ -331,4 +331,11 @@ abstract class ToolBase extends PluginBase implements ToolInterface, ContainerFa
     return [];
   }
 
+  /**
+   * {@inheritdoc}
+   */
+  public static function getHelp(): ?TranslatableMarkup {
+    return NULL;
+  }
+
 }

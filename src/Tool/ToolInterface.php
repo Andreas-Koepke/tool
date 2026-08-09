@@ -133,4 +133,12 @@ interface ToolInterface extends ExecutableResultInterface, TypedInputsInterface,
    */
   public function access(?AccountInterface $account = NULL, bool $return_as_object = FALSE): bool|AccessResultInterface;
 
+  /**
+   * Gets extended help text for the tool.
+   *
+   * @return \Drupal\Core\StringTranslation\TranslatableMarkup|null
+   *   Extended help text providing verbose documentation, or NULL if not set.
+   */
+  public static function getHelp(): ?TranslatableMarkup;
+
 }

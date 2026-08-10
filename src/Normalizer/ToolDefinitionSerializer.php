@@ -75,9 +75,17 @@ class ToolDefinitionSerializer {
    *   'required'.
    */
   public function normalizeInputSchema(ToolInterface $tool, string $format = 'json_schema', bool $include_locked = FALSE): array {
+    // For a tool without inputs, an empty PHP array would encode as []
+    // rather than the {} JSON Schema expects for object members.
+    // `additionalProperties` is only emitted here at the root: top-level
+    // input names are fixed by the plugin definition (refiners and normalize
+    // events replace definitions per-name but cannot add names), whereas map
+    // definitions may legitimately gain properties through refinement or be
+    // free-form, so maps must stay open.
     $schema = [
       'type' => 'object',
-      'properties' => $this->normalizeInputDefinitions($tool, $format, $include_locked),
+      'properties' => $this->normalizeInputDefinitions($tool, $format, $include_locked) ?: new \ArrayObject(),
+      'additionalProperties' => FALSE,
     ];
 
     foreach ($tool->getInputDefinitions($include_locked) as $name => $definition) {

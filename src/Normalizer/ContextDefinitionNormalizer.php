@@ -33,6 +33,24 @@ class ContextDefinitionNormalizer extends ComplexDataNormalizer {
   use TypedDataTrait;
 
   /**
+   * JSON Schema pattern for decimal values transported as strings.
+   *
+   * Decimals are strings on the wire to preserve arbitrary precision, so the
+   * schema constrains the string shape instead of using a numeric type.
+   */
+  public const DECIMAL_PATTERN = '^-?\d+(\.\d+)?$';
+
+  /**
+   * Maximum entries for enums derived from site state.
+   *
+   * PluginExists and EntityBundleExists expand to whatever the site defines,
+   * which can run to hundreds of IDs; past this limit the enum is omitted so
+   * the schema does not bloat every prompt. Author-declared lists (Choice,
+   * AllowedValues) are deliberate and are never capped.
+   */
+  public const DERIVED_ENUM_LIMIT = 50;
+
+  /**
    * Constructs a ContextDefinitionNormalizer.
    *
    * @param \Symfony\Contracts\EventDispatcher\EventDispatcherInterface $eventDispatcher
@@ -125,6 +143,9 @@ class ContextDefinitionNormalizer extends ComplexDataNormalizer {
           $schema['items'] = $this->serializer->normalize($object->getItemDefinition(), 'json_schema', $context);
         }
       }
+      if ($constraints = $object->getConstraints()) {
+        $schema = $this->applyListConstraintSchema($constraints, $schema);
+      }
     }
     elseif ($object instanceof MapContextDefinition) {
       // Handle MapContextDefinition specifically.
@@ -142,95 +163,37 @@ class ContextDefinitionNormalizer extends ComplexDataNormalizer {
           $schema['required'][] = $property_name;
         }
       }
+      // Without properties, an empty PHP array would encode as [] rather
+      // than the {} JSON Schema expects for object members.
+      $schema['properties'] ??= new \ArrayObject();
     }
     elseif ($schema = $this->serializer->normalize($this->getTypedData($object->getDataDefinition()), 'json_schema', $context)) {
+      // Both the legacy path and core's normalizers describe decimals with
+      // the non-standard `format: number`; rebuild as a patterned string so
+      // consumers get an enforceable contract that preserves precision.
+      if ($object->getDataDefinition()->getDataType() === 'decimal') {
+        $schema = [
+          'type' => 'string',
+          'pattern' => self::DECIMAL_PATTERN,
+        ];
+        $type_note = 'A decimal number formatted as a string.';
+      }
+      // On the legacy path timestamps stay integers; core (11.1+) already
+      // describes them as RFC 3339 date-time strings.
+      elseif ($object->getDataDefinition()->getDataType() === 'timestamp' && ($schema['type'] ?? NULL) === 'integer') {
+        $type_note = 'A Unix timestamp in seconds.';
+      }
+      // Core's DateTimeIso8601Normalizer schema says `date` (its date-only
+      // field case), but bare typed data normalizes to RFC 3339 date-time
+      // strings, which is what tool inputs and outputs carry.
+      elseif ($object->getDataDefinition()->getDataType() === 'datetime_iso8601') {
+        $schema['format'] = 'date-time';
+      }
       if ($default_value = $object->getDefaultValue()) {
         $schema['default'] = $default_value;
       }
       if ($constraints = $object->getConstraints()) {
-        // Handle specific constraints as needed.
-        if (isset($constraints['FixedValue'])) {
-          // Extract value from constraint object or array structure.
-          if (is_object($constraints['FixedValue']) && property_exists($constraints['FixedValue'], 'value')) {
-            $schema['const'] = $constraints['FixedValue']->value;
-          }
-          elseif (is_array($constraints['FixedValue']) && isset($constraints['FixedValue']['value'])) {
-            $schema['const'] = $constraints['FixedValue']['value'];
-          }
-          else {
-            $schema['const'] = $constraints['FixedValue'];
-          }
-        }
-        if (isset($constraints['Choice'])) {
-          if (isset($constraints['Choice']['choices'])) {
-            $schema['enum'] = $constraints['Choice']['choices'];
-          }
-          elseif (isset($constraints['Choice']['callback'])) {
-            $schema['enum'] = call_user_func($constraints['Choice']['callback']);
-          }
-          elseif (is_array($constraints['Choice']) && array_is_list($constraints['Choice'])) {
-            $schema['enum'] = $constraints['Choice'];
-          }
-        }
-        if (isset($constraints['AllowedValues'])) {
-          if ($constraints['AllowedValues'] instanceof Choice) {
-            /** @var \Symfony\Component\Validator\Constraints\Choice $choice */
-            $choice = $constraints['AllowedValues'];
-            $schema['enum'] = $choice->choices;
-          }
-          elseif (isset($constraints['AllowedValues']['choices'])) {
-            $schema['enum'] = $constraints['AllowedValues']['choices'];
-          }
-          elseif (isset($constraints['AllowedValues']['callback'])) {
-            $schema['enum'] = call_user_func($constraints['AllowedValues']['callback']);
-          }
-          elseif (is_array($constraints['AllowedValues']) && !empty($constraints['AllowedValues'])) {
-            $schema['enum'] = $constraints['AllowedValues'];
-          }
-        }
-        if (isset($constraints['PluginExists'])) {
-          // Get a list of plugin IDs from the specified plugin manager.
-          // @phpstan-ignore globalDrupalDependencyInjection.useDependencyInjection
-          $plugin_manager = \Drupal::service($constraints['PluginExists']['manager']); // phpcs:ignore
-          $plugin_definitions = $plugin_manager->getDefinitions();
-          $fallbacks = [];
-          if (isset($constraints['PluginExists']['interface'])) {
-            foreach ($plugin_definitions as $plugin_id => $plugin_definition) {
-              if (!is_a(DefaultFactory::getPluginClass($plugin_id, $plugin_definition), $constraints['PluginExists']['interface'], TRUE)) {
-                unset($plugin_definitions[$plugin_id]);
-              }
-              if ($plugin_manager instanceof FallbackPluginManagerInterface) {
-                $key = $plugin_manager->getFallbackPluginId($plugin_id);
-                if ($key) {
-                  $fallbacks[$key] = $key;
-                }
-              }
-            }
-          }
-          // Remove fallback IDs from the list.
-          if ($fallbacks) {
-            $plugin_definitions = array_diff_key($plugin_definitions, $fallbacks);
-          }
-          $plugin_ids = array_keys($plugin_definitions);
-          $schema['enum'] = $plugin_ids;
-        }
-
-        if (isset($constraints['Length'])) {
-          if (isset($constraints['Length']['min'])) {
-            $schema['minLength'] = $constraints['Length']['min'];
-          }
-          if (isset($constraints['Length']['max'])) {
-            $schema['maxLength'] = $constraints['Length']['max'];
-          }
-        }
-        if (isset($constraints['Range'])) {
-          if (isset($constraints['Range']['min'])) {
-            $schema['minimum'] = $constraints['Range']['min'];
-          }
-          if (isset($constraints['Range']['max'])) {
-            $schema['maximum'] = $constraints['Range']['max'];
-          }
-        }
+        $schema = $this->applyConstraintSchema($constraints, $schema);
       }
     }
     else {
@@ -242,12 +205,336 @@ class ContextDefinitionNormalizer extends ComplexDataNormalizer {
     if (empty($schema['description']) && $description = $this->getDescription($object)) {
       $schema['description'] = (string) $description;
     }
+    // The label is kept merged into the description because most LLM clients
+    // only surface `description`; `title` duplicates it for consumers that
+    // render titles (schema forms, docs). A clean title/description split is
+    // a prompt-visible change deferred to a follow-up issue.
+    if (empty($schema['title']) && $label = (string) $object->getLabel()) {
+      $schema['title'] = $label;
+    }
+    if (isset($type_note)) {
+      $schema['description'] = isset($schema['description'])
+        ? $schema['description'] . ' ' . $type_note
+        : $type_note;
+    }
     if (!$object->isRequired()) {
-      if (isset($schema['type']) && is_string($schema['type'])) {
+      // An optional input may usually also be null, but NotNull (and
+      // NotBlank without allowNull, which also rejects null) means
+      // "omittable but not nullable" — advertising null would invite
+      // guaranteed validation failures.
+      $constraints = $object->getConstraints();
+      $not_nullable = array_key_exists('NotNull', $constraints)
+        || (array_key_exists('NotBlank', $constraints) && !$this->getConstraintOption($constraints['NotBlank'], 'allowNull'));
+      if ($not_nullable) {
+        $schema = $this->removeNullBranch($schema);
+      }
+      elseif (isset($schema['type']) && is_string($schema['type'])) {
         $schema['type'] = [$schema['type'], 'null'];
       }
     }
     return $schema;
+  }
+
+  /**
+   * Maps validation constraints of a single value onto a JSON Schema.
+   *
+   * @param array $constraints
+   *   The constraints of the definition, keyed by constraint name.
+   * @param array $schema
+   *   The JSON Schema built so far.
+   *
+   * @return array
+   *   The JSON Schema with constraint-derived keywords applied.
+   */
+  protected function applyConstraintSchema(array $constraints, array $schema): array {
+    if (isset($constraints['FixedValue'])) {
+      // Extract value from constraint object or array structure.
+      if (is_object($constraints['FixedValue']) && property_exists($constraints['FixedValue'], 'value')) {
+        $schema['const'] = $constraints['FixedValue']->value;
+      }
+      elseif (is_array($constraints['FixedValue']) && isset($constraints['FixedValue']['value'])) {
+        $schema['const'] = $constraints['FixedValue']['value'];
+      }
+      else {
+        $schema['const'] = $constraints['FixedValue'];
+      }
+    }
+    if (isset($constraints['Choice'])) {
+      if (isset($constraints['Choice']['choices'])) {
+        $schema['enum'] = $constraints['Choice']['choices'];
+      }
+      elseif (isset($constraints['Choice']['callback'])) {
+        $schema['enum'] = call_user_func($constraints['Choice']['callback']);
+      }
+      elseif (is_array($constraints['Choice']) && array_is_list($constraints['Choice'])) {
+        $schema['enum'] = $constraints['Choice'];
+      }
+    }
+    if (isset($constraints['AllowedValues'])) {
+      if ($constraints['AllowedValues'] instanceof Choice) {
+        /** @var \Symfony\Component\Validator\Constraints\Choice $choice */
+        $choice = $constraints['AllowedValues'];
+        $schema['enum'] = $choice->choices;
+      }
+      elseif (isset($constraints['AllowedValues']['choices'])) {
+        $schema['enum'] = $constraints['AllowedValues']['choices'];
+      }
+      elseif (isset($constraints['AllowedValues']['callback'])) {
+        $schema['enum'] = call_user_func($constraints['AllowedValues']['callback']);
+      }
+      elseif (is_array($constraints['AllowedValues']) && !empty($constraints['AllowedValues'])) {
+        $schema['enum'] = $constraints['AllowedValues'];
+      }
+    }
+    if (isset($constraints['PluginExists'])) {
+      // Get a list of plugin IDs from the specified plugin manager.
+      // @phpstan-ignore globalDrupalDependencyInjection.useDependencyInjection
+      $plugin_manager = \Drupal::service($constraints['PluginExists']['manager']); // phpcs:ignore
+      $plugin_definitions = $plugin_manager->getDefinitions();
+      $fallbacks = [];
+      if (isset($constraints['PluginExists']['interface'])) {
+        foreach ($plugin_definitions as $plugin_id => $plugin_definition) {
+          if (!is_a(DefaultFactory::getPluginClass($plugin_id, $plugin_definition), $constraints['PluginExists']['interface'], TRUE)) {
+            unset($plugin_definitions[$plugin_id]);
+          }
+          if ($plugin_manager instanceof FallbackPluginManagerInterface) {
+            $key = $plugin_manager->getFallbackPluginId($plugin_id);
+            if ($key) {
+              $fallbacks[$key] = $key;
+            }
+          }
+        }
+      }
+      // Remove fallback IDs from the list.
+      if ($fallbacks) {
+        $plugin_definitions = array_diff_key($plugin_definitions, $fallbacks);
+      }
+      $plugin_ids = array_keys($plugin_definitions);
+      if (count($plugin_ids) <= self::DERIVED_ENUM_LIMIT) {
+        $schema['enum'] = $plugin_ids;
+      }
+    }
+
+    if (isset($constraints['Length'])) {
+      if (isset($constraints['Length']['min'])) {
+        $schema['minLength'] = $constraints['Length']['min'];
+      }
+      if (isset($constraints['Length']['max'])) {
+        $schema['maxLength'] = $constraints['Length']['max'];
+      }
+    }
+    if (isset($constraints['Range'])) {
+      if (isset($constraints['Range']['min'])) {
+        $schema['minimum'] = $constraints['Range']['min'];
+      }
+      if (isset($constraints['Range']['max'])) {
+        $schema['maximum'] = $constraints['Range']['max'];
+      }
+    }
+    if (isset($constraints['Regex'])) {
+      $pattern = $this->getConstraintOption($constraints['Regex'], 'pattern');
+      // A `match: false` constraint rejects matching values, which JSON
+      // Schema `pattern` cannot express; omit it rather than invert meaning.
+      $match = $this->getConstraintOption($constraints['Regex'], 'match') ?? TRUE;
+      if (is_string($pattern) && $match !== FALSE) {
+        $ecma_pattern = $this->convertPcreToEcma($pattern);
+        if ($ecma_pattern !== NULL) {
+          $schema['pattern'] = $ecma_pattern;
+        }
+      }
+    }
+    $comparisons = [
+      'GreaterThan' => 'exclusiveMinimum',
+      'GreaterThanOrEqual' => 'minimum',
+      'LessThan' => 'exclusiveMaximum',
+      'LessThanOrEqual' => 'maximum',
+    ];
+    foreach ($comparisons as $constraint_name => $keyword) {
+      if (isset($constraints[$constraint_name])) {
+        $value = $this->getConstraintOption($constraints[$constraint_name], 'value');
+        if (is_int($value) || is_float($value)) {
+          $schema[$keyword] = $value;
+        }
+      }
+    }
+    // Options-less constraints are commonly declared with a NULL or empty
+    // array value, so presence is checked with array_key_exists.
+    if (array_key_exists('Email', $constraints)) {
+      $schema['format'] = 'email';
+    }
+    if (array_key_exists('Uuid', $constraints)) {
+      $schema['format'] = 'uuid';
+    }
+    if (array_key_exists('NotBlank', $constraints) && $this->schemaHasType($schema, 'string')) {
+      $schema['minLength'] ??= 1;
+    }
+    if (array_key_exists('PositiveOrZero', $constraints)) {
+      $schema['minimum'] ??= 0;
+    }
+    if (isset($constraints['IdenticalTo'])) {
+      $value = $this->getConstraintOption($constraints['IdenticalTo'], 'value');
+      if ($value !== NULL) {
+        $schema['const'] = $value;
+      }
+    }
+    if (array_key_exists('CountryCode', $constraints)) {
+      // The validator resolves to a ~250-entry Choice; the pattern conveys
+      // the shape without bloating every prompt with the full ISO list.
+      $schema['pattern'] = '^[A-Z]{2}$';
+    }
+    if (isset($constraints['EntityBundleExists'])) {
+      $entity_type_id = is_string($constraints['EntityBundleExists'])
+        ? $constraints['EntityBundleExists']
+        : $this->getConstraintOption($constraints['EntityBundleExists'], 'entityTypeId');
+      // Dynamic references (e.g. %parent) cannot be resolved here.
+      if (is_string($entity_type_id) && !str_contains($entity_type_id, '%')) {
+        // @phpstan-ignore globalDrupalDependencyInjection.useDependencyInjection
+        $bundles = \Drupal::service('entity_type.bundle.info')->getBundleInfo($entity_type_id); // phpcs:ignore
+        if ($bundles && count($bundles) <= self::DERIVED_ENUM_LIMIT) {
+          $schema['enum'] = array_keys($bundles);
+        }
+      }
+    }
+    return $schema;
+  }
+
+  /**
+   * Checks whether a schema allows the given type on either scalar path.
+   *
+   * @param array $schema
+   *   The JSON Schema.
+   * @param string $type
+   *   The JSON Schema type to look for.
+   *
+   * @return bool
+   *   TRUE if the schema's type (or a oneOf branch) matches.
+   */
+  protected function schemaHasType(array $schema, string $type): bool {
+    if (isset($schema['type'])) {
+      return in_array($type, (array) $schema['type'], TRUE);
+    }
+    foreach ($schema['oneOf'] ?? [] as $branch) {
+      if (is_array($branch) && in_array($type, (array) ($branch['type'] ?? []), TRUE)) {
+        return TRUE;
+      }
+    }
+    return FALSE;
+  }
+
+  /**
+   * Removes the null branch from a schema on either scalar path.
+   *
+   * @param array $schema
+   *   The JSON Schema, either core's oneOf shape or a type list.
+   *
+   * @return array
+   *   The schema without a null alternative.
+   */
+  protected function removeNullBranch(array $schema): array {
+    if (isset($schema['oneOf']) && is_array($schema['oneOf'])) {
+      $branches = array_values(array_filter(
+        $schema['oneOf'],
+        static fn ($branch) => ($branch['type'] ?? NULL) !== 'null',
+      ));
+      if (count($branches) === 1) {
+        unset($schema['oneOf']);
+        $schema = $branches[0] + $schema;
+      }
+      else {
+        $schema['oneOf'] = $branches;
+      }
+    }
+    if (isset($schema['type']) && is_array($schema['type'])) {
+      $types = array_values(array_diff($schema['type'], ['null']));
+      $schema['type'] = count($types) === 1 ? reset($types) : $types;
+    }
+    return $schema;
+  }
+
+  /**
+   * Maps validation constraints of a list onto an array JSON Schema.
+   *
+   * @param array $constraints
+   *   The constraints of the definition, keyed by constraint name.
+   * @param array $schema
+   *   The array JSON Schema built so far.
+   *
+   * @return array
+   *   The JSON Schema with constraint-derived keywords applied.
+   */
+  protected function applyListConstraintSchema(array $constraints, array $schema): array {
+    if (isset($constraints['Count'])) {
+      // An `exactly` count is expressed by identical min and max bounds.
+      $exactly = $this->getConstraintOption($constraints['Count'], 'exactly');
+      $min = $this->getConstraintOption($constraints['Count'], 'min') ?? $exactly;
+      $max = $this->getConstraintOption($constraints['Count'], 'max') ?? $exactly;
+      if (is_int($min)) {
+        $schema['minItems'] = $min;
+      }
+      if (is_int($max)) {
+        $schema['maxItems'] = $max;
+      }
+    }
+    return $schema;
+  }
+
+  /**
+   * Reads a single option from a constraint given as an array or object.
+   *
+   * @param mixed $constraint
+   *   The constraint options array or Symfony constraint object.
+   * @param string $option
+   *   The option name.
+   *
+   * @return mixed
+   *   The option value, or NULL if not present.
+   */
+  protected function getConstraintOption(mixed $constraint, string $option): mixed {
+    if (is_array($constraint) && isset($constraint[$option])) {
+      return $constraint[$option];
+    }
+    if (is_object($constraint) && property_exists($constraint, $option)) {
+      return $constraint->{$option};
+    }
+    return NULL;
+  }
+
+  /**
+   * Converts a PCRE pattern to an ECMA-262 pattern for JSON Schema.
+   *
+   * Strips the delimiters and any modifiers whose removal can only make the
+   * schema stricter than the server-side validator (`i`, `m`, `s`), so every
+   * schema-valid value stays validator-valid. Modifiers that change how the
+   * pattern text itself is parsed (such as `x` or `u`) cannot be stripped
+   * safely, so those patterns are not converted. The pattern body is emitted
+   * as-is and is not checked for PCRE-only syntax.
+   *
+   * @param string $pattern
+   *   The PCRE pattern including delimiters, e.g. '/^[a-z]+$/i'.
+   *
+   * @return string|null
+   *   The ECMA-262 pattern, or NULL if the pattern cannot be converted.
+   */
+  protected function convertPcreToEcma(string $pattern): ?string {
+    $pattern = trim($pattern);
+    if (strlen($pattern) < 3) {
+      return NULL;
+    }
+    $delimiter = $pattern[0];
+    if (ctype_alnum($delimiter) || $delimiter === '\\') {
+      return NULL;
+    }
+    $closers = ['(' => ')', '{' => '}', '[' => ']', '<' => '>'];
+    $closer = $closers[$delimiter] ?? $delimiter;
+    $end = strrpos($pattern, $closer);
+    if ($end === FALSE || $end < 2) {
+      return NULL;
+    }
+    $modifiers = substr($pattern, $end + 1);
+    if ($modifiers !== '' && !preg_match('/^[ims]+$/', $modifiers)) {
+      return NULL;
+    }
+    return substr($pattern, 1, $end - 1);
   }
 
   /**

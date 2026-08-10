@@ -5,7 +5,9 @@ namespace Drupal\tool\Normalizer;
 use Drupal\Core\TypedData\Plugin\DataType\Email;
 use Drupal\Core\TypedData\Plugin\DataType\FloatData;
 use Drupal\Core\TypedData\Plugin\DataType\IntegerData;
+use Drupal\Core\TypedData\Plugin\DataType\Timestamp;
 use Drupal\Core\TypedData\Type\BooleanInterface;
+use Drupal\Core\TypedData\Type\DateTimeInterface;
 use Drupal\Core\TypedData\Type\DecimalInterface;
 use Drupal\Core\TypedData\Type\DurationInterface;
 use Drupal\Core\TypedData\Type\StringInterface;
@@ -43,9 +45,18 @@ class LegacyTypedDataNormalizer extends ComplexDataNormalizer {
       $object instanceof BooleanInterface => [
         'type' => 'boolean',
       ],
+      // Timestamp extends IntegerData and DateTimeIso8601 extends StringData,
+      // so the datetime arms must precede the integer/string arms.
+      $object instanceof Timestamp => [
+        'type' => 'integer',
+      ],
+      $object instanceof DateTimeInterface => [
+        'type' => 'string',
+        'format' => 'date-time',
+      ],
       $object instanceof DecimalInterface => [
         'type' => 'string',
-        'format' => 'number',
+        'pattern' => ContextDefinitionNormalizer::DECIMAL_PATTERN,
       ],
       $object instanceof DurationInterface => [
         'type' => 'string',

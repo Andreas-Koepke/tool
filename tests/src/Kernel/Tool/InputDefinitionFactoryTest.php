@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\Tests\tool\Kernel\Tool;
 
 use Drupal\Core\TypedData\DataDefinition;
+use Drupal\Core\TypedData\ListDataDefinition;
 use Drupal\Core\TypedData\MapDataDefinition;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\tool\TypedData\InputDefinition;
@@ -88,6 +89,40 @@ class InputDefinitionFactoryTest extends KernelTestBase {
 
     $boolean = InputDefinition::fromConfigSchema(['type' => 'boolean', 'label' => 'Enabled']);
     $this->assertSame('boolean', $boolean->getDataType());
+  }
+
+  /**
+   * Tests a typed-data list definition converts its item definition.
+   *
+   * Regression test for #3582984: plain typed-data list item definitions
+   * previously crashed the factory (missing label) and lost their data type
+   * (missing 'type' key in toArray()).
+   *
+   * @covers ::fromDataDefinition
+   */
+  public function testFromDataDefinitionList(): void {
+    $list = ListDataDefinition::create('string')
+      ->setLabel('Tags');
+
+    $definition = InputDefinition::fromDataDefinition($list);
+
+    $this->assertInstanceOf(ListInputDefinition::class, $definition);
+    $this->assertSame('string', $definition->getItemDefinition()->getDataType());
+  }
+
+  /**
+   * Tests an unlabeled typed-data definition gets a generated label.
+   *
+   * Typed-data labels are optional; the factory must not crash and must
+   * produce a usable placeholder (#3582984).
+   *
+   * @covers ::fromDataDefinition
+   */
+  public function testFromDataDefinitionWithoutLabel(): void {
+    $definition = InputDefinition::fromDataDefinition(DataDefinition::create('integer'));
+
+    $this->assertSame('integer', $definition->getDataType());
+    $this->assertSame('integer input', (string) $definition->getLabel());
   }
 
   /**

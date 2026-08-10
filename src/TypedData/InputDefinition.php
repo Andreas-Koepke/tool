@@ -100,17 +100,22 @@ class InputDefinition extends ContextDefinition implements InputDefinitionInterf
    *   The data definition.
    */
   public static function fromDataDefinition(DataDefinitionInterface $definition): InputDefinitionInterface {
-    $description = $definition->getDescription() ?? new TranslatableMarkup('The input definition for @label', ['@label' => $definition->getLabel()]);
     // @phpstan-ignore-next-line
     $definition_array = $definition->toArray();
     // @phpstan-ignore-next-line
     $is_config_based = $definition->getTypedDataManager() instanceof TypedConfigManagerInterface;
-    $data_type = $definition_array['type'];
+    // Plain typed-data definitions (notably list item definitions) may omit
+    // the 'type' key from toArray(); the definition object itself always
+    // knows its type.
+    $data_type = $definition_array['type'] ?? $definition->getDataType();
+    // Typed-data labels are optional, but input definitions require one.
+    $label = $definition->getLabel() ?? new TranslatableMarkup('@type input', ['@type' => $data_type]);
+    $description = $definition->getDescription() ?? new TranslatableMarkup('The input definition for @label', ['@label' => $label]);
 
     // @todo Allow hook_alter here to modify the created InputDefinition.
     if ($definition instanceof MapDataDefinition) {
       $map_definition = new MapInputDefinition(
-        label: $definition->getLabel(),
+        label: $label,
         description: $description,
         required: $definition->isRequired(),
       );
@@ -140,7 +145,7 @@ class InputDefinition extends ContextDefinition implements InputDefinitionInterf
       // @todo A sequence is more like a map with dynamic properties, but we
       // we don't have a DynamicMapInputDefinition option.
       $list_definition = new ListInputDefinition(
-        label: $definition->getLabel(),
+        label: $label,
         description: $description,
         required: $definition->isRequired(),
         default_value: $definition_array['default_value'] ?? NULL,
@@ -156,7 +161,7 @@ class InputDefinition extends ContextDefinition implements InputDefinitionInterf
     }
     elseif ($definition instanceof ListDataDefinitionInterface) {
       $list_definition = new ListInputDefinition(
-        label: $definition->getLabel(),
+        label: $label,
         description: $description,
         required: $definition->isRequired(),
         default_value: $definition_array['default_value'] ?? NULL,
@@ -183,7 +188,7 @@ class InputDefinition extends ContextDefinition implements InputDefinitionInterf
     $default_value = $is_config_based && isset($definition_array['default_value']) ? $definition_array['default_value'] : NULL;
     return new InputDefinition(
       data_type: $data_type,
-      label: $definition->getLabel(),
+      label: $label,
       description: $description,
       required: $definition->isRequired(),
       default_value: $default_value,

@@ -65,6 +65,31 @@ use Drupal\tool\TypedData\MapInputDefinition;
         ),
       ],
     ),
+    'category' => new InputDefinition(
+      data_type: 'string',
+      label: new TranslatableMarkup('Category'),
+      description: new TranslatableMarkup('An enum-constrained string input.'),
+      required: FALSE,
+      constraints: ['Choice' => ['choices' => ['article', 'news_item', 'page']]],
+    ),
+    'published_at' => new InputDefinition(
+      data_type: 'datetime_iso8601',
+      label: new TranslatableMarkup('Published at'),
+      description: new TranslatableMarkup('A datetime input.'),
+      required: FALSE,
+    ),
+    'happened_at' => new InputDefinition(
+      data_type: 'timestamp',
+      label: new TranslatableMarkup('Happened at'),
+      description: new TranslatableMarkup('A timestamp input.'),
+      required: FALSE,
+    ),
+    'threshold' => new InputDefinition(
+      data_type: 'integer',
+      label: new TranslatableMarkup('Threshold'),
+      description: new TranslatableMarkup('An optional integer input.'),
+      required: FALSE,
+    ),
   ],
   output_definitions: [
     'tags' => new ContextDefinition(
@@ -90,6 +115,30 @@ use Drupal\tool\TypedData\MapInputDefinition;
       required: FALSE,
       description: new TranslatableMarkup('The settings map that was received.'),
     ),
+    'category' => new ContextDefinition(
+      data_type: 'any',
+      label: new TranslatableMarkup('Category'),
+      required: FALSE,
+      description: new TranslatableMarkup('The category that was received.'),
+    ),
+    'published_at' => new ContextDefinition(
+      data_type: 'any',
+      label: new TranslatableMarkup('Published at'),
+      required: FALSE,
+      description: new TranslatableMarkup('The datetime that was received.'),
+    ),
+    'happened_at' => new ContextDefinition(
+      data_type: 'any',
+      label: new TranslatableMarkup('Happened at'),
+      required: FALSE,
+      description: new TranslatableMarkup('The timestamp that was received.'),
+    ),
+    'threshold' => new ContextDefinition(
+      data_type: 'any',
+      label: new TranslatableMarkup('Threshold'),
+      required: FALSE,
+      description: new TranslatableMarkup('The threshold that was received.'),
+    ),
   ],
 )]
 final class CoercionTestTool extends ToolBase {
@@ -105,6 +154,10 @@ final class CoercionTestTool extends ToolBase {
         'enabled' => $values['enabled'],
         'numbers' => $values['numbers'],
         'settings' => $values['settings'],
+        'category' => $values['category'] ?? NULL,
+        'published_at' => $values['published_at'] ?? NULL,
+        'happened_at' => $values['happened_at'] ?? NULL,
+        'threshold' => $values['threshold'] ?? NULL,
       ],
     );
   }

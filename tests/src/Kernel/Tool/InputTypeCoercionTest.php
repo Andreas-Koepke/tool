@@ -284,4 +284,268 @@ class InputTypeCoercionTest extends KernelTestBase {
     $this->assertSame(42, $tool2->getOutputValue('doubled'));
   }
 
+  /**
+   * Creates the coercion test tool with valid required inputs preset.
+   */
+  protected function createToolWithRequiredInputs(): mixed {
+    $tool = $this->toolManager->createInstance('coercion_test_tool');
+    $tool->setInputValue('tags', ['a']);
+    $tool->setInputValue('enabled', TRUE);
+    $tool->setInputValue('numbers', [1]);
+    return $tool;
+  }
+
+  /**
+   * Tests that a JSON string for a map input is decoded.
+   *
+   * Child dispatch must still coerce the decoded members ("true" → TRUE,
+   * "7" → 7), proving the decode happens before the recursive subscriber.
+   *
+   * @covers ::onInputTransform
+   */
+  public function testJsonStringDecodedForMap(): void {
+    $tool = $this->createToolWithRequiredInputs();
+    $tool->setInputValue('settings', '{"verbose": "true", "limit": "7"}');
+    $tool->execute();
+
+    $result = $tool->getResult();
+    $this->assertTrue($result->isSuccess(), (string) $tool->getResultMessage());
+    $this->assertTrue($result->getContextValues()['settings']['verbose']);
+    $this->assertSame(7, $result->getContextValues()['settings']['limit']);
+  }
+
+  /**
+   * Tests that malformed JSON for a map input is not silently decoded.
+   *
+   * Coercion must leave the broken string untouched; setting a raw string
+   * on a map input then throws from Map::setValue() (pre-existing typed-data
+   * behavior for any non-array map value, which invokers surface as an
+   * execution error).
+   *
+   * @covers ::onInputTransform
+   */
+  public function testMalformedJsonForMapIsNotDecoded(): void {
+    $tool = $this->createToolWithRequiredInputs();
+    $this->expectException(\InvalidArgumentException::class);
+    $tool->setInputValue('settings', '{"verbose": tru');
+  }
+
+  /**
+   * Tests that a JSON string for a list input is decoded.
+   *
+   * @covers ::onInputTransform
+   */
+  public function testJsonStringDecodedForList(): void {
+    $tool = $this->createToolWithRequiredInputs();
+    // Items decoded from JSON still get per-item numeric coercion.
+    $tool->setInputValue('numbers', '["5", "10", 15]');
+    $tool->setInputValue('tags', '["x", "y"]');
+    $tool->execute();
+
+    $result = $tool->getResult();
+    $this->assertTrue($result->isSuccess(), (string) $tool->getResultMessage());
+    $this->assertSame([5, 10, 15], $result->getContextValues()['numbers']);
+    $this->assertSame(['x', 'y'], $result->getContextValues()['tags']);
+  }
+
+  /**
+   * Tests JSON shape mismatches for lists.
+   *
+   * A JSON object sent to a list input must not be accepted as the list
+   * value; the string falls through to plain wrapping untouched. (That the
+   * wrapped string then survives execution is a pre-existing gap in list
+   * item validation, tracked separately — the assertion here is only that
+   * coercion refused the mismatched decode.) A non-JSON string that merely
+   * starts with a brace is likewise wrapped as a single item.
+   *
+   * @covers ::onInputTransform
+   */
+  public function testJsonShapeMismatchForList(): void {
+    $tool = $this->createToolWithRequiredInputs();
+    $tool->setInputValue('numbers', '{"a": 1}');
+    $tool->execute();
+    $result = $tool->getResult();
+    $this->assertTrue($result->isSuccess(), (string) $tool->getResultMessage());
+    $this->assertSame(['{"a": 1}'], $result->getContextValues()['numbers']);
+
+    $tool2 = $this->createToolWithRequiredInputs();
+    $tool2->setInputValue('tags', '{not json');
+    $tool2->execute();
+    $result2 = $tool2->getResult();
+    $this->assertTrue($result2->isSuccess(), (string) $tool2->getResultMessage());
+    $this->assertSame(['{not json'], $result2->getContextValues()['tags']);
+  }
+
+  /**
+   * Tests that enum near-misses snap to the canonical choice.
+   *
+   * @covers ::onInputTransform
+   */
+  public function testEnumNearMissSnapsToChoice(): void {
+    $tool = $this->createToolWithRequiredInputs();
+    $tool->setInputValue('category', 'Article');
+    $tool->execute();
+    $result = $tool->getResult();
+    $this->assertTrue($result->isSuccess(), (string) $tool->getResultMessage());
+    $this->assertSame('article', $result->getContextValues()['category']);
+
+    // Whitespace and case combined.
+    $tool2 = $this->createToolWithRequiredInputs();
+    $tool2->setInputValue('category', ' NEWS_ITEM ');
+    $tool2->execute();
+    $result2 = $tool2->getResult();
+    $this->assertTrue($result2->isSuccess(), (string) $tool2->getResultMessage());
+    $this->assertSame('news_item', $result2->getContextValues()['category']);
+  }
+
+  /**
+   * Tests that anything fuzzier than a case/whitespace miss stays invalid.
+   *
+   * @covers ::onInputTransform
+   */
+  public function testEnumTypoStillFailsValidation(): void {
+    $tool = $this->createToolWithRequiredInputs();
+    $tool->setInputValue('category', 'articles');
+    $tool->execute();
+
+    $this->assertFalse($tool->getResult()->isSuccess());
+  }
+
+  /**
+   * Tests that parsable datetime strings are re-emitted as ISO 8601.
+   *
+   * @covers ::onInputTransform
+   */
+  public function testDateTimeStringCoercedToIso8601(): void {
+    $tool = $this->createToolWithRequiredInputs();
+    $tool->setInputValue('published_at', '2026-08-10 14:30:00');
+    $tool->execute();
+
+    $result = $tool->getResult();
+    $this->assertTrue($result->isSuccess(), (string) $tool->getResultMessage());
+    $expected = (new \DateTimeImmutable('2026-08-10 14:30:00'))->format('c');
+    $this->assertSame($expected, $result->getContextValues()['published_at']);
+
+    // Purely numeric strings are ambiguous (PHP parses "2026" as a time of
+    // day) and must pass through untouched.
+    $tool2 = $this->createToolWithRequiredInputs();
+    $tool2->setInputValue('published_at', '2026');
+    $tool2->execute();
+    $result2 = $tool2->getResult();
+    $this->assertTrue($result2->isSuccess(), (string) $tool2->getResultMessage());
+    $this->assertSame('2026', $result2->getContextValues()['published_at']);
+  }
+
+  /**
+   * Tests timestamp coercion from numeric strings, dates, and floats.
+   *
+   * @covers ::onInputTransform
+   */
+  public function testTimestampCoercion(): void {
+    // Numeric string → int.
+    $tool = $this->createToolWithRequiredInputs();
+    $tool->setInputValue('happened_at', '1700000000');
+    $tool->execute();
+    $result = $tool->getResult();
+    $this->assertTrue($result->isSuccess(), (string) $tool->getResultMessage());
+    $this->assertSame(1700000000, $result->getContextValues()['happened_at']);
+
+    // Parseable date string → Unix timestamp.
+    $tool2 = $this->createToolWithRequiredInputs();
+    $tool2->setInputValue('happened_at', '2023-11-14T22:13:20+00:00');
+    $tool2->execute();
+    $result2 = $tool2->getResult();
+    $this->assertTrue($result2->isSuccess(), (string) $tool2->getResultMessage());
+    $this->assertSame(1700000000, $result2->getContextValues()['happened_at']);
+
+    // Integral float → int.
+    $tool3 = $this->createToolWithRequiredInputs();
+    $tool3->setInputValue('happened_at', 1700000000.0);
+    $tool3->execute();
+    $result3 = $tool3->getResult();
+    $this->assertTrue($result3->isSuccess(), (string) $tool3->getResultMessage());
+    $this->assertSame(1700000000, $result3->getContextValues()['happened_at']);
+
+    // Unparsable strings stay for validation.
+    $tool4 = $this->createToolWithRequiredInputs();
+    $tool4->setInputValue('happened_at', 'not-a-date');
+    $tool4->execute();
+    $this->assertFalse($tool4->getResult()->isSuccess());
+  }
+
+  /**
+   * Tests that integral floats are coerced for integer inputs.
+   *
+   * @covers ::onInputTransform
+   */
+  public function testIntegralFloatCoercedForInteger(): void {
+    $tool = $this->createToolWithRequiredInputs();
+    $tool->setInputValue('threshold', 7.0);
+    $tool->setInputValue('numbers', [5.0, 10.0]);
+    $tool->execute();
+
+    $result = $tool->getResult();
+    $this->assertTrue($result->isSuccess(), (string) $tool->getResultMessage());
+    $this->assertSame(7, $result->getContextValues()['threshold']);
+    $this->assertSame([5, 10], $result->getContextValues()['numbers']);
+
+    // Fractional floats stay for validation.
+    $tool2 = $this->createToolWithRequiredInputs();
+    $tool2->setInputValue('threshold', 7.5);
+    $tool2->execute();
+    $this->assertFalse($tool2->getResult()->isSuccess());
+  }
+
+  /**
+   * Tests that integers 0/1 are coerced for boolean inputs.
+   *
+   * @covers ::onInputTransform
+   */
+  public function testIntegerCoercedForBoolean(): void {
+    $tool = $this->createToolWithRequiredInputs();
+    $tool->setInputValue('enabled', 1);
+    $tool->execute();
+    $result = $tool->getResult();
+    $this->assertTrue($result->isSuccess(), (string) $tool->getResultMessage());
+    $this->assertTrue($result->getContextValues()['enabled']);
+
+    $tool2 = $this->createToolWithRequiredInputs();
+    $tool2->setInputValue('enabled', 0);
+    $tool2->execute();
+    $result2 = $tool2->getResult();
+    $this->assertTrue($result2->isSuccess(), (string) $tool2->getResultMessage());
+    $this->assertFalse($result2->getContextValues()['enabled']);
+
+    // Other integers stay for validation.
+    $tool3 = $this->createToolWithRequiredInputs();
+    $tool3->setInputValue('enabled', 2);
+    $tool3->execute();
+    $this->assertFalse($tool3->getResult()->isSuccess());
+  }
+
+  /**
+   * Tests that an empty string means "no value" for optional inputs.
+   *
+   * @covers ::onInputTransform
+   */
+  public function testEmptyStringCoercedToNullForOptionalNonString(): void {
+    $tool = $this->createToolWithRequiredInputs();
+    $tool->setInputValue('threshold', '');
+    $tool->setInputValue('settings', '');
+    $tool->execute();
+
+    $result = $tool->getResult();
+    $this->assertTrue($result->isSuccess(), (string) $tool->getResultMessage());
+    $this->assertNull($result->getContextValues()['threshold']);
+    $this->assertNull($result->getContextValues()['settings']);
+
+    // Optional string inputs keep an empty string — it is a valid value.
+    $tool2 = $this->createToolWithRequiredInputs();
+    $tool2->setInputValue('category', '');
+    $tool2->execute();
+    // '' is not among the choices, so Choice validation must reject it
+    // rather than the coercion silently nulling it.
+    $this->assertFalse($tool2->getResult()->isSuccess());
+  }
+
 }

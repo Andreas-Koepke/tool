@@ -4,7 +4,6 @@ namespace Drupal\tool;
 
 use Drupal\Component\Plugin\ConfigurableInterface;
 use Drupal\Core\Plugin\Context\ContextInterface;
-use Drupal\tool\Exception\InputException;
 use Drupal\tool\TypedData\InputDefinitionInterface;
 use Symfony\Component\Validator\ConstraintViolationListInterface;
 
@@ -49,10 +48,13 @@ interface TypedInputsInterface extends ConfigurableInterface {
    * @param string $name
    *   The name of the input definition.
    *
-   * @return \Drupal\tool\TypedData\InputDefinitionInterface|InputException
-   *   The input definition object or an InputException if not found.
+   * @return \Drupal\tool\TypedData\InputDefinitionInterface
+   *   The input definition object.
+   *
+   * @throws \Drupal\tool\Exception\InputException
+   *   When no input definition with the given name exists.
    */
-  public function getInputDefinition(string $name): InputDefinitionInterface|InputException;
+  public function getInputDefinition(string $name): InputDefinitionInterface;
 
   /**
    * Gets the executable values for the inputs.
@@ -77,23 +79,6 @@ interface TypedInputsInterface extends ConfigurableInterface {
    *   The executable value.
    */
   public function getExecutableValue(string $name, bool $skip_validation = FALSE): mixed;
-
-  /**
-   * Prepares a value for execution based on its input definition.
-   *
-   * @param string $name
-   *   The name of the input.
-   * @param \Drupal\tool\TypedData\InputDefinitionInterface $definition
-   *   The input definition.
-   * @param mixed $value
-   *   The value to prepare.
-   * @param string $source
-   *   The source of the value.
-   *
-   * @return mixed
-   *   The prepared executable value.
-   */
-  public function prepareExecutableValue(string $name, InputDefinitionInterface $definition, mixed $value, string $source): mixed;
 
   /**
    * Gets the configuration for the typed inputs.

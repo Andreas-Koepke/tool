@@ -46,6 +46,24 @@ class InputDefinition extends ContextDefinition implements InputDefinitionInterf
 
   /**
    * {@inheritdoc}
+   *
+   * Overridden because the inherited factory neither satisfies this class's
+   * required label and description nor returns an InputDefinitionInterface
+   * for entity data types (#3582962).
+   */
+  public static function create($data_type = 'any') {
+    if (str_starts_with($data_type, 'entity:')) {
+      return EntityInputDefinition::create($data_type);
+    }
+    return new InputDefinition(
+      $data_type,
+      new TranslatableMarkup('Input'),
+      new TranslatableMarkup('A @type input.', ['@type' => $data_type]),
+    );
+  }
+
+  /**
+   * {@inheritdoc}
    */
   public function getDataDefinition() {
     $definition = parent::getDataDefinition();

@@ -37,4 +37,18 @@ class ListInputDefinition extends ListContextDefinition implements InputDefiniti
     $this->isLocked = $locked;
   }
 
+  /**
+   * {@inheritdoc}
+   *
+   * Overridden because this class's constructor takes a label first and
+   * fixes the data type, so the inherited factory cannot construct it
+   * (#3582962). The $data_type parameter is ignored.
+   */
+  public static function create($data_type = 'list') {
+    return new static(
+      new TranslatableMarkup('List input'),
+      new TranslatableMarkup('A list input.'),
+    );
+  }
+
 }

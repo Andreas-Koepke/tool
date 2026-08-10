@@ -114,7 +114,7 @@ trait TypedInputsTrait {
   /**
    * {@inheritdoc}
    */
-  public function getExecutableValue(string $name, $skip_validation = FALSE): mixed {
+  public function getExecutableValue(string $name, bool $skip_validation = FALSE): mixed {
     $definition = $this->getInputDefinition($name);
     if ($definition->isLocked()) {
       $value = $this->prepareExecutableValue($name, $definition, $definition->getDefaultValue(), self::INPUT_SOURCE_LOCKED);
@@ -141,9 +141,24 @@ trait TypedInputsTrait {
   }
 
   /**
-   * {@inheritdoc}
+   * Prepares a value for execution based on its input definition.
+   *
+   * Template-method hook for the executable value resolution chain; not
+   * part of the public API (#3582962).
+   *
+   * @param string $name
+   *   The name of the input.
+   * @param \Drupal\tool\TypedData\InputDefinitionInterface $definition
+   *   The input definition.
+   * @param mixed $value
+   *   The value to prepare.
+   * @param string $source
+   *   The source of the value: one of the INPUT_SOURCE_* constants.
+   *
+   * @return mixed
+   *   The prepared executable value.
    */
-  public function prepareExecutableValue(string $name, InputDefinitionInterface $definition, mixed $value, $source): mixed {
+  protected function prepareExecutableValue(string $name, InputDefinitionInterface $definition, mixed $value, string $source): mixed {
     // Source should be one of: input, config, locked, default.
     $allowed_sources = [
       self::INPUT_SOURCE_INPUT,
@@ -200,7 +215,7 @@ trait TypedInputsTrait {
   /**
    * {@inheritdoc}
    */
-  public function getInputDefinition(string $name): InputDefinitionInterface|InputException {
+  public function getInputDefinition(string $name): InputDefinitionInterface {
     $inputs = $this->getInputDefinitions(TRUE);
     if (isset($inputs[$name])) {
       return $inputs[$name];

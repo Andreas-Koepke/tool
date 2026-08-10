@@ -10,20 +10,27 @@ use Drupal\Core\StringTranslation\TranslatableMarkup;
 final readonly class ExecutableResult {
 
   /**
+   * The returned context values, keyed by context name.
+   */
+  private array $contextValues;
+
+  /**
    * OperationResult constructor.
    *
    * @param bool $success
    *   Indicates success or failure.
    * @param \Drupal\Core\StringTranslation\TranslatableMarkup $message
    *   A message or description.
-   * @param ?array $contextValues
-   *   Optional extra context.
+   * @param array|null $contextValues
+   *   Optional extra context. NULL is accepted and treated as no values, so
+   *   getContextValues() always returns an array (#3582962).
    */
   public function __construct(
     private bool $success,
     private TranslatableMarkup $message,
-    private ?array $contextValues = [],
+    ?array $contextValues = [],
   ) {
+    $this->contextValues = $contextValues ?? [];
   }
 
   /**

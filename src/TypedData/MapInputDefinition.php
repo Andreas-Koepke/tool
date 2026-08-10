@@ -37,4 +37,18 @@ class MapInputDefinition extends MapContextDefinition implements InputDefinition
     $this->isLocked = $locked;
   }
 
+  /**
+   * {@inheritdoc}
+   *
+   * Overridden because this class's constructor takes a label first and
+   * fixes the data type, so the inherited factory cannot construct it
+   * (#3582962). The $data_type parameter is ignored.
+   */
+  public static function create($data_type = 'map') {
+    return new static(
+      new TranslatableMarkup('Map input'),
+      new TranslatableMarkup('A map input.'),
+    );
+  }
+
 }

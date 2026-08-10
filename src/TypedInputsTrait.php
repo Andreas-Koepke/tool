@@ -8,6 +8,7 @@ use Drupal\Core\DependencyInjection\DependencySerializationTrait;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Plugin\Context\Context;
 use Drupal\Core\Plugin\Context\ContextInterface;
+use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\TypedData\TypedDataTrait;
 use Drupal\tool\Exception\InputException;
 use Drupal\tool\TypedData\InputDefinitionInterface;
@@ -204,7 +205,7 @@ trait TypedInputsTrait {
     if (isset($inputs[$name])) {
       return $inputs[$name];
     }
-    throw new InputException(sprintf("The %s context is not a valid context.", $name));
+    throw new InputException((string) new TranslatableMarkup('The @name context is not a valid context.', ['@name' => $name]));
   }
 
   /**
@@ -267,7 +268,7 @@ trait TypedInputsTrait {
    */
   public function setInputValue(string $name, $value): static {
     if ($this->getInputDefinition($name)->isLocked()) {
-      throw new InputException(sprintf("The %s input is locked and cannot be changed.", $name));
+      throw new InputException((string) new TranslatableMarkup('The @name input is locked and cannot be changed.', ['@name' => $name]));
     }
     try {
       $this->setInput($name, Context::createFromContext($this->getInput($name), $value));
@@ -277,7 +278,10 @@ trait TypedInputsTrait {
       // for a map input) at storage time, before validation can run and
       // name the input. Rethrow with the input name so invokers can echo
       // which input failed alongside the input schema.
-      throw new InputException(sprintf('The %s input value is invalid: %s', $name, $e->getMessage()), 0, $e);
+      throw new InputException((string) new TranslatableMarkup('The @name input value is invalid: @message', [
+        '@name' => $name,
+        '@message' => $e->getMessage(),
+      ]), 0, $e);
     }
     // If this plugin can refine input definitions, check if this input is a
     // dependency for any refiners and apply them if so.
@@ -318,7 +322,7 @@ trait TypedInputsTrait {
       if ($input_violations->count() > 0) {
         foreach ($input_violations as $key => $violation) {
           $input_violations[$key] = new ConstraintViolation(
-            sprintf('Input %s: %s', $name, $violation->getMessage()),
+            new TranslatableMarkup('Input @name: @message', ['@name' => $name, '@message' => $violation->getMessage()]),
             $violation->getMessageTemplate(),
             $violation->getParameters(),
             $violation->getRoot(),
@@ -357,7 +361,7 @@ trait TypedInputsTrait {
         if ($context->getContextData()->getDataDefinition()->getDataType() === 'entity') {
           if (!$context->getContextData()->getValue() instanceof ContentEntityInterface) {
             $violations->add(new ConstraintViolation(
-              sprintf('The %s input must be an entity.', $definition->getLabel()),
+              new TranslatableMarkup('The @label input must be an entity.', ['@label' => $definition->getLabel()]),
               '',
               [],
               NULL,
@@ -372,7 +376,10 @@ trait TypedInputsTrait {
       }
       catch (\Exception $e) {
         $violations->add(new ConstraintViolation(
-          sprintf('The %s input is invalid: %s', $definition->getLabel(), $e->getMessage()),
+          new TranslatableMarkup('The @label input is invalid: @message', [
+            '@label' => $definition->getLabel(),
+            '@message' => $e->getMessage(),
+          ]),
           '',
           [],
           NULL,

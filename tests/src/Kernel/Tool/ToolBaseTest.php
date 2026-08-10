@@ -98,11 +98,17 @@ class ToolBaseTest extends KernelTestBase {
     $tool = $this->toolManager->createInstance('throwing_tool');
     $tool->execute();
 
-    // Result should be set even though an exception was thrown.
+    // Result should be set even though an exception was thrown, but the
+    // raw exception text must not reach the result: internals (paths,
+    // service names, query fragments) would flow to whoever reads it,
+    // including LLMs whose output reaches end users (#3582971). Only the
+    // exception type is surfaced; the detail goes to the tool logger.
     $result = $tool->getResult();
     $this->assertNotNull($result);
     $this->assertFalse($result->isSuccess());
-    $this->assertStringContainsString('This tool always throws an exception', (string) $result->getMessage());
+    $message = (string) $result->getMessage();
+    $this->assertStringContainsString('Tool execution failed: RuntimeException', $message);
+    $this->assertStringNotContainsString('This tool always throws an exception', $message);
   }
 
   /**

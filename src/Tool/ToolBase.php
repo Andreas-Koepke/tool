@@ -6,14 +6,17 @@ namespace Drupal\tool\Tool;
 
 use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Access\AccessResultInterface;
+use Drupal\Core\Logger\LoggerChannelInterface;
 use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
 use Drupal\Core\Plugin\PluginBase;
 use Drupal\Core\Plugin\PluginWithFormsTrait;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\Core\Utility\Error;
 use Drupal\tool\Event\ToolInputTransformEvent;
 use Drupal\tool\Event\ToolOutputTransformEvent;
 use Drupal\tool\ExecutableResult;
+use Drupal\tool\Exception\InputException;
 use Drupal\tool\FormattedExecutableResult;
 use Drupal\tool\TypedInputsTrait;
 use Drupal\tool\TypedOutputsTrait;
@@ -78,6 +81,8 @@ abstract class ToolBase extends PluginBase implements ToolInterface, ContainerFa
    *   The current user.
    * @param \Symfony\Contracts\EventDispatcher\EventDispatcherInterface $eventDispatcher
    *   The event dispatcher.
+   * @param \Drupal\Core\Logger\LoggerChannelInterface|null $logger
+   *   The tool logger channel, or NULL when constructed without one.
    */
   final public function __construct(
     array $configuration,
@@ -85,6 +90,7 @@ abstract class ToolBase extends PluginBase implements ToolInterface, ContainerFa
     mixed $plugin_definition,
     protected AccountInterface $currentUser,
     protected EventDispatcherInterface $eventDispatcher,
+    protected ?LoggerChannelInterface $logger = NULL,
   ) {
     parent::__construct($configuration, $plugin_id, $plugin_definition);
     $this->setConfiguration($configuration);
@@ -100,6 +106,7 @@ abstract class ToolBase extends PluginBase implements ToolInterface, ContainerFa
       $plugin_definition,
       $container->get('current_user'),
       $container->get('event_dispatcher'),
+      $container->get('logger.channel.tool'),
     );
   }
 
@@ -160,12 +167,21 @@ abstract class ToolBase extends PluginBase implements ToolInterface, ContainerFa
       $args = $this->getExecutableValues();
       $this->result = $this->doExecute($args);
     }
-    catch (\InvalidArgumentException $e) {
+    catch (\InvalidArgumentException | InputException $e) {
+      // Expected failure types carry curated text (validation violations,
+      // named-input messages) that invokers surface so callers can correct
+      // their input.
       $this->result = ExecutableResult::failure(new TranslatableMarkup('Tool execution failed due to invalid input: @message', ['@message' => $e->getMessage()]));
       return $this;
     }
     catch (\Throwable $e) {
-      $this->result = ExecutableResult::failure(new TranslatableMarkup('Tool execution failed: @message', ['@message' => $e->getMessage()]));
+      // Unexpected exceptions may carry internals (paths, service names,
+      // query fragments) that must not flow into results read by end users
+      // or LLMs: log the detail, surface only the exception type.
+      if ($this->logger !== NULL) {
+        Error::logException($this->logger, $e);
+      }
+      $this->result = ExecutableResult::failure(new TranslatableMarkup('Tool execution failed: @type. The full error has been logged.', ['@type' => get_class($e)]));
       return $this;
     }
     // If result is successful, we need to check for provided context values.

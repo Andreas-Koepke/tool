@@ -47,3 +47,7 @@ services:
     class: Drupal\tool\Normalizer\LegacyTypedDataNormalizer
     tags:
       - { name: normalizer, priority: 1000 }
+
+  logger.channel.tool:
+    parent: logger.channel_base
+    arguments: ['tool']

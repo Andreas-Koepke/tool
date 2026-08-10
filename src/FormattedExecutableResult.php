@@ -11,7 +11,7 @@ use Drupal\Core\StringTranslation\TranslatableMarkup;
  * context values, the original message, and any hints added by
  * output transform subscribers.
  */
-final readonly class FormattedExecutableResult {
+final readonly class FormattedExecutableResult implements FormattedToolResultInterface {
 
   /**
    * Constructs a FormattedExecutableResult.

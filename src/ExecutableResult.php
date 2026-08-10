@@ -7,7 +7,7 @@ use Drupal\Core\StringTranslation\TranslatableMarkup;
 /**
  * Represents the result of executing an operation.
  */
-final readonly class ExecutableResult {
+final readonly class ExecutableResult implements ToolResultInterface {
 
   /**
    * The returned context values, keyed by context name.

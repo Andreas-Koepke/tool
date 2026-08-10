@@ -8,8 +8,12 @@ use Drupal\Component\Plugin\Exception\ContextException;
 use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Access\AccessResultReasonInterface;
 use Drupal\Core\Cache\CacheableDependencyInterface;
+use Drupal\Core\Executable\ExecutableInterface;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\tool\Exception\RequirementsException;
+use Drupal\tool\ExecutableResultInterface;
+use Drupal\tool\FormattedToolResultInterface;
+use Drupal\tool\ToolResultInterface;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
@@ -214,6 +218,28 @@ class ToolBaseTest extends KernelTestBase {
 
     $this->assertTrue($tool->access());
     $this->assertTrue($tool->access(NULL, TRUE)->isAllowed());
+  }
+
+  /**
+   * Tests the execution contract shape after the #3582964 rework.
+   *
+   * Result values implement the new value interfaces, the deprecated
+   * ExecutableResultInterface shell still satisfies instanceof checks for
+   * one beta cycle, and the tool is deliberately no longer a core
+   * ExecutableInterface (that inheritance carried a scheduled signature
+   * change with subject-object semantics that do not fit tools).
+   */
+  public function testExecutionContractShape(): void {
+    $tool = $this->toolManager->createInstance('no_requirements_tool');
+    $tool->execute();
+
+    $this->assertInstanceOf(ToolResultInterface::class, $tool->getResult());
+    $this->assertInstanceOf(FormattedToolResultInterface::class, $tool->getFormattedResult());
+    $this->assertInstanceOf(ToolResultInterface::class, $tool->getFormattedResult()->getOriginalResult());
+
+    // @phpstan-ignore classConstant.deprecatedInterface (asserting the deliberate BC shell keeps working, #3582964)
+    $this->assertInstanceOf(ExecutableResultInterface::class, $tool);
+    $this->assertNotInstanceOf(ExecutableInterface::class, $tool);
   }
 
   /**

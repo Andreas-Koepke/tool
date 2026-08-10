@@ -9,7 +9,8 @@ use Drupal\Core\Plugin\PluginWithFormsInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\tool\ExecutableResultInterface;
-use Drupal\tool\FormattedExecutableResult;
+use Drupal\tool\FormattedToolResultInterface;
+use Drupal\tool\ToolResultInterface;
 use Drupal\tool\TypedInputsInterface;
 use Drupal\tool\TypedOutputsInterface;
 
@@ -20,6 +21,10 @@ use Drupal\tool\TypedOutputsInterface;
  * with per-call arguments, and no consumer caches tool results. If result
  * caching becomes a feature, cacheability should return as a designed
  * contract rather than the former always-empty stubs.
+ *
+ * Still extends the deprecated ExecutableResultInterface shell on purpose,
+ * so instanceof checks keep working for one beta cycle (#3582964); the
+ * corresponding phpstan suppression lives in phpstan.neon.
  */
 interface ToolInterface extends ExecutableResultInterface, TypedInputsInterface, TypedOutputsInterface, PluginWithFormsInterface {
 
@@ -55,6 +60,43 @@ interface ToolInterface extends ExecutableResultInterface, TypedInputsInterface,
   public function hasInvoker(): bool;
 
   /**
+   * Executes the tool with its resolved input values.
+   *
+   * Declared here rather than inherited from core's ExecutableInterface:
+   * that interface carries a scheduled signature change with subject-object
+   * semantics that do not fit typed-input tools (#3582964), and this
+   * declaration gains a real return type core's could never have.
+   *
+   * @return static
+   *   The tool instance, with a result recorded.
+   */
+  public function execute(): static;
+
+  /**
+   * Gets the result of the execution.
+   *
+   * @return \Drupal\tool\ToolResultInterface
+   *   The result of the execution.
+   */
+  public function getResult(): ToolResultInterface;
+
+  /**
+   * Gets the status of the result.
+   *
+   * @return bool
+   *   TRUE if the execution was successful, FALSE otherwise.
+   */
+  public function getResultStatus(): bool;
+
+  /**
+   * Gets the message associated with the result.
+   *
+   * @return \Drupal\Core\StringTranslation\TranslatableMarkup
+   *   The message associated with the result.
+   */
+  public function getResultMessage(): TranslatableMarkup;
+
+  /**
    * Gets the formatted result, transformed for the invoker.
    *
    * This method applies output transformations based on the invoker identity:
@@ -63,10 +105,10 @@ interface ToolInterface extends ExecutableResultInterface, TypedInputsInterface,
    *
    * Use getResult() to access the raw, untransformed result.
    *
-   * @return \Drupal\tool\FormattedExecutableResult
+   * @return \Drupal\tool\FormattedToolResultInterface
    *   The transformed result ready for the invoker.
    */
-  public function getFormattedResult(): FormattedExecutableResult;
+  public function getFormattedResult(): FormattedToolResultInterface;
 
   /**
    * Checks whether a result is available.

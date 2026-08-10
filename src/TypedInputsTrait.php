@@ -336,10 +336,10 @@ trait TypedInputsTrait {
       return $violations;
     }
     if ($definition->isMultiple() && is_array($value)) {
+      $item_definition = clone $definition;
+      $item_definition->setMultiple(FALSE);
       foreach ($value as $item) {
-        $item_definition = clone $definition;
-        $item_definition->setMultiple(FALSE);
-        return $this->validateInputValue($item_definition, $item);
+        $violations->addAll($this->validateInputValue($item_definition, $item));
       }
     }
     else {

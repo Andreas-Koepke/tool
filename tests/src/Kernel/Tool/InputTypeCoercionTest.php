@@ -498,6 +498,46 @@ class InputTypeCoercionTest extends KernelTestBase {
   }
 
   /**
+   * Tests that JSON numbers are coerced to strings for decimal inputs.
+   *
+   * Decimals travel as strings to preserve precision, but the schema's
+   * numeric look invites bare JSON numbers.
+   *
+   * @covers ::onInputTransform
+   */
+  public function testNumberCoercedToStringForDecimal(): void {
+    $tool = $this->createToolWithRequiredInputs();
+    $tool->setInputValue('price', 19.99);
+    $tool->execute();
+    $result = $tool->getResult();
+    $this->assertTrue($result->isSuccess(), (string) $tool->getResultMessage());
+    $this->assertSame('19.99', $result->getContextValues()['price']);
+
+    // Integers and integral floats coerce to their canonical string form.
+    $tool2 = $this->createToolWithRequiredInputs();
+    $tool2->setInputValue('price', 5);
+    $tool2->execute();
+    $result2 = $tool2->getResult();
+    $this->assertTrue($result2->isSuccess(), (string) $tool2->getResultMessage());
+    $this->assertSame('5', $result2->getContextValues()['price']);
+
+    // Small-magnitude floats must emit fixed-point form, never the exponent
+    // notation a plain cast produces ("1.0E-7"), which validation rejects.
+    $tool4 = $this->createToolWithRequiredInputs();
+    $tool4->setInputValue('price', 0.0000001);
+    $tool4->execute();
+    $result4 = $tool4->getResult();
+    $this->assertTrue($result4->isSuccess(), (string) $tool4->getResultMessage());
+    $this->assertSame('0.0000001', $result4->getContextValues()['price']);
+
+    // Non-scalar values stay for validation.
+    $tool3 = $this->createToolWithRequiredInputs();
+    $tool3->setInputValue('price', ['not', 'a', 'decimal']);
+    $tool3->execute();
+    $this->assertFalse($tool3->getResult()->isSuccess());
+  }
+
+  /**
    * Tests that integers 0/1 are coerced for boolean inputs.
    *
    * @covers ::onInputTransform

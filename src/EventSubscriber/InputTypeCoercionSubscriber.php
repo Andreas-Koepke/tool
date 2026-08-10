@@ -164,6 +164,15 @@ final class InputTypeCoercionSubscriber implements EventSubscriberInterface {
       return;
     }
 
+    // Decimals travel as strings, but the schema's numeric look invites
+    // bare JSON numbers; their string form is unambiguous. A plain cast is
+    // not usable here: it may produce exponent notation ("1.0E-7"), which
+    // decimal validation rejects.
+    if ($data_type === 'decimal' && (\is_int($value) || \is_float($value))) {
+      $event->setValue(\is_int($value) ? (string) $value : $this->formatDecimalString($value));
+      return;
+    }
+
     // Numeric coercion: numeric strings → actual integers/floats, so tools
     // receive typed values (e.g. int 5, not "5"). Non-numeric strings are
     // left untouched so typed-data validation can reject them.
@@ -274,6 +283,27 @@ final class InputTypeCoercionSubscriber implements EventSubscriberInterface {
       return $matches[0];
     }
     return NULL;
+  }
+
+  /**
+   * Formats a float as a fixed-point decimal string.
+   *
+   * Rounds to 14 decimal places (PHP's default string precision) and trims
+   * insignificant trailing zeros, emitting the canonical human-scale form
+   * ("0.3", not "0.30000000000000004") without exponent notation.
+   *
+   * @param float $value
+   *   The float value.
+   *
+   * @return string
+   *   The fixed-point decimal string.
+   */
+  private function formatDecimalString(float $value): string {
+    $formatted = \number_format($value, 14, '.', '');
+    if (\str_contains($formatted, '.')) {
+      $formatted = \rtrim(\rtrim($formatted, '0'), '.');
+    }
+    return $formatted === '' || $formatted === '-' ? '0' : $formatted;
   }
 
   /**

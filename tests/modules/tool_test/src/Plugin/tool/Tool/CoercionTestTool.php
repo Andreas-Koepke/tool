@@ -90,6 +90,12 @@ use Drupal\tool\TypedData\MapInputDefinition;
       description: new TranslatableMarkup('An optional integer input.'),
       required: FALSE,
     ),
+    'price' => new InputDefinition(
+      data_type: 'decimal',
+      label: new TranslatableMarkup('Price'),
+      description: new TranslatableMarkup('An optional decimal input.'),
+      required: FALSE,
+    ),
   ],
   output_definitions: [
     'tags' => new ContextDefinition(
@@ -139,6 +145,12 @@ use Drupal\tool\TypedData\MapInputDefinition;
       required: FALSE,
       description: new TranslatableMarkup('The threshold that was received.'),
     ),
+    'price' => new ContextDefinition(
+      data_type: 'any',
+      label: new TranslatableMarkup('Price'),
+      required: FALSE,
+      description: new TranslatableMarkup('The price that was received.'),
+    ),
   ],
 )]
 final class CoercionTestTool extends ToolBase {
@@ -158,6 +170,7 @@ final class CoercionTestTool extends ToolBase {
         'published_at' => $values['published_at'] ?? NULL,
         'happened_at' => $values['happened_at'] ?? NULL,
         'threshold' => $values['threshold'] ?? NULL,
+        'price' => $values['price'] ?? NULL,
       ],
     );
   }

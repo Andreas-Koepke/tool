@@ -48,6 +48,9 @@ class MapDefinitionNormalizer extends ComplexDataNormalizer {
         }
       }
     }
+    // Without properties, an empty PHP array would encode as [] rather than
+    // the {} JSON Schema expects for object members.
+    $schema['properties'] ??= new \ArrayObject();
     return $schema;
 
   }

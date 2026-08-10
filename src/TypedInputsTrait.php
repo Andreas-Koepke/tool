@@ -2,8 +2,6 @@
 
 namespace Drupal\tool;
 
-use Drupal\Core\Cache\Cache;
-use Drupal\Core\Cache\CacheableDependencyInterface;
 use Drupal\Core\DependencyInjection\DependencySerializationTrait;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Plugin\Context\Context;
@@ -452,54 +450,6 @@ trait TypedInputsTrait {
         $violation->getCause()
       ));
     }
-  }
-
-  /**
-   * {@inheritdoc}
-   */
-  public function getCacheInputs(): array {
-    $cache_inputs = [];
-    // Applied inputs can affect the cache inputs when this plugin is
-    // involved in caching, collect and return them.
-    foreach ($this->getInputs() as $input) {
-      /** @var \Drupal\Core\Cache\CacheableDependencyInterface $input */
-      if ($input instanceof CacheableDependencyInterface) {
-        $cache_inputs = Cache::mergeContexts($cache_inputs, $input->getCacheContexts());
-      }
-    }
-    return $cache_inputs;
-  }
-
-  /**
-   * {@inheritdoc}
-   */
-  public function getCacheTags(): array {
-    $tags = [];
-    // Applied inputs can affect the cache tags when this plugin is
-    // involved in caching, collect and return them.
-    foreach ($this->getInputs() as $input) {
-      /** @var \Drupal\Core\Cache\CacheableDependencyInterface $input */
-      if ($input instanceof CacheableDependencyInterface) {
-        $tags = Cache::mergeTags($tags, $input->getCacheTags());
-      }
-    }
-    return $tags;
-  }
-
-  /**
-   * {@inheritdoc}
-   */
-  public function getCacheMaxAge(): int {
-    $max_age = Cache::PERMANENT;
-    // Applied inputs can affect the cache max age when this plugin is
-    // involved in caching, collect and return them.
-    foreach ($this->getInputs() as $input) {
-      /** @var \Drupal\Core\Cache\CacheableDependencyInterface $input */
-      if ($input instanceof CacheableDependencyInterface) {
-        $max_age = Cache::mergeMaxAges($max_age, $input->getCacheMaxAge());
-      }
-    }
-    return $max_age;
   }
 
   /**

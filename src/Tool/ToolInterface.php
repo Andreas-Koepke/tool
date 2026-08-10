@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Drupal\tool\Tool;
 
 use Drupal\Core\Access\AccessResultInterface;
-use Drupal\Core\Cache\CacheableDependencyInterface;
 use Drupal\Core\Plugin\PluginWithFormsInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
@@ -16,8 +15,13 @@ use Drupal\tool\TypedOutputsInterface;
 
 /**
  * Interface for tool plugins.
+ *
+ * Deliberately not cacheable (#3582965): tool executions are per-request
+ * with per-call arguments, and no consumer caches tool results. If result
+ * caching becomes a feature, cacheability should return as a designed
+ * contract rather than the former always-empty stubs.
  */
-interface ToolInterface extends ExecutableResultInterface, TypedInputsInterface, TypedOutputsInterface, CacheableDependencyInterface, PluginWithFormsInterface {
+interface ToolInterface extends ExecutableResultInterface, TypedInputsInterface, TypedOutputsInterface, PluginWithFormsInterface {
 
   /**
    * Sets the invoker for this tool.

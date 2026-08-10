@@ -349,12 +349,4 @@ abstract class ToolBase extends PluginBase implements ToolInterface, ContainerFa
     return $tool_definition->getForm($operation);
   }
 
-  /**
-   * {@inheritdoc}
-   */
-  public function getCacheContexts() {
-    // @todo Implement getCacheContexts() method.
-    return [];
-  }
-
 }

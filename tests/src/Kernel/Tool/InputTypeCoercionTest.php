@@ -353,11 +353,10 @@ class InputTypeCoercionTest extends KernelTestBase {
    * Tests JSON shape mismatches for lists.
    *
    * A JSON object sent to a list input must not be accepted as the list
-   * value; the string falls through to plain wrapping untouched. (That the
-   * wrapped string then survives execution is a pre-existing gap in list
-   * item validation, tracked separately — the assertion here is only that
-   * coercion refused the mismatched decode.) A non-JSON string that merely
-   * starts with a brace is likewise wrapped as a single item.
+   * value; the string falls through to plain wrapping untouched, and item
+   * validation then rejects it for the integer list (#3582982). A non-JSON
+   * string that merely starts with a brace is likewise wrapped as a single
+   * item, which is a valid value for a string list.
    *
    * @covers ::onInputTransform
    */
@@ -366,8 +365,9 @@ class InputTypeCoercionTest extends KernelTestBase {
     $tool->setInputValue('numbers', '{"a": 1}');
     $tool->execute();
     $result = $tool->getResult();
-    $this->assertTrue($result->isSuccess(), (string) $tool->getResultMessage());
-    $this->assertSame(['{"a": 1}'], $result->getContextValues()['numbers']);
+    $this->assertFalse($result->isSuccess());
+    $this->assertStringContainsString('invalid input', (string) $result->getMessage());
+    $this->assertStringContainsString('numbers', (string) $result->getMessage());
 
     $tool2 = $this->createToolWithRequiredInputs();
     $tool2->setInputValue('tags', '{not json');

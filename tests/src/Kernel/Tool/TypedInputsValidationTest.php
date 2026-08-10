@@ -8,6 +8,8 @@ use Drupal\KernelTests\KernelTestBase;
 use Drupal\tool\Tool\ToolInterface;
 use Drupal\tool\Tool\ToolManager;
 use Drupal\tool\TypedData\InputDefinition;
+use Drupal\tool\TypedData\ListInputDefinition;
+use Drupal\tool\TypedData\MapInputDefinition;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
@@ -57,6 +59,10 @@ class TypedInputsValidationTest extends KernelTestBase {
       static fn($violation) => $violation->getInvalidValue(),
       iterator_to_array($violations),
     ));
+    // Messages name the failing position so a caller correcting a long list
+    // knows which element to fix (#3582982).
+    $this->assertStringContainsString('(item 1)', (string) $violations->get(0)->getMessage());
+    $this->assertStringContainsString('(item 2)', (string) $violations->get(1)->getMessage());
   }
 
   /**
@@ -88,6 +94,67 @@ class TypedInputsValidationTest extends KernelTestBase {
     );
 
     $this->assertCount(0, $violations);
+  }
+
+  /**
+   * Tests every item in a ListInputDefinition is validated.
+   *
+   * List definitions have isMultiple() FALSE with data type 'list', so they
+   * bypass the multiple-input branch; typed-data validation does not surface
+   * ItemList item violations either, making the explicit per-item pass the
+   * only gate (#3582982).
+   *
+   * @covers ::validateInputValue
+   */
+  public function testValidatesListDefinitionItems(): void {
+    $tool = $this->toolManager->createInstance('coercion_test_tool');
+    $definition = $tool->getInputDefinition('numbers');
+
+    $violations = $tool->validateInputValue($definition, ['not an int', 5]);
+    $this->assertCount(1, $violations);
+    $this->assertStringContainsString('(item 0)', (string) $violations->get(0)->getMessage());
+
+    $this->assertCount(0, $tool->validateInputValue($definition, [1, 2, 3]));
+  }
+
+  /**
+   * Tests items of a list nested inside a map are validated.
+   *
+   * Typed-data validation covers scalar map properties, but a list-typed
+   * property hits the same ItemList hole one level down.
+   *
+   * @covers ::validateInputValue
+   */
+  public function testValidatesListItemsInsideMaps(): void {
+    $map_definition = new MapInputDefinition(
+      label: 'Settings',
+      description: 'A map holding a list.',
+      required: FALSE,
+      property_definitions: [
+        'numbers' => new ListInputDefinition(
+          label: 'Numbers',
+          description: 'A list of integers.',
+          required: FALSE,
+          item_definition: new InputDefinition(
+            data_type: 'integer',
+            label: 'Number',
+            description: 'An integer item.',
+          ),
+        ),
+      ],
+    );
+
+    $violations = $this->getTool()->validateInputValue($map_definition, [
+      'numbers' => ['not an int'],
+    ]);
+    $this->assertCount(1, $violations);
+    $message = (string) $violations->get(0)->getMessage();
+    $this->assertStringContainsString('(property numbers)', $message);
+    $this->assertStringContainsString('(item 0)', $message);
+
+    $this->assertCount(0, $this->getTool()->validateInputValue($map_definition, [
+      'numbers' => [1, 2],
+    ]));
   }
 
   /**

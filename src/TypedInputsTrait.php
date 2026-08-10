@@ -8,10 +8,13 @@ use Drupal\Core\DependencyInjection\DependencySerializationTrait;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Plugin\Context\Context;
 use Drupal\Core\Plugin\Context\ContextInterface;
+use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\TypedData\TypedDataTrait;
 use Drupal\tool\Exception\InputException;
 use Drupal\tool\TypedData\InputDefinitionInterface;
 use Drupal\tool\TypedData\InputDefinitionRefinerInterface;
+use Drupal\tool\TypedData\ListContextDefinition;
+use Drupal\tool\TypedData\MapContextDefinition;
 use Symfony\Component\Validator\ConstraintViolation;
 use Symfony\Component\Validator\ConstraintViolationList;
 use Symfony\Component\Validator\ConstraintViolationListInterface;
@@ -347,11 +350,32 @@ trait TypedInputsTrait {
     if ($definition->isMultiple() && is_array($value)) {
       $item_definition = clone $definition;
       $item_definition->setMultiple(FALSE);
-      foreach ($value as $item) {
-        $violations->addAll($this->validateInputValue($item_definition, $item));
+      foreach ($value as $delta => $item) {
+        $this->addItemViolations($violations, $this->validateInputValue($item_definition, $item), $delta);
       }
     }
     else {
+      // Typed-data validation recursively covers map properties, but not the
+      // items of an ItemList, so list items must be validated here against
+      // the list's item definition (#3582982).
+      if ($definition instanceof ListContextDefinition && is_array($value)
+        && ($list_item_definition = $definition->getItemDefinition()) instanceof InputDefinitionInterface) {
+        foreach ($value as $delta => $item) {
+          $this->addItemViolations($violations, $this->validateInputValue($list_item_definition, $item), $delta);
+        }
+      }
+      // List-typed map properties share the same ItemList hole one level
+      // down; scalar properties are already covered by Context::validate()
+      // below, so only list-shaped properties recurse to avoid duplicates.
+      elseif ($definition instanceof MapContextDefinition && is_array($value)) {
+        foreach ($definition->getPropertyDefinitions() as $property_name => $property_definition) {
+          if (array_key_exists($property_name, $value)
+            && $property_definition instanceof InputDefinitionInterface
+            && ($property_definition->isMultiple() || $property_definition->getDataType() === 'list')) {
+            $this->addItemViolations($violations, $this->validateInputValue($property_definition, $value[$property_name]), $property_name, 'property');
+          }
+        }
+      }
       try {
         $context = new Context($definition, $value);
         if ($context->getContextData()->getDataDefinition()->getDataType() === 'entity') {
@@ -382,6 +406,46 @@ trait TypedInputsTrait {
       }
     }
     return $violations;
+  }
+
+  /**
+   * Adds item-level violations with their position named.
+   *
+   * The position lets a caller correcting a long list know which element
+   * failed instead of guessing.
+   *
+   * @param \Symfony\Component\Validator\ConstraintViolationList $violations
+   *   The list to add to.
+   * @param \Symfony\Component\Validator\ConstraintViolationListInterface $item_violations
+   *   The violations found for one item or property value.
+   * @param int|string $position
+   *   The zero-based array index or the map property name.
+   * @param string $kind
+   *   Either 'item' (list index) or 'property' (map key).
+   */
+  protected function addItemViolations(ConstraintViolationList $violations, ConstraintViolationListInterface $item_violations, int|string $position, string $kind = 'item'): void {
+    foreach ($item_violations as $violation) {
+      $message = $kind === 'property'
+        ? new TranslatableMarkup('(property @position) @message', [
+          '@position' => $position,
+          '@message' => $violation->getMessage(),
+        ])
+        : new TranslatableMarkup('(item @position) @message', [
+          '@position' => $position,
+          '@message' => $violation->getMessage(),
+        ]);
+      $violations->add(new ConstraintViolation(
+        $message,
+        $violation->getMessageTemplate(),
+        $violation->getParameters(),
+        $violation->getRoot(),
+        $violation->getPropertyPath(),
+        $violation->getInvalidValue(),
+        $violation->getPlural(),
+        $violation->getCode(),
+        $violation->getCause()
+      ));
+    }
   }
 
   /**

@@ -38,4 +38,19 @@ class EntityInputDefinition extends EntityContextDefinition implements InputDefi
     $this->isLocked = $locked;
   }
 
+  /**
+   * {@inheritdoc}
+   *
+   * Overridden because the inherited factory does not satisfy this class's
+   * required label and description (#3582962). Accepts both 'entity:node'
+   * and bare 'node' forms; the parent constructor normalizes the prefix.
+   */
+  public static function create($data_type = 'any') {
+    return new EntityInputDefinition(
+      $data_type,
+      new TranslatableMarkup('Entity input'),
+      new TranslatableMarkup('A @type entity input.', ['@type' => $data_type]),
+    );
+  }
+
 }

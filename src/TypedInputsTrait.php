@@ -269,7 +269,16 @@ trait TypedInputsTrait {
     if ($this->getInputDefinition($name)->isLocked()) {
       throw new InputException(sprintf("The %s input is locked and cannot be changed.", $name));
     }
-    $this->setInput($name, Context::createFromContext($this->getInput($name), $value));
+    try {
+      $this->setInput($name, Context::createFromContext($this->getInput($name), $value));
+    }
+    catch (\InvalidArgumentException $e) {
+      // Typed data rejects structurally un-storable values (e.g. a string
+      // for a map input) at storage time, before validation can run and
+      // name the input. Rethrow with the input name so invokers can echo
+      // which input failed alongside the input schema.
+      throw new InputException(sprintf('The %s input value is invalid: %s', $name, $e->getMessage()), 0, $e);
+    }
     // If this plugin can refine input definitions, check if this input is a
     // dependency for any refiners and apply them if so.
     if ($this instanceof InputDefinitionRefinerInterface) {

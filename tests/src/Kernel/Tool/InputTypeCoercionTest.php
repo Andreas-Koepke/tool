@@ -6,6 +6,7 @@ namespace Drupal\Tests\tool\Kernel\Tool;
 
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\tool\Event\ToolInputTransformEvent;
+use Drupal\tool\Exception\InputException;
 use Drupal\tool\Tool\ToolManager;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
@@ -317,16 +318,16 @@ class InputTypeCoercionTest extends KernelTestBase {
   /**
    * Tests that malformed JSON for a map input is not silently decoded.
    *
-   * Coercion must leave the broken string untouched; setting a raw string
-   * on a map input then throws from Map::setValue() (pre-existing typed-data
-   * behavior for any non-array map value, which invokers surface as an
-   * execution error).
+   * Coercion must leave the broken string untouched; storing a raw string
+   * on a map input then fails, surfaced as an InputException naming the
+   * input (#3582981) so invokers can echo which input failed.
    *
    * @covers ::onInputTransform
    */
   public function testMalformedJsonForMapIsNotDecoded(): void {
     $tool = $this->createToolWithRequiredInputs();
-    $this->expectException(\InvalidArgumentException::class);
+    $this->expectException(InputException::class);
+    $this->expectExceptionMessage('The settings input value is invalid');
     $tool->setInputValue('settings', '{"verbose": tru');
   }
 

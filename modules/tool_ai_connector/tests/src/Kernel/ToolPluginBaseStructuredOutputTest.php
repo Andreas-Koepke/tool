@@ -155,6 +155,29 @@ final class ToolPluginBaseStructuredOutputTest extends KernelTestBase {
   }
 
   /**
+   * Tests that an un-storable input value fails with the input named.
+   *
+   * Malformed JSON for a map input is left untouched by coercion and cannot
+   * be stored in the Map typed data; the resulting InputException (#3582981)
+   * must surface as a structured failure naming the input, with the input
+   * schema echoed, so the LLM can self-correct — not as a generic exception.
+   */
+  public function testMapValueThatCannotBeStoredFailsWithInputNamed(): void {
+    $function_call = $this->functionCallManager->createInstance('tool:coercion_test_tool');
+    $function_call->setContextValue('tags', ['a']);
+    $function_call->setContextValue('enabled', TRUE);
+    $function_call->setContextValue('numbers', [1]);
+    $function_call->setContextValue('settings', '{"verbose": tru');
+    $function_call->execute();
+
+    $structured_output = $function_call->getStructuredOutput();
+    $this->assertFalse($structured_output['success']);
+    $this->assertStringContainsString('The settings input value is invalid', $structured_output['message']);
+    $this->assertSame('object', $structured_output['input_schema']['type']);
+    $this->assertArrayHasKey('settings', $structured_output['input_schema']['properties']);
+  }
+
+  /**
    * Tests replayed structured output also drives readable output.
    */
   public function testStructuredOutputReplayProvidesReadableOutput(): void {

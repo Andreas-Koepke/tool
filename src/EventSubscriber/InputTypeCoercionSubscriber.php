@@ -164,6 +164,14 @@ final class InputTypeCoercionSubscriber implements EventSubscriberInterface {
       return;
     }
 
+    // Decimals travel as strings to preserve precision, but the schema's
+    // numeric look invites bare JSON numbers; their string form is
+    // unambiguous.
+    if ($data_type === 'decimal' && (\is_int($value) || \is_float($value))) {
+      $event->setValue((string) $value);
+      return;
+    }
+
     // Numeric coercion: numeric strings → actual integers/floats, so tools
     // receive typed values (e.g. int 5, not "5"). Non-numeric strings are
     // left untouched so typed-data validation can reject them.

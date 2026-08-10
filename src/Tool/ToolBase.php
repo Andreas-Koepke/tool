@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\tool\Tool;
 
+use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
 use Drupal\Core\Plugin\PluginBase;
@@ -199,9 +200,18 @@ abstract class ToolBase extends PluginBase implements ToolInterface, ContainerFa
   /**
    * {@inheritdoc}
    */
-  public function access(?AccountInterface $account = NULL, $return_as_object = FALSE): bool|AccessResultInterface {
+  public function access(?AccountInterface $account = NULL, bool $return_as_object = FALSE): bool|AccessResultInterface {
     $account = $account ?? $this->currentUser;
-    return $this->checkAccess($this->getExecutableValues(), $account, $return_as_object);
+    try {
+      $values = $this->getExecutableValues();
+    }
+    catch (\InvalidArgumentException) {
+      $access = AccessResult::forbidden('Tool input validation failed.')
+        ->setCacheMaxAge(0);
+      return $return_as_object ? $access : FALSE;
+    }
+
+    return $this->checkAccess($values, $account, $return_as_object);
   }
 
   /**

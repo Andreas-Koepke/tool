@@ -137,7 +137,11 @@ final class ToolPluginBaseStructuredOutputTest extends KernelTestBase {
   }
 
   /**
-   * Tests execution errors include the invoker-aware input schema.
+   * Tests validation failures keep violation detail and the input schema.
+   *
+   * Invalid input must not be reported as an access denial: the model needs
+   * the violation text to correct its arguments, and "access denied" would
+   * wrongly tell it to give up (#3582961).
    */
   public function testStructuredOutputIncludesInputSchemaForExecutionErrors(): void {
     $function_call = $this->functionCallManager->createInstance('tool:numeric_input_tool');
@@ -146,12 +150,27 @@ final class ToolPluginBaseStructuredOutputTest extends KernelTestBase {
     $structured_output = $function_call->getStructuredOutput();
     $this->assertFalse($structured_output['success']);
     $this->assertStringContainsString('Tool plugin execution failed:', $structured_output['message']);
+    $this->assertStringContainsString('number', $structured_output['message']);
     $this->assertSame([], $structured_output['outputs']);
     $this->assertSame('object', $structured_output['input_schema']['type']);
     $this->assertSame('integer', $structured_output['input_schema']['properties']['number']['type']);
     $this->assertSame(['number'], $structured_output['input_schema']['required']);
 
     $this->assertStringContainsString('The tool input schema is:', $function_call->getReadableOutput());
+  }
+
+  /**
+   * Tests a genuine access denial is reported as such, with the schema.
+   */
+  public function testStructuredOutputIncludesInputSchemaForAccessDenials(): void {
+    $function_call = $this->functionCallManager->createInstance('tool:access_denied_tool');
+    $function_call->execute();
+
+    $structured_output = $function_call->getStructuredOutput();
+    $this->assertFalse($structured_output['success']);
+    $this->assertSame('Tool plugin access denied.', $structured_output['message']);
+    $this->assertSame([], $structured_output['outputs']);
+    $this->assertSame('object', $structured_output['input_schema']['type']);
   }
 
   /**

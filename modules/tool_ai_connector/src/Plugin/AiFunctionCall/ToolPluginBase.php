@@ -155,7 +155,15 @@ final class ToolPluginBase extends FunctionCallBase implements StructuredExecuta
           $this->setContext($name, $this->getPluginInstance()->getInput($name));
         }
       }
-      if ($this->getPluginInstance()->access()) {
+      // Validate explicitly before the access check: access() fails closed
+      // with a generic reason on invalid input (#3582961), but the model
+      // needs the violation detail — and "access denied" would wrongly tell
+      // it to give up rather than correct its arguments.
+      $violations = $this->getPluginInstance()->validateInputValues($this->getPluginInstance()->getExecutableValues(TRUE));
+      if ($violations->count() > 0) {
+        $this->errorMessage = 'Tool plugin execution failed: ' . $violations;
+      }
+      elseif ($this->getPluginInstance()->access()) {
         $this->getPluginInstance()->execute();
         // Materialize the formatted result now so output transforms (entity →
         // handle downcasting into the handle store) run at execute time, not

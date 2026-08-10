@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace Drupal\Tests\tool\Kernel\Tool;
 
 use Drupal\Component\Plugin\Exception\ContextException;
+use Drupal\Core\Access\AccessResultInterface;
+use Drupal\Core\Access\AccessResultReasonInterface;
+use Drupal\Core\Cache\CacheableDependencyInterface;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\tool\Exception\RequirementsException;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -155,6 +158,56 @@ class ToolBaseTest extends KernelTestBase {
     $this->assertNotNull($result);
     $this->assertFalse($result->isSuccess());
     $this->assertStringContainsString('invalid input', (string) $result->getMessage());
+  }
+
+  /**
+   * Tests access is denied when a required input is missing.
+   *
+   * @covers ::access
+   */
+  public function testAccessWithMissingRequiredInput(): void {
+    $tool = $this->toolManager->createInstance('numeric_input_tool');
+
+    $this->assertFalse($tool->access());
+    $access = $tool->access(NULL, TRUE);
+    $this->assertInstanceOf(AccessResultInterface::class, $access);
+    $this->assertTrue($access->isForbidden());
+    $this->assertInstanceOf(CacheableDependencyInterface::class, $access);
+    $this->assertSame(0, $access->getCacheMaxAge());
+    $this->assertInstanceOf(AccessResultReasonInterface::class, $access);
+    $this->assertSame('Tool input validation failed.', $access->getReason());
+  }
+
+  /**
+   * Tests access is denied when a required input is invalid.
+   *
+   * @covers ::access
+   */
+  public function testAccessWithInvalidRequiredInput(): void {
+    $tool = $this->toolManager->createInstance('numeric_input_tool');
+    $tool->setInputValue('number', 'not a number');
+
+    $this->assertFalse($tool->access());
+    $access = $tool->access(NULL, TRUE);
+    $this->assertInstanceOf(AccessResultInterface::class, $access);
+    $this->assertTrue($access->isForbidden());
+    $this->assertInstanceOf(CacheableDependencyInterface::class, $access);
+    $this->assertSame(0, $access->getCacheMaxAge());
+    $this->assertInstanceOf(AccessResultReasonInterface::class, $access);
+    $this->assertSame('Tool input validation failed.', $access->getReason());
+  }
+
+  /**
+   * Tests access delegates valid input to the tool plugin.
+   *
+   * @covers ::access
+   */
+  public function testAccessWithValidInput(): void {
+    $tool = $this->toolManager->createInstance('numeric_input_tool');
+    $tool->setInputValue('number', 42);
+
+    $this->assertTrue($tool->access());
+    $this->assertTrue($tool->access(NULL, TRUE)->isAllowed());
   }
 
   /**

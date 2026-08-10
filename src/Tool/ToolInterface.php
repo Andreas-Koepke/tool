@@ -160,6 +160,14 @@ interface ToolInterface extends ExecutableResultInterface, TypedInputsInterface,
    * Drupal configuration values being present. This is not intended to
    * validate runtime state (e.g. stale credentials, network availability).
    *
+   * This is a configuration-time signal, not a runtime gate (#3582975):
+   * configuration and curation UIs call it to show an unmet-requirements
+   * indicator and to prevent a tool from being added to something, but
+   * execute() and access() deliberately never consult it. Enforcing it at
+   * execution time would invite per-call runtime health checks (external
+   * service status) into a hook meant for deployment readiness, and those
+   * would then run on every invocation.
+   *
    * @throws \Drupal\tool\Exception\RequirementsException
    *   Thrown when a required configuration dependency is absent, with a
    *   message describing what is missing.

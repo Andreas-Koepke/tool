@@ -74,6 +74,25 @@ class ToolBaseTest extends KernelTestBase {
   }
 
   /**
+   * Unmet requirements do not block access or execution.
+   *
+   * The requirements hook is a configuration-time signal for indicators and
+   * add-prevention in curation UIs; execute() and access() deliberately do
+   * not consult it (#3582975), so tool authors are never tempted to put
+   * per-call runtime health checks into it.
+   *
+   * @covers ::execute
+   * @covers ::access
+   */
+  public function testUnmetRequirementsDoNotBlockExecution(): void {
+    $tool = $this->toolManager->createInstance('unmet_requirements_tool');
+
+    $this->assertTrue($tool->access());
+    $tool->execute();
+    $this->assertTrue($tool->getResult()->isSuccess());
+  }
+
+  /**
    * Tests successful tool execution.
    *
    * @covers ::execute

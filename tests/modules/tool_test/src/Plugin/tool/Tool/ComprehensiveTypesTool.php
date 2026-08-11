@@ -150,6 +150,13 @@ use Drupal\tool\TypedData\MapInputDefinition;
       required: FALSE,
       constraints: ['CountryCode' => []],
     ),
+    'slug' => new InputDefinition(
+      data_type: 'string',
+      label: new TranslatableMarkup('Slug'),
+      description: new TranslatableMarkup('A bare-pattern string input.'),
+      required: FALSE,
+      constraints: ['Regex' => ['pattern' => '^[a-z]+(-[a-z]+)*$']],
+    ),
     'threshold' => new InputDefinition(
       data_type: 'integer',
       label: new TranslatableMarkup('Threshold'),

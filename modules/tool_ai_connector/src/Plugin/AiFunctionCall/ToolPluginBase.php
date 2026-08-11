@@ -2,6 +2,7 @@
 
 namespace Drupal\tool_ai_connector\Plugin\AiFunctionCall;
 
+use Drupal\Core\Access\AccessResultReasonInterface;
 use Drupal\Core\Plugin\Context\ContextDefinitionInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\ai\Attribute\FunctionCall;
@@ -159,11 +160,11 @@ final class ToolPluginBase extends FunctionCallBase implements StructuredExecuta
       // with a generic reason on invalid input (#3582961), but the model
       // needs the violation detail — and "access denied" would wrongly tell
       // it to give up rather than correct its arguments.
-      $violations = $this->getPluginInstance()->validateInputValues($this->getPluginInstance()->getExecutableValues(TRUE));
+      $violations = $this->getPluginInstance()->validateInputs();
       if ($violations->count() > 0) {
         $this->errorMessage = 'Tool plugin execution failed: ' . $violations;
       }
-      elseif ($this->getPluginInstance()->access()) {
+      elseif (($access = $this->getPluginInstance()->access(NULL, TRUE))->isAllowed()) {
         $this->getPluginInstance()->execute();
         // Materialize the formatted result now so output transforms (entity →
         // handle downcasting into the handle store) run at execute time, not
@@ -174,7 +175,10 @@ final class ToolPluginBase extends FunctionCallBase implements StructuredExecuta
         $this->getPluginInstance()->getFormattedResult();
       }
       else {
-        $this->errorMessage = 'Tool plugin access denied.';
+        $reason = $access instanceof AccessResultReasonInterface ? $access->getReason() : NULL;
+        $this->errorMessage = $reason
+          ? 'Tool plugin access denied: ' . $reason
+          : 'Tool plugin access denied.';
       }
     }
     catch (\Exception $e) {

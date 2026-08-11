@@ -328,6 +328,13 @@ trait TypedInputsTrait {
   /**
    * {@inheritdoc}
    */
+  public function validateInputs(): ConstraintViolationListInterface {
+    return $this->validateInputValues($this->getExecutableValues(TRUE));
+  }
+
+  /**
+   * {@inheritdoc}
+   */
   public function validateInputValues($values): ConstraintViolationListInterface {
     // @todo test is giving property name on mapped values.
     $violations = new ConstraintViolationList();

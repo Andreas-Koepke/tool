@@ -44,6 +44,32 @@ class TypedInputsValidationTest extends KernelTestBase {
   }
 
   /**
+   * Tests validateInputs() convenience method returns violations directly.
+   *
+   * @covers ::validateInputs
+   */
+  public function testValidateInputsReturnsViolationsWithoutThrowing(): void {
+    $tool = $this->toolManager->createInstance('numeric_input_tool');
+    // No input set — required 'number' input is missing.
+    $violations = $tool->validateInputs();
+    $this->assertGreaterThan(0, $violations->count());
+    $this->assertStringContainsString('number', (string) $violations);
+  }
+
+  /**
+   * Tests validateInputs() returns empty list for valid inputs.
+   *
+   * @covers ::validateInputs
+   */
+  public function testValidateInputsPassesWithValidInputs(): void {
+    $tool = $this->toolManager->createInstance('numeric_input_tool');
+    $tool->setInputValue('number', 42);
+
+    $violations = $tool->validateInputs();
+    $this->assertCount(0, $violations);
+  }
+
+  /**
    * Tests every item in a multiple input is validated.
    *
    * @covers ::validateInputValue

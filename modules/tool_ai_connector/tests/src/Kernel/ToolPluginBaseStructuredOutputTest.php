@@ -161,6 +161,9 @@ final class ToolPluginBaseStructuredOutputTest extends KernelTestBase {
 
   /**
    * Tests a genuine access denial is reported as such, with the schema.
+   *
+   * The reason from AccessResult::forbidden() is surfaced so the LLM knows
+   * why access was denied (#3582989).
    */
   public function testStructuredOutputIncludesInputSchemaForAccessDenials(): void {
     $function_call = $this->functionCallManager->createInstance('tool:access_denied_tool');
@@ -168,7 +171,7 @@ final class ToolPluginBaseStructuredOutputTest extends KernelTestBase {
 
     $structured_output = $function_call->getStructuredOutput();
     $this->assertFalse($structured_output['success']);
-    $this->assertSame('Tool plugin access denied.', $structured_output['message']);
+    $this->assertSame('Tool plugin access denied: Denied by design.', $structured_output['message']);
     $this->assertSame([], $structured_output['outputs']);
     $this->assertSame('object', $structured_output['input_schema']['type']);
   }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\Tests\tool\Kernel\Drush;
 
 use Drupal\tool\Drush\Commands\ToolInfoCommand;
+use Drush\Commands\DrushCommands;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\BufferedOutput;
@@ -42,9 +43,10 @@ class ToolInfoCommandTest extends DrushCommandTestBase {
     $output = new BufferedOutput();
     $command = $this->createCommand($input, $output);
 
-    $command->toolInfo('no_requirements_tool');
+    $result = $command->toolInfo('no_requirements_tool');
 
     $content = $output->fetch();
+    $this->assertSame(DrushCommands::EXIT_SUCCESS, $result);
     $this->assertStringContainsString('Tool: no_requirements_tool', $content);
     $this->assertStringContainsString('No Requirements Tool', $content);
     $this->assertStringContainsString('A test tool with no requirements.', $content);
@@ -90,9 +92,10 @@ class ToolInfoCommandTest extends DrushCommandTestBase {
     $output = new BufferedOutput();
     $command = $this->createCommand($input, $output);
 
-    $command->toolInfo('nonexistent_tool');
+    $result = $command->toolInfo('nonexistent_tool');
 
     $content = $output->fetch();
+    $this->assertSame(DrushCommands::EXIT_FAILURE, $result);
     $this->assertStringContainsString("Tool 'nonexistent_tool' not found.", $content);
   }
 

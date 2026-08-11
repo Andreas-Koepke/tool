@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Drupal\Tests\tool\Kernel\Drush;
 
 use Drupal\tool\Drush\Commands\ToolRunCommand;
+use Drupal\user\Entity\Role;
+use Drush\Commands\DrushCommands;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\BufferedOutput;
@@ -64,9 +66,10 @@ class ToolRunCommandTest extends DrushCommandTestBase {
     $output = new BufferedOutput();
     $command = $this->createCommand($input, $output);
 
-    $command->runTool('no_requirements_tool');
+    $result = $command->runTool('no_requirements_tool');
 
     $content = $output->fetch();
+    $this->assertSame(DrushCommands::EXIT_SUCCESS, $result);
     $this->assertStringContainsString('Running tool: no_requirements_tool', $content);
     $this->assertStringContainsString('Success:', $content);
     $this->assertStringContainsString('Done.', $content);
@@ -80,13 +83,14 @@ class ToolRunCommandTest extends DrushCommandTestBase {
     $output = new BufferedOutput();
     $command = $this->createCommand($input, $output);
 
-    $command->runTool('greeting_tool', [
+    $result = $command->runTool('greeting_tool', [
       'input' => ['{"name":"World","greeting":"Hi"}'],
       'json' => FALSE,
       'uid' => 1,
     ]);
 
     $content = $output->fetch();
+    $this->assertSame(DrushCommands::EXIT_SUCCESS, $result);
     $this->assertStringContainsString('Success:', $content);
     $this->assertStringContainsString('Greeting generated.', $content);
     $this->assertStringContainsString('message:', $content);
@@ -142,10 +146,448 @@ class ToolRunCommandTest extends DrushCommandTestBase {
     $output = new BufferedOutput();
     $command = $this->createCommand($input, $output);
 
-    $command->runTool('nonexistent_tool');
+    $result = $command->runTool('nonexistent_tool');
 
     $content = $output->fetch();
+    $this->assertSame(DrushCommands::EXIT_FAILURE, $result);
     $this->assertStringContainsString("Tool 'nonexistent_tool' not found.", $content);
+  }
+
+  /**
+   * Tests that omitting --uid runs as the anonymous user.
+   */
+  public function testRunToolNoUidRunsAsAnonymous(): void {
+    $accountSwitcher = $this->container->get('account_switcher');
+    $admin = $this->container->get('entity_type.manager')
+      ->getStorage('user')
+      ->load(1);
+    $this->assertNotNull($admin);
+    $accountSwitcher->switchTo($admin);
+
+    $input = new ArrayInput([]);
+    $output = new BufferedOutput();
+    $command = $this->createCommand($input, $output);
+
+    try {
+      $result = $command->runTool('current_user_tool', [
+        'input' => [],
+        'json' => TRUE,
+        'uid' => NULL,
+      ]);
+    }
+    finally {
+      $restoredUid = (int) $this->container->get('current_user')->id();
+      $accountSwitcher->switchBack();
+    }
+
+    $content = $output->fetch();
+    $decoded = json_decode($content, TRUE);
+    $this->assertSame(DrushCommands::EXIT_SUCCESS, $result);
+    $this->assertNotNull($decoded);
+    $this->assertTrue($decoded['success']);
+    $this->assertEquals(0, $decoded['outputs']['uid']);
+    $this->assertSame(1, $restoredUid);
+  }
+
+  /**
+   * Tests that an explicit --uid=0 runs as the anonymous user.
+   *
+   * The Drush option layer delivers a literal --uid=0 as boolean FALSE for
+   * options whose default is NULL.
+   */
+  public function testRunToolExplicitZeroUidRunsAsAnonymous(): void {
+    $input = new ArrayInput([]);
+    $output = new BufferedOutput();
+    $command = $this->createCommand($input, $output);
+
+    $result = $command->runTool('current_user_tool', [
+      'input' => [],
+      'json' => TRUE,
+      'uid' => FALSE,
+    ]);
+
+    $content = $output->fetch();
+    $decoded = json_decode($content, TRUE);
+    $this->assertSame(DrushCommands::EXIT_SUCCESS, $result);
+    $this->assertNotNull($decoded);
+    $this->assertTrue($decoded['success']);
+    $this->assertEquals(0, $decoded['outputs']['uid']);
+  }
+
+  /**
+   * Tests that --uid switches to the given account.
+   */
+  public function testRunToolUidSwitchesAccount(): void {
+    $input = new ArrayInput([]);
+    $output = new BufferedOutput();
+    $command = $this->createCommand($input, $output);
+
+    $result = $command->runTool('current_user_tool', [
+      'input' => [],
+      'json' => TRUE,
+      'uid' => 1,
+    ]);
+
+    $content = $output->fetch();
+    $decoded = json_decode($content, TRUE);
+    $this->assertSame(DrushCommands::EXIT_SUCCESS, $result);
+    $this->assertNotNull($decoded);
+    $this->assertTrue($decoded['success']);
+    $this->assertEquals(1, $decoded['outputs']['uid']);
+  }
+
+  /**
+   * Tests that a permission-gated tool denies access without --uid.
+   */
+  public function testRunToolNoUidPermissionGated(): void {
+    $input = new ArrayInput([]);
+    $output = new BufferedOutput();
+    $command = $this->createCommand($input, $output);
+
+    $result = $command->runTool('permission_gated_tool');
+
+    $content = $output->fetch();
+    $this->assertSame(DrushCommands::EXIT_FAILURE, $result);
+    $this->assertStringContainsString("Access denied for tool 'permission_gated_tool'.", $content);
+  }
+
+  /**
+   * Tests that a permission-gated tool runs with a permitted --uid.
+   */
+  public function testRunToolUidWithPermission(): void {
+    $this->enableModules(['system']);
+    Role::create(['id' => 'tool_runner', 'label' => 'Tool runner'])
+      ->grantPermission('administer users')
+      ->save();
+    $this->container->get('entity_type.manager')
+      ->getStorage('user')
+      ->create([
+        'uid' => 3,
+        'name' => 'runner',
+        'status' => 1,
+        'roles' => ['tool_runner'],
+      ])
+      ->save();
+
+    $input = new ArrayInput([]);
+    $output = new BufferedOutput();
+    $command = $this->createCommand($input, $output);
+
+    $result = $command->runTool('permission_gated_tool', [
+      'input' => [],
+      'json' => FALSE,
+      'uid' => 3,
+    ]);
+
+    $content = $output->fetch();
+    $this->assertSame(DrushCommands::EXIT_SUCCESS, $result);
+    $this->assertStringContainsString('Permission granted.', $content);
+  }
+
+  /**
+   * Tests running a tool as a blocked user.
+   */
+  public function testRunToolBlockedUid(): void {
+    $this->container->get('entity_type.manager')
+      ->getStorage('user')
+      ->create([
+        'uid' => 2,
+        'name' => 'blocked',
+        'status' => 0,
+      ])
+      ->save();
+
+    $input = new ArrayInput([]);
+    $output = new BufferedOutput();
+    $command = $this->createCommand($input, $output);
+
+    $result = $command->runTool('no_requirements_tool', [
+      'input' => [],
+      'json' => FALSE,
+      'uid' => 2,
+    ]);
+
+    $content = $output->fetch();
+    $this->assertSame(DrushCommands::EXIT_FAILURE, $result);
+    $this->assertStringContainsString("User '2' is blocked.", $content);
+    $this->assertStringNotContainsString('Running tool:', $content);
+  }
+
+  /**
+   * Tests running a tool as a nonexistent user.
+   */
+  public function testRunToolUnknownUid(): void {
+    $input = new ArrayInput([]);
+    $output = new BufferedOutput();
+    $command = $this->createCommand($input, $output);
+
+    $result = $command->runTool('no_requirements_tool', [
+      'input' => [],
+      'json' => FALSE,
+      'uid' => 99,
+    ]);
+
+    $content = $output->fetch();
+    $this->assertSame(DrushCommands::EXIT_FAILURE, $result);
+    $this->assertStringContainsString("User '99' not found.", $content);
+    $this->assertStringNotContainsString('Running tool:', $content);
+  }
+
+  /**
+   * Tests that a numeric-prefixed garbage --uid fails instead of becoming 1.
+   */
+  public function testRunToolInvalidUidNumericPrefix(): void {
+    $input = new ArrayInput([]);
+    $output = new BufferedOutput();
+    $command = $this->createCommand($input, $output);
+
+    $result = $command->runTool('no_requirements_tool', [
+      'input' => [],
+      'json' => FALSE,
+      'uid' => '1abc',
+    ]);
+
+    $content = $output->fetch();
+    $this->assertSame(DrushCommands::EXIT_FAILURE, $result);
+    $this->assertStringContainsString("Invalid --uid value '1abc': expected a non-negative integer user ID.", $content);
+    $this->assertStringNotContainsString('Running tool:', $content);
+    $this->assertStringNotContainsString('Success:', $content);
+  }
+
+  /**
+   * Tests that a non-numeric --uid fails instead of silently becoming 0.
+   */
+  public function testRunToolInvalidUidNonNumeric(): void {
+    $input = new ArrayInput([]);
+    $output = new BufferedOutput();
+    $command = $this->createCommand($input, $output);
+
+    $result = $command->runTool('no_requirements_tool', [
+      'input' => [],
+      'json' => FALSE,
+      'uid' => 'admin',
+    ]);
+
+    $content = $output->fetch();
+    $this->assertSame(DrushCommands::EXIT_FAILURE, $result);
+    $this->assertStringContainsString("Invalid --uid value 'admin': expected a non-negative integer user ID.", $content);
+    $this->assertStringNotContainsString('Running tool:', $content);
+    $this->assertStringNotContainsString('Success:', $content);
+  }
+
+  /**
+   * Tests that a bare --uid flag (boolean TRUE) fails instead of becoming 1.
+   *
+   * A bare `--uid` with no value reaches the command callback as boolean
+   * TRUE from the Drush/Console option layer, which the old `(int)` cast
+   * silently mapped to uid 1.
+   */
+  public function testRunToolInvalidUidBareFlag(): void {
+    $input = new ArrayInput([]);
+    $output = new BufferedOutput();
+    $command = $this->createCommand($input, $output);
+
+    $result = $command->runTool('no_requirements_tool', [
+      'input' => [],
+      'json' => FALSE,
+      'uid' => TRUE,
+    ]);
+
+    $content = $output->fetch();
+    $this->assertSame(DrushCommands::EXIT_FAILURE, $result);
+    $this->assertStringContainsString("Invalid --uid value 'true': expected a non-negative integer user ID.", $content);
+    $this->assertStringNotContainsString('Running tool:', $content);
+    $this->assertStringNotContainsString('Success:', $content);
+  }
+
+  /**
+   * Tests that a negative --uid fails with the invalid-value message.
+   */
+  public function testRunToolInvalidUidNegative(): void {
+    $input = new ArrayInput([]);
+    $output = new BufferedOutput();
+    $command = $this->createCommand($input, $output);
+
+    $result = $command->runTool('no_requirements_tool', [
+      'input' => [],
+      'json' => FALSE,
+      'uid' => '-1',
+    ]);
+
+    $content = $output->fetch();
+    $this->assertSame(DrushCommands::EXIT_FAILURE, $result);
+    $this->assertStringContainsString("Invalid --uid value '-1': expected a non-negative integer user ID.", $content);
+    $this->assertStringNotContainsString('Running tool:', $content);
+    $this->assertStringNotContainsString('Success:', $content);
+  }
+
+  /**
+   * Tests that a user ID larger than PHP can represent fails before casting.
+   */
+  public function testRunToolInvalidUidOverflow(): void {
+    $input = new ArrayInput([]);
+    $output = new BufferedOutput();
+    $command = $this->createCommand($input, $output);
+    $uid = (string) PHP_INT_MAX . '0';
+
+    $result = $command->runTool('no_requirements_tool', [
+      'input' => [],
+      'json' => FALSE,
+      'uid' => $uid,
+    ]);
+
+    $content = $output->fetch();
+    $this->assertSame(DrushCommands::EXIT_FAILURE, $result);
+    $this->assertStringContainsString("Invalid --uid value '$uid'", $content);
+    $this->assertStringNotContainsString('Running tool:', $content);
+  }
+
+  /**
+   * Tests that a digits-only string --uid is accepted and switches account.
+   */
+  public function testRunToolDigitStringUid(): void {
+    $input = new ArrayInput([]);
+    $output = new BufferedOutput();
+    $command = $this->createCommand($input, $output);
+
+    $result = $command->runTool('current_user_tool', [
+      'input' => [],
+      'json' => TRUE,
+      'uid' => '1',
+    ]);
+
+    $content = $output->fetch();
+    $decoded = json_decode($content, TRUE);
+    $this->assertSame(DrushCommands::EXIT_SUCCESS, $result);
+    $this->assertNotNull($decoded);
+    $this->assertTrue($decoded['success']);
+    $this->assertEquals(1, $decoded['outputs']['uid']);
+  }
+
+  /**
+   * Tests that a malformed --input token fails loudly.
+   */
+  public function testRunToolMalformedInputToken(): void {
+    $input = new ArrayInput([]);
+    $output = new BufferedOutput();
+    $command = $this->createCommand($input, $output);
+
+    $result = $command->runTool('greeting_tool', [
+      'input' => ['bogus'],
+      'json' => FALSE,
+      'uid' => NULL,
+    ]);
+
+    $content = $output->fetch();
+    $this->assertSame(DrushCommands::EXIT_FAILURE, $result);
+    $this->assertStringContainsString("Invalid input 'bogus'", $content);
+    $this->assertStringNotContainsString('Running tool:', $content);
+  }
+
+  /**
+   * Tests that a scalar JSON --input token fails loudly.
+   */
+  public function testRunToolScalarJsonInput(): void {
+    $input = new ArrayInput([]);
+    $output = new BufferedOutput();
+    $command = $this->createCommand($input, $output);
+
+    $result = $command->runTool('greeting_tool', [
+      'input' => ['42'],
+      'json' => FALSE,
+      'uid' => NULL,
+    ]);
+
+    $content = $output->fetch();
+    $this->assertSame(DrushCommands::EXIT_FAILURE, $result);
+    $this->assertStringContainsString("Invalid input '42'", $content);
+    $this->assertStringNotContainsString('Running tool:', $content);
+  }
+
+  /**
+   * Tests that positional JSON input fails instead of causing a TypeError.
+   */
+  public function testRunToolJsonListInput(): void {
+    $input = new ArrayInput([]);
+    $output = new BufferedOutput();
+    $command = $this->createCommand($input, $output);
+
+    $result = $command->runTool('greeting_tool', [
+      'input' => ['["World"]'],
+      'json' => FALSE,
+      'uid' => NULL,
+    ]);
+
+    $content = $output->fetch();
+    $this->assertSame(DrushCommands::EXIT_FAILURE, $result);
+    $this->assertStringContainsString('JSON input must be an object containing named input values.', $content);
+    $this->assertStringNotContainsString('Running tool:', $content);
+  }
+
+  /**
+   * Tests that a numeric JSON input name fails without a TypeError.
+   */
+  public function testRunToolNumericJsonInputName(): void {
+    $input = new ArrayInput([]);
+    $output = new BufferedOutput();
+    $command = $this->createCommand($input, $output);
+
+    $result = $command->runTool('greeting_tool', [
+      'input' => ['{"0":"World"}'],
+      'json' => TRUE,
+      'uid' => NULL,
+    ]);
+
+    $content = $output->fetch();
+    $decoded = json_decode($content, TRUE);
+    $this->assertSame(DrushCommands::EXIT_FAILURE, $result);
+    $this->assertNotNull($decoded);
+    $this->assertFalse($decoded['success']);
+    $this->assertStringContainsString("Invalid input name '0'", $decoded['error']);
+  }
+
+  /**
+   * Tests that a numeric name=value input fails without a TypeError.
+   */
+  public function testRunToolNumericKeyValueInputName(): void {
+    $input = new ArrayInput([]);
+    $output = new BufferedOutput();
+    $command = $this->createCommand($input, $output);
+
+    $result = $command->runTool('greeting_tool', [
+      'input' => ['0=World'],
+      'json' => TRUE,
+      'uid' => NULL,
+    ]);
+
+    $content = $output->fetch();
+    $decoded = json_decode($content, TRUE);
+    $this->assertSame(DrushCommands::EXIT_FAILURE, $result);
+    $this->assertNotNull($decoded);
+    $this->assertFalse($decoded['success']);
+    $this->assertStringContainsString("Invalid input name '0'", $decoded['error']);
+  }
+
+  /**
+   * Tests that a direct scalar-zero input is not treated as no input.
+   */
+  public function testRunToolDirectScalarZeroInput(): void {
+    $input = new ArrayInput([]);
+    $output = new BufferedOutput();
+    $command = $this->createCommand($input, $output);
+
+    $result = $command->runTool('greeting_tool', [
+      'input' => '0',
+      'json' => TRUE,
+      'uid' => NULL,
+    ]);
+
+    $content = $output->fetch();
+    $decoded = json_decode($content, TRUE);
+    $this->assertSame(DrushCommands::EXIT_FAILURE, $result);
+    $this->assertNotNull($decoded);
+    $this->assertFalse($decoded['success']);
+    $this->assertStringContainsString("Invalid input '0'", $decoded['error']);
   }
 
   /**

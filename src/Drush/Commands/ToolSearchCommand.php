@@ -59,7 +59,14 @@ final class ToolSearchCommand extends DrushCommands {
       'format' => 'table',
       'operation' => NULL,
     ],
-  ): void {
+  ): int {
+    $searchTerms = array_filter(array_map('trim', explode(' ', strtolower($keywords))));
+
+    if (empty($searchTerms)) {
+      $this->io()->writeln('<error>Please provide at least one search keyword.</error>');
+      return self::EXIT_FAILURE;
+    }
+
     $definitions = $this->toolManager->getDefinitions();
 
     // Filter by operation if specified.
@@ -67,21 +74,14 @@ final class ToolSearchCommand extends DrushCommands {
       $operation = ToolOperation::tryFrom($options['operation']);
       if (!$operation) {
         $this->io()->writeln('<error>Invalid operation: ' . $options['operation'] . '. Valid values: ' . implode(', ', array_column(ToolOperation::cases(), 'value')) . '</error>');
-        return;
+        return self::EXIT_FAILURE;
       }
       $definitions = array_filter($definitions, fn($def) => $def->getOperation() === $operation);
     }
 
     if (empty($definitions)) {
       $this->io()->writeln('<comment>No tools found.</comment>');
-      return;
-    }
-
-    $searchTerms = array_filter(array_map('trim', explode(' ', strtolower($keywords))));
-
-    if (empty($searchTerms)) {
-      $this->io()->writeln('<error>Please provide at least one search keyword.</error>');
-      return;
+      return self::EXIT_SUCCESS;
     }
 
     $useAndFilter = strtolower($options['match']) === 'and';
@@ -122,19 +122,20 @@ final class ToolSearchCommand extends DrushCommands {
 
     if (empty($matchingTools)) {
       $this->io()->writeln('<comment>No tools found matching: ' . implode(" $operator ", $searchTerms) . '</comment>');
-      return;
+      return self::EXIT_SUCCESS;
     }
 
     $summary = 'Found ' . count($matchingTools) . ' tool(s) matching: ' . implode(" $operator ", $searchTerms);
 
     if ($options['format'] === 'markdown') {
       $this->outputToolsAsMarkdown($matchingTools, $this->output(), $summary);
-      return;
+      return self::EXIT_SUCCESS;
     }
 
     $this->outputToolsAsTable($matchingTools, $this->output());
     $this->io()->writeln('');
     $this->io()->writeln('<info>' . $summary . '</info>');
+    return self::EXIT_SUCCESS;
   }
 
 }

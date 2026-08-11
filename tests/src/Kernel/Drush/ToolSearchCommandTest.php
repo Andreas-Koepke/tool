@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\Tests\tool\Kernel\Drush;
 
 use Drupal\tool\Drush\Commands\ToolSearchCommand;
+use Drush\Commands\DrushCommands;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\BufferedOutput;
@@ -42,11 +43,42 @@ class ToolSearchCommandTest extends DrushCommandTestBase {
     $output = new BufferedOutput();
     $command = $this->createCommand($input, $output);
 
-    $command->searchTools('greeting');
+    $result = $command->searchTools('greeting');
 
     $content = $output->fetch();
+    $this->assertSame(DrushCommands::EXIT_SUCCESS, $result);
     $this->assertStringContainsString('greeting_tool', $content);
     $this->assertStringContainsString('Found 1 tool(s) matching: greeting', $content);
+  }
+
+  /**
+   * Tests that tool:search rejects an invalid operation filter.
+   */
+  public function testSearchInvalidOperation(): void {
+    $input = new ArrayInput([]);
+    $output = new BufferedOutput();
+    $command = $this->createCommand($input, $output);
+
+    $result = $command->searchTools('greeting', ['match' => 'or', 'format' => 'table', 'operation' => 'bogus']);
+
+    $content = $output->fetch();
+    $this->assertSame(DrushCommands::EXIT_FAILURE, $result);
+    $this->assertStringContainsString('Invalid operation: bogus', $content);
+  }
+
+  /**
+   * Tests that tool:search rejects empty keywords.
+   */
+  public function testSearchEmptyKeywords(): void {
+    $input = new ArrayInput([]);
+    $output = new BufferedOutput();
+    $command = $this->createCommand($input, $output);
+
+    $result = $command->searchTools('   ');
+
+    $content = $output->fetch();
+    $this->assertSame(DrushCommands::EXIT_FAILURE, $result);
+    $this->assertStringContainsString('Please provide at least one search keyword.', $content);
   }
 
   /**

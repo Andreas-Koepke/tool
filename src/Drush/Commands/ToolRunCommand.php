@@ -7,6 +7,7 @@ namespace Drupal\tool\Drush\Commands;
 use Drupal\Component\Serialization\Json;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Session\AccountSwitcherInterface;
+use Drupal\Core\Session\AnonymousUserSession;
 use Drupal\tool\Tool\ToolManager;
 use Drush\Attributes\Argument;
 use Drush\Attributes\Command;
@@ -55,8 +56,8 @@ final class ToolRunCommand extends DrushCommands {
   #[Argument(name: 'tool_id', description: 'The tool plugin ID.')]
   #[Option(name: 'input', description: 'Input values as JSON or key=value pairs. Can be used multiple times.')]
   #[Option(name: 'json', description: 'Output result as JSON.')]
-  #[Option(name: 'uid', description: 'Run as the given user ID. Defaults to 1.')]
-  #[Usage(name: 'drush tool:run send_email --input=\'{"recipient":"test@example.com","subject":"Test","message":"Hello"}\'', description: 'Run send_email as admin with JSON input.')]
+  #[Option(name: 'uid', description: 'Run as the given user ID. Defaults to 0 (anonymous); pass --uid=1 explicitly for superuser execution.')]
+  #[Usage(name: 'drush tool:run send_email --input=\'{"recipient":"test@example.com","subject":"Test","message":"Hello"}\'', description: 'Run send_email with JSON input.')]
   #[Usage(name: 'drush tool:run system_status', description: 'Run system_status tool.')]
   #[Usage(name: 'drush tool:run send_email --uid=2 --input=recipient=test@example.com --input=subject=Test --input=message=Hello', description: 'Run send_email as user 2 with key=value inputs.')]
   public function runTool(
@@ -64,7 +65,7 @@ final class ToolRunCommand extends DrushCommands {
     array $options = [
       'input' => [],
       'json' => FALSE,
-      'uid' => 1,
+      'uid' => NULL,
     ],
   ): int {
     if (!$this->toolManager->hasDefinition($tool_id)) {
@@ -72,19 +73,39 @@ final class ToolRunCommand extends DrushCommands {
       return self::EXIT_FAILURE;
     }
 
-    // Switch to the requested user for execution.
-    /** @var \Drupal\user\UserInterface|null $account */
-    $account = $this->entityTypeManager
-      ->getStorage('user')
-      ->load((int) $options['uid']);
-    if (!$account) {
-      $this->writeError("User '{$options['uid']}' not found.", $options['json']);
+    // Validate options before switching accounts or executing the tool.
+    try {
+      $uid = $this->parseUid($options['uid'] ?? NULL);
+      $inputValues = $this->parseInputValues($options['input']);
+    }
+    catch (\InvalidArgumentException $e) {
+      $this->writeError($e->getMessage(), $options['json']);
       return self::EXIT_FAILURE;
     }
+
+    if ($uid === 0) {
+      $account = new AnonymousUserSession();
+    }
+    else {
+      // Switch to the requested user for execution.
+      /** @var \Drupal\user\UserInterface|null $account */
+      $account = $this->entityTypeManager
+        ->getStorage('user')
+        ->load($uid);
+      if (!$account) {
+        $this->writeError("User '$uid' not found.", $options['json']);
+        return self::EXIT_FAILURE;
+      }
+      if ($account->isBlocked()) {
+        $this->writeError("User '$uid' is blocked.", $options['json']);
+        return self::EXIT_FAILURE;
+      }
+    }
+
     $this->accountSwitcher->switchTo($account);
 
     try {
-      return $this->executeTool($tool_id, $options);
+      return $this->executeTool($tool_id, $inputValues, $options);
     }
     finally {
       $this->accountSwitcher->switchBack();
@@ -92,17 +113,51 @@ final class ToolRunCommand extends DrushCommands {
   }
 
   /**
+   * Parse and validate a user ID option value.
+   *
+   * @param mixed $rawUid
+   *   The raw option value.
+   *
+   * @return int
+   *   The validated user ID.
+   *
+   * @throws \InvalidArgumentException
+   *   When the value is not a non-negative integer user ID.
+   */
+  private function parseUid(mixed $rawUid): int {
+    if ($rawUid === NULL || $rawUid === FALSE) {
+      return 0;
+    }
+    if (is_int($rawUid) && $rawUid >= 0) {
+      return $rawUid;
+    }
+    if (is_string($rawUid) && ctype_digit($rawUid)) {
+      $normalizedUid = ltrim($rawUid, '0');
+      $normalizedUid = $normalizedUid === '' ? '0' : $normalizedUid;
+      $maxUid = (string) PHP_INT_MAX;
+      $shorterThanMax = strlen($normalizedUid) < strlen($maxUid);
+      $withinEqualLengthMax = strlen($normalizedUid) === strlen($maxUid)
+        && strcmp($normalizedUid, $maxUid) <= 0;
+      if ($shorterThanMax || $withinEqualLengthMax) {
+        return (int) $normalizedUid;
+      }
+    }
+
+    $display = is_scalar($rawUid) && !is_bool($rawUid) ? (string) $rawUid : var_export($rawUid, TRUE);
+    throw new \InvalidArgumentException("Invalid --uid value '$display': expected a non-negative integer user ID.");
+  }
+
+  /**
    * Execute the tool after user switching.
    *
    * @param string $tool_id
    *   The tool plugin ID.
+   * @param array $inputValues
+   *   Parsed input values.
    * @param array $options
    *   Command options.
    */
-  private function executeTool(string $tool_id, array $options): int {
-    // Parse input values.
-    $inputValues = $this->parseInputValues($options['input']);
-
+  private function executeTool(string $tool_id, array $inputValues, array $options): int {
     // Create tool instance.
     /** @var \Drupal\tool\Tool\ToolInterface $tool */
     $tool = $this->toolManager->createInstance($tool_id);
@@ -183,9 +238,12 @@ final class ToolRunCommand extends DrushCommands {
    *
    * @return array
    *   Parsed input values.
+   *
+   * @throws \InvalidArgumentException
+   *   When an input token is not a JSON object or a name=value pair.
    */
   private function parseInputValues(array|string $inputs): array {
-    if (empty($inputs)) {
+    if ($inputs === [] || $inputs === '') {
       return [];
     }
 
@@ -197,35 +255,65 @@ final class ToolRunCommand extends DrushCommands {
     $values = [];
 
     foreach ($inputs as $input) {
+      if (!is_string($input)) {
+        throw new \InvalidArgumentException('Invalid input: expected a JSON object or a name=value pair.');
+      }
+
       // Try to parse as JSON first.
       try {
         $decoded = json_decode($input, TRUE, 512, JSON_THROW_ON_ERROR);
-        if (is_array($decoded)) {
-          $values = array_merge($values, $decoded);
+        if (is_array($decoded) && str_starts_with(ltrim($input), '{')) {
+          foreach ($decoded as $name => $value) {
+            $this->addInputValue($values, $name, $value);
+          }
           continue;
         }
+        throw new \InvalidArgumentException("Invalid input '$input': JSON input must be an object containing named input values.");
       }
       catch (\JsonException) {
         // Not valid JSON, fall through to key=value parsing.
       }
 
       // Parse as key=value.
-      if (str_contains($input, '=')) {
-        [$key, $value] = explode('=', $input, 2);
-        $key = trim($key);
-        $value = trim($value);
-
-        // Try to decode value as JSON for complex types.
-        try {
-          $values[$key] = json_decode($value, TRUE, 512, JSON_THROW_ON_ERROR);
-        }
-        catch (\JsonException) {
-          $values[$key] = $value;
-        }
+      if (!str_contains($input, '=')) {
+        throw new \InvalidArgumentException("Invalid input '$input': expected JSON or a name=value pair.");
       }
+      [$key, $value] = explode('=', $input, 2);
+      $key = trim($key);
+      $value = trim($value);
+
+      // Try to decode value as JSON for complex types.
+      try {
+        $decodedValue = json_decode($value, TRUE, 512, JSON_THROW_ON_ERROR);
+      }
+      catch (\JsonException) {
+        $decodedValue = $value;
+      }
+      $this->addInputValue($values, $key, $decodedValue);
     }
 
     return $values;
+  }
+
+  /**
+   * Add a parsed value after validating its input name.
+   *
+   * @param array $values
+   *   Previously parsed input values.
+   * @param int|string $name
+   *   The parsed input name.
+   * @param mixed $value
+   *   The parsed input value.
+   *
+   * @throws \InvalidArgumentException
+   *   When the input name is empty or PHP would convert it to an integer key.
+   */
+  private function addInputValue(array &$values, int|string $name, mixed $value): void {
+    $normalizedName = array_key_first([$name => NULL]);
+    if (!is_string($name) || $name === '' || !is_string($normalizedName)) {
+      throw new \InvalidArgumentException("Invalid input name '$name': expected a non-empty string name.");
+    }
+    $values[$name] = $value;
   }
 
   /**

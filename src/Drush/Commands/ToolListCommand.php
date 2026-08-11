@@ -51,7 +51,7 @@ final class ToolListCommand extends DrushCommands {
       'format' => 'table',
       'operation' => NULL,
     ],
-  ): void {
+  ): int {
     $definitions = $this->toolManager->getDefinitions();
 
     // Filter by operation if specified.
@@ -59,24 +59,25 @@ final class ToolListCommand extends DrushCommands {
       $operation = ToolOperation::tryFrom($options['operation']);
       if (!$operation) {
         $this->io()->writeln('<error>Invalid operation: ' . $options['operation'] . '. Valid values: ' . implode(', ', array_column(ToolOperation::cases(), 'value')) . '</error>');
-        return;
+        return self::EXIT_FAILURE;
       }
       $definitions = array_filter($definitions, fn($def) => $def->getOperation() === $operation);
     }
 
     if (empty($definitions)) {
       $this->io()->writeln('<comment>No tools found.</comment>');
-      return;
+      return self::EXIT_SUCCESS;
     }
 
     if ($options['format'] === 'markdown') {
       $this->outputToolsAsMarkdown($definitions, $this->output());
-      return;
+      return self::EXIT_SUCCESS;
     }
 
     $this->outputToolsAsTable($definitions, $this->output());
     $this->io()->writeln('');
     $this->io()->writeln('<info>Total tools: ' . count($definitions) . '</info>');
+    return self::EXIT_SUCCESS;
   }
 
 }

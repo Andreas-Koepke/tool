@@ -58,10 +58,10 @@ final class ToolInfoCommand extends DrushCommands {
     array $options = [
       'format' => 'table',
     ],
-  ): void {
+  ): int {
     if (!$this->toolManager->hasDefinition($tool_id)) {
       $this->io()->writeln("<error>Tool '$tool_id' not found.</error>");
-      return;
+      return self::EXIT_FAILURE;
     }
 
     /** @var \Drupal\tool\Tool\ToolDefinition $definition */
@@ -69,12 +69,12 @@ final class ToolInfoCommand extends DrushCommands {
 
     if ($options['format'] === 'json') {
       $this->outputInfoAsJson($tool_id, $definition);
-      return;
+      return self::EXIT_SUCCESS;
     }
 
     if ($options['format'] === 'markdown') {
       $this->outputInfoAsMarkdown($tool_id, $definition);
-      return;
+      return self::EXIT_SUCCESS;
     }
 
     $this->io()->writeln('');
@@ -94,6 +94,7 @@ final class ToolInfoCommand extends DrushCommands {
 
     $this->io()->writeln('<info>Usage Example:</info>');
     $this->printUsageExample($tool_id, $definition);
+    return self::EXIT_SUCCESS;
   }
 
   /**

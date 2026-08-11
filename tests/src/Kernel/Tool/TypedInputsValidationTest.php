@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\tool\Kernel\Tool;
 
+use Drupal\Component\Plugin\Exception\ContextException;
+use Drupal\Core\Plugin\Context\ContextInterface;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\tool\Tool\ToolInterface;
 use Drupal\tool\Tool\ToolManager;
@@ -82,6 +84,47 @@ class TypedInputsValidationTest extends KernelTestBase {
     $violations = $tool->validateInputs();
     $this->assertGreaterThan(0, $violations->count());
     $this->assertStringContainsString('number', (string) $violations);
+  }
+
+  /**
+   * Tests an empty context resolves to its definition default.
+   *
+   * @covers ::validateInputs
+   */
+  public function testValidateInputsUsesDefaultForExplicitNullContexts(): void {
+    foreach (['input', 'configuration'] as $source) {
+      $tool = $this->toolManager->createInstance('numeric_input_tool');
+      $tool->getInputDefinition('number')->setDefaultValue(7);
+      if ($source === 'input') {
+        $tool->setInputValue('number', NULL);
+      }
+      else {
+        $tool->setConfiguration(['number' => NULL]);
+      }
+
+      $this->assertCount(0, $tool->validateInputs(), $source);
+      $this->assertSame(7, $tool->getExecutableValue('number'), $source);
+    }
+  }
+
+  /**
+   * Tests validateInputs() propagates unexpected context exceptions.
+   *
+   * @covers ::validateInputs
+   */
+  public function testValidateInputsPropagatesUnexpectedContextException(): void {
+    $context = $this->createMock(ContextInterface::class);
+    $context->method('hasContextValue')->willReturn(TRUE);
+    $context->method('getContextValue')->willThrowException(
+      new ContextException('Synthetic context resolution failure.'),
+    );
+
+    $tool = $this->toolManager->createInstance('numeric_input_tool');
+    $tool->setInput('number', $context);
+
+    $this->expectException(ContextException::class);
+    $this->expectExceptionMessage('Synthetic context resolution failure.');
+    $tool->validateInputs();
   }
 
   /**

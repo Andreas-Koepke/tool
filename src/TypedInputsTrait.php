@@ -2,7 +2,6 @@
 
 namespace Drupal\tool;
 
-use Drupal\Component\Plugin\Exception\ContextException;
 use Drupal\Core\DependencyInjection\DependencySerializationTrait;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Plugin\Context\Context;
@@ -380,15 +379,31 @@ trait TypedInputsTrait {
    */
   public function validateInputs(): ConstraintViolationListInterface {
     $values = [];
-    foreach (array_keys($this->getInputDefinitions(TRUE)) as $name) {
-      try {
-        $values[$name] = $this->getExecutableValue($name, TRUE);
+    foreach ($this->getInputDefinitions(TRUE) as $name => $definition) {
+      $context = NULL;
+      if (!$definition->isLocked()) {
+        if ($this->hasInputValue($name)) {
+          $context = $this->getInput($name);
+        }
+        elseif ($this->hasConfigurationValue($name)) {
+          $configuration = $this->getConfigurationValue($name, TRUE);
+          if ($configuration instanceof ContextInterface) {
+            $context = $configuration;
+          }
+        }
       }
-      catch (ContextException) {
-        // Context::getContextValue() throws for a required context explicitly
-        // set to NULL before constraint validation can name the input. Keep
-        // the NULL value so validateInputValues() returns a normal violation.
+
+      // Core Context::getContextValue() throws before validation for an empty
+      // required context with no default. Detect only that state here so
+      // unrelated resolution exceptions continue to propagate.
+      if ($definition->isRequired()
+        && $definition->getDefaultValue() === NULL
+        && $context instanceof ContextInterface
+        && !$context->hasContextValue()) {
         $values[$name] = NULL;
+      }
+      else {
+        $values[$name] = $this->getExecutableValue($name, TRUE);
       }
     }
     return $this->validateInputValues($values);

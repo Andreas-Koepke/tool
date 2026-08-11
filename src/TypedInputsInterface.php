@@ -231,12 +231,14 @@ interface TypedInputsInterface extends ConfigurableInterface {
   public function getInputValues(): array;
 
   /**
-   * Validates all current input values without triggering execution.
+   * Validates resolved executable input values without triggering execution.
    *
    * Call before access() or execute() to obtain detailed violation messages
-   * suitable for caller self-correction. Missing required input values are
-   * returned as named constraint violations. Unexpected exceptions raised
-   * while resolving executable values are not suppressed.
+   * suitable for caller self-correction. Locked inputs use their definition
+   * default; other values resolve from explicit input, configuration, then the
+   * definition default. An empty required context without a default is returned
+   * as a named constraint violation. An empty context with a default resolves
+   * to that default. Unexpected resolution exceptions are not suppressed.
    *
    * @return \Symfony\Component\Validator\ConstraintViolationListInterface
    *   The constraint violations, if any.

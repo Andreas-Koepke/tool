@@ -160,6 +160,20 @@ final class ToolPluginBaseStructuredOutputTest extends KernelTestBase {
   }
 
   /**
+   * Tests an explicitly NULL required input is a named validation failure.
+   */
+  public function testExplicitNullInputIsReportedAsValidationFailure(): void {
+    $function_call = $this->functionCallManager->createInstance('tool:numeric_input_tool');
+    $function_call->setContextValue('number', NULL);
+    $function_call->execute();
+
+    $structured_output = $function_call->getStructuredOutput();
+    $this->assertFalse($structured_output['success']);
+    $this->assertStringContainsString('number', $structured_output['message']);
+    $this->assertSame('object', $structured_output['input_schema']['type']);
+  }
+
+  /**
    * Tests a genuine access denial is reported as such, with the schema.
    *
    * The reason from AccessResult::forbidden() is surfaced so the LLM knows

@@ -2,6 +2,7 @@
 
 namespace Drupal\tool;
 
+use Drupal\Component\Plugin\Exception\ContextException;
 use Drupal\Core\DependencyInjection\DependencySerializationTrait;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Plugin\Context\Context;
@@ -329,7 +330,19 @@ trait TypedInputsTrait {
    * {@inheritdoc}
    */
   public function validateInputs(): ConstraintViolationListInterface {
-    return $this->validateInputValues($this->getExecutableValues(TRUE));
+    $values = [];
+    foreach (array_keys($this->getInputDefinitions(TRUE)) as $name) {
+      try {
+        $values[$name] = $this->getExecutableValue($name, TRUE);
+      }
+      catch (ContextException) {
+        // Context::getContextValue() throws for a required context explicitly
+        // set to NULL before constraint validation can name the input. Keep
+        // the NULL value so validateInputValues() returns a normal violation.
+        $values[$name] = NULL;
+      }
+    }
+    return $this->validateInputValues($values);
   }
 
   /**

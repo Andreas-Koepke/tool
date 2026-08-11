@@ -233,10 +233,10 @@ interface TypedInputsInterface extends ConfigurableInterface {
   /**
    * Validates all current input values without triggering execution.
    *
-   * Convenience wrapper around validateInputValues(getExecutableValues(TRUE)).
    * Call before access() or execute() to obtain detailed violation messages
-   * suitable for caller self-correction. Unlike getExecutableValues() (which
-   * throws on failure), this returns the violation list directly.
+   * suitable for caller self-correction. Missing required input values are
+   * returned as named constraint violations. Unexpected exceptions raised
+   * while resolving executable values are not suppressed.
    *
    * @return \Symfony\Component\Validator\ConstraintViolationListInterface
    *   The constraint violations, if any.

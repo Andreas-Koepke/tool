@@ -57,6 +57,34 @@ class TypedInputsValidationTest extends KernelTestBase {
   }
 
   /**
+   * Tests validateInputs() handles an explicitly NULL required input.
+   *
+   * @covers ::validateInputs
+   */
+  public function testValidateInputsReturnsViolationForExplicitNull(): void {
+    $tool = $this->toolManager->createInstance('numeric_input_tool');
+    $tool->setInputValue('number', NULL);
+
+    $violations = $tool->validateInputs();
+    $this->assertGreaterThan(0, $violations->count());
+    $this->assertStringContainsString('number', (string) $violations);
+  }
+
+  /**
+   * Tests validateInputs() handles an explicitly NULL configuration value.
+   *
+   * @covers ::validateInputs
+   */
+  public function testValidateInputsReturnsViolationForNullConfiguration(): void {
+    $tool = $this->toolManager->createInstance('numeric_input_tool');
+    $tool->setConfiguration(['number' => NULL]);
+
+    $violations = $tool->validateInputs();
+    $this->assertGreaterThan(0, $violations->count());
+    $this->assertStringContainsString('number', (string) $violations);
+  }
+
+  /**
    * Tests validateInputs() returns empty list for valid inputs.
    *
    * @covers ::validateInputs

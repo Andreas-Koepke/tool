@@ -90,20 +90,6 @@ class RicherSchemaEmissionTest extends KernelTestBase {
   }
 
   /**
-   * Tests that a bare Regex pattern (no PCRE delimiters) is emitted verbatim.
-   *
-   * Tool authors coming from JSON-Schema-land write patterns bare; these must
-   * pass through without being dropped (#3582987).
-   */
-  public function testBareRegexPatternEmitsVerbatim(): void {
-    $this->assertEquals($this->optionalScalar('string', [
-      'pattern' => '^[a-z]+(-[a-z]+)*$',
-      'title' => 'Slug',
-      'description' => 'Slug: A bare-pattern string input.',
-    ]), $this->normalized['slug']);
-  }
-
-  /**
    * Tests that a Regex constraint is emitted as an ECMA-262 pattern.
    */
   public function testRegexConstraintEmitsPattern(): void {

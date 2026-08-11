@@ -522,50 +522,19 @@ class ContextDefinitionNormalizer extends ComplexDataNormalizer {
     }
     $delimiter = $pattern[0];
     if (ctype_alnum($delimiter) || $delimiter === '\\') {
-      // Not a delimited PCRE — try the bare-pattern fallback.
-      return $this->barePatternFallback($pattern);
+      return NULL;
     }
     $closers = ['(' => ')', '{' => '}', '[' => ']', '<' => '>'];
     $closer = $closers[$delimiter] ?? $delimiter;
     $end = strrpos($pattern, $closer);
     if ($end === FALSE || $end < 2) {
-      // Delimiter parsing failed — may be a bare pattern that starts with a
-      // non-alphanumeric regex character (e.g. '^' or '['). Try the fallback.
-      return $this->barePatternFallback($pattern);
+      return NULL;
     }
     $modifiers = substr($pattern, $end + 1);
     if ($modifiers !== '' && !preg_match('/^[ims]+$/', $modifiers)) {
-      return $this->barePatternFallback($pattern);
+      return NULL;
     }
     return substr($pattern, 1, $end - 1);
-  }
-
-  /**
-   * Attempts to emit a pattern authored as a bare ECMA expression.
-   *
-   * A bare pattern is one that was not wrapped in PCRE delimiters — the form
-   * JSON Schema expects natively. It is emitted verbatim if it does not start
-   * with a conventional PCRE delimiter (those are malformed delimited patterns,
-   * not bare ones) and it compiles as a valid regular expression.
-   *
-   * @param string $pattern
-   *   The candidate bare pattern string.
-   *
-   * @return string|null
-   *   The pattern verbatim if valid, or NULL if it cannot be used.
-   */
-  protected function barePatternFallback(string $pattern): ?string {
-    // Conventional PCRE delimiters: if the string starts with one of these
-    // it was likely intended as a delimited pattern that failed to parse
-    // above. Do not emit it bare — it would leak the delimiter character.
-    if (in_array($pattern[0], ['/', '#', '~', '%'], TRUE)) {
-      return NULL;
-    }
-    // Guard against emitting garbage: the pattern must compile when wrapped.
-    if (@preg_match('/' . $pattern . '/', '') === FALSE) {
-      return NULL;
-    }
-    return $pattern;
   }
 
   /**

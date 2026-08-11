@@ -81,8 +81,10 @@ abstract class ToolBase extends PluginBase implements ToolInterface, ContainerFa
    *   The current user.
    * @param \Symfony\Contracts\EventDispatcher\EventDispatcherInterface $eventDispatcher
    *   The event dispatcher.
-   * @param \Drupal\Core\Logger\LoggerChannelInterface|null $logger
-   *   The tool logger channel, or NULL when constructed without one.
+   * @param \Drupal\Core\Logger\LoggerChannelInterface $logger
+   *   The tool logger channel. Subclasses redeclaring this property must use
+   *   the exact type LoggerChannelInterface; any other type is a fatal
+   *   property type mismatch.
    */
   final public function __construct(
     array $configuration,
@@ -90,7 +92,7 @@ abstract class ToolBase extends PluginBase implements ToolInterface, ContainerFa
     mixed $plugin_definition,
     protected AccountInterface $currentUser,
     protected EventDispatcherInterface $eventDispatcher,
-    protected ?LoggerChannelInterface $logger = NULL,
+    protected LoggerChannelInterface $logger,
   ) {
     parent::__construct($configuration, $plugin_id, $plugin_definition);
     $this->setConfiguration($configuration);
@@ -178,9 +180,7 @@ abstract class ToolBase extends PluginBase implements ToolInterface, ContainerFa
       // Unexpected exceptions may carry internals (paths, service names,
       // query fragments) that must not flow into results read by end users
       // or LLMs: log the detail, surface only the exception type.
-      if ($this->logger !== NULL) {
-        Error::logException($this->logger, $e);
-      }
+      Error::logException($this->logger, $e);
       $this->result = ExecutableResult::failure(new TranslatableMarkup('Tool execution failed: @type. The full error has been logged.', ['@type' => get_class($e)]));
       return $this;
     }

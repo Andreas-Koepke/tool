@@ -158,6 +158,31 @@ final class SchemaToolsPropertyConverterTest extends KernelTestBase {
   }
 
   /**
+   * Tests \ArrayObject schema values are cast to arrays before conversion.
+   */
+  public function testConvertsArrayObjectSchemaValues(): void {
+    $property = $this->getConverter()->convert('context', [
+      'type' => 'object',
+      'description' => 'An empty map.',
+      'properties' => new \ArrayObject(),
+    ]);
+    $this->assertNull($property->getProperties());
+
+    $property = $this->getConverter()->convert('outer', [
+      'type' => 'object',
+      'properties' => [
+        'inner' => [
+          'type' => 'object',
+          'description' => 'A nested empty map.',
+          'properties' => new \ArrayObject(),
+        ],
+      ],
+    ]);
+    $rendered = $property->renderPropertyArray();
+    $this->assertArrayHasKey('inner', $rendered['properties']);
+  }
+
+  /**
    * Gets the schema to tools property converter.
    *
    * @return \Drupal\tool_ai_connector\SchemaToolsPropertyConverter

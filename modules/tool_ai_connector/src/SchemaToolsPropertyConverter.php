@@ -30,6 +30,10 @@ final class SchemaToolsPropertyConverter {
    *   The AI module property input.
    */
   public function convert(string $name, array $schema, bool $required = FALSE): ToolsPropertyInput {
+    // The tool serializer emits empty schema objects as \ArrayObject so JSON
+    // encoding yields {} rather than []; ToolsPropertyInput only accepts
+    // arrays, so cast them back at every depth.
+    $schema = $this->arrayObjectsToArrays($schema);
     $property_schema = $this->prepareAiPropertySchema($schema);
     $child_required = [];
     if (isset($schema['required']) && is_array($schema['required'])) {
@@ -122,6 +126,28 @@ final class SchemaToolsPropertyConverter {
       $schema['type'] = 'string';
     }
 
+    return $schema;
+  }
+
+  /**
+   * Recursively converts \ArrayObject values in a schema to plain arrays.
+   *
+   * @param array $schema
+   *   The JSON schema, possibly containing \ArrayObject values.
+   *
+   * @return array
+   *   The schema with every \ArrayObject replaced by its array copy.
+   */
+  protected function arrayObjectsToArrays(array $schema): array {
+    foreach ($schema as $key => $value) {
+      if ($value instanceof \ArrayObject) {
+        $value = $value->getArrayCopy();
+      }
+      if (is_array($value)) {
+        $value = $this->arrayObjectsToArrays($value);
+      }
+      $schema[$key] = $value;
+    }
     return $schema;
   }
 

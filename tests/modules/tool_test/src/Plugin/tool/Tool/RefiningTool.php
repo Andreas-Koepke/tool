@@ -34,7 +34,7 @@ use Drupal\tool\TypedData\InputDefinitionRefinerInterface;
       label: new TranslatableMarkup('Entity type'),
       description: new TranslatableMarkup('The entity type driving refinement.'),
       required: FALSE,
-      constraints: ['Choice' => ['choices' => ['node', 'taxonomy_term']]],
+      constraints: ['Choice' => ['choices' => ['node', 'taxonomy_term', 'user']]],
     ),
     'bundle' => new InputDefinition(
       data_type: 'string',
@@ -55,6 +55,7 @@ final class RefiningTool extends ToolBase implements InputDefinitionRefinerInter
   public const BUNDLES = [
     'node' => ['article', 'page'],
     'taxonomy_term' => ['tags'],
+    'user' => ['user'],
   ];
 
   /**
@@ -62,13 +63,25 @@ final class RefiningTool extends ToolBase implements InputDefinitionRefinerInter
    */
   public function refineInputDefinition(string $name, InputDefinitionInterface $definition, array $values): InputDefinitionInterface {
     if ($name === 'bundle' && isset($values['entity_type'])) {
-      return new InputDefinition(
-        data_type: 'string',
-        label: new TranslatableMarkup('Bundle'),
-        description: new TranslatableMarkup('A @type bundle.', ['@type' => $values['entity_type']]),
-        required: FALSE,
-        constraints: ['Choice' => ['choices' => self::BUNDLES[$values['entity_type']] ?? []]],
-      );
+      if ($values['entity_type'] !== 'taxonomy_term') {
+        // Exercise the supported in-place refinement style.
+        $definition->addConstraint('Choice', [
+          'choices' => self::BUNDLES[$values['entity_type']],
+        ]);
+        if ($values['entity_type'] === 'node') {
+          $definition->addConstraint('NotBlank', []);
+        }
+      }
+      else {
+        // Exercise the supported replacement-definition refinement style.
+        $definition = new InputDefinition(
+          data_type: 'string',
+          label: new TranslatableMarkup('Bundle'),
+          description: new TranslatableMarkup('A @type bundle.', ['@type' => $values['entity_type']]),
+          required: FALSE,
+          constraints: ['Choice' => ['choices' => self::BUNDLES[$values['entity_type']] ?? []]],
+        );
+      }
     }
     return $definition;
   }

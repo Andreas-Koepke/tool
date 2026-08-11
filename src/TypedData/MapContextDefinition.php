@@ -55,6 +55,15 @@ class MapContextDefinition extends ContextDefinition {
   }
 
   /**
+   * Ensures property definitions are not shared by cloned definitions.
+   */
+  public function __clone() {
+    foreach ($this->propertyDefinitions as $name => $definition) {
+      $this->propertyDefinitions[$name] = clone $definition;
+    }
+  }
+
+  /**
    * Sets the property definitions.
    */
   public function setPropertyDefinitions(array $property_definitions): static {

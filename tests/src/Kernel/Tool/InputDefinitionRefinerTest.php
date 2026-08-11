@@ -6,6 +6,8 @@ namespace Drupal\Tests\tool\Kernel\Tool;
 
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\tool\Tool\ToolManager;
+use Drupal\tool\TypedData\ListInputDefinition;
+use Drupal\tool\TypedData\MapInputDefinition;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
@@ -64,6 +66,23 @@ class InputDefinitionRefinerTest extends KernelTestBase {
   }
 
   /**
+   * Tests each in-place refinement starts from the original definition.
+   *
+   * @covers ::setInputValue
+   */
+  public function testInPlaceRefinementStartsFromOriginalDefinition(): void {
+    $tool = $this->toolManager->createInstance('refining_tool');
+
+    $tool->setInputValue('entity_type', 'node');
+    $this->assertArrayHasKey('NotBlank', $tool->getInputDefinition('bundle')->getConstraints());
+
+    $tool->setInputValue('entity_type', 'user');
+    $constraints = $tool->getInputDefinition('bundle')->getConstraints();
+    $this->assertSame(['user'], $constraints['Choice']['choices']);
+    $this->assertArrayNotHasKey('NotBlank', $constraints);
+  }
+
+  /**
    * Tests the refined constraint is enforced for the target input.
    *
    * @covers ::setInputValue
@@ -115,6 +134,63 @@ class InputDefinitionRefinerTest extends KernelTestBase {
     $this->assertSame('article', $tool->getInputValue('bundle'));
     // And the refined constraint now applies to it cleanly.
     $this->assertCount(0, $tool->validateInputValues(['bundle' => 'article']));
+  }
+
+  /**
+   * Tests that refinement is isolated to the active tool instance.
+   *
+   * @covers ::getInputDefinitions
+   * @covers ::setInputValue
+   */
+  public function testRefinementIsIsolatedAcrossInstances(): void {
+    $first = $this->toolManager->createInstance('refining_tool');
+    $second = $this->toolManager->createInstance('refining_tool');
+    $plugin_definition = $this->toolManager->getDefinition('refining_tool');
+
+    $first->setInputValue('entity_type', 'node');
+
+    $this->assertArrayHasKey('Choice', $first->getInputDefinition('bundle')->getConstraints());
+    $this->assertArrayNotHasKey('Choice', $second->getInputDefinition('bundle')->getConstraints());
+    $this->assertArrayNotHasKey('Choice', $plugin_definition->getInputDefinition('bundle')->getConstraints());
+
+    $third = $this->toolManager->createInstance('refining_tool');
+    $this->assertArrayNotHasKey('Choice', $third->getInputDefinition('bundle')->getConstraints());
+  }
+
+  /**
+   * Tests that nested input definitions are isolated across instances.
+   *
+   * @covers ::getInputDefinitions
+   */
+  public function testNestedDefinitionsAreIsolatedAcrossInstances(): void {
+    $first = $this->toolManager->createInstance('comprehensive_types_tool');
+    $second = $this->toolManager->createInstance('comprehensive_types_tool');
+    $plugin_definition = $this->toolManager->getDefinition('comprehensive_types_tool');
+
+    $first_map = $first->getInputDefinition('metadata');
+    $this->assertInstanceOf(MapInputDefinition::class, $first_map);
+    $first_list = $first_map->getPropertyDefinition('tags');
+    $this->assertInstanceOf(ListInputDefinition::class, $first_list);
+    $first_list->getItemDefinition()->addConstraint('NotBlank', []);
+
+    $second_map = $second->getInputDefinition('metadata');
+    $this->assertInstanceOf(MapInputDefinition::class, $second_map);
+    $second_list = $second_map->getPropertyDefinition('tags');
+    $this->assertInstanceOf(ListInputDefinition::class, $second_list);
+    $this->assertArrayNotHasKey('NotBlank', $second_list->getItemDefinition()->getConstraints());
+
+    $plugin_map = $plugin_definition->getInputDefinition('metadata');
+    $this->assertInstanceOf(MapInputDefinition::class, $plugin_map);
+    $plugin_list = $plugin_map->getPropertyDefinition('tags');
+    $this->assertInstanceOf(ListInputDefinition::class, $plugin_list);
+    $this->assertArrayNotHasKey('NotBlank', $plugin_list->getItemDefinition()->getConstraints());
+
+    $third = $this->toolManager->createInstance('comprehensive_types_tool');
+    $third_map = $third->getInputDefinition('metadata');
+    $this->assertInstanceOf(MapInputDefinition::class, $third_map);
+    $third_list = $third_map->getPropertyDefinition('tags');
+    $this->assertInstanceOf(ListInputDefinition::class, $third_list);
+    $this->assertArrayNotHasKey('NotBlank', $third_list->getItemDefinition()->getConstraints());
   }
 
 }

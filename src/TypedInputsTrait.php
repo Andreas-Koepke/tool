@@ -203,7 +203,11 @@ trait TypedInputsTrait {
     if (!isset($this->inputDefinitions)) {
       $definition = $this->getPluginDefinition();
       assert($definition instanceof TypedInputsDefinitionInterface);
-      $this->inputDefinitions = $definition->getInputDefinitions(TRUE);
+      // Plugin definitions are shared, but input definitions are mutable.
+      $this->inputDefinitions = [];
+      foreach ($definition->getInputDefinitions(TRUE) as $name => $input_definition) {
+        $this->inputDefinitions[$name] = clone $input_definition;
+      }
     }
     if (!$include_locked) {
       return array_filter($this->inputDefinitions, function ($definition) {
@@ -311,13 +315,14 @@ trait TypedInputsTrait {
           // Prepare the values for the dependencies and validate.
           $simulated_values = array_intersect_key($this->getExecutableValues(TRUE), array_flip($dependencies));
           $violations = $this->validateInputValues($simulated_values);
+          $original_definition = clone $plugin_definition->getInputDefinition($target);
           // If no violations, refine the target input definition.
           if ($violations->count() === 0) {
-            $input_definitions[$target] = $this->refineInputDefinition($target, $this->getInputDefinition($target), $simulated_values);
+            $input_definitions[$target] = $this->refineInputDefinition($target, $original_definition, $simulated_values);
           }
           // If violations exist, revert to the original definition.
           else {
-            $input_definitions[$target] = $plugin_definition->getInputDefinition($target);
+            $input_definitions[$target] = $original_definition;
           }
         }
       }

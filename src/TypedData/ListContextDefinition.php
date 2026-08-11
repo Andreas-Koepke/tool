@@ -45,6 +45,15 @@ class ListContextDefinition extends ContextDefinition {
   }
 
   /**
+   * Ensures the item definition is not shared by cloned definitions.
+   */
+  public function __clone() {
+    if (isset($this->itemDefinition)) {
+      $this->itemDefinition = clone $this->itemDefinition;
+    }
+  }
+
+  /**
    * Sets the item definition.
    */
   public function setItemDefinition(ContextDefinitionInterface $item_definition): static {

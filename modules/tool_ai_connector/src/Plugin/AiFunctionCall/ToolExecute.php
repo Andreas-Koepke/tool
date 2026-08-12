@@ -39,14 +39,14 @@ final class ToolExecute extends ToolFunctionCallBase {
   /**
    * The selected Tool plugin instance.
    */
-  private ?ToolInterface $toolInstance = NULL;
+  protected ?ToolInterface $toolInstance = NULL;
 
   /**
    * Programmatic compatibility inputs supplied outside the fixed schema.
    *
    * @var array<string, mixed>
    */
-  private array $directArguments = [];
+  protected array $directArguments = [];
 
   /**
    * {@inheritdoc}

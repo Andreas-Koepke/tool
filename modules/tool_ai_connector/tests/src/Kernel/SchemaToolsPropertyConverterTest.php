@@ -136,8 +136,8 @@ final class SchemaToolsPropertyConverterTest extends KernelTestBase {
    *
    * The AI module rejects non-alphanumeric property names outright, so
    * colon-containing names must be escaped at every level. The value-side
-   * counterpart (ToolPluginBase unescaping nested keys before execution)
-   * is covered by ToolPluginBaseStructuredOutputTest.
+   * counterpart (ToolExecute unescaping nested keys before execution)
+   * is covered by ToolExecuteStructuredOutputTest.
    */
   public function testNestedPropertyNamesEscaped(): void {
     $property = $this->getConverter()->convert('payload:input', [

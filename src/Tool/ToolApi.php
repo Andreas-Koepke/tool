@@ -1,0 +1,270 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Drupal\tool\Tool;
+
+use Drupal\Core\Access\AccessResultReasonInterface;
+use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\tool\Normalizer\ToolDefinitionSerializer;
+
+/**
+ * Provides discovery, planning, and execution operations for Tool plugins.
+ *
+ * Invokers such as AI Agents and MCP expose a small, stable interface while
+ * this service keeps the Tool plugin details and execution lifecycle in one
+ * reusable place.
+ */
+final class ToolApi {
+
+  /**
+   * Constructs the Tool API service.
+   */
+  public function __construct(
+    private readonly ToolManager $toolManager,
+    private readonly ToolDefinitionSerializer $definitionSerializer,
+  ) {
+  }
+
+  /**
+   * Discovers tools matching a keyword query.
+   *
+   * @param string $keywords
+   *   Space-separated search terms.
+   * @param string $match
+   *   Either "or" or "and".
+   * @param string|null $operation
+   *   An optional ToolOperation value.
+   * @param int $limit
+   *   The maximum number of results, from 1 to 50.
+   *
+   * @return array
+   *   A structured discovery response.
+   */
+  public function discover(string $keywords, string $match = 'or', ?string $operation = NULL, int $limit = 10): array {
+    $terms = preg_split('/\s+/', mb_strtolower(trim($keywords)), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+    if ($terms === []) {
+      throw new \InvalidArgumentException('At least one search keyword is required.');
+    }
+
+    $match = mb_strtolower($match);
+    if (!in_array($match, ['and', 'or'], TRUE)) {
+      throw new \InvalidArgumentException('Match must be either "and" or "or".');
+    }
+    if ($limit < 1 || $limit > 50) {
+      throw new \InvalidArgumentException('Limit must be between 1 and 50.');
+    }
+
+    $operation_filter = NULL;
+    if ($operation !== NULL && $operation !== '') {
+      $operation_filter = ToolOperation::tryFrom(mb_strtolower($operation));
+      if ($operation_filter === NULL) {
+        throw new \InvalidArgumentException('Invalid operation. Valid values are: ' . implode(', ', array_column(ToolOperation::cases(), 'value')) . '.');
+      }
+    }
+
+    $matches = [];
+    foreach ($this->toolManager->getDefinitions() as $plugin_id => $definition) {
+      assert($definition instanceof ToolDefinition);
+      if ($operation_filter !== NULL && $definition->getOperation() !== $operation_filter) {
+        continue;
+      }
+      try {
+        $this->toolManager->createInstance($plugin_id)->checkRequirements();
+      }
+      catch (\Exception) {
+        // Discovery only advertises tools that are configured for use. The
+        // requirements hook is explicitly a configuration-time signal.
+        continue;
+      }
+
+      $searchable = mb_strtolower(implode(' ', [
+        $plugin_id,
+        (string) $definition->getLabel(),
+        (string) $definition->getDescription(),
+      ]));
+      $term_matches = array_map(
+        static fn(string $term): bool => str_contains($searchable, $term),
+        $terms,
+      );
+      $is_match = $match === 'and'
+        ? !in_array(FALSE, $term_matches, TRUE)
+        : in_array(TRUE, $term_matches, TRUE);
+      if ($is_match) {
+        $matches[$plugin_id] = $definition;
+      }
+    }
+
+    uasort($matches, static fn(ToolDefinition $a, ToolDefinition $b): int => strnatcasecmp((string) $a->getLabel(), (string) $b->getLabel()));
+    $matches = array_slice($matches, 0, $limit, TRUE);
+    $tools = [];
+    foreach ($matches as $plugin_id => $definition) {
+      $tools[] = $this->summarizeDefinition($plugin_id, $definition);
+    }
+
+    return [
+      'success' => TRUE,
+      'message' => sprintf('Found %d matching tool(s).', count($tools)),
+      'tool_id' => NULL,
+      'tools' => $tools,
+    ];
+  }
+
+  /**
+   * Plans a tool call and returns its current invoker-aware schemas.
+   *
+   * Known inputs are applied before serialization so dependent definitions
+   * can be refined by InputDefinitionRefinerInterface implementations.
+   */
+  public function plan(string $tool_id, array $known_inputs = [], ?string $invoker = NULL): array {
+    $tool = $this->createInstance($tool_id, $invoker);
+    $this->applyArguments($tool, $known_inputs);
+    $tool->checkRequirements();
+    $definition = $tool->getPluginDefinition();
+    assert($definition instanceof ToolDefinition);
+
+    return [
+      'success' => TRUE,
+      'message' => sprintf('Input and output schemas for tool "%s".', $tool_id),
+      'tool_id' => $tool_id,
+      'tool' => $this->summarizeDefinition($tool_id, $definition),
+      'input_schema' => $this->definitionSerializer->normalizeInputSchema($tool),
+      'output_schema' => $this->normalizeOutputSchema($tool),
+    ];
+  }
+
+  /**
+   * Creates a Tool plugin instance for an invoker.
+   */
+  public function createInstance(string $tool_id, ?string $invoker = NULL): ToolInterface {
+    if (!$this->toolManager->hasDefinition($tool_id)) {
+      throw new \InvalidArgumentException(sprintf('Tool "%s" was not found.', $tool_id));
+    }
+    return $this->toolManager->createInstance($tool_id, [], $invoker);
+  }
+
+  /**
+   * Executes an instantiated Tool plugin with supplied arguments.
+   */
+  public function execute(ToolInterface $tool, array $arguments): array {
+    $tool_id = $tool->getPluginId();
+    try {
+      $this->applyArguments($tool, $arguments);
+      $tool->checkRequirements();
+
+      $violations = $tool->validateInputs();
+      if ($violations->count() > 0) {
+        throw new \InvalidArgumentException((string) $violations);
+      }
+
+      $access = $tool->access(NULL, TRUE);
+      if (!$access->isAllowed()) {
+        $reason = $access instanceof AccessResultReasonInterface ? $access->getReason() : NULL;
+        $message = $reason
+          ? 'Tool plugin access denied: ' . $reason
+          : 'Tool plugin access denied.';
+        return $this->failure($tool, $message);
+      }
+
+      $tool->execute();
+      // Materialize transformed output during execution so handle write-back
+      // is available to later calls in the same batch.
+      $result = $tool->getFormattedResult();
+      $message = (string) $result->getMessage();
+      if ($result->getHints() !== []) {
+        $message .= "\n" . implode("\n", $result->getHints());
+      }
+
+      $response = [
+        'success' => $result->isSuccess(),
+        'message' => $message,
+        'tool_id' => $tool_id,
+        'outputs' => $result->getContextValues(),
+      ];
+      if (!$result->isSuccess()) {
+        $response['input_schema'] = $this->definitionSerializer->normalizeInputSchema($tool);
+      }
+      return $response;
+    }
+    catch (\Exception $exception) {
+      return $this->failure($tool, 'Tool plugin execution failed: ' . $exception->getMessage());
+    }
+  }
+
+  /**
+   * Applies supplied arguments to a Tool plugin.
+   */
+  private function applyArguments(ToolInterface $tool, array $arguments): void {
+    $definitions = $tool->getInputDefinitions();
+    $unknown = array_diff(array_keys($arguments), array_keys($definitions));
+    if ($unknown !== []) {
+      throw new \InvalidArgumentException('Unknown tool input(s): ' . implode(', ', $unknown) . '.');
+    }
+    foreach ($arguments as $name => $value) {
+      $tool->setInputValue($name, $this->unescapePropertyKeys($value));
+    }
+  }
+
+  /**
+   * Returns a structured failure and seeds the Tool result if necessary.
+   */
+  private function failure(ToolInterface $tool, string $message): array {
+    if (!$tool->hasResult()) {
+      $tool->setFailureResult(new TranslatableMarkup('@message', ['@message' => $message]));
+    }
+    return [
+      'success' => FALSE,
+      'message' => $message,
+      'tool_id' => $tool->getPluginId(),
+      'outputs' => [],
+      'input_schema' => $this->definitionSerializer->normalizeInputSchema($tool),
+    ];
+  }
+
+  /**
+   * Builds a JSON Schema object for Tool outputs.
+   */
+  private function normalizeOutputSchema(ToolInterface $tool): array {
+    $schema = [
+      'type' => 'object',
+      'properties' => $this->definitionSerializer->normalizeOutputDefinitions($tool) ?: new \ArrayObject(),
+      'additionalProperties' => FALSE,
+    ];
+    foreach ($tool->getOutputDefinitions() as $name => $definition) {
+      if ($definition->isRequired()) {
+        $schema['required'][] = $name;
+      }
+    }
+    return $schema;
+  }
+
+  /**
+   * Builds compact discovery metadata for a Tool definition.
+   */
+  private function summarizeDefinition(string $plugin_id, ToolDefinition $definition): array {
+    return [
+      'id' => $plugin_id,
+      'label' => (string) $definition->getLabel(),
+      'description' => (string) $definition->getDescription(),
+      'operation' => $definition->getOperation()->value,
+      'destructive' => $definition->isDestructive(),
+      'provider' => $definition->getProvider(),
+    ];
+  }
+
+  /**
+   * Recursively unescapes property names altered for AI providers.
+   */
+  private function unescapePropertyKeys(mixed $value): mixed {
+    if (!is_array($value)) {
+      return $value;
+    }
+    $unescaped = [];
+    foreach ($value as $key => $item) {
+      $key = is_string($key) ? str_replace('__colon__', ':', $key) : $key;
+      $unescaped[$key] = $this->unescapePropertyKeys($item);
+    }
+    return $unescaped;
+  }
+
+}

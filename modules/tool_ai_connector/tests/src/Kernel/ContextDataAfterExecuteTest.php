@@ -86,7 +86,7 @@ final class ContextDataAfterExecuteTest extends KernelTestBase {
     $node->save();
     $handle = $this->handleStore->store($node);
 
-    $function_call = $this->functionCallManager->createInstance('tool:comprehensive_types_tool');
+    $function_call = $this->functionCallManager->createInstance('tool:execute', ['tool_id' => 'comprehensive_types_tool']);
     $function_call->setContextValue('name', 'test');
     $function_call->setContextValue('count', 7);
     $function_call->setContextValue('entity', $handle);

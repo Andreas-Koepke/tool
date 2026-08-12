@@ -17,6 +17,10 @@ services:
     class: Drupal\tool\Normalizer\ToolDefinitionSerializer
     arguments: ['@?serializer']
 
+  tool.api:
+    class: Drupal\tool\Tool\ToolApi
+    arguments: ['@plugin.manager.tool', '@tool.definition_serializer']
+
   tool.handle_store:
     class: Drupal\tool\Handle\ToolHandleStore
     arguments: ['@tempstore.private', '@uuid']

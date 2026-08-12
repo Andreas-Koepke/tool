@@ -19,7 +19,6 @@ parameters:
     # new static() is a best practice in Drupal, so we cannot fix that.
     - "#^Unsafe usage of new static#"
     - '#^Attribute class Drupal\\ai\\OperationType\\Chat\\Tools\\ToolsPropertyInputInterface does not exist\.$#'
-    - '#^Attribute class Drupal\\tool_ai_connector\\Plugin\\AiFunctionCall\\ToolPluginBase does not exist\.$#'
     - '#^Attribute class Drupal\\ai\\Service\\FunctionCalling\\FunctionCallInterface does not exist\.$#'
     # ToolInterface deliberately extends the deprecated BC shell so
     # instanceof checks keep working for one beta cycle (#3582964).

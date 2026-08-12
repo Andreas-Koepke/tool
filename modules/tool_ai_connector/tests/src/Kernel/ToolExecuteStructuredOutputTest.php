@@ -9,7 +9,7 @@ use Drupal\ai\Service\FunctionCalling\StructuredExecutableFunctionCallInterface;
 use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
 use Drupal\tool\Handle\ToolHandleStore;
-use Drupal\tool_ai_connector\Plugin\AiFunctionCall\ToolPluginBase;
+use Drupal\tool_ai_connector\Plugin\AiFunctionCall\ToolExecute;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
@@ -18,7 +18,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
  * @group tool_ai_connector
  */
 #[RunTestsInSeparateProcesses]
-final class ToolPluginBaseStructuredOutputTest extends KernelTestBase {
+final class ToolExecuteStructuredOutputTest extends KernelTestBase {
 
   /**
    * {@inheritdoc}
@@ -81,15 +81,15 @@ final class ToolPluginBaseStructuredOutputTest extends KernelTestBase {
    * Tests structured output has a stable shape before execution.
    */
   public function testStructuredOutputBeforeExecutionUsesStableShape(): void {
-    $function_call = $this->functionCallManager->createInstance('tool:numeric_input_tool');
+    $function_call = $this->functionCallManager->createInstance('tool:execute', ['tool_id' => 'numeric_input_tool']);
 
     $this->assertInstanceOf(StructuredExecutableFunctionCallInterface::class, $function_call);
     $this->assertSame([
       'success' => FALSE,
-      'message' => 'Tool has not executed yet.',
-      'outputs' => [],
+      'message' => 'Tool function has not executed yet.',
+      'tool_id' => NULL,
     ], $function_call->getStructuredOutput());
-    $this->assertStringContainsString('Tool has not executed yet.', $function_call->getReadableOutput());
+    $this->assertStringContainsString('Tool function has not executed yet.', $function_call->getReadableOutput());
   }
 
   /**
@@ -102,14 +102,14 @@ final class ToolPluginBaseStructuredOutputTest extends KernelTestBase {
    * BadMethodCallException) and without losing the stored value.
    */
   public function testSetOutputStringIsHonoredByReadableOutput(): void {
-    $function_call = $this->functionCallManager->createInstance('tool:numeric_input_tool');
+    $function_call = $this->functionCallManager->createInstance('tool:execute', ['tool_id' => 'numeric_input_tool']);
 
     // Restore a previously produced readable output before any execution.
     $function_call->setOutput('Restored readable output.');
     $this->assertSame('Restored readable output.', $function_call->getReadableOutput());
 
     // The structured shape is unaffected by the string restore.
-    $this->assertSame('Tool has not executed yet.', $function_call->getStructuredOutput()['message']);
+    $this->assertSame('Tool function has not executed yet.', $function_call->getStructuredOutput()['message']);
 
     // A fresh execution clears the restored string and produces live output.
     $function_call->setContextValue('number', 42);
@@ -121,7 +121,7 @@ final class ToolPluginBaseStructuredOutputTest extends KernelTestBase {
    * Tests successful tool output is exposed as structured output.
    */
   public function testStructuredOutputIncludesFormattedToolOutputs(): void {
-    $function_call = $this->functionCallManager->createInstance('tool:numeric_input_tool');
+    $function_call = $this->functionCallManager->createInstance('tool:execute', ['tool_id' => 'numeric_input_tool']);
     $function_call->setContextValue('number', 42);
     $function_call->execute();
 
@@ -132,8 +132,8 @@ final class ToolPluginBaseStructuredOutputTest extends KernelTestBase {
     $this->assertArrayNotHasKey('input_schema', $structured_output);
 
     $readable_output = $function_call->getReadableOutput();
-    $this->assertStringContainsString('Tool Plugin executed successfully: Executed with number: 42', $readable_output);
-    $this->assertStringContainsString('Output for doubled: 84', $readable_output);
+    $this->assertStringContainsString('Executed with number: 42', $readable_output);
+    $this->assertStringContainsString('"doubled": 84', $readable_output);
   }
 
   /**
@@ -144,7 +144,7 @@ final class ToolPluginBaseStructuredOutputTest extends KernelTestBase {
    * wrongly tell it to give up (#3582961).
    */
   public function testStructuredOutputIncludesInputSchemaForExecutionErrors(): void {
-    $function_call = $this->functionCallManager->createInstance('tool:numeric_input_tool');
+    $function_call = $this->functionCallManager->createInstance('tool:execute', ['tool_id' => 'numeric_input_tool']);
     $function_call->execute();
 
     $structured_output = $function_call->getStructuredOutput();
@@ -156,14 +156,14 @@ final class ToolPluginBaseStructuredOutputTest extends KernelTestBase {
     $this->assertSame('integer', $structured_output['input_schema']['properties']['number']['type']);
     $this->assertSame(['number'], $structured_output['input_schema']['required']);
 
-    $this->assertStringContainsString('The tool input schema is:', $function_call->getReadableOutput());
+    $this->assertStringContainsString('"input_schema":', $function_call->getReadableOutput());
   }
 
   /**
    * Tests an explicitly NULL required input is a named validation failure.
    */
   public function testExplicitNullInputIsReportedAsValidationFailure(): void {
-    $function_call = $this->functionCallManager->createInstance('tool:numeric_input_tool');
+    $function_call = $this->functionCallManager->createInstance('tool:execute', ['tool_id' => 'numeric_input_tool']);
     $function_call->setContextValue('number', NULL);
     $function_call->execute();
 
@@ -182,7 +182,7 @@ final class ToolPluginBaseStructuredOutputTest extends KernelTestBase {
    * attaching it would only invite a wasted retry.
    */
   public function testStructuredOutputOmitsInputSchemaForAccessDenials(): void {
-    $function_call = $this->functionCallManager->createInstance('tool:access_denied_tool');
+    $function_call = $this->functionCallManager->createInstance('tool:execute', ['tool_id' => 'access_denied_tool']);
     $function_call->execute();
 
     $structured_output = $function_call->getStructuredOutput();
@@ -201,7 +201,7 @@ final class ToolPluginBaseStructuredOutputTest extends KernelTestBase {
    * schema echoed, so the LLM can self-correct — not as a generic exception.
    */
   public function testMapValueThatCannotBeStoredFailsWithInputNamed(): void {
-    $function_call = $this->functionCallManager->createInstance('tool:coercion_test_tool');
+    $function_call = $this->functionCallManager->createInstance('tool:execute', ['tool_id' => 'coercion_test_tool']);
     $function_call->setContextValue('tags', ['a']);
     $function_call->setContextValue('enabled', TRUE);
     $function_call->setContextValue('numbers', [1]);
@@ -221,12 +221,12 @@ final class ToolPluginBaseStructuredOutputTest extends KernelTestBase {
    * ThrowingTool's doExecute() throws a \RuntimeException. ToolBase::execute()
    * catches it and returns a failure result without rethrowing, so this
    * reaches getStructuredOutput() through the normal result path, not
-   * through ToolPluginBase::execute()'s own catch block. The category on
+   * through ToolApi::execute()'s own catch block. The category on
    * that result is Runtime, so the schema is omitted (#3582993): the
    * failure has nothing to do with the input the LLM sent.
    */
   public function testStructuredOutputOmitsInputSchemaForRuntimeExceptions(): void {
-    $function_call = $this->functionCallManager->createInstance('tool:throwing_tool');
+    $function_call = $this->functionCallManager->createInstance('tool:execute', ['tool_id' => 'throwing_tool']);
     $function_call->execute();
 
     $structured_output = $function_call->getStructuredOutput();
@@ -241,7 +241,7 @@ final class ToolPluginBaseStructuredOutputTest extends KernelTestBase {
    * Setting the input dispatches the input transform event, which throws
    * InvalidHandleException from EntityHandleTransformer::resolveInput() for
    * a handle-prefixed string with an invalid UUID suffix. This reaches
-   * ToolPluginBase::execute()'s own catch block (not the wrapped tool's),
+   * ToolApi::execute()'s own catch block (not the wrapped tool's),
    * so it must be classified as Input, not fall through to the generic
    * \Exception catch as Runtime. All three handle exceptions (this one and
    * the two below) share that classification (#3582993).
@@ -249,7 +249,7 @@ final class ToolPluginBaseStructuredOutputTest extends KernelTestBase {
    * @see \Drupal\tool\Handle\HandleExceptionInterface
    */
   public function testStructuredOutputIncludesInputSchemaForMalformedHandle(): void {
-    $function_call = $this->functionCallManager->createInstance('tool:complex_entity_event_tool');
+    $function_call = $this->functionCallManager->createInstance('tool:execute', ['tool_id' => 'complex_entity_event_tool']);
     $function_call->setContextValue('payload', [
       'title' => 'Launch',
       'profile' => [
@@ -276,7 +276,7 @@ final class ToolPluginBaseStructuredOutputTest extends KernelTestBase {
    */
   public function testStructuredOutputIncludesInputSchemaForMissingHandle(): void {
     $missing_handle = 'handle:' . $this->container->get('uuid')->generate();
-    $function_call = $this->functionCallManager->createInstance('tool:complex_entity_event_tool');
+    $function_call = $this->functionCallManager->createInstance('tool:execute', ['tool_id' => 'complex_entity_event_tool']);
     $function_call->setContextValue('payload', [
       'title' => 'Launch',
       'profile' => [
@@ -304,7 +304,7 @@ final class ToolPluginBaseStructuredOutputTest extends KernelTestBase {
    */
   public function testStructuredOutputIncludesInputSchemaForNonEntityHandle(): void {
     $non_entity_handle = $this->handleStore->store('just a string');
-    $function_call = $this->functionCallManager->createInstance('tool:complex_entity_event_tool');
+    $function_call = $this->functionCallManager->createInstance('tool:execute', ['tool_id' => 'complex_entity_event_tool']);
     $function_call->setContextValue('payload', [
       'title' => 'Launch',
       'profile' => [
@@ -325,7 +325,7 @@ final class ToolPluginBaseStructuredOutputTest extends KernelTestBase {
    * Tests replayed structured output also drives readable output.
    */
   public function testStructuredOutputReplayProvidesReadableOutput(): void {
-    $function_call = $this->functionCallManager->createInstance('tool:numeric_input_tool');
+    $function_call = $this->functionCallManager->createInstance('tool:execute', ['tool_id' => 'numeric_input_tool']);
     $function_call->setStructuredOutput([
       'success' => TRUE,
       'message' => "Replayed result.\nA replay hint.",
@@ -340,8 +340,8 @@ final class ToolPluginBaseStructuredOutputTest extends KernelTestBase {
     $this->assertSame(['doubled' => 12], $structured_output['outputs']);
 
     $readable_output = $function_call->getReadableOutput();
-    $this->assertStringContainsString('Tool Plugin executed successfully: Replayed result.', $readable_output);
-    $this->assertStringContainsString('Output for doubled: 12', $readable_output);
+    $this->assertStringContainsString('Replayed result.', $readable_output);
+    $this->assertStringContainsString('"doubled": 12', $readable_output);
     $this->assertStringContainsString('A replay hint.', $readable_output);
   }
 
@@ -355,7 +355,7 @@ final class ToolPluginBaseStructuredOutputTest extends KernelTestBase {
    * clears it.
    */
   public function testStructuredOutputOverrideAfterExecution(): void {
-    $function_call = $this->functionCallManager->createInstance('tool:numeric_input_tool');
+    $function_call = $this->functionCallManager->createInstance('tool:execute', ['tool_id' => 'numeric_input_tool']);
     $function_call->setContextValue('number', 42);
     $function_call->execute();
 
@@ -386,19 +386,17 @@ final class ToolPluginBaseStructuredOutputTest extends KernelTestBase {
    * Tests colon-containing nested property names round-trip through escaping.
    *
    * The AI module requires alphanumeric property names, so nested names are
-   * advertised escaped ('field:tags' as 'field__colon__tags'). The AI module
-   * only unescapes top-level argument names; nested keys arrive escaped and
-   * must be unescaped before values reach the Tool plugin, or they match no
-   * property definition and are silently dropped.
+   * nested keys may arrive escaped ('field:tags' as
+   * 'field__colon__tags') and must be unescaped before values reach the Tool
+   * plugin, or they match no property definition and are silently dropped.
    */
   public function testColonPropertyNamesRoundTripThroughEscaping(): void {
-    $function_call = $this->functionCallManager->createInstance('tool:colon_map_tool');
+    $function_call = $this->functionCallManager->createInstance('tool:execute', ['tool_id' => 'colon_map_tool']);
 
-    // The advertised schema carries the escaped nested name.
-    $rendered = $function_call->normalize()->renderFunctionArray();
-    $payload_properties = $rendered['parameters']['properties']['payload']['properties'];
-    $this->assertArrayHasKey('field__colon__tags', $payload_properties);
-    $this->assertArrayNotHasKey('field:tags', $payload_properties);
+    // Planning preserves the real Tool schema as structured response data.
+    $schema = $function_call->getInputSchema();
+    $payload_properties = $schema['properties']['payload']['properties'];
+    $this->assertArrayHasKey('field:tags', $payload_properties);
 
     // The LLM sends the value back under the escaped nested key; execution
     // unescapes it so the tool receives the real property name.
@@ -414,10 +412,9 @@ final class ToolPluginBaseStructuredOutputTest extends KernelTestBase {
    * Tests normalized AI input schemas use handles for nested entity inputs.
    */
   public function testNormalizeUsesHandleSchemasForNestedEntityInputs(): void {
-    $function_call = $this->functionCallManager->createInstance('tool:complex_entity_event_tool');
+    $function_call = $this->functionCallManager->createInstance('tool:execute', ['tool_id' => 'complex_entity_event_tool']);
 
-    $rendered = $function_call->normalize()->renderFunctionArray();
-    $payload_schema = $rendered['parameters']['properties']['payload'];
+    $payload_schema = $function_call->getInputSchema()['properties']['payload'];
 
     $featured_entity_schema = $payload_schema['properties']['profile']['properties']['featured_entity'];
     $this->assertSame('string', $featured_entity_schema['type']);
@@ -446,8 +443,8 @@ final class ToolPluginBaseStructuredOutputTest extends KernelTestBase {
     $featured_handle = $this->handleStore->store($featured);
     $related_handle = $this->handleStore->store($related);
 
-    $function_call = $this->functionCallManager->createInstance('tool:complex_entity_event_tool');
-    $this->assertInstanceOf(ToolPluginBase::class, $function_call);
+    $function_call = $this->functionCallManager->createInstance('tool:execute', ['tool_id' => 'complex_entity_event_tool']);
+    $this->assertInstanceOf(ToolExecute::class, $function_call);
     $output_schema = $this->definitionSerializer->normalizeOutputDefinitions($function_call->getPluginInstance());
     $related_output_schema = $output_schema['report']['properties']['items']['items']['properties']['metadata']['properties']['related_entity'];
     $this->assertSame('string', $related_output_schema['type']);
@@ -519,7 +516,7 @@ final class ToolPluginBaseStructuredOutputTest extends KernelTestBase {
     ]);
     $node3->save();
 
-    $function_call = $this->functionCallManager->createInstance('tool:entity_list_output_tool');
+    $function_call = $this->functionCallManager->createInstance('tool:execute', ['tool_id' => 'entity_list_output_tool']);
     $function_call->setContextValue('count', 3);
     $function_call->execute();
 
@@ -590,7 +587,7 @@ final class ToolPluginBaseStructuredOutputTest extends KernelTestBase {
     $handle1 = $this->handleStore->store($node1);
     $handle2 = $this->handleStore->store($node2);
 
-    $function_call = $this->functionCallManager->createInstance('tool:entity_list_input_output_tool');
+    $function_call = $this->functionCallManager->createInstance('tool:execute', ['tool_id' => 'entity_list_input_output_tool']);
     $function_call->setContextValue('entities', [$handle1, $handle2]);
     $function_call->execute();
 
@@ -636,7 +633,7 @@ final class ToolPluginBaseStructuredOutputTest extends KernelTestBase {
     $handle1 = $this->handleStore->store($node1);
     $handle2 = $this->handleStore->store($node2);
 
-    $function_call = $this->functionCallManager->createInstance('tool:entity_list_input_output_tool');
+    $function_call = $this->functionCallManager->createInstance('tool:execute', ['tool_id' => 'entity_list_input_output_tool']);
     $function_call->setContextValue('entities', [$handle1, $handle2]);
     $function_call->execute();
 

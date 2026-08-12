@@ -418,6 +418,23 @@ trait TypedInputsTrait {
         }
       }
       try {
+        // Workaround for a Drupal core bug where TypedDataManager's prototype
+        // cache keys do not include the property's data type or constraints.
+        // This causes collisions when multiple MapDataDefinitions (or
+        // ListDataDefinitions) define a property/item with the same name but
+        // different types or constraints. Entity field items loaded earlier in
+        // the request pollute the cache with entries like "map::title" => Map,
+        // which collide with tool MapInputDefinition properties that expect
+        // StringData. Clearing the prototype cache before Context creation
+        // ensures fresh prototypes matching this definition's actual property
+        // types and constraints.
+        // @see https://www.drupal.org/project/drupal/issues/3616328
+        if ($definition instanceof MapContextDefinition || $definition instanceof ListContextDefinition) {
+          $typed_data_manager = \Drupal::service('typed_data_manager');
+          $ref = new \ReflectionProperty($typed_data_manager, 'prototypes');
+          $ref->setAccessible(TRUE);
+          $ref->setValue($typed_data_manager, []);
+        }
         $context = new Context($definition, $value);
         if ($context->getContextData()->getDataDefinition()->getDataType() === 'entity') {
           if (!$context->getContextData()->getValue() instanceof ContentEntityInterface) {

@@ -27,7 +27,7 @@ interface TypedOutputsInterface {
   /**
    * Gets all output contexts.
    *
-   * @return \Drupal\Core\Plugin\Context\ContextDefinitionInterface[]
+   * @return \Drupal\Core\Plugin\Context\ContextInterface[]
    *   An array of output contexts keyed by their names.
    */
   public function getOutputs(): array;

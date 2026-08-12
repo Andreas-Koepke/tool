@@ -5,6 +5,10 @@ namespace Drupal\tool;
 use Drupal\Core\Plugin\Context\ContextDefinitionInterface;
 use Drupal\Core\Plugin\Context\ContextInterface;
 use Drupal\Core\Plugin\Context\Context;
+use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\tool\TypedData\ListContextDefinition;
+use Drupal\tool\TypedData\MapContextDefinition;
+use Symfony\Component\Validator\ConstraintViolation;
 use Symfony\Component\Validator\ConstraintViolationList;
 
 /**
@@ -13,9 +17,9 @@ use Symfony\Component\Validator\ConstraintViolationList;
 trait TypedOutputsTrait {
 
   /**
-   * The data objects representing the context of this plugin.
+   * The context objects representing the output of this plugin.
    *
-   * @var \Drupal\Core\Plugin\Context\ContextDefinitionInterface[]
+   * @var \Drupal\Core\Plugin\Context\ContextInterface[]
    */
   protected array $outputs = [];
 
@@ -96,12 +100,45 @@ trait TypedOutputsTrait {
    */
   public function validateOutputs(): ConstraintViolationList {
     $violations = new ConstraintViolationList();
-    // @todo Implement the Symfony Validator component to let the validator
-    //   traverse and set property paths accordingly.
-    //   See https://www.drupal.org/project/drupal/issues/3153847.
-    foreach ($this->getOutputs() as $context) {
-      /** @var \Drupal\Core\Plugin\Context\ContextInterface $context */
-      $violations->addAll($context->validate());
+    foreach ($this->getOutputDefinitions() as $name => $definition) {
+      if (!isset($this->outputs[$name])) {
+        // Output was never set — skip unless required.
+        if ($definition->isRequired()) {
+          $violations->add(new ConstraintViolation(
+            new TranslatableMarkup('The @name output is required but was not provided.', ['@name' => $name]),
+            '',
+            [],
+            NULL,
+            '',
+            NULL
+          ));
+        }
+        continue;
+      }
+      try {
+        // Workaround for Drupal core TypedDataManager prototype cache bug.
+        // @see https://www.drupal.org/project/drupal/issues/3616328
+        if ($definition instanceof MapContextDefinition || $definition instanceof ListContextDefinition) {
+          $typed_data_manager = \Drupal::service('typed_data_manager');
+          $ref = new \ReflectionProperty($typed_data_manager, 'prototypes');
+          $ref->setAccessible(TRUE);
+          $ref->setValue($typed_data_manager, []);
+        }
+        $violations->addAll($this->outputs[$name]->validate());
+      }
+      catch (\Exception $e) {
+        $violations->add(new ConstraintViolation(
+          new TranslatableMarkup('The @name output is invalid: @message', [
+            '@name' => $name,
+            '@message' => $e->getMessage(),
+          ]),
+          '',
+          [],
+          NULL,
+          '',
+          NULL
+        ));
+      }
     }
     return $violations;
   }

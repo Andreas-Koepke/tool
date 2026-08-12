@@ -378,6 +378,75 @@ class InputTypeCoercionTest extends KernelTestBase {
   }
 
   /**
+   * Tests that a single property map is wrapped for a multiple map input.
+   *
+   * A single item expressed as its property map is an array but not a list.
+   * Without wrapping, typed data rejects it outright when a list of items is
+   * expected, so callers supplying one item would have to know to wrap it
+   * themselves. Nested properties must still be coerced through child
+   * dispatch ("7" → 7), proving the wrap happens before the recursive
+   * subscriber.
+   *
+   * @covers ::onInputTransform
+   */
+  public function testSingleMapWrappedForMultipleMapInput(): void {
+    $tool = $this->createToolWithRequiredInputs();
+    $tool->setInputValue('variants', ['sku' => 'AB-1', 'quantity' => '7']);
+    $tool->execute();
+
+    $result = $tool->getResult();
+    $this->assertTrue($result->isSuccess(), (string) $tool->getResultMessage());
+    $this->assertSame(
+      [['sku' => 'AB-1', 'quantity' => 7]],
+      $result->getContextValues()['variants'],
+    );
+  }
+
+  /**
+   * Tests that an existing list of maps is not wrapped again.
+   *
+   * @covers ::onInputTransform
+   */
+  public function testListOfMapsIsNotWrapped(): void {
+    $tool = $this->createToolWithRequiredInputs();
+    $tool->setInputValue('variants', [
+      ['sku' => 'AB-1', 'quantity' => 1],
+      ['sku' => 'CD-2', 'quantity' => 2],
+    ]);
+    $tool->execute();
+
+    $result = $tool->getResult();
+    $this->assertTrue($result->isSuccess(), (string) $tool->getResultMessage());
+    $this->assertCount(2, $result->getContextValues()['variants']);
+    $this->assertSame(
+      [
+        ['sku' => 'AB-1', 'quantity' => 1],
+        ['sku' => 'CD-2', 'quantity' => 2],
+      ],
+      $result->getContextValues()['variants'],
+    );
+  }
+
+  /**
+   * Tests that an empty array stays an empty list rather than being wrapped.
+   *
+   * An empty array is already a valid empty list, because array_is_list()
+   * reports TRUE for it, so it must not become a list containing one empty
+   * item.
+   *
+   * @covers ::onInputTransform
+   */
+  public function testEmptyArrayIsNotWrappedForMultipleMapInput(): void {
+    $tool = $this->createToolWithRequiredInputs();
+    $tool->setInputValue('variants', []);
+    $tool->execute();
+
+    $result = $tool->getResult();
+    $this->assertTrue($result->isSuccess(), (string) $tool->getResultMessage());
+    $this->assertSame([], $result->getContextValues()['variants']);
+  }
+
+  /**
    * Tests that enum near-misses snap to the canonical choice.
    *
    * @covers ::onInputTransform

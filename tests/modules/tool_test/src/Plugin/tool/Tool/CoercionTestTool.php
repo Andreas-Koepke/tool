@@ -65,6 +65,26 @@ use Drupal\tool\TypedData\MapInputDefinition;
         ),
       ],
     ),
+    'variants' => new MapInputDefinition(
+      label: new TranslatableMarkup('Variants'),
+      description: new TranslatableMarkup('A multiple map input.'),
+      required: FALSE,
+      multiple: TRUE,
+      property_definitions: [
+        'sku' => new InputDefinition(
+          data_type: 'string',
+          label: new TranslatableMarkup('SKU'),
+          description: new TranslatableMarkup('A stock keeping unit.'),
+          required: FALSE,
+        ),
+        'quantity' => new InputDefinition(
+          data_type: 'integer',
+          label: new TranslatableMarkup('Quantity'),
+          description: new TranslatableMarkup('A quantity.'),
+          required: FALSE,
+        ),
+      ],
+    ),
     'category' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup('Category'),
@@ -127,6 +147,12 @@ use Drupal\tool\TypedData\MapInputDefinition;
       required: FALSE,
       description: new TranslatableMarkup('The category that was received.'),
     ),
+    'variants' => new ContextDefinition(
+      data_type: 'any',
+      label: new TranslatableMarkup('Variants'),
+      required: FALSE,
+      description: new TranslatableMarkup('The variants that were received.'),
+    ),
     'published_at' => new ContextDefinition(
       data_type: 'any',
       label: new TranslatableMarkup('Published at'),
@@ -166,6 +192,7 @@ final class CoercionTestTool extends ToolBase {
         'enabled' => $values['enabled'],
         'numbers' => $values['numbers'],
         'settings' => $values['settings'],
+        'variants' => $values['variants'] ?? NULL,
         'category' => $values['category'] ?? NULL,
         'published_at' => $values['published_at'] ?? NULL,
         'happened_at' => $values['happened_at'] ?? NULL,

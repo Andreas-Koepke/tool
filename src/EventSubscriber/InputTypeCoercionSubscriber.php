@@ -89,11 +89,15 @@ final class InputTypeCoercionSubscriber implements EventSubscriberInterface {
       }
     }
 
-    // List wrapping: if a list/multiple definition receives a non-array
-    // value, wrap it so downstream code can iterate uniformly. Falsy scalars
-    // (0, '0', FALSE, '') are valid single items and must be wrapped too;
-    // only NULL (no value) is left alone.
-    if ($is_list && !\is_array($value)) {
+    // List wrapping: if a list/multiple definition receives a value that is
+    // not already a list of items, wrap it so downstream code can iterate
+    // uniformly. Falsy scalars (0, '0', FALSE, '') are valid single items and
+    // must be wrapped too; only NULL (no value) is left alone. A single
+    // property map ({"target_id": 1}) is also a single item: it is an array,
+    // but not a list, and typed data rejects it outright when a list is
+    // expected. An empty array is already a valid empty list, and
+    // array_is_list() reports TRUE for it, so it is left alone.
+    if ($is_list && (!\is_array($value) || !\array_is_list($value))) {
       $event->setValue([$value]);
       return;
     }

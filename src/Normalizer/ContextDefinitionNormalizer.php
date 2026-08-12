@@ -187,7 +187,17 @@ class ContextDefinitionNormalizer extends ComplexDataNormalizer {
       // field case), but bare typed data normalizes to RFC 3339 date-time
       // strings, which is what tool inputs and outputs carry.
       elseif ($object->getDataDefinition()->getDataType() === 'datetime_iso8601') {
-        $schema['format'] = 'date-time';
+        // Only emit a format when the definition explicitly declares which
+        // datetime flavor it is via a marker constraint. This allows
+        // FieldSetValue (or any tool) to signal date-only vs full datetime
+        // based on the field's settings, without the normalizer guessing.
+        $constraints = $object->getConstraints();
+        if (array_key_exists('DateOnly', $constraints)) {
+          $schema['format'] = 'date';
+        }
+        elseif (array_key_exists('DateTime', $constraints)) {
+          $schema['format'] = 'date-time';
+        }
       }
       if ($default_value = $object->getDefaultValue()) {
         $schema['default'] = $default_value;

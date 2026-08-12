@@ -71,6 +71,7 @@ use Drupal\tool\TypedData\MapInputDefinition;
       label: new TranslatableMarkup('Published at'),
       description: new TranslatableMarkup('A datetime input.'),
       required: FALSE,
+      constraints: ['DateTime' => []],
     ),
     'changed' => new InputDefinition(
       data_type: 'timestamp',

@@ -130,8 +130,24 @@ final class InputTypeCoercionSubscriber implements EventSubscriberInterface {
     // canonical format. Purely numeric strings are skipped as ambiguous
     // (PHP would parse "2026" as a time of day, not a year).
     if ($data_type === 'datetime_iso8601' && \is_string($value) && !\is_numeric($value)) {
+      // A bare Y-m-d date is valid for both date-only and datetime fields.
+      // Leave it untouched: reformatting would add a time and timezone the
+      // caller never supplied, which date-only fields reject. Datetime
+      // fields also accept Y-m-d via their own setValue() handling.
+      if (\preg_match('/^\d{4}-\d{2}-\d{2}$/', $value)) {
+        return;
+      }
       try {
-        $event->setValue((new \DateTimeImmutable($value))->format('c'));
+        $parsed = new \DateTimeImmutable($value);
+        // When the definition carries a DateOnly constraint, coerce to Y-m-d
+        // rather than full ISO 8601 — the field only stores dates.
+        $constraints = $definition->getConstraints();
+        if (\array_key_exists('DateOnly', $constraints)) {
+          $event->setValue($parsed->format('Y-m-d'));
+        }
+        else {
+          $event->setValue($parsed->format('c'));
+        }
       }
       catch (\Exception) {
         // Unparsable values stay for validation.

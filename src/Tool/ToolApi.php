@@ -103,9 +103,16 @@ final class ToolApi {
       $tools[] = $this->summarizeDefinition($plugin_id, $definition);
     }
 
+    $message = sprintf('Found %d matching tool(s).', count($tools));
+    if ($tools === []) {
+      // Callers are typically language models; an empty result needs a next
+      // step or they conclude no tool exists after a single unlucky query.
+      $message .= ' Matching is substring-based, so retry with shorter word stems, broader terms, or synonyms.';
+    }
+
     return [
       'success' => TRUE,
-      'message' => sprintf('Found %d matching tool(s).', count($tools)),
+      'message' => $message,
       'tool_id' => NULL,
       'tools' => $tools,
     ];

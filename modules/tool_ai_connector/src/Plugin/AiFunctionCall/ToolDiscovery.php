@@ -16,13 +16,13 @@ use Drupal\tool\Tool\ToolOperation;
   id: 'tool:discovery',
   function_name: 'tool_discovery',
   name: 'Discover tools',
-  description: 'Search the available Tool API tools. Use this before planning or executing a tool.',
+  description: 'Search the available Tool API tools. Use this before planning or executing a tool. Matching is plain substring matching against each tool ID, label, and description, so prefer short word stems ("transform" also matches "transformation") and retry with broader or alternative terms when a search returns no results.',
   group: 'tool',
   context_definitions: [
     'keywords' => new ContextDefinition(
       data_type: 'string',
       label: new TranslatableMarkup('Keywords'),
-      description: new TranslatableMarkup('Words describing the capability you need.'),
+      description: new TranslatableMarkup('Space-separated terms describing the capability you need. Short word stems match best.'),
       required: TRUE,
     ),
     'match' => new ContextDefinition(
@@ -81,7 +81,7 @@ final class ToolDiscovery extends ToolFunctionCallBase {
       'properties' => [
         'keywords' => [
           'type' => 'string',
-          'description' => 'Words describing the capability you need.',
+          'description' => 'Space-separated terms describing the capability you need. Matching is substring-based against tool IDs, labels, and descriptions, so short word stems match best ("transform" also matches "transformation").',
           'minLength' => 1,
         ],
         'match' => [

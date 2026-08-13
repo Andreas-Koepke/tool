@@ -77,7 +77,9 @@ final class ToolApiTest extends KernelTestBase {
     $response = $this->toolApi->discover('zeppelin telescope');
     $this->assertTrue($response['success']);
     $this->assertSame([], $response['tools']);
-    $this->assertSame('Found 0 matching tool(s).', $response['message']);
+    $this->assertStringContainsString('Found 0 matching tool(s).', $response['message']);
+    // An empty result must steer the caller toward a retry strategy.
+    $this->assertStringContainsString('retry with shorter word stems', $response['message']);
   }
 
   /**

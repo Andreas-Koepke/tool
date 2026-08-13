@@ -18,8 +18,10 @@ use Symfony\Component\Validator\Constraints\Choice;
  * - Snaps case/whitespace near-misses onto declared enum choices.
  * - Coerces string representations of booleans to actual booleans.
  * - Coerces integer 0/1 to booleans.
- * - Re-emits parsable datetime strings as ISO 8601 and coerces timestamp
- *   inputs from numeric strings or date strings.
+ * - Re-emits parsable datetime strings in the format the target declares —
+ *   the datetime or date storage format when a DateTime or DateOnly
+ *   constraint says which, canonical ISO 8601 otherwise — and coerces
+ *   timestamp inputs from numeric strings or date strings.
  * - Coerces integral floats to actual integers.
  * - Coerces numeric strings to actual integers/floats.
  *
@@ -45,6 +47,47 @@ final class InputTypeCoercionSubscriber implements EventSubscriberInterface {
     'timestamp',
     'datetime_iso8601',
     'map',
+  ];
+
+  /**
+   * The timezone datetime values are stored in.
+   *
+   * Mirrors the datetime module's storage timezone. It is repeated here
+   * rather than imported so that this module carries no dependency on an
+   * optional core module.
+   */
+  private const STORAGE_TIMEZONE = 'UTC';
+
+  /**
+   * The storage format for values carrying both a date and a time.
+   *
+   * Deliberately offset-less: the value is understood to be in
+   * self::STORAGE_TIMEZONE.
+   */
+  private const DATETIME_STORAGE_FORMAT = 'Y-m-d\TH:i:s';
+
+  /**
+   * The storage format for date-only values.
+   */
+  private const DATE_STORAGE_FORMAT = 'Y-m-d';
+
+  /**
+   * Accepted input formats for a target declaring a date and a time.
+   *
+   * Both reference an absolute moment because both carry a timezone, so a
+   * value is never interpreted against a guessed one. Mirrors the formats
+   * core's serialization layer accepts for this data type.
+   */
+  private const DATETIME_INPUT_FORMATS = [
+    \DateTimeInterface::RFC3339,
+    \DateTimeInterface::ISO8601,
+  ];
+
+  /**
+   * Accepted input formats for a date-only target.
+   */
+  private const DATE_INPUT_FORMATS = [
+    self::DATE_STORAGE_FORMAT,
   ];
 
   /**
@@ -130,32 +173,55 @@ final class InputTypeCoercionSubscriber implements EventSubscriberInterface {
       return;
     }
 
-    // Datetime strings are re-emitted as ISO 8601 so tools receive one
-    // canonical format. Purely numeric strings are skipped as ambiguous
-    // (PHP would parse "2026" as a time of day, not a year).
+    // Datetime strings are re-emitted in the format the target declares.
+    // Purely numeric strings are skipped as ambiguous (PHP would parse "2026"
+    // as a time of day, not a year).
     if ($data_type === 'datetime_iso8601' && \is_string($value) && !\is_numeric($value)) {
-      // A bare Y-m-d date is valid for both date-only and datetime fields.
-      // Leave it untouched: reformatting would add a time and timezone the
-      // caller never supplied, which date-only fields reject. Datetime
-      // fields also accept Y-m-d via their own setValue() handling.
-      if (\preg_match('/^\d{4}-\d{2}-\d{2}$/', $value)) {
+      $constraints = $definition->getConstraints();
+      $date_only = \array_key_exists('DateOnly', $constraints);
+      $date_time = \array_key_exists('DateTime', $constraints);
+
+      if (!$date_only && !$date_time) {
+        // Without a marker constraint the accepted format is unknown, so a
+        // bare Y-m-d date is left untouched rather than gaining a time and a
+        // timezone the caller never supplied.
+        if (\preg_match('/^\d{4}-\d{2}-\d{2}$/', $value)) {
+          return;
+        }
+        try {
+          // No declared target: re-emit as canonical ISO 8601 so tools that
+          // are not backed by a storage format still receive one shape.
+          $event->setValue((new \DateTimeImmutable($value))->format('c'));
+        }
+        catch (\Exception) {
+          // Unparsable values stay for validation.
+        }
         return;
       }
-      try {
-        $parsed = new \DateTimeImmutable($value);
-        // When the definition carries a DateOnly constraint, coerce to Y-m-d
-        // rather than full ISO 8601 — the field only stores dates.
-        $constraints = $definition->getConstraints();
-        if (\array_key_exists('DateOnly', $constraints)) {
-          $event->setValue($parsed->format('Y-m-d'));
-        }
-        else {
-          $event->setValue($parsed->format('c'));
-        }
+
+      // A declared target accepts only unambiguous formats, matching how core
+      // denormalizes this data type for its own API layer. Every accepted
+      // datetime format carries a timezone, so no timezone is ever guessed;
+      // anything else — including a bare date for a datetime target, a
+      // relative string like "tomorrow", and the empty string, which PHP
+      // would otherwise read as "now" — is left untouched for validation.
+      $formats = $date_only
+        ? self::DATE_INPUT_FORMATS
+        : self::DATETIME_INPUT_FORMATS;
+      $parsed = $this->parseDeclaredDateTime($value, $formats);
+      if ($parsed === NULL) {
+        return;
       }
-      catch (\Exception) {
-        // Unparsable values stay for validation.
+      if ($date_only) {
+        // A date carries no time to convert, and converting could roll it
+        // onto a different calendar day than the caller named.
+        $event->setValue($parsed->format(self::DATE_STORAGE_FORMAT));
+        return;
       }
+      $event->setValue(
+        $parsed->setTimezone(new \DateTimeZone(self::STORAGE_TIMEZONE))
+          ->format(self::DATETIME_STORAGE_FORMAT)
+      );
       return;
     }
 
@@ -301,6 +367,41 @@ final class InputTypeCoercionSubscriber implements EventSubscriberInterface {
     }
     if (\count($matches) === 1 && $matches[0] !== $value) {
       return $matches[0];
+    }
+    return NULL;
+  }
+
+  /**
+   * Parses a datetime string against an allowlist of unambiguous formats.
+   *
+   * Strict by design: an input that does not match exactly is reported as
+   * unparsable rather than guessed at, so validation can name the problem.
+   * PHP's constructor would happily read '' and '   ' as the current time and
+   * 'tomorrow' as a real date, none of which the caller asked for.
+   *
+   * @param string $value
+   *   The value to parse.
+   * @param string[] $formats
+   *   The accepted date formats.
+   *
+   * @return \DateTimeImmutable|null
+   *   The parsed value, or NULL when it matches no accepted format.
+   */
+  private function parseDeclaredDateTime(string $value, array $formats): ?\DateTimeImmutable {
+    foreach ($formats as $format) {
+      // The leading '!' resets fields the format does not carry, so a bare
+      // date becomes midnight rather than inheriting the current time.
+      $parsed = \DateTimeImmutable::createFromFormat('!' . $format, $value);
+      if ($parsed === FALSE) {
+        continue;
+      }
+      // Zero errors and zero warnings, so that a value PHP merely tolerated
+      // (for example an out-of-range day it rolled forward) is not accepted.
+      $errors = \DateTimeImmutable::getLastErrors();
+      if ($errors === FALSE
+        || (empty($errors['errors']) && empty($errors['warnings']))) {
+        return $parsed;
+      }
     }
     return NULL;
   }

@@ -98,6 +98,20 @@ use Drupal\tool\TypedData\MapInputDefinition;
       description: new TranslatableMarkup('A datetime input.'),
       required: FALSE,
     ),
+    'starts_on' => new InputDefinition(
+      data_type: 'datetime_iso8601',
+      label: new TranslatableMarkup('Starts on'),
+      description: new TranslatableMarkup('A date-only input.'),
+      required: FALSE,
+      constraints: ['DateOnly' => []],
+    ),
+    'occurs_at' => new InputDefinition(
+      data_type: 'datetime_iso8601',
+      label: new TranslatableMarkup('Occurs at'),
+      description: new TranslatableMarkup('A date and time input.'),
+      required: FALSE,
+      constraints: ['DateTime' => []],
+    ),
     'happened_at' => new InputDefinition(
       data_type: 'timestamp',
       label: new TranslatableMarkup('Happened at'),
@@ -159,6 +173,18 @@ use Drupal\tool\TypedData\MapInputDefinition;
       required: FALSE,
       description: new TranslatableMarkup('The datetime that was received.'),
     ),
+    'starts_on' => new ContextDefinition(
+      data_type: 'any',
+      label: new TranslatableMarkup('Starts on'),
+      required: FALSE,
+      description: new TranslatableMarkup('The date that was received.'),
+    ),
+    'occurs_at' => new ContextDefinition(
+      data_type: 'any',
+      label: new TranslatableMarkup('Occurs at'),
+      required: FALSE,
+      description: new TranslatableMarkup('The date and time that was received.'),
+    ),
     'happened_at' => new ContextDefinition(
       data_type: 'any',
       label: new TranslatableMarkup('Happened at'),
@@ -195,6 +221,8 @@ final class CoercionTestTool extends ToolBase {
         'variants' => $values['variants'] ?? NULL,
         'category' => $values['category'] ?? NULL,
         'published_at' => $values['published_at'] ?? NULL,
+        'starts_on' => $values['starts_on'] ?? NULL,
+        'occurs_at' => $values['occurs_at'] ?? NULL,
         'happened_at' => $values['happened_at'] ?? NULL,
         'threshold' => $values['threshold'] ?? NULL,
         'price' => $values['price'] ?? NULL,

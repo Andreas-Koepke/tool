@@ -507,6 +507,138 @@ class InputTypeCoercionTest extends KernelTestBase {
   }
 
   /**
+   * Tests coercion to the datetime storage format under a DateTime marker.
+   *
+   * Datetime fields store UTC in an offset-less format, so emitting full ISO
+   * 8601 with an offset guarantees rejection. A value with no timezone is
+   * read as UTC so the wall-clock time the caller wrote is the one stored,
+   * and a value carrying an offset is converted rather than refused.
+   *
+   * @covers ::onInputTransform
+   */
+  public function testDateTimeConstraintCoercedToStorageFormat(): void {
+    // RFC 3339, the format the emitted JSON Schema advertises.
+    $tool = $this->createToolWithRequiredInputs();
+    $tool->setInputValue('occurs_at', '2026-11-14T09:32:00-07:00');
+    $tool->execute();
+    $result = $tool->getResult();
+    $this->assertTrue($result->isSuccess(), (string) $tool->getResultMessage());
+    $this->assertSame('2026-11-14T16:32:00', $result->getContextValues()['occurs_at']);
+
+    // Already in UTC: converted to the offset-less storage format.
+    $tool2 = $this->createToolWithRequiredInputs();
+    $tool2->setInputValue('occurs_at', '2026-11-14T09:32:00+00:00');
+    $tool2->execute();
+    $result2 = $tool2->getResult();
+    $this->assertTrue($result2->isSuccess(), (string) $tool2->getResultMessage());
+    $this->assertSame('2026-11-14T09:32:00', $result2->getContextValues()['occurs_at']);
+
+    // The legacy ISO 8601 offset spelling is accepted too.
+    $tool3 = $this->createToolWithRequiredInputs();
+    $tool3->setInputValue('occurs_at', '2026-11-14T09:32:00-0700');
+    $tool3->execute();
+    $result3 = $tool3->getResult();
+    $this->assertTrue($result3->isSuccess(), (string) $tool3->getResultMessage());
+    $this->assertSame('2026-11-14T16:32:00', $result3->getContextValues()['occurs_at']);
+
+    // A value already in the storage format carries no offset to convert and
+    // is passed through untouched. The storage format is itself offset-less
+    // and understood as UTC, so this is a no-op rather than a guess.
+    $tool4 = $this->createToolWithRequiredInputs();
+    $tool4->setInputValue('occurs_at', '2026-11-14T09:32:00');
+    $tool4->execute();
+    $result4 = $tool4->getResult();
+    $this->assertTrue($result4->isSuccess(), (string) $tool4->getResultMessage());
+    $this->assertSame('2026-11-14T09:32:00', $result4->getContextValues()['occurs_at']);
+  }
+
+  /**
+   * Tests coercion to the date storage format under a DateOnly marker.
+   *
+   * Date-only targets store Y-m-d and carry no time to convert, so the value
+   * is formatted in its own timezone. Converting to UTC first could roll the
+   * value onto a different calendar day than the caller named.
+   *
+   * @covers ::onInputTransform
+   */
+  public function testDateOnlyConstraintCoercedToDateStorageFormat(): void {
+    // A bare date is already in the target format.
+    $tool = $this->createToolWithRequiredInputs();
+    $tool->setInputValue('starts_on', '2026-11-14');
+    $tool->execute();
+    $result = $tool->getResult();
+    $this->assertTrue($result->isSuccess(), (string) $tool->getResultMessage());
+    $this->assertSame('2026-11-14', $result->getContextValues()['starts_on']);
+
+    // A date carrying a time is not a date: which calendar day it lands on
+    // depends on a timezone the target has no way to apply. Coercion leaves
+    // it untouched rather than silently truncating, and the DateOnly
+    // constraint then reports it.
+    $tool2 = $this->createToolWithRequiredInputs();
+    $tool2->setInputValue('starts_on', '2026-11-14T23:30:00-07:00');
+    $tool2->execute();
+    $result2 = $tool2->getResult();
+    $this->assertFalse($result2->isSuccess());
+    $this->assertStringContainsString('starts_on', (string) $result2->getMessage());
+    $this->assertStringContainsString('Y-m-d', (string) $result2->getMessage());
+  }
+
+  /**
+   * Tests that values a declared target cannot resolve are never invented.
+   *
+   * PHP's constructor reads whitespace as the current time and "tomorrow" as
+   * a real date, neither of which the caller asked for. None of these match
+   * an accepted format, so coercion leaves them exactly as supplied and the
+   * target's own constraints decide — for a real datetime field, none of them
+   * match the storage format, so validation reports them.
+   *
+   * @covers ::onInputTransform
+   */
+  public function testAmbiguousDateTimeNeverInvented(): void {
+    $cases = [
+      'bare date for a datetime target' => '2026-11-14',
+      'relative expression' => 'tomorrow',
+      'whitespace' => '   ',
+    ];
+    foreach ($cases as $label => $value) {
+      $tool = $this->createToolWithRequiredInputs();
+      $tool->setInputValue('occurs_at', $value);
+      $tool->execute();
+      $result = $tool->getResult();
+      $this->assertTrue($result->isSuccess(), (string) $tool->getResultMessage());
+      $this->assertSame($value, $result->getContextValues()['occurs_at'], $label);
+    }
+
+    // A genuinely unparsable value is reported by the constraint.
+    $tool2 = $this->createToolWithRequiredInputs();
+    $tool2->setInputValue('occurs_at', 'not-a-date');
+    $tool2->execute();
+    $result2 = $tool2->getResult();
+    $this->assertFalse($result2->isSuccess());
+    $this->assertStringContainsString('occurs_at', (string) $result2->getMessage());
+  }
+
+  /**
+   * Tests that an empty string on an optional datetime input becomes NULL.
+   *
+   * The empty string must never reach the parser: PHP reads it as the current
+   * time, so a required datetime input given '' would silently store "now".
+   * For an optional input the earlier empty-string branch resolves it to NULL,
+   * and for a required one no accepted format matches, so validation reports
+   * it instead.
+   *
+   * @covers ::onInputTransform
+   */
+  public function testEmptyStringDateTimeIsNotReadAsNow(): void {
+    $tool = $this->createToolWithRequiredInputs();
+    $tool->setInputValue('occurs_at', '');
+    $tool->execute();
+    $result = $tool->getResult();
+    $this->assertTrue($result->isSuccess(), (string) $tool->getResultMessage());
+    $this->assertNull($result->getContextValues()['occurs_at']);
+  }
+
+  /**
    * Tests timestamp coercion from numeric strings, dates, and floats.
    *
    * @covers ::onInputTransform

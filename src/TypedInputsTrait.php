@@ -464,65 +464,81 @@ trait TypedInputsTrait {
           $this->addItemViolations($violations, $this->validateInputValue($list_item_definition, $item), $delta);
         }
       }
-      // List-typed map properties share the same ItemList hole one level
-      // down; scalar properties are already covered by Context::validate()
-      // below, so only list-shaped properties recurse to avoid duplicates.
-      elseif ($definition instanceof MapContextDefinition && is_array($value)) {
+      // Maps with declared properties are validated property-by-property
+      // rather than delegating to core's $context->validate(). This avoids
+      // core's recursive typed-data traversal which: (a) instantiates absent
+      // properties with NULL causing entity constraint validators to fatal,
+      // and (b) validates entity completeness when we only need type-checks.
+      // Each property recurses through validateInputValue() which already
+      // handles NULL+optional, entity type-checks, lists, and nested maps.
+      // (#3583004)
+      elseif ($definition instanceof MapContextDefinition && is_array($value) && $definition->getPropertyDefinitions()) {
         foreach ($definition->getPropertyDefinitions() as $property_name => $property_definition) {
-          if (array_key_exists($property_name, $value)
-            && $property_definition instanceof InputDefinitionInterface
-            && ($property_definition->isMultiple() || $property_definition->getDataType() === 'list')) {
+          if (!array_key_exists($property_name, $value)) {
+            // Not provided — PATCH semantics: absence means "not touched".
+            // Required-but-absent properties produce a violation.
+            if ($property_definition->isRequired()) {
+              $violations->add(new ConstraintViolation(
+                new TranslatableMarkup('The @label property is required.', ['@label' => $property_definition->getLabel()]),
+                '',
+                [],
+                NULL,
+                $property_name,
+                NULL
+              ));
+            }
+            continue;
+          }
+          if ($property_definition instanceof InputDefinitionInterface) {
             $this->addItemViolations($violations, $this->validateInputValue($property_definition, $value[$property_name]), $property_name, 'property');
           }
         }
       }
-      try {
-        // Workaround for a Drupal core bug where TypedDataManager's prototype
-        // cache keys do not include the property's data type or constraints.
-        // This causes collisions when multiple MapDataDefinitions (or
-        // ListDataDefinitions) define a property/item with the same name but
-        // different types or constraints. Entity field items loaded earlier in
-        // the request pollute the cache with entries like "map::title" => Map,
-        // which collide with tool MapInputDefinition properties that expect
-        // StringData. Clearing the prototype cache before Context creation
-        // ensures fresh prototypes matching this definition's actual property
-        // types and constraints.
-        // @see https://www.drupal.org/project/drupal/issues/3616328
-        if ($definition instanceof MapContextDefinition || $definition instanceof ListContextDefinition) {
-          $typed_data_manager = \Drupal::service('typed_data_manager');
-          $ref = new \ReflectionProperty($typed_data_manager, 'prototypes');
-          $ref->setAccessible(TRUE);
-          $ref->setValue($typed_data_manager, []);
-        }
-        $context = new Context($definition, $value);
-        if ($context->getContextData()->getDataDefinition()->getDataType() === 'entity') {
-          if (!$context->getContextData()->getValue() instanceof ContentEntityInterface) {
-            $violations->add(new ConstraintViolation(
-              new TranslatableMarkup('The @label input must be an entity.', ['@label' => $definition->getLabel()]),
-              '',
-              [],
-              NULL,
-              '',
-              NULL
-            ));
+      else {
+        try {
+          // Workaround for a Drupal core bug where TypedDataManager's
+          // prototype cache keys do not include the property's data type or
+          // constraints. This causes collisions when multiple
+          // MapDataDefinitions (or ListDataDefinitions) define a property/item
+          // with the same name but different types or constraints.
+          // @see https://www.drupal.org/project/drupal/issues/3616328
+          if ($definition instanceof MapContextDefinition || $definition instanceof ListContextDefinition) {
+            $typed_data_manager = \Drupal::service('typed_data_manager');
+            $ref = new \ReflectionProperty($typed_data_manager, 'prototypes');
+            $ref->setAccessible(TRUE);
+            $ref->setValue($typed_data_manager, []);
+          }
+          $context = new Context($definition, $value);
+          $context_data_type = $context->getContextData()->getDataDefinition()->getDataType();
+          if ($context_data_type === 'entity' || str_starts_with($context_data_type, 'entity:')) {
+            if (!$context->getContextData()->getValue() instanceof ContentEntityInterface) {
+              $violations->add(new ConstraintViolation(
+                new TranslatableMarkup('The @label input must be an entity.', ['@label' => $definition->getLabel()]),
+                '',
+                [],
+                NULL,
+                '',
+                NULL
+              ));
+            }
+          }
+          else {
+            $violations->addAll($context->validate());
           }
         }
-        else {
-          $violations->addAll($context->validate());
+        catch (\Exception $e) {
+          $violations->add(new ConstraintViolation(
+            new TranslatableMarkup('The @label input is invalid: @message', [
+              '@label' => $definition->getLabel(),
+              '@message' => $e->getMessage(),
+            ]),
+            '',
+            [],
+            NULL,
+            '',
+            NULL
+          ));
         }
-      }
-      catch (\Exception $e) {
-        $violations->add(new ConstraintViolation(
-          new TranslatableMarkup('The @label input is invalid: @message', [
-            '@label' => $definition->getLabel(),
-            '@message' => $e->getMessage(),
-          ]),
-          '',
-          [],
-          NULL,
-          '',
-          NULL
-        ));
       }
     }
     return $violations;

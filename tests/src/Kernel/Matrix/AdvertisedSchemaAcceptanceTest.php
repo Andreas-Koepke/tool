@@ -128,13 +128,6 @@ class AdvertisedSchemaAcceptanceTest extends KernelTestBase {
         'entity' => $this->node,
         'multiple_entities' => [$this->node],
         'entity_list' => [$this->node],
-        // @todo Remove once map validation survives an omitted optional
-        // entity property. Any metadata value that omits related_entity —
-        // including the schema-valid {"label": "..."} — crashes
-        // validateInputs() with "Call to a member function isNew() on
-        // null": core's untranslatable-fields validator receives the
-        // property's empty EntityAdapter and does not guard NULL.
-        'metadata' => ['label' => 'sample', 'related_entity' => $this->node],
       ],
       'entity_list_input_output_tool' => [
         'entities' => [$this->node],

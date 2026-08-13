@@ -362,6 +362,10 @@ class InputCoercionMatrixTest extends KernelTestBase {
     // (#3582981).
     yield 'malformed json for map stays a string' => ['typed_map', '{"title": tru'];
     yield 'word for decimal' => ['plain_decimal', 'abc'];
+    // NULL items in a list are always invalid — an item slot cannot be
+    // "omitted"; it either holds a value or should not exist. (#3583007)
+    yield 'null item in multiple string' => ['multi_string', [NULL]];
+    yield 'null item in multiple map' => ['multi_map', [NULL]];
   }
 
   /**

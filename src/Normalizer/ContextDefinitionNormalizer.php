@@ -129,8 +129,12 @@ class ContextDefinitionNormalizer extends ComplexDataNormalizer {
       ];
       if ($object->isMultiple()) {
         // If multiple, clone and set multiple to false for item schema.
+        // Mark the item required so its schema does not gain a null branch:
+        // an item slot in a list cannot be "omitted" — it either holds a
+        // value or should not exist.
         $item_definition = clone $object;
         $item_definition->setMultiple(FALSE);
+        $item_definition->setRequired(TRUE);
         $schema['items'] = $this->serializer->normalize($item_definition, 'json_schema', $context);
         if ($description = $this->getDescription($object)) {
           $schema['items']['description'] = (string) $description;

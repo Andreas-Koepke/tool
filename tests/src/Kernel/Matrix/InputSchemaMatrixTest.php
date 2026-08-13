@@ -230,7 +230,8 @@ class InputSchemaMatrixTest extends KernelTestBase {
       ],
       'multi_string' => [
         'type' => ['array', 'null'],
-        'items' => static::nullableScalar('string') + [
+        'items' => [
+          'type' => 'string',
           'description' => 'Multi string: A multiple string input.',
           'title' => 'Multi string',
         ],
@@ -250,7 +251,7 @@ class InputSchemaMatrixTest extends KernelTestBase {
       'multi_datetime' => [
         'type' => ['array', 'null'],
         'items' => [
-          'type' => ['string', 'null'],
+          'type' => 'string',
           'format' => 'date-time',
           'description' => 'Multi datetime: A multiple date and time input.',
           'title' => 'Multi datetime',
@@ -288,7 +289,7 @@ class InputSchemaMatrixTest extends KernelTestBase {
       'multi_map' => [
         'type' => ['array', 'null'],
         'items' => [
-          'type' => ['object', 'null'],
+          'type' => 'object',
           'properties' => [
             'sku' => static::nullableScalar('string') + [
               'description' => 'SKU: A stock keeping unit.',
@@ -336,7 +337,7 @@ class InputSchemaMatrixTest extends KernelTestBase {
       'deep_variants' => [
         'type' => ['array', 'null'],
         'items' => [
-          'type' => ['object', 'null'],
+          'type' => 'object',
           'properties' => [
             'name' => static::nullableScalar('string') + [
               'description' => 'Name: A string property.',

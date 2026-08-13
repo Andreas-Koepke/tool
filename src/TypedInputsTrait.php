@@ -289,6 +289,15 @@ trait TypedInputsTrait {
     if ($this->getInputDefinition($name)->isLocked()) {
       throw new InputException((string) new TranslatableMarkup('The @name input is locked and cannot be changed.', ['@name' => $name]));
     }
+    // Reject NULL items in list/multiple inputs before typed-data storage
+    // can silently coerce them (e.g. NULL map items become empty arrays).
+    // An item slot in a list cannot be "omitted" — it either holds a value
+    // or should not exist.
+    $definition = $this->getInputDefinition($name);
+    if (is_array($value) && ($definition->isMultiple() || $definition->getDataType() === 'list')
+      && in_array(NULL, $value, TRUE)) {
+      throw new InputException((string) new TranslatableMarkup('The @name input must not contain NULL items.', ['@name' => $name]));
+    }
     try {
       $this->setInput($name, Context::createFromContext($this->getInput($name), $value));
     }
@@ -450,6 +459,10 @@ trait TypedInputsTrait {
     if ($definition->isMultiple() && is_array($value)) {
       $item_definition = clone $definition;
       $item_definition->setMultiple(FALSE);
+      // Items in a list are always required: an item slot cannot be "omitted"
+      // — it either holds a value or should not exist. Without this, the
+      // NULL+optional early-return above would skip NULL items silently.
+      $item_definition->setRequired(TRUE);
       foreach ($value as $delta => $item) {
         $this->addItemViolations($violations, $this->validateInputValue($item_definition, $item), $delta);
       }

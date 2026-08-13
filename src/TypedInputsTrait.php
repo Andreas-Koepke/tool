@@ -318,7 +318,9 @@ trait TypedInputsTrait {
           $original_definition = clone $plugin_definition->getInputDefinition($target);
           // If no violations, refine the target input definition.
           if ($violations->count() === 0) {
-            $input_definitions[$target] = $this->refineInputDefinition($target, $original_definition, $simulated_values);
+            $refined_definition = $this->refineInputDefinition($target, $original_definition, $simulated_values);
+            $this->assertRefinementNarrows($target, $original_definition, $refined_definition);
+            $input_definitions[$target] = $refined_definition;
           }
           // If violations exist, revert to the original definition.
           else {
@@ -329,6 +331,48 @@ trait TypedInputsTrait {
       $this->setInputDefinitions($input_definitions);
     }
     return $this;
+  }
+
+  /**
+   * Asserts that a refined definition only narrows the original.
+   *
+   * The unrefined definition produces the schema invokers advertise, which
+   * is static; a refinement changing the data type or multiplicity makes
+   * the advertised and accepted shapes disagree, so values passing the
+   * invoker's schema validation would fail here and vice versa. Refining
+   * 'any' is always narrowing (an untyped schema accepts every value), as
+   * is refining an entity type to one of its sub-types.
+   *
+   * @param string $name
+   *   The refined input name.
+   * @param \Drupal\tool\TypedData\InputDefinitionInterface $original
+   *   The definition as declared by the plugin.
+   * @param \Drupal\tool\TypedData\InputDefinitionInterface $refined
+   *   The definition the refiner returned.
+   *
+   * @throws \LogicException
+   *   When the refinement changes the data type or the multiplicity.
+   */
+  protected function assertRefinementNarrows(string $name, InputDefinitionInterface $original, InputDefinitionInterface $refined): void {
+    $original_type = $original->getDataType();
+    if ($original_type === 'any') {
+      return;
+    }
+    $refined_type = $refined->getDataType();
+    if ($refined_type !== $original_type && !str_starts_with($refined_type, $original_type . ':')) {
+      throw new \LogicException(sprintf(
+        'Refining the %s input must not change its data type (%s to %s): refinement may only narrow what the advertised schema accepts.',
+        $name,
+        $original_type,
+        $refined_type,
+      ));
+    }
+    if ($refined->isMultiple() !== $original->isMultiple()) {
+      throw new \LogicException(sprintf(
+        'Refining the %s input must not change its multiplicity: refinement may only narrow what the advertised schema accepts.',
+        $name,
+      ));
+    }
   }
 
   /**

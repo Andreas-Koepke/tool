@@ -85,6 +85,11 @@ class AdvertisedSchemaAcceptanceTest extends KernelTestBase {
       // Requires a nested entity graph inside required map properties;
       // its pipeline is covered by ToolComplexEventTransformTest.
       'complex_entity_event_tool' => 'nested required entities',
+      // A fixture that deliberately violates the refiner contract: setting
+      // its dependency input throws by design, which RefinerContractTest
+      // asserts. A tool that rejects every value cannot satisfy an
+      // acceptance property.
+      'refiner_contract_tool' => 'throws on set by design',
     ];
   }
 

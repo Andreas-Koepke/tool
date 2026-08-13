@@ -214,6 +214,32 @@ use Drupal\tool\TypedData\MapInputDefinition;
         ),
       ],
     ),
+    // Count describes the list, so the list is declared explicitly via
+    // ListInputDefinition; the item definition carries the item's shape.
+    'bounded_maps' => new ListInputDefinition(
+      label: new TranslatableMarkup('Bounded maps'),
+      description: new TranslatableMarkup('A count-bounded list of maps.'),
+      required: FALSE,
+      constraints: ['Count' => ['max' => 1]],
+      item_definition: new MapInputDefinition(
+        label: new TranslatableMarkup('Bounded item'),
+        description: new TranslatableMarkup('A map item with two properties.'),
+        property_definitions: [
+          'sku' => new InputDefinition(
+            data_type: 'string',
+            label: new TranslatableMarkup('SKU'),
+            description: new TranslatableMarkup('A stock keeping unit.'),
+            required: FALSE,
+          ),
+          'quantity' => new InputDefinition(
+            data_type: 'integer',
+            label: new TranslatableMarkup('Quantity'),
+            description: new TranslatableMarkup('A quantity.'),
+            required: FALSE,
+          ),
+        ],
+      ),
+    ),
     'nested_map' => new MapInputDefinition(
       label: new TranslatableMarkup('Nested map'),
       description: new TranslatableMarkup('A map holding a map and a list.'),

@@ -8,6 +8,7 @@ use Drupal\Core\StringTranslation\TranslatableMarkup;
  * Defines a list input context definition.
  */
 class ListInputDefinition extends ListContextDefinition implements InputDefinitionInterface {
+  use DeclaredTypeConstraintsTrait;
   use InputDefinitionTrait;
 
   /**
@@ -49,6 +50,13 @@ class ListInputDefinition extends ListContextDefinition implements InputDefiniti
       new TranslatableMarkup('List input'),
       new TranslatableMarkup('A list input.'),
     );
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function getDataDefinition() {
+    return $this->scopeConstraintsToDeclaredType(parent::getDataDefinition());
   }
 
 }

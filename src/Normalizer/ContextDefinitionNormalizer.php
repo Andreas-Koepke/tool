@@ -143,7 +143,12 @@ class ContextDefinitionNormalizer extends ComplexDataNormalizer {
           $schema['items'] = $this->serializer->normalize($object->getItemDefinition(), 'json_schema', $context);
         }
       }
-      if ($constraints = $object->getConstraints()) {
+      // Constraints on a definition describe its declared type: for a
+      // multiple definition they belong to each item — the cloned item
+      // normalization above already carries them — never to the wrapping
+      // array. Only a ListContextDefinition's own constraints describe the
+      // list itself and map onto array keywords here.
+      if (!$object->isMultiple() && ($constraints = $object->getConstraints())) {
         $schema = $this->applyListConstraintSchema($constraints, $schema);
       }
     }

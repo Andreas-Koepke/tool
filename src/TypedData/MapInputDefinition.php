@@ -8,6 +8,7 @@ use Drupal\Core\StringTranslation\TranslatableMarkup;
  * Defines a map input definition.
  */
 class MapInputDefinition extends MapContextDefinition implements InputDefinitionInterface {
+  use DeclaredTypeConstraintsTrait;
   use InputDefinitionTrait;
 
   /**
@@ -49,6 +50,13 @@ class MapInputDefinition extends MapContextDefinition implements InputDefinition
       new TranslatableMarkup('Map input'),
       new TranslatableMarkup('A map input.'),
     );
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function getDataDefinition() {
+    return $this->scopeConstraintsToDeclaredType(parent::getDataDefinition());
   }
 
 }

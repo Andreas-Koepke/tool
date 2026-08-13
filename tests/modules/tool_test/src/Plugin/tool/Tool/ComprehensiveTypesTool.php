@@ -89,13 +89,18 @@ use Drupal\tool\TypedData\MapInputDefinition;
         'LessThanOrEqual' => ['value' => 100],
       ],
     ),
-    'labels' => new InputDefinition(
-      data_type: 'string',
+    // Count describes the list, so the list is declared explicitly:
+    // constraints on a multiple definition would describe each item.
+    'labels' => new ListInputDefinition(
       label: new TranslatableMarkup('Labels'),
-      description: new TranslatableMarkup('A count-constrained multiple string input.'),
+      description: new TranslatableMarkup('A count-constrained list of strings.'),
       required: FALSE,
-      multiple: TRUE,
       constraints: ['Count' => ['min' => 1, 'max' => 5]],
+      item_definition: new InputDefinition(
+        data_type: 'string',
+        label: new TranslatableMarkup('Label'),
+        description: new TranslatableMarkup('A label.'),
+      ),
     ),
     'attributes' => new MapInputDefinition(
       label: new TranslatableMarkup('Attributes'),

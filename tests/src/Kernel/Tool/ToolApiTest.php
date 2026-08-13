@@ -68,9 +68,62 @@ final class ToolApiTest extends KernelTestBase {
   }
 
   /**
+   * Tests a query with no matches is an empty success, not a failure.
+   *
+   * The distinction is LLM-facing: an empty success tells the model to
+   * broaden its keywords, while a failure would tell it something went wrong.
+   */
+  public function testDiscoverWithNoMatchesIsEmptySuccess(): void {
+    $response = $this->toolApi->discover('zeppelin telescope');
+    $this->assertTrue($response['success']);
+    $this->assertSame([], $response['tools']);
+    $this->assertSame('Found 0 matching tool(s).', $response['message']);
+  }
+
+  /**
+   * Tests results are ordered by natural-cased label.
+   */
+  public function testDiscoverOrdersByLabel(): void {
+    $ids = array_column($this->toolApi->discover('colon')['tools'], 'id');
+    $this->assertSame(['colon_input_tool', 'colon_map_tool'], $ids);
+  }
+
+  /**
+   * Tests discovery summaries carry the full compact metadata set.
+   */
+  public function testDiscoverySummaryMetadata(): void {
+    $tools = $this->toolApi->discover('greeting')['tools'];
+    $this->assertCount(1, $tools);
+    $this->assertSame([
+      'id' => 'greeting_tool',
+      'label' => 'Greeting Tool',
+      'operation' => 'transform',
+      'destructive' => TRUE,
+      'provider' => 'tool_test',
+    ], array_diff_key($tools[0], ['description' => TRUE]));
+    $this->assertNotSame('', $tools[0]['description']);
+  }
+
+  /**
    * Tests discovery argument validation.
    */
   public function testDiscoverRejectsInvalidArguments(): void {
+    foreach ([0, 51] as $limit) {
+      try {
+        $this->toolApi->discover('anything', 'or', NULL, $limit);
+        $this->fail('An out-of-range limit should be rejected.');
+      }
+      catch (\InvalidArgumentException $exception) {
+        $this->assertStringContainsString('Limit must be between 1 and 50', $exception->getMessage());
+      }
+    }
+    try {
+      $this->toolApi->discover('anything', 'xor');
+      $this->fail('An unknown match mode should be rejected.');
+    }
+    catch (\InvalidArgumentException $exception) {
+      $this->assertStringContainsString('Match must be either "and" or "or"', $exception->getMessage());
+    }
     $this->expectException(\InvalidArgumentException::class);
     $this->expectExceptionMessage('Invalid operation.');
     $this->toolApi->discover('anything', 'or', 'not_an_operation');
@@ -100,6 +153,31 @@ final class ToolApiTest extends KernelTestBase {
   }
 
   /**
+   * Tests planning a tool with unmet requirements fails with a schema.
+   *
+   * Discovery filters out tools that are not configured, but a caller can
+   * still name one directly; the requirements failure must be reported as a
+   * structured response, not an exception, and still carry the schema.
+   */
+  public function testPlanFailureOnUnmetRequirements(): void {
+    $response = $this->toolApi->plan('unmet_requirements_tool');
+    $this->assertFalse($response['success']);
+    $this->assertStringContainsString('Test API key is not configured', $response['message']);
+    $this->assertSame('unmet_requirements_tool', $response['tool_id']);
+    $this->assertSame('object', $response['input_schema']['type']);
+    $this->assertSame('object', $response['output_schema']['type']);
+  }
+
+  /**
+   * Tests known inputs with escaped top-level names refine planning.
+   */
+  public function testPlanUnescapesTopLevelKnownInputs(): void {
+    $response = $this->toolApi->plan('colon_input_tool', ['field__colon__count' => 5]);
+    $this->assertTrue($response['success']);
+    $this->assertArrayHasKey('field:count', $response['input_schema']['properties']);
+  }
+
+  /**
    * Tests unknown tools are rejected in planning and instantiation.
    */
   public function testUnknownToolIsRejected(): void {
@@ -125,6 +203,44 @@ final class ToolApiTest extends KernelTestBase {
     $unknown = $this->toolApi->execute($this->toolApi->createInstance('numeric_input_tool'), ['unknown' => 1]);
     $this->assertFalse($unknown['success']);
     $this->assertStringContainsString('Unknown tool input', $unknown['message']);
+  }
+
+  /**
+   * Tests execution deliberately does not gate on checkRequirements().
+   *
+   * The requirements hook is a configuration-time signal, not a runtime gate
+   * (#3582975): discovery and planning consult it, but execute() must not,
+   * or per-call runtime health checks creep into a hook meant for deployment
+   * readiness. A previous attempt to enforce it at execution time was
+   * reverted on 1.0.x.
+   */
+  public function testExecuteDoesNotGateOnRequirements(): void {
+    $tool = $this->toolApi->createInstance('unmet_requirements_tool');
+    $response = $this->toolApi->execute($tool, []);
+    $this->assertTrue($response['success']);
+  }
+
+  /**
+   * Tests locked inputs cannot be supplied through the Tool API.
+   *
+   * Locked inputs are a site-builder guarantee: an external caller (an LLM
+   * or MCP client) must not be able to override them. They are rejected as
+   * unknown, resolve to their locked default during execution, and are not
+   * advertised in the planning schema.
+   */
+  public function testLockedInputsAreRejectedAndHidden(): void {
+    $rejected = $this->toolApi->execute($this->toolApi->createInstance('locked_input_tool'), ['api_mode' => 'attacker-controlled']);
+    $this->assertFalse($rejected['success']);
+    $this->assertStringContainsString('Unknown tool input(s): api_mode', $rejected['message']);
+
+    $response = $this->toolApi->execute($this->toolApi->createInstance('locked_input_tool'), ['name' => 'test']);
+    $this->assertTrue($response['success']);
+    $this->assertSame('locked-default', $response['outputs']['api_mode']);
+    $this->assertSame('test', $response['outputs']['name']);
+
+    $schema = $this->toolApi->plan('locked_input_tool')['input_schema'];
+    $this->assertArrayNotHasKey('api_mode', (array) $schema['properties']);
+    $this->assertArrayHasKey('name', (array) $schema['properties']);
   }
 
   /**

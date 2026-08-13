@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Drupal\Tests\tool_ai_connector\Kernel;
 
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\ai\OperationType\Chat\Tools\ToolsFunctionOutput;
 use Drupal\ai\Service\FunctionCalling\FunctionCallPluginManager;
+use Drupal\tool_ai_connector\Plugin\AiFunctionCall\ToolExecute;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
@@ -142,6 +144,57 @@ final class ToolFunctionCallsTest extends KernelTestBase {
     $execute->execute();
     $this->assertFalse($execute->getStructuredOutput()['success']);
     $this->assertStringContainsString('Unknown tool input', $execute->getStructuredOutput()['message']);
+  }
+
+  /**
+   * Tests the full provider-response population path.
+   *
+   * Every other test sets context values directly; production goes through
+   * FunctionCallPluginManager::convertToolResponseToObject(), whose
+   * populateValues() applies its own top-level unescaping and definition
+   * checks. This pins the one integration seam between the AI module and
+   * the fixed protocol, including an escaped tool-input name nested inside
+   * the arguments object.
+   */
+  public function testProviderResponsePopulationRoundTrip(): void {
+    $input_function = $this->functionCallManager->createInstance('tool:execute')->normalize();
+    $response = new ToolsFunctionOutput($input_function, 'call_123', [
+      'tool_id' => 'colon_input_tool',
+      'arguments' => ['field__colon__count' => 5],
+    ]);
+
+    $function = $this->functionCallManager->convertToolResponseToObject($response);
+    $this->assertInstanceOf(ToolExecute::class, $function);
+    $this->assertSame('call_123', $function->getToolsId());
+
+    $function->execute();
+    $output = $function->getStructuredOutput();
+    $this->assertTrue($output['success']);
+    $this->assertSame('colon_input_tool', $output['tool_id']);
+    $this->assertSame(['count' => 5], $output['outputs']);
+  }
+
+  /**
+   * Tests a tool input named after a protocol property still works.
+   *
+   * 'tool_id' and 'arguments' are reserved by the fixed protocol; a tool
+   * input sharing one of those names is supplied through the nested
+   * arguments object, and reading it back through getContextValue() returns
+   * the tool's input (documented shadowing), not the protocol value.
+   */
+  public function testToolInputNamedToolIdDoesNotCollide(): void {
+    $function = $this->functionCallManager->createInstance('tool:execute');
+    $function->setContextValue('tool_id', 'tool_id_input_tool');
+    $function->setContextValue('arguments', ['tool_id' => 'inner-value']);
+    $function->execute();
+
+    $output = $function->getStructuredOutput();
+    $this->assertTrue($output['success']);
+    $this->assertSame('tool_id_input_tool', $output['tool_id']);
+    $this->assertSame(['echoed' => 'inner-value'], $output['outputs']);
+
+    // The tool's own input shadows the protocol property on read-back.
+    $this->assertSame('inner-value', $function->getContextValue('tool_id'));
   }
 
   /**

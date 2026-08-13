@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\tool_ai_connector\Kernel;
 
+use Drupal\Component\Plugin\Exception\ContextException;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
@@ -100,6 +101,35 @@ final class ContextDataAfterExecuteTest extends KernelTestBase {
     $entity = $function_call->getContextValue('entity');
     $this->assertInstanceOf(NodeInterface::class, $entity);
     $this->assertSame($node->id(), $entity->id());
+  }
+
+  /**
+   * Documents that tool inputs are not exposed as context objects.
+   *
+   * The removed per-tool wrapper mirrored transformed inputs into parent
+   * contexts via setContext() (#3576586), so getContext() worked too. The
+   * fixed tool:execute call only exposes tool inputs through
+   * getContextValue(); tool input names are not context definitions of the
+   * protocol plugin, so getContext() throws. If a consumer needs context
+   * data objects after execution, that mirroring has to be restored.
+   */
+  public function testToolInputsAreNotContextObjects(): void {
+    $node = Node::create([
+      'type' => 'article',
+      'title' => 'Original',
+    ]);
+    $node->save();
+    $handle = $this->handleStore->store($node);
+
+    $function_call = $this->functionCallManager->createInstance('tool:execute', ['tool_id' => 'comprehensive_types_tool']);
+    $function_call->setContextValue('name', 'test');
+    $function_call->setContextValue('count', 7);
+    $function_call->setContextValue('entity', $handle);
+    $function_call->execute();
+
+    $this->assertInstanceOf(NodeInterface::class, $function_call->getContextValue('entity'));
+    $this->expectException(ContextException::class);
+    $function_call->getContext('entity');
   }
 
 }

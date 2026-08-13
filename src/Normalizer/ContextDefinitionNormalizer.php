@@ -206,6 +206,15 @@ class ContextDefinitionNormalizer extends ComplexDataNormalizer {
         $schema = $this->applyConstraintSchema($constraints, $schema);
       }
     }
+    elseif ($object->getDataDefinition()->getDataType() === 'any') {
+      // An untyped input accepts any JSON value, so its schema constrains
+      // nothing. Core's schema-aware normalizers (11.1+) already emit an
+      // untyped schema; this branch covers the legacy path, whose string
+      // fallback would otherwise advertise a false upper bound — refining
+      // 'any' to a concrete type is only sound when the advertisement
+      // genuinely accepts everything.
+      $schema = [];
+    }
     else {
       $schema = [
         'type' => 'string',

@@ -13,9 +13,10 @@ use Symfony\Component\Validator\Constraints\GreaterThanValidator;
 /**
  * Exposes Symfony's GreaterThan constraint as a constraint plugin.
  *
- * Core only registers PositiveOrZero and IdenticalTo from Symfony's
- * comparison family, so the remaining bounds are registered here for use in
- * input definitions, e.g. constraints: ['GreaterThan' => ['value' => 0]].
+ * No supported core registers Symfony's comparison family completely
+ * (11.x provides PositiveOrZero and IdenticalTo; Drupal 10 provides
+ * neither), so this module registers every comparison constraint it maps
+ * into schemas, e.g. constraints: ['GreaterThan' => ['value' => 0]].
  */
 #[Constraint(
   id: 'GreaterThan',

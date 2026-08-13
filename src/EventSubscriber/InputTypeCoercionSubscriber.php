@@ -17,7 +17,9 @@ use Symfony\Component\Validator\Constraints\Choice;
  * - Wraps scalar values in an array for list/multiple definitions.
  * - Snaps case/whitespace near-misses onto declared enum choices.
  * - Coerces string representations of booleans to actual booleans.
- * - Coerces integer 0/1 to booleans.
+ * - Coerces integer 0/1 and integral float 0.0/1.0 to booleans.
+ * - Coerces booleans to 0/1 for integer targets.
+ * - Coerces bare numbers to their string spelling for string targets.
  * - Re-emits parsable datetime strings in the format the target declares —
  *   the datetime or date storage format when a DateTime or DateOnly
  *   constraint says which, canonical ISO 8601 otherwise — and coerces
@@ -74,13 +76,22 @@ final class InputTypeCoercionSubscriber implements EventSubscriberInterface {
   /**
    * Accepted input formats for a target declaring a date and a time.
    *
-   * Both reference an absolute moment because both carry a timezone, so a
-   * value is never interpreted against a guessed one. Mirrors the formats
-   * core's serialization layer accepts for this data type.
+   * Every format carries a timezone, so a value references an absolute
+   * moment and is never interpreted against a guessed zone. The first two
+   * mirror the formats core's serialization layer accepts for this data
+   * type; the third adds fractional seconds (one to six digits), which
+   * JavaScript's toISOString() and many LLM clients emit and which the
+   * advertised date-time schema format allows. The storage format carries
+   * no fraction, so sub-second precision is truncated on conversion. The
+   * last two accept the space-separated date/time spelling — still
+   * unambiguous because the offset is present — with either offset style.
    */
   private const DATETIME_INPUT_FORMATS = [
     \DateTimeInterface::RFC3339,
     \DateTimeInterface::ISO8601,
+    'Y-m-d\TH:i:s.uP',
+    'Y-m-d H:i:sP',
+    'Y-m-d H:i:sO',
   ];
 
   /**
@@ -157,8 +168,9 @@ final class InputTypeCoercionSubscriber implements EventSubscriberInterface {
     }
 
     if ($data_type === 'boolean') {
-      // Integer 0/1 → boolean; other integers stay for validation.
-      if ($value === 0 || $value === 1) {
+      // Integer 0/1 and integral float 0.0/1.0 → boolean; other numbers
+      // stay for validation.
+      if ($value === 0 || $value === 1 || $value === 0.0 || $value === 1.0) {
         $event->setValue((bool) $value);
       }
       // Boolean coercion: string representations → actual booleans.
@@ -247,6 +259,24 @@ final class InputTypeCoercionSubscriber implements EventSubscriberInterface {
     // 5.0); fractional floats stay for validation.
     if ($data_type === 'integer' && \is_float($value) && $this->isIntegral($value)) {
       $event->setValue((int) $value);
+      return;
+    }
+
+    // A boolean for an integer input maps to 0/1, mirroring the accepted
+    // integer spellings of a boolean. Without this the primitive constraint
+    // tolerates the boolean and the tool receives TRUE where the schema
+    // promised an integer.
+    if ($data_type === 'integer' && \is_bool($value)) {
+      $event->setValue($value ? 1 : 0);
+      return;
+    }
+
+    // A bare number for a string input is unambiguous ("5" is the only
+    // faithful spelling of 5); without this the tool receives an int or
+    // float where the schema promised a string. Booleans stay for
+    // validation: neither "1" nor "true" is a canonical string form.
+    if ($data_type === 'string' && (\is_int($value) || \is_float($value))) {
+      $event->setValue(\is_int($value) ? (string) $value : $this->formatDecimalString($value));
       return;
     }
 

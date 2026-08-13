@@ -7,6 +7,7 @@ namespace Drupal\tool_ai_connector\Plugin\AiFunctionCall;
 use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\ai\Attribute\FunctionCall;
+use Drupal\tool\Tool\ToolOperation;
 
 /**
  * Discovers Tool plugins relevant to a task.
@@ -92,7 +93,7 @@ final class ToolDiscovery extends ToolFunctionCallBase {
         'operation' => [
           'type' => 'string',
           'description' => 'Optional operation filter.',
-          'enum' => ['explain', 'read', 'transform', 'trigger', 'write'],
+          'enum' => array_column(ToolOperation::cases(), 'value'),
         ],
         'limit' => [
           'type' => 'integer',

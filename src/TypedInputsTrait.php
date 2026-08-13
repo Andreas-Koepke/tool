@@ -367,6 +367,25 @@ trait TypedInputsTrait {
       return;
     }
     $refined_type = $refined->getDataType();
+
+    // A multiple input (e.g., map+multiple:TRUE) advertises the same schema
+    // shape as an explicit list. A refiner may replace it with a
+    // ListInputDefinition whose item type narrows the original's declared
+    // type. This is valid narrowing: the outer shape stays "array of items"
+    // and the item contract only gets stricter.
+    if ($original->isMultiple() && $refined_type === 'list' && $refined instanceof ListContextDefinition) {
+      $item_type = $refined->getItemDefinition()->getDataType();
+      if ($item_type !== 'any' && $item_type !== $original_type && !str_starts_with($item_type, $original_type . ':')) {
+        throw new \LogicException(sprintf(
+          'Refining the %s input must not change its item data type (%s to %s): refinement may only narrow what the advertised schema accepts.',
+          $name,
+          $original_type,
+          $item_type,
+        ));
+      }
+      return;
+    }
+
     if ($refined_type !== $original_type && !str_starts_with($refined_type, $original_type . ':')) {
       throw new \LogicException(sprintf(
         'Refining the %s input must not change its data type (%s to %s): refinement may only narrow what the advertised schema accepts.',

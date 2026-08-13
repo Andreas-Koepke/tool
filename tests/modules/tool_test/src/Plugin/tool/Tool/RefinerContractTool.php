@@ -16,6 +16,8 @@ use Drupal\tool\TypedData\EntityInputDefinition;
 use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\TypedData\InputDefinitionInterface;
 use Drupal\tool\TypedData\InputDefinitionRefinerInterface;
+use Drupal\tool\TypedData\ListInputDefinition;
+use Drupal\tool\TypedData\MapInputDefinition;
 
 /**
  * A test tool exercising the refinement narrowing contract.
@@ -78,12 +80,38 @@ use Drupal\tool\TypedData\InputDefinitionRefinerInterface;
       description: new TranslatableMarkup('Legally refined from entity to entity:node.'),
       required: FALSE,
     ),
+    'multi_to_list_source' => new InputDefinition(
+      data_type: 'string',
+      label: new TranslatableMarkup('Multi-to-list source'),
+      description: new TranslatableMarkup('Triggers the multiple-map-to-list refinement.'),
+      required: FALSE,
+    ),
+    'multi_to_list_target' => new MapInputDefinition(
+      label: new TranslatableMarkup('Multi-to-list target'),
+      description: new TranslatableMarkup('A multiple map legally refined to a list of maps.'),
+      required: FALSE,
+      multiple: TRUE,
+    ),
+    'multi_to_list_bad_source' => new InputDefinition(
+      data_type: 'string',
+      label: new TranslatableMarkup('Multi-to-list bad source'),
+      description: new TranslatableMarkup('Triggers the illegal multiple-map-to-list refinement.'),
+      required: FALSE,
+    ),
+    'multi_to_list_bad_target' => new MapInputDefinition(
+      label: new TranslatableMarkup('Multi-to-list bad target'),
+      description: new TranslatableMarkup('A multiple map illegally refined to a list of strings.'),
+      required: FALSE,
+      multiple: TRUE,
+    ),
   ],
   input_definition_refiners: [
     'type_target' => ['type_source'],
     'multiple_target' => ['multiple_source'],
     'any_target' => ['any_source'],
     'entity_target' => ['entity_source'],
+    'multi_to_list_target' => ['multi_to_list_source'],
+    'multi_to_list_bad_target' => ['multi_to_list_bad_source'],
   ],
 )]
 final class RefinerContractTool extends ToolBase implements InputDefinitionRefinerInterface {
@@ -117,6 +145,43 @@ final class RefinerContractTool extends ToolBase implements InputDefinitionRefin
         label: new TranslatableMarkup('Entity target'),
         description: new TranslatableMarkup('Legally refined from entity to entity:node.'),
         required: FALSE,
+      ),
+      // Legal: multiple map → list of maps (same item type).
+      'multi_to_list_target' => new ListInputDefinition(
+        label: new TranslatableMarkup('Multi-to-list target'),
+        description: new TranslatableMarkup('Legally refined from multiple map to list of maps.'),
+        required: FALSE,
+        item_definition: new MapInputDefinition(
+          label: new TranslatableMarkup('List item'),
+          description: new TranslatableMarkup('A map item in the list.'),
+          required: FALSE,
+          property_definitions: [
+            'value' => new InputDefinition(
+              data_type: 'string',
+              label: new TranslatableMarkup('Value'),
+              description: new TranslatableMarkup('The value.'),
+              required: FALSE,
+            ),
+            'label' => new InputDefinition(
+              data_type: 'string',
+              label: new TranslatableMarkup('Label'),
+              description: new TranslatableMarkup('The label.'),
+              required: FALSE,
+            ),
+          ],
+        ),
+      ),
+      // Illegal: multiple map → list of strings (item type changes).
+      'multi_to_list_bad_target' => new ListInputDefinition(
+        label: new TranslatableMarkup('Multi-to-list bad target'),
+        description: new TranslatableMarkup('Illegally refined from multiple map to list of strings.'),
+        required: FALSE,
+        item_definition: new InputDefinition(
+          data_type: 'string',
+          label: new TranslatableMarkup('String item'),
+          description: new TranslatableMarkup('A string item — incompatible with map.'),
+          required: FALSE,
+        ),
       ),
       default => $definition,
     };

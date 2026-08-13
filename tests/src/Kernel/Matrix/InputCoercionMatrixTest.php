@@ -258,6 +258,16 @@ class InputCoercionMatrixTest extends KernelTestBase {
       [['sku' => 'c', 'quantity' => 3]],
     ];
 
+    // Constraints describe the declared type, so a list bound lives on an
+    // explicit ListInputDefinition: its Count restricts the list while the
+    // item definition's own shape governs items, whose property count is
+    // unrelated to the bound.
+    yield 'bounded list takes one multi-property item' => [
+      'bounded_maps',
+      [['sku' => 'a', 'quantity' => '2']],
+      [['sku' => 'a', 'quantity' => 2]],
+    ];
+
     // Nested structures: JSON strings and bare items at inner levels are
     // handled by recursive child dispatch.
     yield 'nested map coerces json and bare items at depth' => [
@@ -361,6 +371,16 @@ class InputCoercionMatrixTest extends KernelTestBase {
     // map storage and surfaces as an InputException naming the input
     // (#3582981).
     yield 'malformed json for map stays a string' => ['typed_map', '{"title": tru'];
+    yield 'items beyond the count bound' => [
+      'bounded_maps',
+      [['sku' => 'a'], ['sku' => 'b']],
+    ];
+    // Item-level constraints must keep applying once list-level ones stop
+    // leaking onto items.
+    yield 'invalid member inside a count-bounded item' => [
+      'bounded_maps',
+      [['sku' => 'a', 'quantity' => 'not-a-number']],
+    ];
     yield 'word for decimal' => ['plain_decimal', 'abc'];
   }
 

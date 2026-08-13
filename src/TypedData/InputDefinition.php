@@ -15,6 +15,7 @@ use Drupal\Core\TypedData\MapDataDefinition;
  * Defines a context definition for input data types.
  */
 class InputDefinition extends ContextDefinition implements InputDefinitionInterface {
+  use DeclaredTypeConstraintsTrait;
   use InputDefinitionTrait;
 
   /**
@@ -34,7 +35,10 @@ class InputDefinition extends ContextDefinition implements InputDefinitionInterf
    *   The default value of this definition.
    * @param array<string, mixed> $constraints
    *   An array of constraints keyed by the constraint name and a value of an
-   *   array constraint options or a NULL.
+   *   array constraint options or a NULL. Constraints always describe the
+   *   declared data type; with multiple: TRUE they apply to each item, never
+   *   to the wrapping list. To constrain the list itself (e.g. Count),
+   *   declare a ListInputDefinition instead.
    * @param bool $locked
    *   Whether the input is locked, meaning it cannot be changed by context or
    *   configuration.
@@ -70,19 +74,17 @@ class InputDefinition extends ContextDefinition implements InputDefinitionInterf
    * {@inheritdoc}
    */
   public function getDataDefinition() {
-    $definition = parent::getDataDefinition();
-    // @todo Fix upstream.
-    if ($this->isMultiple() && $definition instanceof ListDataDefinitionInterface) {
-      $item_definition = $definition->getItemDefinition();
-      foreach ($this->getConstraints() as $name => $options) {
-        $item_definition->addConstraint($name, $options);
-      }
-    }
-    return $definition;
+    return $this->scopeConstraintsToDeclaredType(parent::getDataDefinition());
   }
 
   /**
    * Creates an InputDefinition from a config schema array.
+   *
+   * Source constraints are currently not carried over. If that fidelity is
+   * added, place each constraint at the level the source declares it —
+   * sequence-level constraints on the ListInputDefinition, item-level ones
+   * on the item definition — matching the rule that constraints always
+   * describe the type they are declared on.
    *
    * @param array $config_schema
    *   The config schema array.
@@ -95,6 +97,11 @@ class InputDefinition extends ContextDefinition implements InputDefinitionInterf
 
   /**
    * Creates an InputDefinition from a DataDefinition.
+   *
+   * Source constraints are currently not carried over. If that fidelity is
+   * added, place each constraint at the level the source declares it —
+   * typed data already scopes list constraints to list definitions and item
+   * constraints to item definitions, so conversion is level-to-level.
    *
    * @param \Drupal\Core\TypedData\DataDefinitionInterface $definition
    *   The data definition.

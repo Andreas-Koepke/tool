@@ -223,6 +223,16 @@ trait SchemaSampleGeneratorTrait {
         );
       }
     }
+    if ($value === []) {
+      // With no required properties the sample would be an empty object,
+      // which a required map item cannot hold; one declared property keeps
+      // the sample meaningful.
+      $property_name = array_key_first($properties);
+      $value[$property_name] = $this->sampleFromSchema(
+        (array) $properties[$property_name],
+        $path . '.' . $property_name,
+      );
+    }
     return $value;
   }
 

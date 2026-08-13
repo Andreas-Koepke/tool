@@ -9,6 +9,7 @@ use Drupal\Core\StringTranslation\TranslatableMarkup;
  * Defines an entity input definition.
  */
 class EntityInputDefinition extends EntityContextDefinition implements InputDefinitionInterface {
+  use DeclaredTypeConstraintsTrait;
   use InputDefinitionTrait;
 
   /**
@@ -51,6 +52,13 @@ class EntityInputDefinition extends EntityContextDefinition implements InputDefi
       new TranslatableMarkup('Entity input'),
       new TranslatableMarkup('A @type entity input.', ['@type' => $data_type]),
     );
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function getDataDefinition() {
+    return $this->scopeConstraintsToDeclaredType(parent::getDataDefinition());
   }
 
 }

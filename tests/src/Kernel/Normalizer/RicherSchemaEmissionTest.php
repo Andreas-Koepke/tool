@@ -165,16 +165,20 @@ class RicherSchemaEmissionTest extends KernelTestBase {
    * Tests that a Count constraint maps to minItems/maxItems.
    */
   public function testCountConstraintEmitsItemBounds(): void {
+    // Count describes the list, so it lives on an explicit
+    // ListInputDefinition; a multiple definition's constraints describe
+    // each item and never map onto array keywords.
     $this->assertEquals([
       'type' => ['array', 'null'],
-      'items' => $this->optionalScalar('string', [
-        'title' => 'Labels',
-        'description' => 'Labels: A count-constrained multiple string input.',
-      ]),
-      'title' => 'Labels',
-      'description' => 'Array of Labels',
+      'description' => 'Labels: A count-constrained list of strings.',
+      'items' => [
+        'type' => 'string',
+        'description' => 'Label: A label.',
+        'title' => 'Label',
+      ],
       'minItems' => 1,
       'maxItems' => 5,
+      'title' => 'Labels',
     ], $this->normalized['labels']);
   }
 

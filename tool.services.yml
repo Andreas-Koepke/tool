@@ -21,6 +21,8 @@ services:
     class: Drupal\tool\Tool\ToolApi
     arguments: ['@plugin.manager.tool', '@tool.definition_serializer']
 
+  Drupal\tool\Tool\ToolApi: '@tool.api'
+
   tool.handle_store:
     class: Drupal\tool\Handle\ToolHandleStore
     arguments: ['@tempstore.private', '@uuid']

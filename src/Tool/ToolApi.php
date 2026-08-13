@@ -6,6 +6,7 @@ namespace Drupal\tool\Tool;
 
 use Drupal\Core\Access\AccessResultReasonInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\tool\Exception\RequirementsException;
 use Drupal\tool\Normalizer\ToolDefinitionSerializer;
 
 /**
@@ -69,15 +70,6 @@ final class ToolApi {
       if ($operation_filter !== NULL && $definition->getOperation() !== $operation_filter) {
         continue;
       }
-      try {
-        $this->toolManager->createInstance($plugin_id)->checkRequirements();
-      }
-      catch (\Exception) {
-        // Discovery only advertises tools that are configured for use. The
-        // requirements hook is explicitly a configuration-time signal.
-        continue;
-      }
-
       $searchable = mb_strtolower(implode(' ', [
         $plugin_id,
         (string) $definition->getLabel(),
@@ -90,9 +82,18 @@ final class ToolApi {
       $is_match = $match === 'and'
         ? !in_array(FALSE, $term_matches, TRUE)
         : in_array(TRUE, $term_matches, TRUE);
-      if ($is_match) {
-        $matches[$plugin_id] = $definition;
+      if (!$is_match) {
+        continue;
       }
+      try {
+        $this->toolManager->createInstance($plugin_id)->checkRequirements();
+      }
+      catch (RequirementsException) {
+        // Discovery only advertises tools that are configured for use. The
+        // requirements hook is explicitly a configuration-time signal.
+        continue;
+      }
+      $matches[$plugin_id] = $definition;
     }
 
     uasort($matches, static fn(ToolDefinition $a, ToolDefinition $b): int => strnatcasecmp((string) $a->getLabel(), (string) $b->getLabel()));
@@ -118,10 +119,27 @@ final class ToolApi {
    */
   public function plan(string $tool_id, array $known_inputs = [], ?string $invoker = NULL): array {
     $tool = $this->createInstance($tool_id, $invoker);
-    $this->applyArguments($tool, $known_inputs);
-    $tool->checkRequirements();
     $definition = $tool->getPluginDefinition();
     assert($definition instanceof ToolDefinition);
+
+    try {
+      $this->applyArguments($tool, $known_inputs);
+      $tool->checkRequirements();
+    }
+    catch (\Throwable $throwable) {
+      // Rejected known inputs must not leave the caller without a schema to
+      // correct against, so fall back to the unrefined schema of a fresh
+      // instance (the failed instance may hold partially refined state).
+      $fresh = $this->toolManager->createInstance($tool_id, [], $invoker);
+      return [
+        'success' => FALSE,
+        'message' => 'Tool planning failed: ' . $throwable->getMessage(),
+        'tool_id' => $tool_id,
+        'tool' => $this->summarizeDefinition($tool_id, $definition),
+        'input_schema' => $this->normalizeInputSchemaSafely($fresh),
+        'output_schema' => $this->normalizeOutputSchema($fresh),
+      ];
+    }
 
     return [
       'success' => TRUE,
@@ -150,7 +168,6 @@ final class ToolApi {
     $tool_id = $tool->getPluginId();
     try {
       $this->applyArguments($tool, $arguments);
-      $tool->checkRequirements();
 
       $violations = $tool->validateInputs();
       if ($violations->count() > 0) {
@@ -186,8 +203,8 @@ final class ToolApi {
       }
       return $response;
     }
-    catch (\Exception $exception) {
-      return $this->failure($tool, 'Tool plugin execution failed: ' . $exception->getMessage());
+    catch (\Throwable $throwable) {
+      return $this->failure($tool, 'Tool plugin execution failed: ' . $throwable->getMessage());
     }
   }
 
@@ -195,13 +212,17 @@ final class ToolApi {
    * Applies supplied arguments to a Tool plugin.
    */
   private function applyArguments(ToolInterface $tool, array $arguments): void {
+    // Unescape before the unknown-input check so escaped top-level names
+    // ('field__colon__tags') resolve to their declared definitions instead of
+    // being rejected as unknown.
+    $arguments = $this->unescapePropertyKeys($arguments);
     $definitions = $tool->getInputDefinitions();
     $unknown = array_diff(array_keys($arguments), array_keys($definitions));
     if ($unknown !== []) {
       throw new \InvalidArgumentException('Unknown tool input(s): ' . implode(', ', $unknown) . '.');
     }
     foreach ($arguments as $name => $value) {
-      $tool->setInputValue($name, $this->unescapePropertyKeys($value));
+      $tool->setInputValue($name, $value);
     }
   }
 
@@ -217,8 +238,25 @@ final class ToolApi {
       'message' => $message,
       'tool_id' => $tool->getPluginId(),
       'outputs' => [],
-      'input_schema' => $this->definitionSerializer->normalizeInputSchema($tool),
+      'input_schema' => $this->normalizeInputSchemaSafely($tool),
     ];
+  }
+
+  /**
+   * Normalizes an input schema without letting normalization mask a failure.
+   *
+   * The schema in a failure response is a best-effort self-correction hint;
+   * failure reporting must not depend on the serializer being available or
+   * schema normalization succeeding (this is also called from catch blocks,
+   * where a second throw would escape the caller's error handling entirely).
+   */
+  private function normalizeInputSchemaSafely(ToolInterface $tool): ?array {
+    try {
+      return $this->definitionSerializer->normalizeInputSchema($tool);
+    }
+    catch (\Throwable) {
+      return NULL;
+    }
   }
 
   /**

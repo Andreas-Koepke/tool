@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\tool_ai_connector\Plugin\AiFunctionCall;
 
+use Drupal\Core\Plugin\Context\Context;
 use Drupal\ai\Base\FunctionCallBase;
 use Drupal\ai\OperationType\Chat\Tools\ToolsFunctionInput;
 use Drupal\ai\Service\FunctionCalling\FunctionCallInterface;
@@ -78,9 +79,22 @@ abstract class ToolFunctionCallBase extends FunctionCallBase implements Structur
 
   /**
    * {@inheritdoc}
+   *
+   * Tool input validation happens in the Tool plugin itself during execution,
+   * so only per-instance context definition overrides are validated here:
+   * they carry restrictions an agent added on top of the protocol properties
+   * (e.g. only_allow on tool_id), which nothing else enforces server-side.
    */
   public function validateContexts() {
-    return new ConstraintViolationList();
+    $violations = new ConstraintViolationList();
+    foreach ($this->contextDefinitionOverrides as $name => $definition) {
+      if (!array_key_exists($name, $this->values)) {
+        continue;
+      }
+      $context = new Context($definition, $this->values[$name]);
+      $violations->addAll($context->validate());
+    }
+    return $violations;
   }
 
   /**
@@ -97,6 +111,14 @@ abstract class ToolFunctionCallBase extends FunctionCallBase implements Structur
         $property_schema,
         in_array($name, $required, TRUE),
       ));
+    }
+    // Per-instance context definition overrides replace the fixed protocol
+    // property so agent restrictions reach the advertised schema
+    // (FixedValue as const, Choice as enum).
+    if ($this->contextDefinitionOverrides !== []) {
+      foreach ($this->contextDefinitionNormalizer->normalize($this->contextDefinitionOverrides) as $property) {
+        $function->setProperty($property);
+      }
     }
     return $function;
   }

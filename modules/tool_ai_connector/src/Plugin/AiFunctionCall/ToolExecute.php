@@ -112,14 +112,23 @@ final class ToolExecute extends ToolFunctionCallBase {
   public function getInputSchema(): array {
     $arguments = $this->value('arguments', []);
     $arguments = is_array($arguments) ? $arguments + $this->directArguments : $this->directArguments;
-    return $this->toolApi->plan($this->getSelectedToolId(), $arguments, ToolAiConnectorInvoker::ID)['input_schema'];
+    return $this->toolApi->plan($this->getSelectedToolId(), $arguments, ToolAiConnectorInvoker::ID)['input_schema'] ?? [];
   }
 
   /**
-   * Resolves the selected ID from context or programmatic configuration.
+   * Resolves the selected ID from context, overrides, or configuration.
+   *
+   * A context definition override's default value covers agents pinning the
+   * execution to one tool (force_value, typically combined with hiding the
+   * property from the model): it wins over static configuration but not over
+   * an explicitly supplied context value — a supplied value contradicting a
+   * FixedValue override is rejected by validateContexts() instead.
    */
   private function getSelectedToolId(): string {
-    $tool_id = (string) $this->value('tool_id', $this->configuration['tool_id'] ?? '');
+    $override_default = isset($this->contextDefinitionOverrides['tool_id'])
+      ? $this->contextDefinitionOverrides['tool_id']->getDefaultValue()
+      : NULL;
+    $tool_id = (string) $this->value('tool_id', $override_default ?? $this->configuration['tool_id'] ?? '');
     if ($tool_id === '') {
       throw new \InvalidArgumentException('A tool_id is required.');
     }

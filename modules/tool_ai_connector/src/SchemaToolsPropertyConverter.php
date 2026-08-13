@@ -132,11 +132,18 @@ final class SchemaToolsPropertyConverter {
   /**
    * Recursively converts \ArrayObject values in a schema to plain arrays.
    *
+   * A PHP array cannot carry the {} vs [] distinction, so an empty
+   * properties member re-encodes as [] — invalid JSON Schema draft 2020-12,
+   * rejected by strict providers (e.g. Anthropic) — wherever the schema
+   * reaches the payload without further conversion (e.g. inside items). An
+   * empty properties member constrains nothing, so it is dropped instead.
+   *
    * @param array $schema
    *   The JSON schema, possibly containing \ArrayObject values.
    *
    * @return array
-   *   The schema with every \ArrayObject replaced by its array copy.
+   *   The schema with every \ArrayObject replaced by its array copy and
+   *   empty properties members removed.
    */
   protected function arrayObjectsToArrays(array $schema): array {
     foreach ($schema as $key => $value) {
@@ -145,6 +152,10 @@ final class SchemaToolsPropertyConverter {
       }
       if (is_array($value)) {
         $value = $this->arrayObjectsToArrays($value);
+      }
+      if ($key === 'properties' && $value === []) {
+        unset($schema[$key]);
+        continue;
       }
       $schema[$key] = $value;
     }

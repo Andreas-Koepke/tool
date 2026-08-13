@@ -183,6 +183,33 @@ final class SchemaToolsPropertyConverterTest extends KernelTestBase {
   }
 
   /**
+   * Tests empty properties members are dropped from passthrough schemas.
+   *
+   * An items schema is rendered into the provider payload untouched, so an
+   * empty properties member (\ArrayObject in the serializer's output) would
+   * re-encode as [] once cast to a PHP array — invalid JSON Schema draft
+   * 2020-12 and rejected by strict providers (e.g. Anthropic). The shape
+   * mirrors a free-form multiple map input such as field_set_value's value.
+   */
+  public function testDropsEmptyPropertiesFromItemsSchema(): void {
+    $property = $this->getConverter()->convert('value', [
+      'type' => 'array',
+      'description' => 'Array of Value',
+      'items' => [
+        'type' => 'object',
+        'description' => 'The values to set.',
+        'properties' => new \ArrayObject(),
+      ],
+    ]);
+
+    $rendered = $property->renderPropertyArray();
+    $this->assertSame('array', $rendered['type']);
+    $this->assertSame('object', $rendered['items']['type']);
+    $this->assertArrayNotHasKey('properties', $rendered['items']);
+    $this->assertStringNotContainsString('"properties":[]', json_encode($rendered));
+  }
+
+  /**
    * Gets the schema to tools property converter.
    *
    * @return \Drupal\tool_ai_connector\SchemaToolsPropertyConverter

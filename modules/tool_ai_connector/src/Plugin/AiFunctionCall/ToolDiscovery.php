@@ -56,9 +56,9 @@ final class ToolDiscovery extends ToolFunctionCallBase {
     $this->resetResponse();
     try {
       $this->response = $this->toolApi->discover(
-        (string) $this->value('keywords', ''),
-        (string) $this->value('match', 'or'),
-        $this->value('operation'),
+        (string) $this->stringValue('keywords', ''),
+        (string) $this->stringValue('match', 'or'),
+        $this->stringValue('operation'),
         (int) $this->value('limit', 10),
       );
     }
@@ -66,10 +66,15 @@ final class ToolDiscovery extends ToolFunctionCallBase {
       $this->response = [
         'success' => FALSE,
         'message' => $exception->getMessage(),
-        'tool_id' => NULL,
-        'tools' => [],
-      ];
+      ] + $this->responseSkeleton();
     }
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  protected function responseSkeleton(): array {
+    return parent::responseSkeleton() + ['tools' => []];
   }
 
   /**

@@ -7,9 +7,12 @@ namespace Drupal\tool_ai_connector\Plugin\AiFunctionCall;
 use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\ai\Attribute\FunctionCall;
+use Drupal\ai\Service\FunctionCalling\FunctionCallInterface;
 use Drupal\tool\Tool\ToolInterface;
 use Drupal\tool\TypedData\MapInputDefinition;
 use Drupal\tool_ai_connector\ToolAiConnectorInvoker;
+use Drupal\tool_ai_connector\UnresolvedToolFactory;
+use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
  * Executes a Tool plugin selected through discovery and planning.
@@ -49,6 +52,20 @@ final class ToolExecute extends ToolFunctionCallBase {
   protected array $directArguments = [];
 
   /**
+   * Builds stand-in instances for tool IDs that do not resolve.
+   */
+  protected UnresolvedToolFactory $unresolvedToolFactory;
+
+  /**
+   * {@inheritdoc}
+   */
+  public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition): FunctionCallInterface|static {
+    $instance = parent::create($container, $configuration, $plugin_id, $plugin_definition);
+    $instance->unresolvedToolFactory = $container->get('tool_ai_connector.unresolved_tool_factory');
+    return $instance;
+  }
+
+  /**
    * {@inheritdoc}
    */
   public function setContextValue($name, $value) {
@@ -67,6 +84,17 @@ final class ToolExecute extends ToolFunctionCallBase {
       return $this->toolInstance->getInputValue($name);
     }
     return $this->directArguments[$name] ?? parent::getContextValue($name);
+  }
+
+  /**
+   * {@inheritdoc}
+   *
+   * Direct arguments are readable through getContextValue(), so they must be
+   * part of the complete set too: serializing a prepared call for later replay
+   * otherwise drops the tool inputs without any signal.
+   */
+  public function getContextValues() {
+    return parent::getContextValues() + $this->directArguments;
   }
 
   /**
@@ -91,17 +119,31 @@ final class ToolExecute extends ToolFunctionCallBase {
         'success' => FALSE,
         'message' => $exception->getMessage(),
         'tool_id' => $tool_id !== '' ? $tool_id : NULL,
-        'outputs' => [],
-      ];
+      ] + $this->responseSkeleton();
     }
   }
 
   /**
    * Returns the selected Tool plugin instance.
+   *
+   * Callers read the result off the returned instance without checking
+   * hasResult() first — the ai_agents image collection loop does — so a
+   * model-supplied tool ID that does not resolve must not throw here: that is
+   * the abort the connector's failure-result seeding exists to prevent.
+   *
+   * @see \Drupal\tool_ai_connector\UnresolvedTool
    */
   public function getPluginInstance(): ToolInterface {
-    if ($this->toolInstance === NULL) {
-      $this->toolInstance = $this->toolApi->createInstance($this->getSelectedToolId(), ToolAiConnectorInvoker::ID);
+    if ($this->toolInstance !== NULL) {
+      return $this->toolInstance;
+    }
+    $tool_id = '';
+    try {
+      $tool_id = $this->getSelectedToolId();
+      $this->toolInstance = $this->toolApi->createInstance($tool_id, ToolAiConnectorInvoker::ID);
+    }
+    catch (\Exception $exception) {
+      $this->toolInstance = $this->unresolvedToolFactory->create($tool_id, $exception->getMessage());
     }
     return $this->toolInstance;
   }
@@ -112,7 +154,14 @@ final class ToolExecute extends ToolFunctionCallBase {
   public function getInputSchema(): array {
     $arguments = $this->value('arguments', []);
     $arguments = is_array($arguments) ? $arguments + $this->directArguments : $this->directArguments;
-    return $this->toolApi->plan($this->getSelectedToolId(), $arguments, ToolAiConnectorInvoker::ID)['input_schema'] ?? [];
+    try {
+      return $this->toolApi->plan($this->getSelectedToolId(), $arguments, ToolAiConnectorInvoker::ID)['input_schema'] ?? [];
+    }
+    catch (\Exception) {
+      // The schema is a self-correction affordance for the caller, so a tool ID
+      // that does not resolve degrades to no schema rather than escalating.
+      return [];
+    }
   }
 
   /**
@@ -128,11 +177,21 @@ final class ToolExecute extends ToolFunctionCallBase {
     $override_default = isset($this->contextDefinitionOverrides['tool_id'])
       ? $this->contextDefinitionOverrides['tool_id']->getDefaultValue()
       : NULL;
-    $tool_id = (string) $this->value('tool_id', $override_default ?? $this->configuration['tool_id'] ?? '');
+    $tool_id = (string) ($this->stringValue('tool_id')
+      ?? $override_default
+      ?? $this->configuration['tool_id']
+      ?? '');
     if ($tool_id === '') {
       throw new \InvalidArgumentException('A tool_id is required.');
     }
     return $tool_id;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  protected function responseSkeleton(): array {
+    return parent::responseSkeleton() + ['outputs' => []];
   }
 
   /**

@@ -55,8 +55,8 @@ final class ToolFunctionCallRobustnessTest extends KernelTestBase {
   /**
    * Tests a non-string operation is reported, not thrown.
    *
-   * Discovery casts keywords, match, and limit but passes operation through
-   * uncast to a ?string parameter under strict_types, so a provider answering
+   * Discovery casts keywords, match, and limit but passes operation straight
+   * through to a ?string parameter under strict_types, so a provider answering
    * with a number or an array raises a TypeError. A TypeError is an \Error and
    * is not caught by the catch (\Exception) around the call, so it escapes
    * execute() and aborts the agent run instead of producing the structured
@@ -202,14 +202,14 @@ final class ToolFunctionCallRobustnessTest extends KernelTestBase {
   }
 
   /**
-   * Tests one unencodable output value does not erase the rest.
+   * Tests one output value json_encode() rejects does not erase the rest.
    *
    * The getReadableOutput() method encodes the whole response in a single
    * json_encode() and falls back to the bare message, so a tool returning
    * non-UTF-8 text silently drops every other output and the input schema hint
    * from the text the model actually sees.
    */
-  public function testReadableOutputSurvivesUnencodableValue(): void {
+  public function testReadableOutputSurvivesBinaryValue(): void {
     $function = $this->functionCallManager->createInstance('tool:execute');
     $function->setContextValue('tool_id', 'binary_output_tool');
     $function->execute();
@@ -220,7 +220,7 @@ final class ToolFunctionCallRobustnessTest extends KernelTestBase {
 
     $readable = $function->getReadableOutput();
     $this->assertStringContainsString('Read the remote payload', $readable);
-    $this->assertStringContainsString('keep-this-note', $readable, 'An encodable output survives an unencodable sibling.');
+    $this->assertStringContainsString('keep-this-note', $readable, 'An encodable output survives a non-UTF-8 sibling.');
   }
 
   /**

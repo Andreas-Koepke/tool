@@ -5,3 +5,7 @@ services:
 
   tool_ai_connector.schema_tools_property_converter:
     class: Drupal\tool_ai_connector\SchemaToolsPropertyConverter
+
+  tool_ai_connector.unresolved_tool_factory:
+    class: Drupal\tool_ai_connector\UnresolvedToolFactory
+    arguments: ['@current_user', '@event_dispatcher', '@logger.channel.tool']

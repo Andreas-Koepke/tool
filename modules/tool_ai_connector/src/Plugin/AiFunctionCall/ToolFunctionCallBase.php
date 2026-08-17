@@ -20,6 +20,15 @@ use Symfony\Component\Validator\ConstraintViolationList;
 abstract class ToolFunctionCallBase extends FunctionCallBase implements StructuredExecutableFunctionCallInterface {
 
   /**
+   * The response reported before an execution has produced one.
+   */
+  private const PENDING_RESPONSE = [
+    'success' => FALSE,
+    'message' => 'Tool function has not executed yet.',
+    'tool_id' => NULL,
+  ];
+
+  /**
    * Values supplied by the AI function-call response.
    *
    * @var array<string, mixed>
@@ -29,11 +38,7 @@ abstract class ToolFunctionCallBase extends FunctionCallBase implements Structur
   /**
    * The latest structured response.
    */
-  protected array $response = [
-    'success' => FALSE,
-    'message' => 'Tool function has not executed yet.',
-    'tool_id' => NULL,
-  ];
+  protected array $response = self::PENDING_RESPONSE;
 
   /**
    * The reusable Tool API service.
@@ -134,11 +139,7 @@ abstract class ToolFunctionCallBase extends FunctionCallBase implements Structur
    * {@inheritdoc}
    */
   public function setStructuredOutput(array $output): void {
-    $this->response = $output + [
-      'success' => FALSE,
-      'message' => '',
-      'tool_id' => NULL,
-    ];
+    $this->response = $output + $this->responseSkeleton();
   }
 
   /**
@@ -148,7 +149,16 @@ abstract class ToolFunctionCallBase extends FunctionCallBase implements Structur
     if ($this->stringOutput !== '') {
       return $this->stringOutput;
     }
-    $encoded = json_encode($this->response, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    $flags = JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE;
+    $encoded = json_encode($this->response, $flags);
+    if ($encoded === FALSE) {
+      // A tool wrapping a remote API or file contents can return latin-1 or
+      // binary text, which json_encode() rejects outright. Substituting the
+      // offending bytes keeps every other output, and the schema hint, in the
+      // text the model actually reads; falling back to the bare message would
+      // silently discard all of it.
+      $encoded = json_encode($this->response, $flags | JSON_INVALID_UTF8_SUBSTITUTE);
+    }
     return $encoded === FALSE ? (string) ($this->response['message'] ?? '') : $encoded;
   }
 
@@ -157,6 +167,26 @@ abstract class ToolFunctionCallBase extends FunctionCallBase implements Structur
    */
   protected function resetResponse(): void {
     $this->stringOutput = '';
+    // An execution failing before it assigns a response must not leave the
+    // previous call's response readable as this call's result.
+    $this->response = self::PENDING_RESPONSE;
+  }
+
+  /**
+   * Returns the keys every response of this function call carries.
+   *
+   * Backfilled into a response supplied from outside so a caller replaying a
+   * stored execution reads the same shape a live execution produces.
+   *
+   * @return array
+   *   The response keys with their empty values.
+   */
+  protected function responseSkeleton(): array {
+    return [
+      'success' => FALSE,
+      'message' => '',
+      'tool_id' => NULL,
+    ];
   }
 
   /**
@@ -164,6 +194,43 @@ abstract class ToolFunctionCallBase extends FunctionCallBase implements Structur
    */
   protected function value(string $name, mixed $default = NULL): mixed {
     return array_key_exists($name, $this->values) ? $this->values[$name] : $default;
+  }
+
+  /**
+   * Returns a context value as a string.
+   *
+   * Every value reaching these plugins comes from a provider response, so the
+   * wrong type is untrusted input and not a programming error: casting one
+   * under strict_types raises a TypeError, which is an \Error and escapes the
+   * catch around execution instead of being reported to the caller. A
+   * present-but-NULL value is treated as absent for the same reason — a
+   * provider, or the AI module seeding declared-but-absent properties, must not
+   * be able to shadow a configured value with NULL.
+   *
+   * @param string $name
+   *   The context value name.
+   * @param string|null $default
+   *   The value to use when none was supplied.
+   *
+   * @return string|null
+   *   The supplied string, or the default.
+   *
+   * @throws \InvalidArgumentException
+   *   When a value was supplied but is not a string.
+   */
+  protected function stringValue(string $name, ?string $default = NULL): ?string {
+    $value = $this->value($name);
+    if ($value === NULL) {
+      return $default;
+    }
+    if (!is_string($value)) {
+      throw new \InvalidArgumentException(sprintf(
+        'The %s value must be a string, %s given.',
+        $name,
+        get_debug_type($value),
+      ));
+    }
+    return $value;
   }
 
   /**

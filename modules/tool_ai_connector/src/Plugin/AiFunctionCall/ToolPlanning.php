@@ -40,8 +40,9 @@ final class ToolPlanning extends ToolFunctionCallBase {
    */
   public function execute() {
     $this->resetResponse();
-    $tool_id = (string) $this->value('tool_id', '');
+    $tool_id = '';
     try {
+      $tool_id = (string) $this->stringValue('tool_id', '');
       $known_inputs = $this->value('known_inputs', []);
       if (!is_array($known_inputs)) {
         throw new \InvalidArgumentException('Known inputs must be an object.');
@@ -53,10 +54,18 @@ final class ToolPlanning extends ToolFunctionCallBase {
         'success' => FALSE,
         'message' => $exception->getMessage(),
         'tool_id' => $tool_id !== '' ? $tool_id : NULL,
-        'input_schema' => NULL,
-        'output_schema' => NULL,
-      ];
+      ] + $this->responseSkeleton();
     }
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  protected function responseSkeleton(): array {
+    return parent::responseSkeleton() + [
+      'input_schema' => NULL,
+      'output_schema' => NULL,
+    ];
   }
 
   /**

@@ -93,6 +93,15 @@ final class ToolApi {
         // requirements hook is explicitly a configuration-time signal.
         continue;
       }
+      catch (\Throwable) {
+        // A tool that cannot even report its requirements — a missing plugin
+        // dependency, a readiness check probing an unreachable backend — is no
+        // more usable than one with unmet requirements, so it is excluded on
+        // the same grounds. Crucially, one broken tool on the site must not
+        // take every healthy match with it and leave the caller believing no
+        // tool exists.
+        continue;
+      }
       $matches[$plugin_id] = $definition;
     }
 
@@ -131,21 +140,23 @@ final class ToolApi {
 
     try {
       $this->applyArguments($tool, $known_inputs);
-      $tool->checkRequirements();
     }
     catch (\Throwable $throwable) {
       // Rejected known inputs must not leave the caller without a schema to
       // correct against, so fall back to the unrefined schema of a fresh
       // instance (the failed instance may hold partially refined state).
-      $fresh = $this->toolManager->createInstance($tool_id, [], $invoker);
-      return [
-        'success' => FALSE,
-        'message' => 'Tool planning failed: ' . $throwable->getMessage(),
-        'tool_id' => $tool_id,
-        'tool' => $this->summarizeDefinition($tool_id, $definition),
-        'input_schema' => $this->normalizeInputSchemaSafely($fresh),
-        'output_schema' => $this->normalizeOutputSchema($fresh),
-      ];
+      return $this->planFailure($tool_id, $definition, $throwable, $this->toolManager->createInstance($tool_id, [], $invoker));
+    }
+
+    try {
+      $tool->checkRequirements();
+    }
+    catch (\Throwable $throwable) {
+      // The known inputs were accepted, so whatever refinement they produced
+      // is still the schema the caller needs; only the separate requirements
+      // check failed. Re-planning from a fresh instance here would silently
+      // hand back a less specific schema than the one already computed.
+      return $this->planFailure($tool_id, $definition, $throwable, $tool);
     }
 
     return [
@@ -206,7 +217,10 @@ final class ToolApi {
         'outputs' => $result->getContextValues(),
       ];
       if (!$result->isSuccess()) {
-        $response['input_schema'] = $this->definitionSerializer->normalizeInputSchema($tool);
+        // A soft failure is the tool's own feedback to the caller; decorating
+        // it with a schema must not be able to throw away the message, hints,
+        // and diagnostic outputs it is decorating.
+        $response['input_schema'] = $this->normalizeInputSchemaSafely($tool);
       }
       return $response;
     }
@@ -250,6 +264,33 @@ final class ToolApi {
   }
 
   /**
+   * Builds the structured response for a failed planning attempt.
+   *
+   * @param string $tool_id
+   *   The planned tool ID.
+   * @param \Drupal\tool\Tool\ToolDefinition $definition
+   *   The planned tool's plugin definition.
+   * @param \Throwable $throwable
+   *   The failure to report.
+   * @param \Drupal\tool\Tool\ToolInterface $tool
+   *   The instance whose schemas describe the state the caller should correct
+   *   against.
+   *
+   * @return array
+   *   A structured planning failure response.
+   */
+  private function planFailure(string $tool_id, ToolDefinition $definition, \Throwable $throwable, ToolInterface $tool): array {
+    return [
+      'success' => FALSE,
+      'message' => 'Tool planning failed: ' . $throwable->getMessage(),
+      'tool_id' => $tool_id,
+      'tool' => $this->summarizeDefinition($tool_id, $definition),
+      'input_schema' => $this->normalizeInputSchemaSafely($tool),
+      'output_schema' => $this->normalizeOutputSchemaSafely($tool),
+    ];
+  }
+
+  /**
    * Normalizes an input schema without letting normalization mask a failure.
    *
    * The schema in a failure response is a best-effort self-correction hint;
@@ -260,6 +301,20 @@ final class ToolApi {
   private function normalizeInputSchemaSafely(ToolInterface $tool): ?array {
     try {
       return $this->definitionSerializer->normalizeInputSchema($tool);
+    }
+    catch (\Throwable) {
+      return NULL;
+    }
+  }
+
+  /**
+   * Normalizes an output schema without letting normalization mask a failure.
+   *
+   * @see \Drupal\tool\Tool\ToolApi::normalizeInputSchemaSafely()
+   */
+  private function normalizeOutputSchemaSafely(ToolInterface $tool): ?array {
+    try {
+      return $this->normalizeOutputSchema($tool);
     }
     catch (\Throwable) {
       return NULL;

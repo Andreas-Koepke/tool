@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\tool\Kernel\Tool;
 
+use Drupal\Core\Logger\RfcLogLevel;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\tool\Tool\ToolApi;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use Psr\Log\AbstractLogger;
 
 /**
  * Tests Tool API resilience when an individual tool misbehaves.
@@ -54,6 +56,22 @@ final class ToolApiFailurePathTest extends KernelTestBase {
    * all instead of the healthy matches.
    */
   public function testDiscoveryTolerantOfBrokenRequirementsCheck(): void {
+    $records = [];
+    $logger = new class($records) extends AbstractLogger {
+
+      public function __construct(private array &$records) {}
+
+      /**
+       * {@inheritdoc}
+       */
+      public function log($level, string|\Stringable $message, array $context = []): void {
+        $placeholders = array_filter($context, static fn(string $key): bool => str_starts_with($key, '@'), ARRAY_FILTER_USE_KEY);
+        $this->records[] = [$level, strtr((string) $message, array_map('strval', $placeholders))];
+      }
+
+    };
+    $this->container->get('logger.channel.tool')->addLogger($logger);
+
     $response = $this->toolApi->discover('probe');
 
     $ids = array_column($response['tools'], 'id');
@@ -62,6 +80,14 @@ final class ToolApiFailurePathTest extends KernelTestBase {
     // A tool that cannot even report its requirements is not usable, so it is
     // excluded on the same grounds as an unmet requirement.
     $this->assertNotContains('unstable_probe_tool', $ids);
+
+    // Unlike unmet requirements, this is not an expected condition: the
+    // exclusion is silent to the caller but must not be silent to the site.
+    $this->assertCount(1, $records);
+    [$level, $message] = $records[0];
+    $this->assertSame(RfcLogLevel::WARNING, $level);
+    $this->assertStringContainsString('unstable_probe_tool', $message);
+    $this->assertStringContainsString('The probe backend is unreachable.', $message);
   }
 
   /**

@@ -234,6 +234,70 @@ abstract class ToolFunctionCallBase extends FunctionCallBase implements Structur
   }
 
   /**
+   * Returns a context value as an integer.
+   *
+   * The same reasoning as stringValue() applies: a present-but-NULL value is
+   * treated as absent, and a value of the wrong type is reported to the caller
+   * instead of being coerced into a misleading argument error (an array cast
+   * to int is 1; a word cast to int is 0).
+   *
+   * @param string $name
+   *   The context value name.
+   * @param int $default
+   *   The value to use when none was supplied.
+   *
+   * @return int
+   *   The supplied integer, or the default.
+   *
+   * @throws \InvalidArgumentException
+   *   When a value was supplied but is not an integer.
+   */
+  protected function intValue(string $name, int $default): int {
+    $value = $this->value($name);
+    if ($value === NULL) {
+      return $default;
+    }
+    if (is_string($value) && preg_match('/^-?\d+$/', $value) === 1) {
+      $value = (int) $value;
+    }
+    if (!is_int($value)) {
+      throw new \InvalidArgumentException(sprintf(
+        'The %s value must be an integer, %s given.',
+        $name,
+        get_debug_type($value),
+      ));
+    }
+    return $value;
+  }
+
+  /**
+   * Resolves the selected tool ID from context, overrides, or configuration.
+   *
+   * A context definition override's default value covers agents pinning the
+   * call to one tool (force_value, typically combined with hiding the property
+   * from the model): it wins over static configuration but not over an
+   * explicitly supplied context value — a supplied value contradicting a
+   * FixedValue override is rejected by validateContexts() instead. An empty
+   * or NULL supplied value counts as absent so it cannot shadow a pinned tool.
+   *
+   * @throws \InvalidArgumentException
+   *   When no tool ID can be resolved.
+   */
+  protected function getSelectedToolId(): string {
+    $override_default = isset($this->contextDefinitionOverrides['tool_id'])
+      ? $this->contextDefinitionOverrides['tool_id']->getDefaultValue()
+      : NULL;
+    $tool_id = (string) (($this->stringValue('tool_id') ?: NULL)
+      ?? $override_default
+      ?? $this->configuration['tool_id']
+      ?? '');
+    if ($tool_id === '') {
+      throw new \InvalidArgumentException('A tool_id is required.');
+    }
+    return $tool_id;
+  }
+
+  /**
    * Returns the JSON Schema for this fixed function's parameters.
    */
   abstract protected function getParameterSchema(): array;

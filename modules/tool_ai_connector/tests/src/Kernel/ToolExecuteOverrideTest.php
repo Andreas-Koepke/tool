@@ -99,6 +99,34 @@ final class ToolExecuteOverrideTest extends KernelTestBase {
   }
 
   /**
+   * Tests a force_value-style override pins the planned tool as well.
+   *
+   * An agent hiding tool_id from the model does so on every function it
+   * enables, so planning has to resolve the pinned tool the same way execution
+   * does or the model can never obtain a schema for it.
+   */
+  public function testForcedToolIdPinsPlanning(): void {
+    $function_call = $this->functionCallManager->createInstance('tool:planning');
+
+    $definition = clone $function_call->getContextDefinition('tool_id');
+    $definition->addConstraint('FixedValue', 'numeric_input_tool');
+    $definition->setDefaultValue('numeric_input_tool');
+    $definition->setRequired(FALSE);
+    $function_call->setContextDefinitionOverride('tool_id', $definition);
+
+    $function_call->execute();
+
+    $output = $function_call->getStructuredOutput();
+    $this->assertTrue($output['success'], $output['message']);
+    $this->assertSame('numeric_input_tool', $output['tool_id']);
+    $this->assertSame(['number'], $output['input_schema']['required']);
+
+    // A supplied tool_id contradicting the forced value is a violation.
+    $function_call->setContextValue('tool_id', 'greeting_tool');
+    $this->assertGreaterThan(0, $function_call->validateContexts()->count());
+  }
+
+  /**
    * Tests overrides are scoped to a single plugin instance.
    */
   public function testOverrideIsPerInstance(): void {

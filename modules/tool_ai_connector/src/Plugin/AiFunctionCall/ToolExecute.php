@@ -69,6 +69,11 @@ final class ToolExecute extends ToolFunctionCallBase {
    * {@inheritdoc}
    */
   public function setContextValue($name, $value) {
+    if ($name === 'tool_id') {
+      // The instance is bound to the previously selected tool; a call whose
+      // tool ID changes must not keep serving it.
+      $this->toolInstance = NULL;
+    }
     if (in_array($name, ['tool_id', 'arguments'], TRUE)) {
       return parent::setContextValue($name, $value);
     }
@@ -120,6 +125,11 @@ final class ToolExecute extends ToolFunctionCallBase {
         'message' => $exception->getMessage(),
         'tool_id' => $tool_id !== '' ? $tool_id : NULL,
       ] + $this->responseSkeleton();
+      // A failure before the tool was instantiated (unresolvable ID, or an
+      // arguments value that is not an object) must still leave a result on
+      // the instance getPluginInstance() hands out; the Tool API only seeds
+      // one once execution reached it.
+      $this->toolInstance ??= $this->unresolvedToolFactory->create($tool_id, $exception->getMessage());
     }
   }
 
@@ -162,29 +172,6 @@ final class ToolExecute extends ToolFunctionCallBase {
       // that does not resolve degrades to no schema rather than escalating.
       return [];
     }
-  }
-
-  /**
-   * Resolves the selected ID from context, overrides, or configuration.
-   *
-   * A context definition override's default value covers agents pinning the
-   * execution to one tool (force_value, typically combined with hiding the
-   * property from the model): it wins over static configuration but not over
-   * an explicitly supplied context value — a supplied value contradicting a
-   * FixedValue override is rejected by validateContexts() instead.
-   */
-  private function getSelectedToolId(): string {
-    $override_default = isset($this->contextDefinitionOverrides['tool_id'])
-      ? $this->contextDefinitionOverrides['tool_id']->getDefaultValue()
-      : NULL;
-    $tool_id = (string) ($this->stringValue('tool_id')
-      ?? $override_default
-      ?? $this->configuration['tool_id']
-      ?? '');
-    if ($tool_id === '') {
-      throw new \InvalidArgumentException('A tool_id is required.');
-    }
-    return $tool_id;
   }
 
   /**

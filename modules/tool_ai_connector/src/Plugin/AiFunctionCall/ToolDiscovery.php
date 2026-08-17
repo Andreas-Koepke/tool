@@ -59,7 +59,7 @@ final class ToolDiscovery extends ToolFunctionCallBase {
         (string) $this->stringValue('keywords', ''),
         (string) $this->stringValue('match', 'or'),
         $this->stringValue('operation'),
-        (int) $this->value('limit', 10),
+        $this->intValue('limit', 10),
       );
     }
     catch (\Exception $exception) {

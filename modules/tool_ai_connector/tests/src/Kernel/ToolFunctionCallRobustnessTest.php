@@ -145,6 +145,31 @@ final class ToolFunctionCallRobustnessTest extends KernelTestBase {
   }
 
   /**
+   * Tests a non-object arguments value does not abort a direct result read.
+   *
+   * A model can send the arguments object as a JSON string. That fails before
+   * the tool is instantiated, so nothing has seeded a failure result — and the
+   * tool ID itself resolves, so getPluginInstance() would otherwise hand back
+   * a fresh, result-less instance whose getResult() throws.
+   */
+  public function testNonObjectArgumentsDoNotAbortResultRead(): void {
+    $function = $this->functionCallManager->createInstance('tool:execute');
+    $function->setContextValue('tool_id', 'numeric_input_tool');
+    $function->setContextValue('arguments', '{"number": 21}');
+    $function->execute();
+
+    $output = $function->getStructuredOutput();
+    $this->assertFalse($output['success']);
+    $this->assertStringContainsString('Arguments must be an object', $output['message']);
+    $this->assertSame('numeric_input_tool', $output['tool_id']);
+
+    $tool = $function->getPluginInstance();
+    $this->assertTrue($tool->hasResult(), 'A failure result is readable after a malformed arguments value.');
+    $this->assertFalse($tool->getResult()->isSuccess());
+    $this->assertStringContainsString('Arguments must be an object', (string) $tool->getResult()->getMessage());
+  }
+
+  /**
    * Tests reading the input schema for a bad tool ID does not throw.
    *
    * The getInputSchema() method is a self-correction affordance for the
@@ -241,6 +266,80 @@ final class ToolFunctionCallRobustnessTest extends KernelTestBase {
     $this->assertTrue($output['success'], 'A NULL tool_id does not shadow the configured tool.');
     $this->assertSame('numeric_input_tool', $output['tool_id']);
     $this->assertSame(['doubled' => 42], $output['outputs']);
+  }
+
+  /**
+   * Tests an empty tool ID falls back to the configured tool as NULL does.
+   */
+  public function testEmptyToolIdFallsBackToConfiguration(): void {
+    $function = $this->functionCallManager->createInstance('tool:execute', ['tool_id' => 'numeric_input_tool']);
+    $function->setContextValue('tool_id', '');
+    $function->setContextValue('arguments', ['number' => 21]);
+    $function->execute();
+
+    $output = $function->getStructuredOutput();
+    $this->assertTrue($output['success'], 'An empty tool_id does not shadow the configured tool.');
+    $this->assertSame('numeric_input_tool', $output['tool_id']);
+  }
+
+  /**
+   * Tests a NULL limit falls back to the default instead of failing.
+   *
+   * Strings treat a present-but-NULL value as absent; the integer limit must
+   * not be stricter, or "limit": null turns into an out-of-range failure.
+   */
+  public function testNullLimitFallsBackToDefault(): void {
+    $function = $this->functionCallManager->createInstance('tool:discovery');
+    $function->setContextValue('keywords', 'numeric');
+    $function->setContextValue('limit', NULL);
+    $function->execute();
+
+    $output = $function->getStructuredOutput();
+    $this->assertTrue($output['success'], $output['message']);
+    $this->assertContains('numeric_input_tool', array_column($output['tools'], 'id'));
+  }
+
+  /**
+   * Tests a non-integer limit is reported, not coerced or thrown.
+   */
+  public function testMalformedLimitIsReportedNotThrown(): void {
+    foreach ([['ten'], 'ten', 2.5, TRUE] as $limit) {
+      $function = $this->functionCallManager->createInstance('tool:discovery');
+      $function->setContextValue('keywords', 'numeric');
+      $function->setContextValue('limit', $limit);
+      $function->execute();
+
+      $output = $function->getStructuredOutput();
+      $this->assertFalse($output['success'], sprintf('A %s limit is a structured failure.', get_debug_type($limit)));
+      $this->assertStringContainsString('limit', mb_strtolower($output['message']));
+    }
+
+    // A numeric string is what some providers send for integers; accept it.
+    $function = $this->functionCallManager->createInstance('tool:discovery');
+    $function->setContextValue('keywords', 'numeric');
+    $function->setContextValue('limit', '5');
+    $function->execute();
+    $this->assertTrue($function->getStructuredOutput()['success']);
+  }
+
+  /**
+   * Tests changing tool_id invalidates a cached plugin instance.
+   *
+   * The getPluginInstance() method caches the instance it built — including
+   * an unresolved stand-in — so a call whose tool_id is set afterwards must
+   * not keep serving the instance bound to the previous ID.
+   */
+  public function testChangedToolIdInvalidatesCachedInstance(): void {
+    $function = $this->functionCallManager->createInstance('tool:execute');
+    $function->setContextValue('tool_id', 'imaginary_tool');
+    $stale = $function->getPluginInstance();
+    $this->assertTrue($stale->hasResult());
+
+    $function->setContextValue('tool_id', 'numeric_input_tool');
+    $fresh = $function->getPluginInstance();
+    $this->assertNotSame($stale, $fresh);
+    $this->assertSame('numeric_input_tool', $fresh->getPluginId());
+    $this->assertFalse($fresh->hasResult());
   }
 
   /**

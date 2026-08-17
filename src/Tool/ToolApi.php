@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\tool\Tool;
 
 use Drupal\Core\Access\AccessResultReasonInterface;
+use Drupal\Core\Logger\LoggerChannelInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\tool\Exception\RequirementsException;
 use Drupal\tool\Normalizer\ToolDefinitionSerializer;
@@ -24,6 +25,7 @@ final class ToolApi {
   public function __construct(
     private readonly ToolManager $toolManager,
     private readonly ToolDefinitionSerializer $definitionSerializer,
+    private readonly LoggerChannelInterface $logger,
   ) {
   }
 
@@ -93,13 +95,19 @@ final class ToolApi {
         // requirements hook is explicitly a configuration-time signal.
         continue;
       }
-      catch (\Throwable) {
+      catch (\Throwable $throwable) {
         // A tool that cannot even report its requirements — a missing plugin
         // dependency, a readiness check probing an unreachable backend — is no
         // more usable than one with unmet requirements, so it is excluded on
         // the same grounds. Crucially, one broken tool on the site must not
         // take every healthy match with it and leave the caller believing no
-        // tool exists.
+        // tool exists. Unlike unmet requirements this is not an expected
+        // condition, so the site owner is told which tool is broken and why.
+        $this->logger->warning('Tool "@tool_id" was excluded from discovery because its requirements check failed unexpectedly: @type: @message', [
+          '@tool_id' => $plugin_id,
+          '@type' => $throwable::class,
+          '@message' => $throwable->getMessage(),
+        ]);
         continue;
       }
       $matches[$plugin_id] = $definition;

@@ -42,7 +42,7 @@ final class ToolPlanning extends ToolFunctionCallBase {
     $this->resetResponse();
     $tool_id = '';
     try {
-      $tool_id = (string) $this->stringValue('tool_id', '');
+      $tool_id = $this->getSelectedToolId();
       $known_inputs = $this->value('known_inputs', []);
       if (!is_array($known_inputs)) {
         throw new \InvalidArgumentException('Known inputs must be an object.');

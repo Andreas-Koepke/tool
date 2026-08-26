@@ -137,6 +137,14 @@ class AdvertisedSchemaAcceptanceTest extends KernelTestBase {
       'refining_tool' => [
         'bundle' => 'article',
       ],
+      // The field input refines to the fields of the entity type and bundle
+      // pair once both dependencies arrive; the pre-refinement schema knows
+      // neither the bundles nor the fields. The entity_type sample comes
+      // from its advertised Choice constraint and lands on 'node'.
+      'multi_dependency_refining_tool' => [
+        'bundle' => 'article',
+        'field' => 'title',
+      ],
     ];
   }
 

@@ -193,4 +193,67 @@ class InputDefinitionRefinerTest extends KernelTestBase {
     $this->assertArrayNotHasKey('NotBlank', $third_list->getItemDefinition()->getConstraints());
   }
 
+  /**
+   * Tests that a refiner waits for every dependency it declares.
+   *
+   * A refiner is dispatched for each of its dependencies in turn, so one
+   * declaring several fires as soon as the first arrives. An optional
+   * dependency validates while NULL, so nothing else stops the refiner being
+   * handed values it was promised.
+   *
+   * @covers ::setInputValue
+   * @covers ::refinerDependenciesResolved
+   */
+  public function testPartiallyResolvedDependenciesDeferRefinement(): void {
+    $tool = $this->toolManager->createInstance('multi_dependency_refining_tool');
+
+    // 'field' depends on entity_type and bundle; only the first is set here,
+    // so the refiner must not run yet.
+    $tool->setInputValue('entity_type', 'node');
+    $this->assertArrayNotHasKey('Choice', $tool->getInputDefinition('field')->getConstraints());
+
+    // With both dependencies resolved the refiner runs and narrows 'field'.
+    $tool->setInputValue('bundle', 'article');
+    $constraints = $tool->getInputDefinition('field')->getConstraints();
+    $this->assertSame(['title', 'body'], $constraints['Choice']['choices']);
+  }
+
+  /**
+   * Tests that the refiner runs whichever order its dependencies arrive in.
+   *
+   * @covers ::setInputValue
+   * @covers ::refinerDependenciesResolved
+   */
+  public function testRefinementRunsRegardlessOfDependencyOrder(): void {
+    $tool = $this->toolManager->createInstance('multi_dependency_refining_tool');
+
+    $tool->setInputValue('bundle', 'tags');
+    $this->assertArrayNotHasKey('Choice', $tool->getInputDefinition('field')->getConstraints());
+
+    $tool->setInputValue('entity_type', 'taxonomy_term');
+    $constraints = $tool->getInputDefinition('field')->getConstraints();
+    $this->assertSame(['name'], $constraints['Choice']['choices']);
+  }
+
+  /**
+   * Tests that clearing one dependency reverts the refinement.
+   *
+   * A refinement outlasting the value it was derived from would constrain
+   * 'field' to a bundle that is no longer selected.
+   *
+   * @covers ::setInputValue
+   * @covers ::refinerDependenciesResolved
+   */
+  public function testClearingOneDependencyRevertsRefinement(): void {
+    $tool = $this->toolManager->createInstance('multi_dependency_refining_tool');
+
+    $tool->setInputValue('entity_type', 'node');
+    $tool->setInputValue('bundle', 'page');
+    $constraints = $tool->getInputDefinition('field')->getConstraints();
+    $this->assertSame(['title'], $constraints['Choice']['choices']);
+
+    $tool->setInputValue('bundle', NULL);
+    $this->assertArrayNotHasKey('Choice', $tool->getInputDefinition('field')->getConstraints());
+  }
+
 }

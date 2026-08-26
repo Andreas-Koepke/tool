@@ -324,13 +324,21 @@ trait TypedInputsTrait {
           $simulated_values = array_intersect_key($this->getExecutableValues(TRUE), array_flip($dependencies));
           $violations = $this->validateInputValues($simulated_values);
           $original_definition = clone $plugin_definition->getInputDefinition($target);
+          // A refiner narrows one input using the values of the others, so it
+          // can only run once every dependency it declares has a value. Setting
+          // one dependency would otherwise invoke the refiner while the rest
+          // are still NULL, and an optional dependency being NULL is
+          // indistinguishable from a deliberate value, so no violation is
+          // raised and the refiner is left to dereference NULL.
+          $dependencies_resolved = $this->refinerDependenciesResolved($dependencies, $simulated_values);
           // If no violations, refine the target input definition.
-          if ($violations->count() === 0) {
+          if ($dependencies_resolved && $violations->count() === 0) {
             $refined_definition = $this->refineInputDefinition($target, $original_definition, $simulated_values);
             $this->assertRefinementNarrows($target, $original_definition, $refined_definition);
             $input_definitions[$target] = $refined_definition;
           }
-          // If violations exist, revert to the original definition.
+          // If violations exist, or a dependency has no value yet, revert to
+          // the original definition.
           else {
             $input_definitions[$target] = $original_definition;
           }
@@ -339,6 +347,31 @@ trait TypedInputsTrait {
       $this->setInputDefinitions($input_definitions);
     }
     return $this;
+  }
+
+  /**
+   * Determines whether every dependency a refiner declares has a value.
+   *
+   * Refiners are dispatched from ::setInputValue() for each of their
+   * dependencies in turn, so a refiner declaring more than one fires as soon
+   * as the first arrives. A refiner may reasonably assume the dependencies it
+   * declared are present, so defer it until they all are.
+   *
+   * @param string[] $dependencies
+   *   The input names the refiner declares as its dependencies.
+   * @param array<string, mixed> $values
+   *   The resolved values of those inputs, keyed by input name.
+   *
+   * @return bool
+   *   TRUE when every dependency resolved to a non-NULL value.
+   */
+  protected function refinerDependenciesResolved(array $dependencies, array $values): bool {
+    foreach ($dependencies as $dependency) {
+      if (($values[$dependency] ?? NULL) === NULL) {
+        return FALSE;
+      }
+    }
+    return TRUE;
   }
 
   /**

@@ -7,5 +7,10 @@ trun
 tsearch
 nonexistentkeyword
 tlist
+invoker
+invokers
+agentic
+deriver
+flowdrop
 pymdownx
 superfences

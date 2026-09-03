@@ -283,10 +283,23 @@ class EntityHandleTransformerTest extends KernelTestBase {
       $this->assertInstanceOf(InputDefinition::class, $result);
       $this->assertEquals('string', $result->getDataType());
       $this->assertEquals('Loaded entity', (string) $result->getLabel());
-      $this->assertStringContainsString('The entity to update.', (string) $result->getDescription());
-      $this->assertStringContainsString('pass a handle', (string) $result->getDescription());
+      $this->assertSame('The entity to update. (pass a handle from a previous tool call)', (string) $result->getDescription());
       $this->assertFalse($result->isRequired());
     }
+  }
+
+  /**
+   * Tests a definition with an empty description gets only the handle note.
+   *
+   * @covers ::transformInputDefinition
+   * @covers ::transformOutputDefinition
+   */
+  public function testTransformedDescriptionsWithoutOriginalDescription(): void {
+    $input = new EntityInputDefinition('node', 'Loaded entity', '');
+    $this->assertSame('(pass a handle from a previous tool call)', (string) $this->transformer->transformInputDefinition($input)->getDescription());
+
+    $output = new EntityContextDefinition('node', 'Loaded entity');
+    $this->assertSame('(returns a handle for use in subsequent tool calls)', (string) $this->transformer->transformOutputDefinition($output)->getDescription());
   }
 
   /**
@@ -343,8 +356,7 @@ class EntityHandleTransformerTest extends KernelTestBase {
     $this->assertNotInstanceOf(InputDefinition::class, $result);
     $this->assertEquals('string', $result->getDataType());
     $this->assertEquals('Loaded entity', (string) $result->getLabel());
-    $this->assertStringContainsString('The loaded node.', (string) $result->getDescription());
-    $this->assertStringContainsString('returns a handle', (string) $result->getDescription());
+    $this->assertSame('The loaded node. (returns a handle for use in subsequent tool calls)', (string) $result->getDescription());
     $this->assertTrue($result->isRequired());
   }
 

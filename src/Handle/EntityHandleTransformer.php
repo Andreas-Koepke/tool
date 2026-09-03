@@ -170,11 +170,7 @@ class EntityHandleTransformer {
       return NULL;
     }
 
-    $description = (string) $definition->getLabel();
-    if ((string) $definition->getDescription()) {
-      $description .= ': ' . (string) $definition->getDescription();
-    }
-    $description .= ' (pass a handle from a previous tool call)';
+    $description = $this->appendHandleNote($definition, 'pass a handle from a previous tool call');
 
     return new InputDefinition(
       'string',
@@ -205,11 +201,7 @@ class EntityHandleTransformer {
       return NULL;
     }
 
-    $description = (string) $definition->getLabel();
-    if ((string) $definition->getDescription()) {
-      $description .= ': ' . (string) $definition->getDescription();
-    }
-    $description .= ' (returns a handle for use in subsequent tool calls)';
+    $description = $this->appendHandleNote($definition, 'returns a handle for use in subsequent tool calls');
 
     return new ContextDefinition(
       'string',
@@ -221,6 +213,25 @@ class EntityHandleTransformer {
       // LLM-facing schemas), and the fragments are already translated.
       $description,
     );
+  }
+
+  /**
+   * Appends the handle note to a definition's description.
+   *
+   * The label is left out on purpose: ContextDefinitionNormalizer prefixes
+   * it when building the schema description, so including it here doubles it.
+   *
+   * @param \Drupal\Core\Plugin\Context\ContextDefinitionInterface $definition
+   *   The original definition.
+   * @param string $note
+   *   The handle note, without parentheses.
+   *
+   * @return string
+   *   The original description followed by the parenthesized note.
+   */
+  private function appendHandleNote(ContextDefinitionInterface $definition, string $note): string {
+    $description = (string) $definition->getDescription();
+    return ($description === '' ? '' : $description . ' ') . '(' . $note . ')';
   }
 
   /**

@@ -148,13 +148,14 @@ class TransformSubscriberInteractionTest extends KernelTestBase {
   /**
    * Tests that stopping propagation in the invoker slot disables coercion.
    *
-   * A priority-100 subscriber calling stopPropagation() (as the MCP
-   * bridge's entity-list path does) silences both coercion and recursive
-   * child dispatch for that event. The damage is silent, not loud:
-   * typed-data primitive validation tolerates a numeric string for an
-   * integer, so the tool executes successfully but receives the string
-   * '5' where its definition declares an integer. Subscribers stopping
-   * propagation own the whole remaining transform for the value.
+   * A priority-100 subscriber calling stopPropagation() (as the entity
+   * handle subscribers did before EntityHandleTransformSubscriberBase)
+   * silences both coercion and recursive child dispatch for that event.
+   * The damage is silent, not loud: typed-data primitive validation
+   * tolerates a numeric string for an integer, so the tool executes
+   * successfully but receives the string '5' where its definition declares
+   * an integer. Subscribers stopping propagation own the whole remaining
+   * transform for the value.
    */
   public function testStopPropagationInInvokerSlotDisablesCoercion(): void {
     $this->listen('plain_integer', 100, function (ToolInputTransformEvent $event): void {

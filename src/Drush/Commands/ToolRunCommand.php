@@ -57,7 +57,7 @@ final class ToolRunCommand extends DrushCommands {
   #[Option(name: 'input', description: 'Input values as JSON or key=value pairs. Can be used multiple times.')]
   #[Option(name: 'json', description: 'Output result as JSON.')]
   #[Option(name: 'uid', description: 'Run as the given user ID. Defaults to 0 (anonymous); pass --uid=1 explicitly for superuser execution.')]
-  #[Usage(name: 'drush tool:run send_email --input=\'{"recipient":"test@example.com","subject":"Test","message":"Hello"}\'', description: 'Run send_email with JSON input.')]
+  #[Usage(name: 'drush tool:run send_email --uid=2 --input=\'{"recipient":"test@example.com","subject":"Test","message":"Hello"}\'', description: 'Run send_email as user 2 with JSON input.')]
   #[Usage(name: 'drush tool:run system_status', description: 'Run system_status tool.')]
   #[Usage(name: 'drush tool:run send_email --uid=2 --input=recipient=test@example.com --input=subject=Test --input=message=Hello', description: 'Run send_email as user 2 with key=value inputs.')]
   public function runTool(
@@ -125,21 +125,14 @@ final class ToolRunCommand extends DrushCommands {
    *   When the value is not a non-negative integer user ID.
    */
   private function parseUid(mixed $rawUid): int {
+    // Drush uses NULL for omission and FALSE for an explicit --uid=0.
     if ($rawUid === NULL || $rawUid === FALSE) {
       return 0;
     }
-    if (is_int($rawUid) && $rawUid >= 0) {
-      return $rawUid;
-    }
-    if (is_string($rawUid) && ctype_digit($rawUid)) {
-      $normalizedUid = ltrim($rawUid, '0');
-      $normalizedUid = $normalizedUid === '' ? '0' : $normalizedUid;
-      $maxUid = (string) PHP_INT_MAX;
-      $shorterThanMax = strlen($normalizedUid) < strlen($maxUid);
-      $withinEqualLengthMax = strlen($normalizedUid) === strlen($maxUid)
-        && strcmp($normalizedUid, $maxUid) <= 0;
-      if ($shorterThanMax || $withinEqualLengthMax) {
-        return (int) $normalizedUid;
+    if (is_int($rawUid) || is_string($rawUid)) {
+      $uid = filter_var($rawUid, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]);
+      if ($uid !== FALSE) {
+        return $uid;
       }
     }
 
@@ -260,8 +253,17 @@ final class ToolRunCommand extends DrushCommands {
       }
 
       // Try to parse as JSON first.
+      $isJson = TRUE;
       try {
         $decoded = json_decode($input, TRUE, 512, JSON_THROW_ON_ERROR);
+      }
+      catch (\JsonException) {
+        $decoded = NULL;
+        $isJson = FALSE;
+      }
+
+      // Valid JSON null is not the same as a decoding failure.
+      if ($isJson) {
         if (is_array($decoded) && str_starts_with(ltrim($input), '{')) {
           foreach ($decoded as $name => $value) {
             $this->addInputValue($values, $name, $value);
@@ -269,9 +271,6 @@ final class ToolRunCommand extends DrushCommands {
           continue;
         }
         throw new \InvalidArgumentException("Invalid input '$input': JSON input must be an object containing named input values.");
-      }
-      catch (\JsonException) {
-        // Not valid JSON, fall through to key=value parsing.
       }
 
       // Parse as key=value.
@@ -309,9 +308,10 @@ final class ToolRunCommand extends DrushCommands {
    *   When the input name is empty or PHP would convert it to an integer key.
    */
   private function addInputValue(array &$values, int|string $name, mixed $value): void {
+    // Check whether PHP would convert the input name to an integer array key.
     $normalizedName = array_key_first([$name => NULL]);
     if (!is_string($name) || $name === '' || !is_string($normalizedName)) {
-      throw new \InvalidArgumentException("Invalid input name '$name': expected a non-empty string name.");
+      throw new \InvalidArgumentException("Invalid input name '$name': names must be non-empty and must not be integer keys.");
     }
     $values[$name] = $value;
   }

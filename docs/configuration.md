@@ -26,8 +26,11 @@ runtime calls `access()` against the acting account. `checkAccess()` is abstract
 so there is no default: a tool is only executable if its author implements the
 method and explicitly grants access.
 
-The Drush [`tool:run`](usage/drush.md) command runs as a specific user (user 1 by
-default, or the `--uid` you pass) so that access checks apply to a real account.
+The Drush [`tool:run`](usage/drush.md) command runs as anonymous by default,
+including when you pass `--uid=0`. For a tool that requires permissions, pass
+`--uid` with the ID of an enabled account that has those permissions. The tool's
+access checks and execution use that account. Pass `--uid=1` only when you
+deliberately want superuser execution.
 
 ## Config schema for tool inputs
 

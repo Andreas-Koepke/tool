@@ -7,6 +7,7 @@ namespace Drupal\Tests\tool\Kernel\Drush;
 use Drupal\tool\Drush\Commands\ToolRunCommand;
 use Drupal\user\Entity\Role;
 use Drush\Commands\DrushCommands;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\BufferedOutput;
@@ -443,9 +444,10 @@ class ToolRunCommandTest extends DrushCommandTestBase {
   }
 
   /**
-   * Tests that a digits-only string --uid is accepted and switches account.
+   * Tests valid integer UID representations and the selected account.
    */
-  public function testRunToolDigitStringUid(): void {
+  #[DataProvider('validUidProvider')]
+  public function testRunToolValidUid(string $uid, int $expectedUid): void {
     $input = new ArrayInput([]);
     $output = new BufferedOutput();
     $command = $this->createCommand($input, $output);
@@ -453,7 +455,7 @@ class ToolRunCommandTest extends DrushCommandTestBase {
     $result = $command->runTool('current_user_tool', [
       'input' => [],
       'json' => TRUE,
-      'uid' => '1',
+      'uid' => $uid,
     ]);
 
     $content = $output->fetch();
@@ -461,7 +463,40 @@ class ToolRunCommandTest extends DrushCommandTestBase {
     $this->assertSame(DrushCommands::EXIT_SUCCESS, $result);
     $this->assertNotNull($decoded);
     $this->assertTrue($decoded['success']);
-    $this->assertEquals(1, $decoded['outputs']['uid']);
+    $this->assertSame($expectedUid, $decoded['outputs']['uid']);
+  }
+
+  /**
+   * Provides valid non-negative integer UID representations.
+   */
+  public static function validUidProvider(): array {
+    return [
+      'decimal string' => ['1', 1],
+      'positive sign' => ['+1', 1],
+      'surrounding whitespace' => [' 1 ', 1],
+      'zero' => ['0', 0],
+    ];
+  }
+
+  /**
+   * Tests that a leading-zero UID fails without executing a tool.
+   */
+  public function testRunToolLeadingZeroUid(): void {
+    $input = new ArrayInput([]);
+    $output = new BufferedOutput();
+    $command = $this->createCommand($input, $output);
+
+    $result = $command->runTool('current_user_tool', [
+      'input' => [],
+      'json' => TRUE,
+      'uid' => '01',
+    ]);
+
+    $decoded = json_decode($output->fetch(), TRUE);
+    $this->assertSame(DrushCommands::EXIT_FAILURE, $result);
+    $this->assertFalse($decoded['success']);
+    $this->assertStringContainsString('Invalid --uid value', $decoded['error']);
+    $this->assertArrayNotHasKey('outputs', $decoded);
   }
 
   /**
@@ -485,23 +520,34 @@ class ToolRunCommandTest extends DrushCommandTestBase {
   }
 
   /**
-   * Tests that a scalar JSON --input token fails loudly.
+   * Tests that scalar and null JSON inputs fail with an input-shape error.
    */
-  public function testRunToolScalarJsonInput(): void {
+  #[DataProvider('scalarJsonInputProvider')]
+  public function testRunToolScalarJsonInput(string $value): void {
     $input = new ArrayInput([]);
     $output = new BufferedOutput();
     $command = $this->createCommand($input, $output);
 
     $result = $command->runTool('greeting_tool', [
-      'input' => ['42'],
+      'input' => [$value],
       'json' => FALSE,
       'uid' => NULL,
     ]);
 
     $content = $output->fetch();
     $this->assertSame(DrushCommands::EXIT_FAILURE, $result);
-    $this->assertStringContainsString("Invalid input '42'", $content);
+    $this->assertStringContainsString("Invalid input '$value': JSON input must be an object containing named input values.", $content);
     $this->assertStringNotContainsString('Running tool:', $content);
+  }
+
+  /**
+   * Provides valid JSON that does not decode to an object.
+   */
+  public static function scalarJsonInputProvider(): array {
+    return [
+      'integer' => ['42'],
+      'null' => ['null'],
+    ];
   }
 
   /**
@@ -543,7 +589,7 @@ class ToolRunCommandTest extends DrushCommandTestBase {
     $this->assertSame(DrushCommands::EXIT_FAILURE, $result);
     $this->assertNotNull($decoded);
     $this->assertFalse($decoded['success']);
-    $this->assertStringContainsString("Invalid input name '0'", $decoded['error']);
+    $this->assertSame("Invalid input name '0': names must be non-empty and must not be integer keys.", $decoded['error']);
   }
 
   /**
@@ -565,7 +611,7 @@ class ToolRunCommandTest extends DrushCommandTestBase {
     $this->assertSame(DrushCommands::EXIT_FAILURE, $result);
     $this->assertNotNull($decoded);
     $this->assertFalse($decoded['success']);
-    $this->assertStringContainsString("Invalid input name '0'", $decoded['error']);
+    $this->assertSame("Invalid input name '0': names must be non-empty and must not be integer keys.", $decoded['error']);
   }
 
   /**

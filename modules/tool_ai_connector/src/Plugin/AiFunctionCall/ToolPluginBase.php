@@ -10,6 +10,9 @@ use Drupal\ai\Base\FunctionCallBase;
 use Drupal\ai\OperationType\Chat\Tools\ToolsFunctionInput;
 use Drupal\ai\Service\FunctionCalling\FunctionCallInterface;
 use Drupal\ai\Service\FunctionCalling\StructuredExecutableFunctionCallInterface;
+use Drupal\tool\Exception\InputException;
+use Drupal\tool\FailureCategory;
+use Drupal\tool\Handle\HandleExceptionInterface;
 use Drupal\tool\Normalizer\ToolDefinitionSerializer;
 use Drupal\tool\Tool\ToolInterface;
 use Drupal\tool\Tool\ToolManager;
@@ -60,22 +63,17 @@ final class ToolPluginBase extends FunctionCallBase implements StructuredExecuta
   protected array $values = [];
 
   /**
-   * An error message captured during execution, if any.
-   *
-   * When set, getStructuredOutput() returns a failure response with this
-   * message instead of querying the Tool plugin for a result.
-   *
-   * @var string|null
-   */
-  protected ?string $errorMessage = NULL;
-
-  /**
    * An externally set structured output override (e.g. a replay).
    *
    * When set via setStructuredOutput(), this always wins over computing the
    * output from the wrapped Tool plugin, matching the unconditional getter
    * contract of FunctionCallBase. Cleared by execute(), so a fresh execution
    * produces fresh output.
+   *
+   * execute() also uses this field directly, through recordFailure(), for a
+   * failure it detects before the wrapped Tool plugin can produce its own
+   * result (invalid input, access denial, or an exception from this
+   * method's own code).
    *
    * @var array|null
    */
@@ -133,11 +131,18 @@ final class ToolPluginBase extends FunctionCallBase implements StructuredExecuta
    *
    * Passes each context value to the Tool plugin as a typed input (triggering
    * input transform events for handle resolution, etc.), checks access, and
-   * then executes. Any exception is caught and stored as an error message
-   * rather than propagating — the AI module expects a result, not an exception.
+   * then executes. Any exception is caught and recorded as a failure rather
+   * than propagating, because the AI module expects a result, not an
+   * exception.
+   *
+   * A failure reached here, before the wrapped Tool plugin's own execute()
+   * runs, gets a \Drupal\tool\FailureCategory assigned directly by this
+   * method, since there is no ExecutableResult yet to read one from. A
+   * failure inside the wrapped Tool plugin's own execute() already carries
+   * a category on its result (\Drupal\tool\Tool\ToolBase::execute() sets
+   * it); getStructuredOutput() reads that one instead of deciding again.
    */
   public function execute() {
-    $this->errorMessage = NULL;
     $this->structuredOutputOverride = NULL;
     $this->stringOutput = '';
 
@@ -156,42 +161,96 @@ final class ToolPluginBase extends FunctionCallBase implements StructuredExecuta
           $this->setContext($name, $this->getPluginInstance()->getInput($name));
         }
       }
-      // Validate explicitly before the access check: access() fails closed
+      // Validate explicitly before the access check. access() fails closed
       // with a generic reason on invalid input (#3582961), but the model
-      // needs the violation detail — and "access denied" would wrongly tell
+      // needs the violation detail, and "access denied" would wrongly tell
       // it to give up rather than correct its arguments.
       $violations = $this->getPluginInstance()->validateInputs();
       if ($violations->count() > 0) {
-        $this->errorMessage = 'Tool plugin execution failed: ' . $violations;
+        $this->recordFailure(
+          new TranslatableMarkup('Tool plugin execution failed: @violations', ['@violations' => (string) $violations]),
+          FailureCategory::Input,
+        );
+        return;
       }
-      elseif (($access = $this->getPluginInstance()->access(NULL, TRUE))->isAllowed()) {
-        $this->getPluginInstance()->execute();
-        // Materialize the formatted result now so output transforms (entity →
-        // handle downcasting into the handle store) run at execute time, not
-        // as a render-time side effect. Later tool calls in the same batch
-        // resolve handles from this call regardless of when the runner
-        // collects its output. getFormattedResult() is memoized, so output
-        // getters reuse this result.
-        $this->getPluginInstance()->getFormattedResult();
-      }
-      else {
+
+      $access = $this->getPluginInstance()->access(NULL, TRUE);
+      if (!$access->isAllowed()) {
         $reason = $access instanceof AccessResultReasonInterface ? $access->getReason() : NULL;
-        $this->errorMessage = $reason
-          ? 'Tool plugin access denied: ' . $reason
-          : 'Tool plugin access denied.';
+        $message = $reason
+          ? new TranslatableMarkup('Tool plugin access denied: @reason', ['@reason' => $reason])
+          : new TranslatableMarkup('Tool plugin access denied.');
+        $this->recordFailure($message, FailureCategory::Access);
+        return;
       }
+
+      $this->getPluginInstance()->execute();
+      // Materialize the formatted result now so output transforms (entity →
+      // handle downcasting into the handle store) run at execute time, not
+      // as a render-time side effect. Later tool calls in the same batch
+      // resolve handles from this call regardless of when the runner
+      // collects its output. getFormattedResult() is memoized, so output
+      // getters reuse this result.
+      $this->getPluginInstance()->getFormattedResult();
+    }
+    catch (InputException $e) {
+      // setInputValue() above throws this when a value cannot be stored at
+      // all (e.g. a scalar passed for a map input), before validateInputs()
+      // gets a chance to name it in violation text. Still an input problem,
+      // so it keeps the input schema.
+      $this->recordFailure(
+        new TranslatableMarkup('Tool plugin execution failed: @message', ['@message' => $e->getMessage()]),
+        FailureCategory::Input,
+      );
+    }
+    catch (HandleExceptionInterface $e) {
+      // setInputValue() above dispatches the input transform event, which
+      // throws one of these for a malformed, missing, or wrong-type entity
+      // handle argument.
+      // @see \Drupal\tool\Handle\HandleExceptionInterface
+      $this->recordFailure(
+        new TranslatableMarkup('Tool plugin execution failed: @message', ['@message' => $e->getMessage()]),
+        FailureCategory::Input,
+      );
     }
     catch (\Exception $e) {
-      $this->errorMessage = 'Tool plugin execution failed: ' . $e->getMessage();
+      // Anything else caught here is a bug in this method's own code (for
+      // example the output-transform pipeline in getFormattedResult()),
+      // not in the wrapped tool's business logic. Reshaping the arguments
+      // cannot fix it.
+      $this->recordFailure(
+        new TranslatableMarkup('Tool plugin execution failed: @message', ['@message' => $e->getMessage()]),
+        FailureCategory::Runtime,
+      );
     }
+  }
 
-    // If the tool never executed (input failure or access denial), record a
-    // failure result on it so external callers that read the result
-    // directly — e.g. ai_agents' image collection loop, which calls
-    // getResult() without checking hasResult() — receive the failure
-    // instead of a BadMethodCallException masking the error feedback above.
-    if ($this->errorMessage !== NULL && !$this->getPluginInstance()->hasResult()) {
-      $this->getPluginInstance()->setFailureResult(new TranslatableMarkup('@message', ['@message' => $this->errorMessage]));
+  /**
+   * Records a failure reached before the wrapped Tool plugin produced one.
+   *
+   * @param \Drupal\Core\StringTranslation\TranslatableMarkup $message
+   *   The failure message.
+   * @param \Drupal\tool\FailureCategory $category
+   *   The failure category. Controls whether the input schema is attached.
+   */
+  protected function recordFailure(TranslatableMarkup $message, FailureCategory $category): void {
+    $output = [
+      'success' => FALSE,
+      'message' => (string) $message,
+      'outputs' => [],
+    ];
+    if ($category->isCorrectable()) {
+      $output['input_schema'] = $this->getInputSchema();
+    }
+    $this->structuredOutputOverride = $output;
+
+    // The tool never executed, so record a failure result on it too, so
+    // external callers that read the result directly (for example
+    // ai_agents' image collection loop, which calls getResult() without
+    // checking hasResult()) receive the failure instead of a
+    // BadMethodCallException masking the error feedback above.
+    if (!$this->getPluginInstance()->hasResult()) {
+      $this->getPluginInstance()->setFailureResult($message, $category);
     }
   }
 
@@ -241,9 +300,8 @@ final class ToolPluginBase extends FunctionCallBase implements StructuredExecuta
    * State handling:
    * - If setStructuredOutput() was called (replay/override), that always
    *   takes precedence over computing from the Tool plugin, until the next
-   *   execute() clears it.
-   * - If an error was captured during execute(), returns a failure with the
-   *   error message and input schema.
+   *   execute() clears it. So does a failure recorded by execute()'s own
+   *   recordFailure(), which is stored the same way; see execute() for why.
    * - If the tool hasn't executed yet, returns the default
    *   "not executed" shape.
    *
@@ -252,19 +310,10 @@ final class ToolPluginBase extends FunctionCallBase implements StructuredExecuta
    * 'message' as the tool response content seen by the LLM.
    */
   public function getStructuredOutput(): array {
-    // External override (e.g., replayed from a previous execution).
+    // External override (e.g., replayed from a previous execution) or a
+    // failure recorded by execute()'s own recordFailure().
     if ($this->structuredOutputOverride !== NULL) {
       return $this->structuredOutputOverride;
-    }
-
-    // Execution failed before the Tool plugin could produce a result.
-    if ($this->errorMessage !== NULL) {
-      return [
-        'success' => FALSE,
-        'message' => $this->errorMessage,
-        'outputs' => [],
-        'input_schema' => $this->getInputSchema(),
-      ];
     }
 
     // Tool hasn't been executed yet.
@@ -290,8 +339,12 @@ final class ToolPluginBase extends FunctionCallBase implements StructuredExecuta
       'outputs' => $formatted_result->getContextValues(),
     ];
 
-    // On failure, include the input schema so the LLM can self-correct.
-    if (!$formatted_result->isSuccess()) {
+    // On failure, include the input schema only when the failure category
+    // says a retry with different arguments could plausibly help. An
+    // access denial or a runtime exception cannot be fixed by reshaping
+    // the input, so attaching the schema there would only waste the LLM's
+    // retries (#3582993).
+    if (!$formatted_result->isSuccess() && $formatted_result->getFailureCategory()?->isCorrectable()) {
       $output['input_schema'] = $this->getInputSchema();
     }
 

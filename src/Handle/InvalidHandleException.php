@@ -7,5 +7,5 @@ namespace Drupal\tool\Handle;
 /**
  * Thrown when a handle string is malformed.
  */
-final class InvalidHandleException extends \InvalidArgumentException {
+final class InvalidHandleException extends \InvalidArgumentException implements HandleExceptionInterface {
 }

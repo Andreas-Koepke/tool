@@ -62,6 +62,13 @@ final readonly class FormattedExecutableResult implements FormattedToolResultInt
   }
 
   /**
+   * {@inheritdoc}
+   */
+  public function getFailureCategory(): ?FailureCategory {
+    return $this->originalResult->getFailureCategory();
+  }
+
+  /**
    * Gets hints added by transform subscribers.
    *
    * Hints provide additional guidance for the invoker about how to

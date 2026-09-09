@@ -174,12 +174,14 @@ final class ToolPluginBaseStructuredOutputTest extends KernelTestBase {
   }
 
   /**
-   * Tests a genuine access denial is reported as such, with the schema.
+   * Tests a genuine access denial is reported as such, without the schema.
    *
    * The reason from AccessResult::forbidden() is surfaced so the LLM knows
-   * why access was denied (#3582989).
+   * why access was denied (#3582989). The schema is omitted (#3582993): a
+   * retry with different arguments cannot fix an access denial, so
+   * attaching it would only invite a wasted retry.
    */
-  public function testStructuredOutputIncludesInputSchemaForAccessDenials(): void {
+  public function testStructuredOutputOmitsInputSchemaForAccessDenials(): void {
     $function_call = $this->functionCallManager->createInstance('tool:access_denied_tool');
     $function_call->execute();
 
@@ -187,7 +189,7 @@ final class ToolPluginBaseStructuredOutputTest extends KernelTestBase {
     $this->assertFalse($structured_output['success']);
     $this->assertSame('Tool plugin access denied: Denied by design.', $structured_output['message']);
     $this->assertSame([], $structured_output['outputs']);
-    $this->assertSame('object', $structured_output['input_schema']['type']);
+    $this->assertArrayNotHasKey('input_schema', $structured_output);
   }
 
   /**
@@ -211,6 +213,112 @@ final class ToolPluginBaseStructuredOutputTest extends KernelTestBase {
     $this->assertStringContainsString('The settings input value is invalid', $structured_output['message']);
     $this->assertSame('object', $structured_output['input_schema']['type']);
     $this->assertArrayHasKey('settings', $structured_output['input_schema']['properties']);
+  }
+
+  /**
+   * Tests a runtime exception from the wrapped tool omits the schema.
+   *
+   * ThrowingTool's doExecute() throws a \RuntimeException. ToolBase::execute()
+   * catches it and returns a failure result without rethrowing, so this
+   * reaches getStructuredOutput() through the normal result path, not
+   * through ToolPluginBase::execute()'s own catch block. The category on
+   * that result is Runtime, so the schema is omitted (#3582993): the
+   * failure has nothing to do with the input the LLM sent.
+   */
+  public function testStructuredOutputOmitsInputSchemaForRuntimeExceptions(): void {
+    $function_call = $this->functionCallManager->createInstance('tool:throwing_tool');
+    $function_call->execute();
+
+    $structured_output = $function_call->getStructuredOutput();
+    $this->assertFalse($structured_output['success']);
+    $this->assertStringContainsString('Tool execution failed: RuntimeException', $structured_output['message']);
+    $this->assertArrayNotHasKey('input_schema', $structured_output);
+  }
+
+  /**
+   * Tests a malformed entity handle keeps the input schema.
+   *
+   * Setting the input dispatches the input transform event, which throws
+   * InvalidHandleException from EntityHandleTransformer::resolveInput() for
+   * a handle-prefixed string with an invalid UUID suffix. This reaches
+   * ToolPluginBase::execute()'s own catch block (not the wrapped tool's),
+   * so it must be classified as Input, not fall through to the generic
+   * \Exception catch as Runtime. All three handle exceptions (this one and
+   * the two below) share that classification (#3582993).
+   *
+   * @see \Drupal\tool\Handle\HandleExceptionInterface
+   */
+  public function testStructuredOutputIncludesInputSchemaForMalformedHandle(): void {
+    $function_call = $this->functionCallManager->createInstance('tool:complex_entity_event_tool');
+    $function_call->setContextValue('payload', [
+      'title' => 'Launch',
+      'profile' => [
+        'alias' => 'Ada',
+        'featured_entity' => 'handle:not-a-uuid',
+      ],
+      'items' => [],
+    ]);
+    $function_call->execute();
+
+    $structured_output = $function_call->getStructuredOutput();
+    $this->assertFalse($structured_output['success']);
+    $this->assertStringContainsString('is not a valid handle', $structured_output['message']);
+    $this->assertSame('object', $structured_output['input_schema']['type']);
+  }
+
+  /**
+   * Tests a missing/expired entity handle keeps the input schema.
+   *
+   * A well-formed handle that was never stored (or has expired) makes
+   * ToolHandleStore::resolve() throw HandleNotFoundException.
+   *
+   * @see self::testStructuredOutputIncludesInputSchemaForMalformedHandle
+   */
+  public function testStructuredOutputIncludesInputSchemaForMissingHandle(): void {
+    $missing_handle = 'handle:' . $this->container->get('uuid')->generate();
+    $function_call = $this->functionCallManager->createInstance('tool:complex_entity_event_tool');
+    $function_call->setContextValue('payload', [
+      'title' => 'Launch',
+      'profile' => [
+        'alias' => 'Ada',
+        'featured_entity' => $missing_handle,
+      ],
+      'items' => [],
+    ]);
+    $function_call->execute();
+
+    $structured_output = $function_call->getStructuredOutput();
+    $this->assertFalse($structured_output['success']);
+    $this->assertStringContainsString('does not exist or has expired', $structured_output['message']);
+    $this->assertSame('object', $structured_output['input_schema']['type']);
+  }
+
+  /**
+   * Tests a handle resolving to a non-entity value keeps the input schema.
+   *
+   * A valid, stored handle that points to a non-content-entity value makes
+   * EntityHandleTransformer::resolveInput() throw
+   * UnexpectedHandleValueException.
+   *
+   * @see self::testStructuredOutputIncludesInputSchemaForMalformedHandle
+   */
+  public function testStructuredOutputIncludesInputSchemaForNonEntityHandle(): void {
+    $non_entity_handle = $this->handleStore->store('just a string');
+    $function_call = $this->functionCallManager->createInstance('tool:complex_entity_event_tool');
+    $function_call->setContextValue('payload', [
+      'title' => 'Launch',
+      'profile' => [
+        'alias' => 'Ada',
+        'featured_entity' => $non_entity_handle,
+      ],
+      'items' => [],
+    ]);
+    $function_call->execute();
+
+    $structured_output = $function_call->getStructuredOutput();
+    $this->assertFalse($structured_output['success']);
+    $this->assertStringContainsString('does not reference a content entity', $structured_output['message']);
+    $this->assertSame('object', $structured_output['input_schema']['type']);
   }
 
   /**

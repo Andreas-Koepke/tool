@@ -9,6 +9,7 @@ use Drupal\Core\Plugin\PluginWithFormsInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\tool\ExecutableResultInterface;
+use Drupal\tool\FailureCategory;
 use Drupal\tool\FormattedToolResultInterface;
 use Drupal\tool\ToolResultInterface;
 use Drupal\tool\TypedInputsInterface;
@@ -145,6 +146,9 @@ interface ToolInterface extends ExecutableResultInterface, TypedInputsInterface,
    *
    * @param \Drupal\Core\StringTranslation\TranslatableMarkup $message
    *   The failure message.
+   * @param \Drupal\tool\FailureCategory $category
+   *   The failure category. Defaults to Input; see
+   *   \Drupal\tool\ExecutableResult::__construct() for why.
    *
    * @return static
    *   The tool instance.
@@ -152,7 +156,7 @@ interface ToolInterface extends ExecutableResultInterface, TypedInputsInterface,
    * @throws \LogicException
    *   If the tool already has a result.
    */
-  public function setFailureResult(TranslatableMarkup $message): static;
+  public function setFailureResult(TranslatableMarkup $message, FailureCategory $category = FailureCategory::Input): static;
 
   /**
    * Checks that requirements for this tool are met.

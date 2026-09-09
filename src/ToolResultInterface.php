@@ -38,4 +38,15 @@ interface ToolResultInterface {
    */
   public function getContextValues(): array;
 
+  /**
+   * Gets the failure category, if this result is a failure.
+   *
+   * Tells a caller whether a retry with different arguments could fix the
+   * failure. See \Drupal\tool\FailureCategory for the categories.
+   *
+   * @return \Drupal\tool\FailureCategory|null
+   *   The failure category, or NULL when isSuccess() is TRUE.
+   */
+  public function getFailureCategory(): ?FailureCategory;
+
 }

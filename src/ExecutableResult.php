@@ -24,11 +24,17 @@ final readonly class ExecutableResult implements ToolResultInterface {
    * @param array|null $contextValues
    *   Optional extra context. NULL is accepted and treated as no values, so
    *   getContextValues() always returns an array (#3582962).
+   * @param \Drupal\tool\FailureCategory $failureCategory
+   *   The failure category. Ignored when $success is TRUE. Defaults to
+   *   Input so a caller that constructs a failure directly, without
+   *   thinking about categorization, keeps the schema-attached behavior
+   *   that existed before #3582993 introduced this parameter.
    */
   public function __construct(
     private bool $success,
     private TranslatableMarkup $message,
     ?array $contextValues = [],
+    private FailureCategory $failureCategory = FailureCategory::Input,
   ) {
     $this->contextValues = $contextValues ?? [];
   }
@@ -64,6 +70,13 @@ final readonly class ExecutableResult implements ToolResultInterface {
   }
 
   /**
+   * {@inheritdoc}
+   */
+  public function getFailureCategory(): ?FailureCategory {
+    return $this->success ? NULL : $this->failureCategory;
+  }
+
+  /**
    * Creates a successful result.
    *
    * @param \Drupal\Core\StringTranslation\TranslatableMarkup $message
@@ -84,11 +97,13 @@ final readonly class ExecutableResult implements ToolResultInterface {
    *   A message or description.
    * @param ?array $context_values
    *   Optional array of values keyed by context name.
+   * @param \Drupal\tool\FailureCategory $category
+   *   The failure category. See the constructor for the default.
    *
    * @return static
    */
-  public static function failure(TranslatableMarkup $message, ?array $context_values = []): static {
-    return new self(FALSE, $message, $context_values);
+  public static function failure(TranslatableMarkup $message, ?array $context_values = [], FailureCategory $category = FailureCategory::Input): static {
+    return new self(FALSE, $message, $context_values, $category);
   }
 
 }

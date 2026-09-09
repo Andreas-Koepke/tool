@@ -17,6 +17,7 @@ use Drupal\tool\Event\ToolInputTransformEvent;
 use Drupal\tool\Event\ToolOutputTransformEvent;
 use Drupal\tool\ExecutableResult;
 use Drupal\tool\Exception\InputException;
+use Drupal\tool\FailureCategory;
 use Drupal\tool\FormattedExecutableResult;
 use Drupal\tool\TypedInputsTrait;
 use Drupal\tool\TypedOutputsTrait;
@@ -171,15 +172,22 @@ abstract class ToolBase extends PluginBase implements ToolInterface, ContainerFa
       // Expected failure types carry curated text (validation violations,
       // named-input messages) that invokers surface so callers can correct
       // their input.
-      $this->result = ExecutableResult::failure(new TranslatableMarkup('Tool execution failed due to invalid input: @message', ['@message' => $e->getMessage()]));
+      $this->result = ExecutableResult::failure(
+        new TranslatableMarkup('Tool execution failed due to invalid input: @message', ['@message' => $e->getMessage()]),
+        NULL,
+      );
       return $this;
     }
     catch (\Throwable $e) {
       // Unexpected exceptions may carry internals (paths, service names,
       // query fragments) that must not flow into results read by end users
-      // or LLMs: log the detail, surface only the exception type.
+      // or LLMs. Log the detail and surface only the exception type.
       Error::logException($this->logger, $e);
-      $this->result = ExecutableResult::failure(new TranslatableMarkup('Tool execution failed: @type. The full error has been logged.', ['@type' => get_class($e)]));
+      $this->result = ExecutableResult::failure(
+        new TranslatableMarkup('Tool execution failed: @type. The full error has been logged.', ['@type' => get_class($e)]),
+        NULL,
+        FailureCategory::Runtime,
+      );
       return $this;
     }
     // If result is successful, we need to check for provided context values.
@@ -293,11 +301,11 @@ abstract class ToolBase extends PluginBase implements ToolInterface, ContainerFa
   /**
    * {@inheritdoc}
    */
-  public function setFailureResult(TranslatableMarkup $message): static {
+  public function setFailureResult(TranslatableMarkup $message, FailureCategory $category = FailureCategory::Input): static {
     if (isset($this->result)) {
       throw new \LogicException('Cannot set a failure result: the tool already has a result.');
     }
-    $this->result = ExecutableResult::failure($message);
+    $this->result = ExecutableResult::failure($message, NULL, $category);
     $this->formattedResult = NULL;
     return $this;
   }

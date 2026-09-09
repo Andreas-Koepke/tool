@@ -12,6 +12,7 @@ use Drupal\Core\Executable\ExecutableInterface;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\tool\Exception\RequirementsException;
 use Drupal\tool\ExecutableResultInterface;
+use Drupal\tool\FailureCategory;
 use Drupal\tool\FormattedToolResultInterface;
 use Drupal\tool\ToolResultInterface;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -132,6 +133,11 @@ class ToolBaseTest extends KernelTestBase {
     $message = (string) $result->getMessage();
     $this->assertStringContainsString('Tool execution failed: RuntimeException', $message);
     $this->assertStringNotContainsString('This tool always throws an exception', $message);
+
+    // An unexpected exception is a Runtime failure, not an Input one: a
+    // retry with different arguments cannot fix a bug or an environment
+    // failure (#3582993).
+    $this->assertSame(FailureCategory::Runtime, $result->getFailureCategory());
   }
 
   /**
@@ -150,6 +156,12 @@ class ToolBaseTest extends KernelTestBase {
     $this->assertFalse($result->isSuccess());
     $this->assertFalse($tool->getResultStatus());
     $this->assertEquals('This tool failed.', (string) $result->getMessage());
+
+    // FailingTool calls ExecutableResult::failure($message) without naming
+    // a category, which defaults to Input (#3582993): this keeps the
+    // pre-#3582993 behavior for a tool author who never categorizes their
+    // own doExecute() failures.
+    $this->assertSame(FailureCategory::Input, $result->getFailureCategory());
   }
 
   /**
@@ -169,6 +181,7 @@ class ToolBaseTest extends KernelTestBase {
     $this->assertNotNull($result);
     $this->assertFalse($result->isSuccess());
     $this->assertStringContainsString('invalid input', (string) $result->getMessage());
+    $this->assertSame(FailureCategory::Input, $result->getFailureCategory());
   }
 
   /**
@@ -187,6 +200,7 @@ class ToolBaseTest extends KernelTestBase {
     $this->assertNotNull($result);
     $this->assertFalse($result->isSuccess());
     $this->assertStringContainsString('invalid input', (string) $result->getMessage());
+    $this->assertSame(FailureCategory::Input, $result->getFailureCategory());
   }
 
   /**

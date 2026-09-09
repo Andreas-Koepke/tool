@@ -7,5 +7,5 @@ namespace Drupal\tool\Handle;
 /**
  * Thrown when a valid handle is missing or has expired.
  */
-final class HandleNotFoundException extends \RuntimeException {
+final class HandleNotFoundException extends \RuntimeException implements HandleExceptionInterface {
 }

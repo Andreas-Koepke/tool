@@ -11,17 +11,19 @@ use Drupal\tool\Event\ToolInputTransformEvent;
 use Drupal\tool\Event\ToolOutputDefinitionNormalizeEvent;
 use Drupal\tool\Event\ToolOutputTransformEvent;
 use Drupal\tool\Handle\EntityHandleTransformer;
+use Drupal\tool\Tool\InvokerCapability;
 use Drupal\tool\TypedData\InputDefinitionInterface;
 use Drupal\tool\TypedData\ListContextDefinition;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 
 /**
- * Base class for subscribers that swap content entities for handles.
+ * Swaps content entities for handles when the invoker asks for it.
  *
- * A connector that wants entity inputs and outputs to cross its boundary as
- * handle strings extends this class and returns its invoker ID from
- * getInvokerId(). Every handler is gated on that ID, so a subscriber only
- * acts on tools its own connector instantiated.
+ * A connector opts in by passing an Invoker carrying
+ * InvokerCapability::EntitiesAsHandles to ToolManager::createInstance(). Every
+ * handler checks that capability, so a tool
+ * called from PHP, or from an invoker that can carry entity objects, is left
+ * alone.
  *
  * Input lists are not resolved here. RecursiveToolValueTransformSubscriber
  * re-dispatches the input event once per item with a single-value definition,
@@ -38,10 +40,10 @@ use Symfony\Component\EventDispatcher\EventSubscriberInterface;
  * block InputTypeCoercionSubscriber at 50, which is what wraps a bare handle
  * into a list for multiple inputs, and any third-party subscriber below 100.
  */
-abstract class EntityHandleTransformSubscriberBase implements EventSubscriberInterface {
+final class EntityHandleTransformSubscriber implements EventSubscriberInterface {
 
   /**
-   * Constructs an EntityHandleTransformSubscriberBase object.
+   * Constructs an EntityHandleTransformSubscriber object.
    *
    * @param \Drupal\tool\Handle\EntityHandleTransformer $entityHandleTransformer
    *   The entity handle transformer.
@@ -50,14 +52,6 @@ abstract class EntityHandleTransformSubscriberBase implements EventSubscriberInt
     protected readonly EntityHandleTransformer $entityHandleTransformer,
   ) {
   }
-
-  /**
-   * Returns the invoker ID this subscriber responds to.
-   *
-   * @return string
-   *   The invoker ID a connector passes to ToolManager::createInstance().
-   */
-  abstract protected function getInvokerId(): string;
 
   /**
    * {@inheritdoc}
@@ -82,7 +76,7 @@ abstract class EntityHandleTransformSubscriberBase implements EventSubscriberInt
    *   The input transform event.
    */
   public function onInputTransform(ToolInputTransformEvent $event): void {
-    if ($event->getInvoker() !== $this->getInvokerId()) {
+    if (!$event->getInvoker()?->has(InvokerCapability::EntitiesAsHandles)) {
       return;
     }
 
@@ -98,7 +92,7 @@ abstract class EntityHandleTransformSubscriberBase implements EventSubscriberInt
    *   The output transform event.
    */
   public function onOutputTransform(ToolOutputTransformEvent $event): void {
-    if ($event->getInvoker() !== $this->getInvokerId()) {
+    if (!$event->getInvoker()?->has(InvokerCapability::EntitiesAsHandles)) {
       return;
     }
 
@@ -120,7 +114,7 @@ abstract class EntityHandleTransformSubscriberBase implements EventSubscriberInt
    *   The input definition normalize event.
    */
   public function onInputDefinitionNormalize(ToolInputDefinitionNormalizeEvent $event): void {
-    if ($event->getInvoker() !== $this->getInvokerId()) {
+    if (!$event->getInvoker()?->has(InvokerCapability::EntitiesAsHandles)) {
       return;
     }
 
@@ -142,7 +136,7 @@ abstract class EntityHandleTransformSubscriberBase implements EventSubscriberInt
    *   The output definition normalize event.
    */
   public function onOutputDefinitionNormalize(ToolOutputDefinitionNormalizeEvent $event): void {
-    if ($event->getInvoker() !== $this->getInvokerId()) {
+    if (!$event->getInvoker()?->has(InvokerCapability::EntitiesAsHandles)) {
       return;
     }
 

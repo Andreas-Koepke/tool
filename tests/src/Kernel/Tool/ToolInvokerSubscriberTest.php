@@ -186,7 +186,7 @@ class ToolInvokerSubscriberTest extends KernelTestBase {
     $this->container->get('event_dispatcher')->addListener(
       ToolOutputTransformEvent::class,
       function (ToolOutputTransformEvent $event) {
-        if ($event->getInvoker() === 'message_test_invoker') {
+        if ($event->getInvoker()?->id === 'message_test_invoker') {
           $event->addMessage('Note: this value was transformed.');
           $event->addMessage('Additional context here.');
         }

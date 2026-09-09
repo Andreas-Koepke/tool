@@ -4,8 +4,8 @@ services:
     tags:
       - { name: event_subscriber }
 
-  tool_test.test_entity_handle_transform_subscriber:
-    class: Drupal\tool_test\EventSubscriber\TestEntityHandleTransformSubscriber
-    arguments: ['@tool.entity_handle_transformer']
+
+  tool_test.test_capability_subscriber:
+    class: Drupal\tool_test\EventSubscriber\TestCapabilitySubscriber
     tags:
       - { name: event_subscriber }

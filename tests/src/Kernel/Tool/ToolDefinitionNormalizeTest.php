@@ -167,7 +167,7 @@ class ToolDefinitionNormalizeTest extends KernelTestBase {
         $events[] = [
           'name' => $event->getName(),
           'tool_id' => $event->getToolId(),
-          'invoker' => $event->getInvoker(),
+          'invoker' => $event->getInvoker()?->id,
         ];
       }
     );

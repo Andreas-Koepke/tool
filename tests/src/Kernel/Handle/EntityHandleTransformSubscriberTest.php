@@ -10,7 +10,8 @@ use Drupal\node\Entity\NodeType;
 use Drupal\tool\Handle\ToolHandleStoreInterface;
 use Drupal\tool\Tool\ToolInterface;
 use Drupal\tool\Tool\ToolManager;
-use Drupal\tool_test\EventSubscriber\TestEntityHandleTransformSubscriber;
+use Drupal\tool\Tool\Invoker;
+use Drupal\tool\Tool\InvokerCapability;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
@@ -24,7 +25,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
  * @group tool
  */
 #[RunTestsInSeparateProcesses]
-final class EntityHandleTransformSubscriberBaseTest extends KernelTestBase {
+final class EntityHandleTransformSubscriberTest extends KernelTestBase {
 
   /**
    * {@inheritdoc}
@@ -138,7 +139,7 @@ final class EntityHandleTransformSubscriberBaseTest extends KernelTestBase {
     $tool = $this->toolManager->createInstance(
       'entity_list_input_output_tool',
       [],
-      TestEntityHandleTransformSubscriber::INVOKER_ID,
+      new Invoker('tool_test', InvokerCapability::EntitiesAsHandles),
     );
     $tool->setInputValue('entities', [$handle1, $handle2]);
     $tool->execute();
@@ -186,7 +187,7 @@ final class EntityHandleTransformSubscriberBaseTest extends KernelTestBase {
     $tool = $this->toolManager->createInstance(
       'comprehensive_types_tool',
       [],
-      TestEntityHandleTransformSubscriber::INVOKER_ID,
+      new Invoker('tool_test', InvokerCapability::EntitiesAsHandles),
     );
     $tool->setInputValue('name', 'test');
     $tool->setInputValue('count', 1);

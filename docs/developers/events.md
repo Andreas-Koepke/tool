@@ -14,9 +14,29 @@ with `setInvoker()`:
 $tool = $this->toolManager->createInstance('greeting_tool', [], 'ai_agents');
 ```
 
-Every transform event carries the invoker, so a subscriber can apply a
-transformation only for the callers it cares about, and leave direct programmatic
-calls untouched.
+Every transform event carries the invoker as an `Invoker` object, so a subscriber
+can apply a transformation only for the callers it cares about, and leave direct
+programmatic calls untouched:
+
+```php
+if ($event->getInvoker()?->id !== 'ai_agents') {
+  return;
+}
+```
+
+An invoker can also declare what it needs from Tool API. Pass enum cases as
+capabilities and Tool API's built-in subscribers act on them:
+
+```php
+$tool = $this->toolManager->createInstance(
+  'greeting_tool',
+  [],
+  new Invoker('ai_agents', InvokerCapability::EntitiesAsHandles),
+);
+```
+
+Any enum case is accepted, so a module can define capabilities for its own
+subscribers and check them with `$event->getInvoker()?->has(MyCapability::Case)`.
 
 ## Transform events
 

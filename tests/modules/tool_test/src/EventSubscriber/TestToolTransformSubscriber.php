@@ -46,7 +46,7 @@ final class TestToolTransformSubscriber implements EventSubscriberInterface {
    *   The input transform event.
    */
   public function onInputTransform(ToolInputTransformEvent $event): void {
-    if ($event->getInvoker() !== self::INVOKER_ID) {
+    if ($event->getInvoker()?->id !== self::INVOKER_ID) {
       return;
     }
 
@@ -69,7 +69,7 @@ final class TestToolTransformSubscriber implements EventSubscriberInterface {
    *   The output transform event.
    */
   public function onOutputTransform(ToolOutputTransformEvent $event): void {
-    if ($event->getInvoker() !== self::INVOKER_ID) {
+    if ($event->getInvoker()?->id !== self::INVOKER_ID) {
       return;
     }
 
@@ -91,7 +91,7 @@ final class TestToolTransformSubscriber implements EventSubscriberInterface {
    *   The input definition normalize event.
    */
   public function onInputDefinitionNormalize(ToolInputDefinitionNormalizeEvent $event): void {
-    if ($event->getInvoker() !== self::INVOKER_ID) {
+    if ($event->getInvoker()?->id !== self::INVOKER_ID) {
       return;
     }
 
@@ -113,7 +113,7 @@ final class TestToolTransformSubscriber implements EventSubscriberInterface {
    *   The output definition normalize event.
    */
   public function onOutputDefinitionNormalize(ToolOutputDefinitionNormalizeEvent $event): void {
-    if ($event->getInvoker() !== self::INVOKER_ID) {
+    if ($event->getInvoker()?->id !== self::INVOKER_ID) {
       return;
     }
 

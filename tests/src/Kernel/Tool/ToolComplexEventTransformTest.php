@@ -14,10 +14,11 @@ use Drupal\tool\Event\ToolInputTransformEvent;
 use Drupal\tool\Event\ToolOutputDefinitionNormalizeEvent;
 use Drupal\tool\Event\ToolOutputTransformEvent;
 use Drupal\tool\Handle\ToolHandleStore;
+use Drupal\tool\Tool\Invoker;
+use Drupal\tool\Tool\InvokerCapability;
 use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\TypedData\ListContextDefinition;
 use Drupal\tool\TypedData\MapContextDefinition;
-use Drupal\tool_test\EventSubscriber\TestEntityHandleTransformSubscriber;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
@@ -97,7 +98,7 @@ class ToolComplexEventTransformTest extends KernelTestBase {
     $this->container->get('event_dispatcher')->addListener(
       ToolInputDefinitionNormalizeEvent::class,
       function (ToolInputDefinitionNormalizeEvent $event) use (&$inputEvents): void {
-        if ($event->getInvoker() !== static::INVOKER_ID) {
+        if ($event->getInvoker()?->id !== static::INVOKER_ID) {
           return;
         }
 
@@ -123,7 +124,7 @@ class ToolComplexEventTransformTest extends KernelTestBase {
     $this->container->get('event_dispatcher')->addListener(
       ToolOutputDefinitionNormalizeEvent::class,
       function (ToolOutputDefinitionNormalizeEvent $event) use (&$outputEvents): void {
-        if ($event->getInvoker() !== static::INVOKER_ID) {
+        if ($event->getInvoker()?->id !== static::INVOKER_ID) {
           return;
         }
 
@@ -184,7 +185,7 @@ class ToolComplexEventTransformTest extends KernelTestBase {
     $this->container->get('event_dispatcher')->addListener(
       ToolInputTransformEvent::class,
       function (ToolInputTransformEvent $event) use (&$inputEvents): void {
-        if ($event->getInvoker() !== static::INVOKER_ID) {
+        if ($event->getInvoker()?->id !== static::INVOKER_ID) {
           return;
         }
 
@@ -210,7 +211,7 @@ class ToolComplexEventTransformTest extends KernelTestBase {
     $this->container->get('event_dispatcher')->addListener(
       ToolOutputTransformEvent::class,
       function (ToolOutputTransformEvent $event) use (&$outputEvents): void {
-        if ($event->getInvoker() !== static::INVOKER_ID) {
+        if ($event->getInvoker()?->id !== static::INVOKER_ID) {
           return;
         }
 
@@ -315,7 +316,7 @@ class ToolComplexEventTransformTest extends KernelTestBase {
     $featured_handle = $this->handleStore->store($featured);
     $related_handle = $this->handleStore->store($related);
 
-    $tool = $this->toolManager->createInstance('complex_entity_event_tool', [], TestEntityHandleTransformSubscriber::INVOKER_ID);
+    $tool = $this->toolManager->createInstance('complex_entity_event_tool', [], new Invoker('tool_test', InvokerCapability::EntitiesAsHandles));
     $inputSchema = $this->definitionSerializer->normalizeInputDefinitions($tool);
     $outputSchema = $this->definitionSerializer->normalizeOutputDefinitions($tool);
 
@@ -382,7 +383,7 @@ class ToolComplexEventTransformTest extends KernelTestBase {
     $this->container->get('event_dispatcher')->addListener(
       ToolInputDefinitionNormalizeEvent::class,
       function (ToolInputDefinitionNormalizeEvent $event) use ($inputNames): void {
-        if ($event->getInvoker() !== static::INVOKER_ID) {
+        if ($event->getInvoker()?->id !== static::INVOKER_ID) {
           return;
         }
 
@@ -402,7 +403,7 @@ class ToolComplexEventTransformTest extends KernelTestBase {
     $this->container->get('event_dispatcher')->addListener(
       ToolOutputDefinitionNormalizeEvent::class,
       function (ToolOutputDefinitionNormalizeEvent $event) use ($outputNames): void {
-        if ($event->getInvoker() !== static::INVOKER_ID) {
+        if ($event->getInvoker()?->id !== static::INVOKER_ID) {
           return;
         }
 
@@ -422,7 +423,7 @@ class ToolComplexEventTransformTest extends KernelTestBase {
     $this->container->get('event_dispatcher')->addListener(
       ToolInputTransformEvent::class,
       function (ToolInputTransformEvent $event) use (&$inputEvents, $inputNames): void {
-        if ($event->getInvoker() !== static::INVOKER_ID) {
+        if ($event->getInvoker()?->id !== static::INVOKER_ID) {
           return;
         }
 
@@ -445,7 +446,7 @@ class ToolComplexEventTransformTest extends KernelTestBase {
     $this->container->get('event_dispatcher')->addListener(
       ToolOutputTransformEvent::class,
       function (ToolOutputTransformEvent $event) use (&$outputEvents, $outputNames): void {
-        if ($event->getInvoker() !== static::INVOKER_ID) {
+        if ($event->getInvoker()?->id !== static::INVOKER_ID) {
           return;
         }
 

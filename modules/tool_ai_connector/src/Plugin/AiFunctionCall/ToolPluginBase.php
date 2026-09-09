@@ -410,7 +410,7 @@ final class ToolPluginBase extends FunctionCallBase implements StructuredExecuta
       $this->toolPluginInstance = $this->toolManager->createInstance(
         $this->getDerivativeId(),
         [],
-        ToolAiConnectorInvoker::ID,
+        ToolAiConnectorInvoker::create(),
       );
     }
     return $this->toolPluginInstance;

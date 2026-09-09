@@ -6,6 +6,7 @@ namespace Drupal\tool\Event;
 
 use Drupal\Component\EventDispatcher\Event;
 use Drupal\Core\Plugin\Context\ContextDefinitionInterface;
+use Drupal\tool\Tool\Invoker;
 use Drupal\tool\Tool\ToolInterface;
 
 /**
@@ -31,8 +32,8 @@ final class ToolInputTransformEvent extends Event {
    *   The input value being set.
    * @param \Drupal\tool\Tool\ToolInterface $tool
    *   The tool instance receiving the input.
-   * @param string|null $invoker
-   *   The invoker identifier, or NULL if no invoker is set.
+   * @param \Drupal\tool\Tool\Invoker|null $invoker
+   *   The invoker, or NULL if no invoker context is set.
    * @param \Drupal\Core\Plugin\Context\ContextDefinitionInterface $definition
    *   The effective definition for this value at the current recursion depth.
    */
@@ -40,7 +41,7 @@ final class ToolInputTransformEvent extends Event {
     protected readonly string $inputName,
     protected mixed $value,
     protected readonly ToolInterface $tool,
-    protected readonly ?string $invoker,
+    protected readonly ?Invoker $invoker,
     protected readonly ContextDefinitionInterface $definition,
   ) {
   }
@@ -93,10 +94,10 @@ final class ToolInputTransformEvent extends Event {
   /**
    * Gets the invoker identifier.
    *
-   * @return string|null
-   *   The invoker identifier, or NULL if no invoker is set.
+   * @return \Drupal\tool\Tool\Invoker|null
+   *   The invoker, or NULL if no invoker context is set.
    */
-  public function getInvoker(): ?string {
+  public function getInvoker(): ?Invoker {
     return $this->invoker;
   }
 

@@ -62,11 +62,9 @@ abstract class ToolBase extends PluginBase implements ToolInterface, ContainerFa
   protected bool $executed = FALSE;
 
   /**
-   * The invoker identifier.
-   *
-   * @var string|null
+   * The invoker, or NULL when called directly from PHP.
    */
-  protected ?string $invoker = NULL;
+  protected ?Invoker $invoker = NULL;
 
   /**
    * Constructs a ToolBase object.
@@ -115,15 +113,15 @@ abstract class ToolBase extends PluginBase implements ToolInterface, ContainerFa
   /**
    * {@inheritdoc}
    */
-  public function setInvoker(string $invoker): static {
-    $this->invoker = $invoker;
+  public function setInvoker(string|Invoker $invoker): static {
+    $this->invoker = Invoker::from($invoker);
     return $this;
   }
 
   /**
    * {@inheritdoc}
    */
-  public function getInvoker(): ?string {
+  public function getInvoker(): ?Invoker {
     return $this->invoker;
   }
 

@@ -27,6 +27,12 @@ services:
     class: Drupal\tool\Handle\EntityHandleTransformer
     arguments: ['@Drupal\tool\Handle\ToolHandleStoreInterface', '@entity_type.manager']
 
+  tool.entity_handle_transform_subscriber:
+    class: Drupal\tool\EventSubscriber\EntityHandleTransformSubscriber
+    arguments: ['@tool.entity_handle_transformer']
+    tags:
+      - { name: event_subscriber }
+
   tool.recursive_tool_value_transform_subscriber:
     class: Drupal\tool\EventSubscriber\RecursiveToolValueTransformSubscriber
     arguments: ['@event_dispatcher']

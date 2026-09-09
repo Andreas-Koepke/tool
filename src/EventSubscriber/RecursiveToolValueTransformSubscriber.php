@@ -7,6 +7,7 @@ namespace Drupal\tool\EventSubscriber;
 use Drupal\Core\Plugin\Context\ContextDefinitionInterface;
 use Drupal\tool\Event\ToolInputTransformEvent;
 use Drupal\tool\Event\ToolOutputTransformEvent;
+use Drupal\tool\Tool\Invoker;
 use Drupal\tool\Tool\ToolInterface;
 use Drupal\tool\TypedData\ListContextDefinition;
 use Drupal\tool\TypedData\MapContextDefinition;
@@ -106,13 +107,13 @@ final class RecursiveToolValueTransformSubscriber implements EventSubscriberInte
    *   The definition describing the current value.
    * @param mixed $value
    *   The current value.
-   * @param string|null $invoker
-   *   The invoker identifier, or NULL if no invoker is set.
+   * @param \Drupal\tool\Tool\Invoker|null $invoker
+   *   The invoker, or NULL if no invoker is set.
    *
    * @return mixed
    *   The transformed value.
    */
-  protected function transformInputChildren(ToolInterface $tool, string $name, ContextDefinitionInterface $definition, mixed $value, ?string $invoker): mixed {
+  protected function transformInputChildren(ToolInterface $tool, string $name, ContextDefinitionInterface $definition, mixed $value, ?Invoker $invoker): mixed {
     if (!is_array($value)) {
       return $value;
     }
@@ -156,13 +157,13 @@ final class RecursiveToolValueTransformSubscriber implements EventSubscriberInte
    *   The definition describing the current value.
    * @param mixed $value
    *   The current value.
-   * @param string|null $invoker
-   *   The invoker identifier, or NULL if no invoker is set.
+   * @param \Drupal\tool\Tool\Invoker|null $invoker
+   *   The invoker, or NULL if no invoker is set.
    *
    * @return mixed
    *   The transformed value.
    */
-  protected function dispatchInputValue(ToolInterface $tool, string $name, ContextDefinitionInterface $definition, mixed $value, ?string $invoker): mixed {
+  protected function dispatchInputValue(ToolInterface $tool, string $name, ContextDefinitionInterface $definition, mixed $value, ?Invoker $invoker): mixed {
     $this->dispatchingInputChildren = TRUE;
     try {
       $event = new ToolInputTransformEvent($name, $value, $tool, $invoker, $definition);

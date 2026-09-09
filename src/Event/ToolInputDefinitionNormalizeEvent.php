@@ -6,6 +6,7 @@ namespace Drupal\tool\Event;
 
 use Drupal\Component\EventDispatcher\Event;
 use Drupal\Core\Plugin\Context\ContextDefinitionInterface;
+use Drupal\tool\Tool\Invoker;
 
 /**
  * Event dispatched during normalization of a tool input definition.
@@ -30,14 +31,14 @@ final class ToolInputDefinitionNormalizeEvent extends Event {
    *   The definition being normalized.
    * @param string $toolId
    *   The tool plugin ID.
-   * @param string|null $invoker
-   *   The invoker identifier, or NULL if no invoker context is set.
+   * @param \Drupal\tool\Tool\Invoker|null $invoker
+   *   The invoker, or NULL if no invoker context is set.
    */
   public function __construct(
     protected readonly string $name,
     protected ContextDefinitionInterface $definition,
     protected readonly string $toolId,
-    protected readonly ?string $invoker = NULL,
+    protected readonly ?Invoker $invoker = NULL,
   ) {
   }
 
@@ -90,10 +91,10 @@ final class ToolInputDefinitionNormalizeEvent extends Event {
   /**
    * Gets the invoker identifier.
    *
-   * @return string|null
-   *   The invoker identifier, or NULL if no invoker context is set.
+   * @return \Drupal\tool\Tool\Invoker|null
+   *   The invoker, or NULL if no invoker context is set.
    */
-  public function getInvoker(): ?string {
+  public function getInvoker(): ?Invoker {
     return $this->invoker;
   }
 

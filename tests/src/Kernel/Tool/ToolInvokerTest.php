@@ -53,13 +53,13 @@ class ToolInvokerTest extends KernelTestBase {
     $tool = $this->toolManager->createInstance('greeting_tool');
 
     // No invoker set by default.
-    $this->assertNull($tool->getInvoker());
+    $this->assertNull($tool->getInvoker()?->id);
     $this->assertFalse($tool->hasInvoker());
 
     // Set invoker.
     $result = $tool->setInvoker('ai_agents');
     $this->assertSame($tool, $result, 'setInvoker() returns $this for chaining.');
-    $this->assertEquals('ai_agents', $tool->getInvoker());
+    $this->assertEquals('ai_agents', $tool->getInvoker()?->id);
     $this->assertTrue($tool->hasInvoker());
   }
 
@@ -71,7 +71,7 @@ class ToolInvokerTest extends KernelTestBase {
   public function testCreateInstanceWithInvoker(): void {
     $tool = $this->toolManager->createInstance('greeting_tool', [], 'mcp_server');
 
-    $this->assertEquals('mcp_server', $tool->getInvoker());
+    $this->assertEquals('mcp_server', $tool->getInvoker()?->id);
     $this->assertTrue($tool->hasInvoker());
   }
 
@@ -83,7 +83,7 @@ class ToolInvokerTest extends KernelTestBase {
   public function testCreateInstanceWithoutInvoker(): void {
     $tool = $this->toolManager->createInstance('greeting_tool');
 
-    $this->assertNull($tool->getInvoker());
+    $this->assertNull($tool->getInvoker()?->id);
     $this->assertFalse($tool->hasInvoker());
   }
 
@@ -102,7 +102,7 @@ class ToolInvokerTest extends KernelTestBase {
         $dispatched[] = [
           'name' => $event->getInputName(),
           'value' => $event->getValue(),
-          'invoker' => $event->getInvoker(),
+          'invoker' => $event->getInvoker()?->id,
           'tool_id' => $event->getTool()->getPluginId(),
         ];
       }
@@ -128,7 +128,7 @@ class ToolInvokerTest extends KernelTestBase {
     $this->container->get('event_dispatcher')->addListener(
       ToolInputTransformEvent::class,
       function (ToolInputTransformEvent $event) {
-        if ($event->getInvoker() === 'ai_agents' && $event->getInputName() === 'name') {
+        if ($event->getInvoker()?->id === 'ai_agents' && $event->getInputName() === 'name') {
           // Simulate upcasting: transform a token to a resolved value.
           $event->setValue('Transformed ' . $event->getValue());
         }
@@ -159,9 +159,9 @@ class ToolInvokerTest extends KernelTestBase {
     $this->container->get('event_dispatcher')->addListener(
       ToolInputTransformEvent::class,
       function (ToolInputTransformEvent $event) use (&$dispatched) {
-        $dispatched[] = $event->getInvoker();
+        $dispatched[] = $event->getInvoker()?->id;
         // Only transform if invoker is set.
-        if ($event->getInvoker() === 'ai_agents') {
+        if ($event->getInvoker()?->id === 'ai_agents') {
           $event->setValue('SHOULD NOT HAPPEN');
         }
       }
@@ -214,9 +214,9 @@ class ToolInvokerTest extends KernelTestBase {
         $dispatched[] = [
           'name' => $event->getOutputName(),
           'value' => $event->getValue(),
-          'invoker' => $event->getInvoker(),
+          'invoker' => $event->getInvoker()?->id,
         ];
-        if ($event->getInvoker() === 'ai_agents') {
+        if ($event->getInvoker()?->id === 'ai_agents') {
           $event->setValue('[token:' . $event->getValue() . ']');
         }
       }

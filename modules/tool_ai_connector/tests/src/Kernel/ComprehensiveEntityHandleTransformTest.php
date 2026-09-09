@@ -175,7 +175,7 @@ final class ComprehensiveEntityHandleTransformTest extends KernelTestBase {
     $tool = $this->toolManager->createInstance(
       'comprehensive_types_tool',
       [],
-      ToolAiConnectorInvoker::ID,
+      ToolAiConnectorInvoker::create(),
     );
     $schema = $this->definitionSerializer->normalizeInputSchema($tool);
 
@@ -239,7 +239,7 @@ final class ComprehensiveEntityHandleTransformTest extends KernelTestBase {
     $tool = $this->toolManager->createInstance(
       'comprehensive_types_tool',
       [],
-      ToolAiConnectorInvoker::ID,
+      ToolAiConnectorInvoker::create(),
     );
     $output_schema = $this->definitionSerializer->normalizeOutputDefinitions($tool);
 
@@ -288,7 +288,7 @@ final class ComprehensiveEntityHandleTransformTest extends KernelTestBase {
     $tool = $this->toolManager->createInstance(
       'comprehensive_types_tool',
       [],
-      ToolAiConnectorInvoker::ID,
+      ToolAiConnectorInvoker::create(),
     );
     $tool->setInputValue('name', 'test');
     $tool->setInputValue('count', 1);
@@ -315,7 +315,7 @@ final class ComprehensiveEntityHandleTransformTest extends KernelTestBase {
     $tool = $this->toolManager->createInstance(
       'comprehensive_types_tool',
       [],
-      ToolAiConnectorInvoker::ID,
+      ToolAiConnectorInvoker::create(),
     );
     $tool->setInputValue('name', 'test');
     $tool->setInputValue('count', 2);
@@ -341,7 +341,7 @@ final class ComprehensiveEntityHandleTransformTest extends KernelTestBase {
     $tool = $this->toolManager->createInstance(
       'comprehensive_types_tool',
       [],
-      ToolAiConnectorInvoker::ID,
+      ToolAiConnectorInvoker::create(),
     );
     $tool->setInputValue('name', 'test');
     $tool->setInputValue('count', 2);
@@ -365,7 +365,7 @@ final class ComprehensiveEntityHandleTransformTest extends KernelTestBase {
     $tool = $this->toolManager->createInstance(
       'comprehensive_types_tool',
       [],
-      ToolAiConnectorInvoker::ID,
+      ToolAiConnectorInvoker::create(),
     );
     $tool->setInputValue('name', 'test');
     $tool->setInputValue('count', 1);
@@ -395,7 +395,7 @@ final class ComprehensiveEntityHandleTransformTest extends KernelTestBase {
     $tool = $this->toolManager->createInstance(
       'comprehensive_types_tool',
       [],
-      ToolAiConnectorInvoker::ID,
+      ToolAiConnectorInvoker::create(),
     );
     $tool->setInputValue('name', 'test');
     $tool->setInputValue('count', 1);
@@ -430,7 +430,7 @@ final class ComprehensiveEntityHandleTransformTest extends KernelTestBase {
     $tool = $this->toolManager->createInstance(
       'comprehensive_types_tool',
       [],
-      ToolAiConnectorInvoker::ID,
+      ToolAiConnectorInvoker::create(),
     );
     $tool->setInputValue('name', 'test');
     $tool->setInputValue('count', 2);
@@ -472,7 +472,7 @@ final class ComprehensiveEntityHandleTransformTest extends KernelTestBase {
     $tool = $this->toolManager->createInstance(
       'comprehensive_types_tool',
       [],
-      ToolAiConnectorInvoker::ID,
+      ToolAiConnectorInvoker::create(),
     );
     $tool->setInputValue('name', 'test');
     $tool->setInputValue('count', 2);
@@ -507,7 +507,7 @@ final class ComprehensiveEntityHandleTransformTest extends KernelTestBase {
     $tool = $this->toolManager->createInstance(
       'comprehensive_types_tool',
       [],
-      ToolAiConnectorInvoker::ID,
+      ToolAiConnectorInvoker::create(),
     );
     $tool->setInputValue('name', 'test');
     $tool->setInputValue('count', 1);
@@ -547,7 +547,7 @@ final class ComprehensiveEntityHandleTransformTest extends KernelTestBase {
     $tool = $this->toolManager->createInstance(
       'comprehensive_types_tool',
       [],
-      ToolAiConnectorInvoker::ID,
+      ToolAiConnectorInvoker::create(),
     );
     $tool->setInputValue('name', 'full test');
     $tool->setInputValue('count', 3);
@@ -613,7 +613,7 @@ final class ComprehensiveEntityHandleTransformTest extends KernelTestBase {
     $tool = $this->toolManager->createInstance(
       'greeting_tool',
       [],
-      ToolAiConnectorInvoker::ID,
+      ToolAiConnectorInvoker::create(),
     );
     $tool->setInputValue('name', 'handle: with care');
     $tool->execute();
@@ -630,7 +630,7 @@ final class ComprehensiveEntityHandleTransformTest extends KernelTestBase {
     $tool2 = $this->toolManager->createInstance(
       'greeting_tool',
       [],
-      ToolAiConnectorInvoker::ID,
+      ToolAiConnectorInvoker::create(),
     );
     $tool2->setInputValue('name', $handle);
     $tool2->execute();

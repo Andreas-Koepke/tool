@@ -36,20 +36,21 @@ interface ToolInterface extends ExecutableResultInterface, TypedInputsInterface,
    * is carried on pre/post-invocation events, allowing external modules to
    * subscribe and conditionally apply input/output transformations.
    *
-   * @param string $invoker
-   *   The invoker identifier (e.g., AiAgentsInvoker::ID).
+   * @param string|\Drupal\tool\Tool\Invoker $invoker
+   *   The invoker identifier, or an Invoker that also declares what the
+   *   calling context needs from Tool API.
    *
    * @return $this
    */
-  public function setInvoker(string $invoker): static;
+  public function setInvoker(string|Invoker $invoker): static;
 
   /**
    * Gets the invoker for this tool.
    *
-   * @return string|null
-   *   The invoker identifier, or NULL if no invoker has been set.
+   * @return \Drupal\tool\Tool\Invoker|null
+   *   The invoker, or NULL if no invoker has been set.
    */
-  public function getInvoker(): ?string;
+  public function getInvoker(): ?Invoker;
 
   /**
    * Checks whether an invoker has been set.

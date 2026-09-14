@@ -82,6 +82,22 @@ final class GreetingTool extends ToolBase {
 | `output_definitions` | no | Outputs the tool returns. |
 | `deriver` | no | A deriver class, to produce many tools from one definition. |
 | `forms` | no | Form class overrides keyed by operation. Defaults are provided for `configure` and `execute`. |
+| `icon` | no | An icon representing the tool, as a core Icon API full icon ID (`pack_id:icon_id`). See below. |
+
+### Tool icons
+
+A tool can reference an icon from a [core Icon API](https://www.drupal.org/node/3471494)
+icon pack (Drupal 11.1+), declared by any module or theme in a `*.icons.yml` file:
+
+```php
+icon: 'my_module:wrench',
+```
+
+The definition stores the reference verbatim; nothing resolves or validates it at
+discovery time. Consumers such as the Tool Explorer resolve it through the icon pack
+manager where available and treat a missing pack, a missing icon, or an older core as
+"no icon". Derivers can set the `icon` definition property per derivative, so derived
+tools (for example per-entity-type tools) can carry distinct icons.
 
 ## Operations
 

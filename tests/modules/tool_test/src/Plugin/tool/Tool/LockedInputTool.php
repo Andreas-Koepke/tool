@@ -26,6 +26,7 @@ use Drupal\tool\TypedData\OutputDefinition;
   label: new TranslatableMarkup('Locked Input Tool'),
   description: new TranslatableMarkup('A test tool with a locked input.'),
   operation: ToolOperation::Transform,
+  icon: 'tool_test:wrench',
   input_definitions: [
     'api_mode' => new InputDefinition(
       data_type: 'string',

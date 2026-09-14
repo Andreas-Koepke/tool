@@ -81,6 +81,17 @@ class ToolDefinition extends PluginDefinition implements DerivablePluginDefiniti
   protected string|null $deriver;
 
   /**
+   * The icon reference for this tool, if any.
+   *
+   * A core Icon API full icon ID in the form "pack_id:icon_id". Stored
+   * as-is; consumers resolve it through the icon pack manager where
+   * available and treat an unresolvable reference as no icon.
+   *
+   * @var string|null
+   */
+  protected ?string $icon = NULL;
+
+  /**
    * Constructs a new tool definition object.
    *
    * @param array $definition
@@ -281,6 +292,17 @@ class ToolDefinition extends PluginDefinition implements DerivablePluginDefiniti
   public function setDescription(TranslatableMarkup $description): static {
     $this->description = $description;
     return $this;
+  }
+
+  /**
+   * Gets the icon reference for this tool.
+   *
+   * @return string|null
+   *   The core Icon API full icon ID ("pack_id:icon_id"), or NULL when the
+   *   tool declares no icon.
+   */
+  public function getIcon(): ?string {
+    return $this->icon;
   }
 
   /**

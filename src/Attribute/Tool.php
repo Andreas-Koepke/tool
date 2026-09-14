@@ -45,6 +45,12 @@ final class Tool extends Plugin {
    *   (optional) The deriver class.
    * @param array<string, string|false> $forms
    *   (optional) An array of form class names or FALSE, keyed by a string.
+   * @param string|null $icon
+   *   (optional) An icon representing the tool, as a core Icon API full icon
+   *   ID in the form "pack_id:icon_id". The reference is stored as-is:
+   *   consumers resolve it through the icon pack manager where available
+   *   (Drupal 11.1+) and must treat an unresolvable reference as no icon.
+   *   Derivers may set the "icon" definition property per derivative.
    */
   public function __construct(
     public readonly string $id,
@@ -57,6 +63,7 @@ final class Tool extends Plugin {
     public readonly ?array $output_definitions = [],
     public readonly ?string $deriver = NULL,
     public readonly ?array $forms = [],
+    public readonly ?string $icon = NULL,
   ) {}
 
   /**

@@ -26,7 +26,10 @@ the same tool through the same interface.
 - A submodule, [Tool Explorer](usage/tool-explorer.md), that adds an admin UI for
   browsing and executing tools.
 - A submodule, [Tool - AI Connector](usage/ai-function-calling.md), that exposes
-  tools to the [AI module](https://www.drupal.org/project/ai) as function calls.
+  tools to the [AI module](https://www.drupal.org/project/ai) through three fixed
+  discovery, planning, and execution function calls.
+- A `tool.api` service that gives any invoker, such as AI agents or an MCP bridge,
+  the same discovery, planning, and execution operations from PHP.
 
 ## Where to start
 

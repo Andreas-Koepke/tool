@@ -99,6 +99,12 @@ manager where available and treat a missing pack, a missing icon, or an older co
 "no icon". Derivers can set the `icon` definition property per derivative, so derived
 tools (for example per-entity-type tools) can carry distinct icons.
 
+The module ships a `tool` icon pack with one icon per operation
+(`tool:operation-read`, `tool:operation-write`, and so on). The Tool Explorer falls
+back to the operation icon for tools that declare no icon of their own, and other
+UIs may reuse the pack the same way. The fallback is presentation-only: it never
+appears on the definition, so machine consumers see exactly what the tool declared.
+
 ## Operations
 
 The `operation` describes the nature of the tool. It drives whether the tool modifies

@@ -54,19 +54,25 @@ class ToolExplorerController extends ControllerBase {
   /**
    * Builds the render array for a tool's icon reference.
    *
+   * A tool that declares no icon of its own falls back to the operation
+   * icon from the module's own icon pack, so every row carries a meaningful
+   * visual. The fallback is presentation-only: it never appears on the
+   * definition, so other consumers (e.g. the MCP bridge) see NULL and apply
+   * their own defaults.
+   *
    * @param \Drupal\tool\Tool\ToolDefinition $definition
    *   The tool definition.
    *
    * @return array
-   *   An icon render array, or an empty array when the tool declares no
-   *   icon or the core Icon API is unavailable (<11.1). The icon element
-   *   itself renders nothing for a reference that does not resolve.
+   *   An icon render array, or an empty array when the core Icon API is
+   *   unavailable (<11.1). The icon element itself renders nothing for a
+   *   reference that does not resolve.
    */
   protected function buildIcon($definition): array {
-    $reference = $definition->getIcon();
-    if ($reference === NULL || !class_exists(IconDefinition::class)) {
+    if (!class_exists(IconDefinition::class)) {
       return [];
     }
+    $reference = $definition->getIcon() ?? 'tool:operation-' . $definition->getOperation()->value;
     return IconDefinition::getRenderable($reference) ?? [];
   }
 

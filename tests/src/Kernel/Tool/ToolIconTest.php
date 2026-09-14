@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\Tests\tool\Kernel\Tool;
 
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\tool\Tool\ToolOperation;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
@@ -58,6 +59,26 @@ class ToolIconTest extends KernelTestBase {
 
     // An unknown reference resolves to no icon, not an error.
     $this->assertNull($this->container->get('plugin.manager.icon_pack')->getIcon('tool_test:no_such_icon'));
+  }
+
+  /**
+   * Tests that every operation has a fallback icon in the tool pack.
+   *
+   * The Tool Explorer falls back to "tool:operation-<operation>" for tools
+   * that declare no icon, so adding a ToolOperation case without adding a
+   * matching icon must fail here.
+   */
+  public function testEveryOperationHasFallbackIcon(): void {
+    if (!$this->container->has('plugin.manager.icon_pack')) {
+      $this->markTestSkipped('The core Icon API (11.1+) is not available.');
+    }
+    $manager = $this->container->get('plugin.manager.icon_pack');
+    foreach (ToolOperation::cases() as $operation) {
+      $this->assertNotNull(
+        $manager->getIcon('tool:operation-' . $operation->value),
+        sprintf('The tool icon pack has no fallback icon for the %s operation.', $operation->value),
+      );
+    }
   }
 
 }

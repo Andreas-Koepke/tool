@@ -129,7 +129,6 @@ class InputExamplesEmissionTest extends KernelTestBase {
     $node_type->create(['type' => 'article', 'name' => 'Article'])->save();
     $serializer = $this->container->get('tool.definition_serializer');
     $manager = $this->container->get('plugin.manager.tool');
-    $checked = 0;
     foreach (array_keys($manager->getDefinitions()) as $plugin_id) {
       try {
         $schema = $serializer->normalizeInputSchema($manager->createInstance($plugin_id));
@@ -139,7 +138,7 @@ class InputExamplesEmissionTest extends KernelTestBase {
         // test does not provide are covered by their own kernel tests.
         continue;
       }
-      $checked += $this->assertExamplesValid($schema);
+      $this->assertExamplesValid($schema);
     }
     // The walk ran over real schemas even if none declare examples yet.
     $this->assertGreaterThan(0, count($manager->getDefinitions()));
@@ -150,12 +149,8 @@ class InputExamplesEmissionTest extends KernelTestBase {
    *
    * @param array $schema
    *   The JSON Schema to walk.
-   *
-   * @return int
-   *   The number of examples entries validated.
    */
-  protected function assertExamplesValid(array $schema): int {
-    $count = 0;
+  protected function assertExamplesValid(array $schema): void {
     if (isset($schema['examples']) && is_array($schema['examples'])) {
       // Decode through JSON so \ArrayObject members become objects and the
       // validator sees the schema as a consumer would.
@@ -169,15 +164,13 @@ class InputExamplesEmissionTest extends KernelTestBase {
           json_encode($example),
           json_encode($validator->getErrors()),
         ));
-        $count++;
       }
     }
     foreach ($schema as $member) {
       if (is_array($member)) {
-        $count += $this->assertExamplesValid($member);
+        $this->assertExamplesValid($member);
       }
     }
-    return $count;
   }
 
 }

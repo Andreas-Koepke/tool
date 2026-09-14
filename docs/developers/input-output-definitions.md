@@ -26,6 +26,27 @@ For structured and list inputs the module provides specialized definitions:
 - `ListInputDefinition` for a repeated value.
 - `EntityInputDefinition` for an entity reference.
 
+### Example values
+
+An input definition can carry illustrative example values, emitted as the JSON
+Schema `examples` keyword next to `default` when the definition is serialized.
+Examples help a non-deterministic caller (an LLM function call, an MCP client)
+produce well-formed values for inputs whose shape is not obvious from the type
+and description alone:
+
+```php
+$definition->setExamples(['field_tags', 'field_summary']);
+```
+
+Examples are annotations, not validation constraints: they are emitted verbatim
+and never validated or stripped at runtime. They are authored against the
+definition as declared — an event subscriber or refiner that re-types an input
+in place is responsible for updating or clearing its examples, the same
+contract that applies to `default_value`. A subscriber that swaps in a whole
+replacement definition sheds them automatically. Because examples are set with
+a method call, they cannot be declared inside a `#[Tool]` attribute; set them
+from `refineInputDefinition()` or wherever definitions are built imperatively.
+
 ## Output definitions
 
 Outputs are declared with `OutputDefinition`. It mirrors `InputDefinition`: the

@@ -14,6 +14,7 @@ use Drupal\serialization\Normalizer\ComplexDataNormalizer;
 use Drupal\tool\Event\ToolInputDefinitionNormalizeEvent;
 use Drupal\tool\Event\ToolOutputDefinitionNormalizeEvent;
 use Drupal\tool\Tool\ToolDefinitionNormalizeDirection;
+use Drupal\tool\TypedData\InputDefinitionInterface;
 use Drupal\tool\TypedData\ListContextDefinition;
 use Drupal\tool\TypedData\MapContextDefinition;
 use Drupal\tool\TypedData\OutputDefinitionInterface;
@@ -228,6 +229,11 @@ class ContextDefinitionNormalizer extends ComplexDataNormalizer {
       }
       if ($default_value = $object->getDefaultValue()) {
         $schema['default'] = $default_value;
+      }
+      // Examples are annotations like default, read off the post-transform
+      // definition; a swapped-in definition without examples sheds them.
+      if ($object instanceof InputDefinitionInterface && ($examples = $object->getExamples())) {
+        $schema['examples'] = array_values($examples);
       }
       if ($constraints = $object->getConstraints()) {
         $schema = $this->applyConstraintSchema($constraints, $schema);

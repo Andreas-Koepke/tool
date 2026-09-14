@@ -7,6 +7,7 @@ namespace Drupal\tool_explorer\Controller;
 use Drupal\Core\Controller\ControllerBase;
 use Drupal\Core\Extension\ModuleExtensionList;
 use Drupal\Core\Render\RendererInterface;
+use Drupal\Core\Theme\Icon\IconDefinition;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\Url;
 use Drupal\tool\Tool\ToolManager;
@@ -31,14 +32,11 @@ class ToolExplorerController extends ControllerBase {
    *   The renderer service.
    * @param \Drupal\Core\Extension\ModuleExtensionList $moduleExtensionList
    *   The module extension list service.
-   * @param object|null $iconPackManager
-   *   The icon pack manager, or NULL on cores without the Icon API (<11.1).
    */
   public function __construct(
     protected ToolManager $toolManager,
     protected RendererInterface $renderer,
     protected ModuleExtensionList $moduleExtensionList,
-    protected ?object $iconPackManager = NULL,
   ) {
   }
 
@@ -50,35 +48,26 @@ class ToolExplorerController extends ControllerBase {
       $container->get('plugin.manager.tool'),
       $container->get('renderer'),
       $container->get('extension.list.module'),
-      $container->has('plugin.manager.icon_pack') ? $container->get('plugin.manager.icon_pack') : NULL,
     );
   }
 
   /**
-   * Builds the render array for a tool's icon, if it has a resolvable one.
+   * Builds the render array for a tool's icon reference.
    *
    * @param \Drupal\tool\Tool\ToolDefinition $definition
    *   The tool definition.
    *
    * @return array
    *   An icon render array, or an empty array when the tool declares no
-   *   icon, the core Icon API is unavailable, or the reference does not
-   *   resolve to a known icon.
+   *   icon or the core Icon API is unavailable (<11.1). The icon element
+   *   itself renders nothing for a reference that does not resolve.
    */
   protected function buildIcon($definition): array {
     $reference = $definition->getIcon();
-    if ($reference === NULL || $this->iconPackManager === NULL) {
+    if ($reference === NULL || !class_exists(IconDefinition::class)) {
       return [];
     }
-    $icon = $this->iconPackManager->getIcon($reference);
-    if ($icon === NULL) {
-      return [];
-    }
-    return [
-      '#type' => 'icon',
-      '#pack_id' => $icon->getPackId(),
-      '#icon_id' => $icon->getIconId(),
-    ];
+    return IconDefinition::getRenderable($reference) ?? [];
   }
 
   /**

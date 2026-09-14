@@ -7,6 +7,7 @@ namespace Drupal\tool_ai_connector;
 use Drupal\Core\Logger\LoggerChannelInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\tool\FailureCategory;
 use Drupal\tool\Tool\ToolDefinition;
 use Drupal\tool\Tool\ToolInterface;
 use Drupal\tool\Tool\ToolOperation;
@@ -43,11 +44,15 @@ final class UnresolvedToolFactory {
    *   stand-in so logs and result reads name the tool the caller asked for.
    * @param string $message
    *   The reason the tool could not be resolved.
+   * @param \Drupal\tool\FailureCategory $category
+   *   (optional) The failure category recorded on the result. Defaults to
+   *   Input: a tool ID that does not resolve, or an arguments value of the
+   *   wrong shape, is fixed by the caller sending different arguments.
    *
    * @return \Drupal\tool\Tool\ToolInterface
    *   A tool instance whose result is a failure reporting the message.
    */
-  public function create(string $tool_id, string $message): ToolInterface {
+  public function create(string $tool_id, string $message, FailureCategory $category = FailureCategory::Input): ToolInterface {
     $tool = new UnresolvedTool(
       [],
       $tool_id,
@@ -62,7 +67,7 @@ final class UnresolvedToolFactory {
       $this->eventDispatcher,
       $this->logger,
     );
-    return $tool->setFailureResult(new TranslatableMarkup('@message', ['@message' => $message]));
+    return $tool->setFailureResult(new TranslatableMarkup('@message', ['@message' => $message]), $category);
   }
 
 }

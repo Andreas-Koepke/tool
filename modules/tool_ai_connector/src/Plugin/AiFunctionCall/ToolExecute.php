@@ -116,7 +116,7 @@ final class ToolExecute extends ToolFunctionCallBase {
         throw new \InvalidArgumentException('Arguments must be an object.');
       }
       $arguments += $this->directArguments;
-      $this->toolInstance = $this->toolApi->createInstance($tool_id, ToolAiConnectorInvoker::ID);
+      $this->toolInstance = $this->toolApi->createInstance($tool_id, ToolAiConnectorInvoker::create());
       $this->response = $this->toolApi->execute($this->toolInstance, $arguments);
     }
     catch (\Exception $exception) {
@@ -150,7 +150,7 @@ final class ToolExecute extends ToolFunctionCallBase {
     $tool_id = '';
     try {
       $tool_id = $this->getSelectedToolId();
-      $this->toolInstance = $this->toolApi->createInstance($tool_id, ToolAiConnectorInvoker::ID);
+      $this->toolInstance = $this->toolApi->createInstance($tool_id, ToolAiConnectorInvoker::create());
     }
     catch (\Exception $exception) {
       $this->toolInstance = $this->unresolvedToolFactory->create($tool_id, $exception->getMessage());
@@ -165,7 +165,7 @@ final class ToolExecute extends ToolFunctionCallBase {
     $arguments = $this->value('arguments', []);
     $arguments = is_array($arguments) ? $arguments + $this->directArguments : $this->directArguments;
     try {
-      return $this->toolApi->plan($this->getSelectedToolId(), $arguments, ToolAiConnectorInvoker::ID)['input_schema'] ?? [];
+      return $this->toolApi->plan($this->getSelectedToolId(), $arguments, ToolAiConnectorInvoker::create())['input_schema'] ?? [];
     }
     catch (\Exception) {
       // The schema is a self-correction affordance for the caller, so a tool ID

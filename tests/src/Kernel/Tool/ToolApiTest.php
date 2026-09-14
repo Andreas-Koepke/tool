@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace Drupal\Tests\tool\Kernel\Tool;
 
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\tool\FailureCategory;
+use Drupal\tool\Tool\Invoker;
+use Drupal\tool\Tool\InvokerCapability;
 use Drupal\tool\Tool\ToolApi;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
@@ -205,6 +208,78 @@ final class ToolApiTest extends KernelTestBase {
     $unknown = $this->toolApi->execute($this->toolApi->createInstance('numeric_input_tool'), ['unknown' => 1]);
     $this->assertFalse($unknown['success']);
     $this->assertStringContainsString('Unknown tool input', $unknown['message']);
+    // An unknown input is fixed by sending different arguments, so the schema
+    // to correct against is attached.
+    $this->assertArrayHasKey('input_schema', $unknown);
+  }
+
+  /**
+   * Tests an access denial is reported without the input schema.
+   *
+   * A retry with different arguments cannot fix an access denial, so the
+   * schema is omitted (#3582993) and the seeded result carries the Access
+   * category for callers that read the tool directly.
+   */
+  public function testAccessDenialOmitsInputSchema(): void {
+    $tool = $this->toolApi->createInstance('access_denied_tool');
+    $response = $this->toolApi->execute($tool, []);
+    $this->assertFalse($response['success']);
+    $this->assertSame('Tool plugin access denied: Denied by design.', $response['message']);
+    $this->assertSame([], $response['outputs']);
+    $this->assertArrayNotHasKey('input_schema', $response);
+    $this->assertTrue($tool->hasResult());
+    $this->assertFalse($tool->hasExecuted());
+    $this->assertSame(FailureCategory::Access, $tool->getResult()->getFailureCategory());
+  }
+
+  /**
+   * Tests a runtime exception inside the tool omits the input schema.
+   *
+   * ToolBase::execute() converts the exception into a Runtime failure result;
+   * the failure has nothing to do with the arguments, so no schema is
+   * attached.
+   */
+  public function testRuntimeFailureOmitsInputSchema(): void {
+    $tool = $this->toolApi->createInstance('throwing_tool');
+    $response = $this->toolApi->execute($tool, []);
+    $this->assertFalse($response['success']);
+    $this->assertStringContainsString('Tool execution failed: RuntimeException', $response['message']);
+    $this->assertArrayNotHasKey('input_schema', $response);
+    $this->assertSame(FailureCategory::Runtime, $tool->getResult()->getFailureCategory());
+  }
+
+  /**
+   * Tests a validation failure keeps the Input category on the seeded result.
+   */
+  public function testValidationFailureSeedsInputCategory(): void {
+    $tool = $this->toolApi->createInstance('numeric_input_tool');
+    $response = $this->toolApi->execute($tool, []);
+    $this->assertFalse($response['success']);
+    $this->assertArrayHasKey('input_schema', $response);
+    $this->assertSame(FailureCategory::Input, $tool->getResult()->getFailureCategory());
+  }
+
+  /**
+   * Tests an Invoker object is accepted alongside a plain invoker ID.
+   *
+   * Connectors whose values cross a serialization boundary opt into entity
+   * handles through an Invoker capability, so both createInstance() and
+   * plan() must pass the object through unchanged.
+   */
+  public function testInvokerObjectIsAccepted(): void {
+    $invoker = new Invoker('test_bridge', InvokerCapability::EntitiesAsHandles);
+
+    $tool = $this->toolApi->createInstance('greeting_tool', $invoker);
+    $this->assertSame($invoker, $tool->getInvoker());
+    $this->assertTrue($tool->getInvoker()->has(InvokerCapability::EntitiesAsHandles));
+
+    $by_id = $this->toolApi->createInstance('greeting_tool', 'test_bridge');
+    $this->assertSame('test_bridge', (string) $by_id->getInvoker());
+    $this->assertFalse($by_id->getInvoker()->has(InvokerCapability::EntitiesAsHandles));
+
+    $response = $this->toolApi->plan('refining_tool', ['entity_type' => 'node'], $invoker);
+    $this->assertTrue($response['success'], $response['message']);
+    $this->assertSame(['article', 'page'], $response['input_schema']['properties']['bundle']['enum']);
   }
 
   /**

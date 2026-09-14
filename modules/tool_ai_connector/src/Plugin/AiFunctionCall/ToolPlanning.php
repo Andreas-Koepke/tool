@@ -47,7 +47,7 @@ final class ToolPlanning extends ToolFunctionCallBase {
       if (!is_array($known_inputs)) {
         throw new \InvalidArgumentException('Known inputs must be an object.');
       }
-      $this->response = $this->toolApi->plan($tool_id, $known_inputs, ToolAiConnectorInvoker::ID);
+      $this->response = $this->toolApi->plan($tool_id, $known_inputs, ToolAiConnectorInvoker::create());
     }
     catch (\Exception $exception) {
       $this->response = [

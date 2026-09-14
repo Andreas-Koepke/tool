@@ -15,9 +15,12 @@ does not grow when additional Tool plugins are installed.
 
 All calls return a structured response containing `success`, `message`, and
 `tool_id`. Discovery adds `tools`, planning adds `tool`, `input_schema`, and
-`output_schema`, and execution adds `outputs`. Failed executions also return
-the current input schema when a Tool instance could be created, allowing the
-caller to correct invalid arguments.
+`output_schema`, and execution adds `outputs`. A failed execution also returns
+the current `input_schema` when different arguments could fix the failure
+(invalid or unknown inputs, a value that cannot be stored, or a bad entity
+handle). Access
+denials and runtime errors omit it, so the caller is not invited to retry
+something that arguments cannot fix.
 
 The underlying `tool.api` service is independent of the AI plugin layer so MCP
 bridges and other invokers can reuse the same discovery, planning, and execution

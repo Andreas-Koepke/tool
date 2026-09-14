@@ -9,6 +9,7 @@ use Drupal\ai\Service\FunctionCalling\StructuredExecutableFunctionCallInterface;
 use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
 use Drupal\tool\Handle\ToolHandleStore;
+use Drupal\tool\Tool\InvokerCapability;
 use Drupal\tool_ai_connector\Plugin\AiFunctionCall\ToolExecute;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
@@ -171,6 +172,26 @@ final class ToolExecuteStructuredOutputTest extends KernelTestBase {
     $this->assertFalse($structured_output['success']);
     $this->assertStringContainsString('number', $structured_output['message']);
     $this->assertSame('object', $structured_output['input_schema']['type']);
+  }
+
+  /**
+   * Tests the selected tool is created with the entities-as-handles invoker.
+   *
+   * Entity handle transforms are gated on the Invoker capability, not on the
+   * invoker ID string, so a fixed call that passed the bare ID would silently
+   * stop swapping entities for handles at the function-call boundary.
+   */
+  public function testExecuteInvokerCarriesEntitiesAsHandles(): void {
+    $function_call = $this->functionCallManager->createInstance('tool:execute', ['tool_id' => 'numeric_input_tool']);
+    $this->assertInstanceOf(ToolExecute::class, $function_call);
+    $invoker = $function_call->getPluginInstance()->getInvoker();
+    $this->assertNotNull($invoker);
+    $this->assertSame('tool_ai_connector', (string) $invoker);
+    $this->assertTrue($invoker->has(InvokerCapability::EntitiesAsHandles));
+
+    $function_call->setContextValue('arguments', ['number' => 21]);
+    $function_call->execute();
+    $this->assertTrue($function_call->getPluginInstance()->getInvoker()?->has(InvokerCapability::EntitiesAsHandles));
   }
 
   /**

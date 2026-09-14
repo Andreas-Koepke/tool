@@ -7,7 +7,10 @@ namespace Drupal\tool\Tool;
 use Drupal\Core\Access\AccessResultReasonInterface;
 use Drupal\Core\Logger\LoggerChannelInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\tool\Exception\InputException;
 use Drupal\tool\Exception\RequirementsException;
+use Drupal\tool\FailureCategory;
+use Drupal\tool\Handle\HandleExceptionInterface;
 use Drupal\tool\Normalizer\ToolDefinitionSerializer;
 
 /**
@@ -140,8 +143,19 @@ final class ToolApi {
    *
    * Known inputs are applied before serialization so dependent definitions
    * can be refined by InputDefinitionRefinerInterface implementations.
+   *
+   * @param string $tool_id
+   *   The Tool plugin ID.
+   * @param array $known_inputs
+   *   Inputs already chosen by the caller, keyed by input name.
+   * @param string|\Drupal\tool\Tool\Invoker|null $invoker
+   *   (optional) The invoker identifier, or an Invoker that also declares
+   *   what the caller needs from Tool API (for example entities as handles).
+   *
+   * @return array
+   *   A structured planning response.
    */
-  public function plan(string $tool_id, array $known_inputs = [], ?string $invoker = NULL): array {
+  public function plan(string $tool_id, array $known_inputs = [], string|Invoker|null $invoker = NULL): array {
     $tool = $this->createInstance($tool_id, $invoker);
     $definition = $tool->getPluginDefinition();
     assert($definition instanceof ToolDefinition);
@@ -179,8 +193,22 @@ final class ToolApi {
 
   /**
    * Creates a Tool plugin instance for an invoker.
+   *
+   * @param string $tool_id
+   *   The Tool plugin ID.
+   * @param string|\Drupal\tool\Tool\Invoker|null $invoker
+   *   (optional) The invoker identifier, or an Invoker that also declares
+   *   what the caller needs from Tool API. Connectors whose values cross a
+   *   serialization boundary should pass an Invoker with
+   *   InvokerCapability::EntitiesAsHandles so entities travel as handles.
+   *
+   * @return \Drupal\tool\Tool\ToolInterface
+   *   The tool instance.
+   *
+   * @throws \InvalidArgumentException
+   *   If no Tool plugin with that ID exists.
    */
-  public function createInstance(string $tool_id, ?string $invoker = NULL): ToolInterface {
+  public function createInstance(string $tool_id, string|Invoker|null $invoker = NULL): ToolInterface {
     if (!$this->toolManager->hasDefinition($tool_id)) {
       throw new \InvalidArgumentException(sprintf('Tool "%s" was not found.', $tool_id));
     }
@@ -189,15 +217,40 @@ final class ToolApi {
 
   /**
    * Executes an instantiated Tool plugin with supplied arguments.
+   *
+   * Arguments are applied, validated, and access-checked before the tool
+   * runs, and every failure is reported as a structured response rather than
+   * an exception. A failure detected here, before the tool's own execute()
+   * produced a result, is categorized by this method
+   * (\Drupal\tool\FailureCategory); a failure produced by the tool already
+   * carries its category on the result. The category decides whether the
+   * input schema is attached: only a failure that different arguments could
+   * fix (invalid or unknown inputs, values that cannot be stored, bad
+   * handles) includes it, so
+   * an access denial or a runtime error does not invite a wasted retry
+   * (#3582993).
+   *
+   * @param \Drupal\tool\Tool\ToolInterface $tool
+   *   The tool instance, typically from createInstance().
+   * @param array $arguments
+   *   Input values keyed by input name.
+   *
+   * @return array
+   *   A structured execution response with success, message, tool_id, and
+   *   outputs keys, plus input_schema when a corrected retry could succeed.
    */
   public function execute(ToolInterface $tool, array $arguments): array {
     $tool_id = $tool->getPluginId();
     try {
       $this->applyArguments($tool, $arguments);
 
+      // Validate explicitly before the access check: access() fails closed
+      // with a generic reason on invalid input, but the caller needs the
+      // violation detail, and "access denied" would wrongly tell it to give
+      // up rather than correct its arguments.
       $violations = $tool->validateInputs();
       if ($violations->count() > 0) {
-        throw new \InvalidArgumentException((string) $violations);
+        return $this->failure($tool, 'Tool plugin execution failed: ' . $violations, FailureCategory::Input);
       }
 
       $access = $tool->access(NULL, TRUE);
@@ -206,7 +259,7 @@ final class ToolApi {
         $message = $reason
           ? 'Tool plugin access denied: ' . $reason
           : 'Tool plugin access denied.';
-        return $this->failure($tool, $message);
+        return $this->failure($tool, $message, FailureCategory::Access);
       }
 
       $tool->execute();
@@ -224,7 +277,7 @@ final class ToolApi {
         'tool_id' => $tool_id,
         'outputs' => $result->getContextValues(),
       ];
-      if (!$result->isSuccess()) {
+      if (!$result->isSuccess() && $result->getFailureCategory()?->isCorrectable()) {
         // A soft failure is the tool's own feedback to the caller; decorating
         // it with a schema must not be able to throw away the message, hints,
         // and diagnostic outputs it is decorating.
@@ -232,8 +285,17 @@ final class ToolApi {
       }
       return $response;
     }
+    catch (\InvalidArgumentException | InputException | HandleExceptionInterface $throwable) {
+      // Unknown inputs (applyArguments()), values that cannot be stored at
+      // all (a scalar for a map input), and malformed, missing, or wrong-type
+      // entity handles are all the caller's arguments to fix.
+      return $this->failure($tool, 'Tool plugin execution failed: ' . $throwable->getMessage(), FailureCategory::Input);
+    }
     catch (\Throwable $throwable) {
-      return $this->failure($tool, 'Tool plugin execution failed: ' . $throwable->getMessage());
+      // ToolBase::execute() never rethrows, so anything else caught here comes
+      // from this service's own pipeline (for example an output transform in
+      // getFormattedResult()); reshaping the arguments cannot fix it.
+      return $this->failure($tool, 'Tool plugin execution failed: ' . $throwable->getMessage(), FailureCategory::Runtime);
     }
   }
 
@@ -257,18 +319,33 @@ final class ToolApi {
 
   /**
    * Returns a structured failure and seeds the Tool result if necessary.
+   *
+   * @param \Drupal\tool\Tool\ToolInterface $tool
+   *   The tool that failed.
+   * @param string $message
+   *   The failure message.
+   * @param \Drupal\tool\FailureCategory $category
+   *   Why it failed; also recorded on the seeded result so callers reading
+   *   the tool directly see the same classification. Controls whether the
+   *   input schema is attached.
+   *
+   * @return array
+   *   A structured execution failure response.
    */
-  private function failure(ToolInterface $tool, string $message): array {
+  private function failure(ToolInterface $tool, string $message, FailureCategory $category): array {
     if (!$tool->hasResult()) {
-      $tool->setFailureResult(new TranslatableMarkup('@message', ['@message' => $message]));
+      $tool->setFailureResult(new TranslatableMarkup('@message', ['@message' => $message]), $category);
     }
-    return [
+    $response = [
       'success' => FALSE,
       'message' => $message,
       'tool_id' => $tool->getPluginId(),
       'outputs' => [],
-      'input_schema' => $this->normalizeInputSchemaSafely($tool),
     ];
+    if ($category->isCorrectable()) {
+      $response['input_schema'] = $this->normalizeInputSchemaSafely($tool);
+    }
+    return $response;
   }
 
   /**

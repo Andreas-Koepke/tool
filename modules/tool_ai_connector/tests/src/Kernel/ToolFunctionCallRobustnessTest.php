@@ -323,6 +323,31 @@ final class ToolFunctionCallRobustnessTest extends KernelTestBase {
   }
 
   /**
+   * Tests an integral float limit is accepted as the integer it denotes.
+   *
+   * JSON providers emit 10.0 for whole numbers and the connector stores
+   * provider values without the AI module's data-type coercion, so a float
+   * with no fractional part must count as an integer here just as it does for
+   * tool inputs (InputTypeCoercionSubscriber); 2.5 stays a wrong type.
+   */
+  public function testIntegralFloatLimitIsAccepted(): void {
+    $function = $this->functionCallManager->createInstance('tool:discovery');
+    $function->setContextValue('keywords', 'tool');
+    $function->setContextValue('limit', 1.0);
+    $function->execute();
+
+    $output = $function->getStructuredOutput();
+    $this->assertTrue($output['success'], $output['message']);
+    $this->assertCount(1, $output['tools'], 'The float limit was applied as the integer 1.');
+
+    $function = $this->functionCallManager->createInstance('tool:discovery');
+    $function->setContextValue('keywords', 'tool');
+    $function->setContextValue('limit', 51.0);
+    $function->execute();
+    $this->assertFalse($function->getStructuredOutput()['success'], 'An integral float is still range-checked as an integer.');
+  }
+
+  /**
    * Tests changing tool_id invalidates a cached plugin instance.
    *
    * The getPluginInstance() method caches the instance it built — including

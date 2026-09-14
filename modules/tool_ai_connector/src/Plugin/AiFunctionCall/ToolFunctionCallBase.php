@@ -239,7 +239,10 @@ abstract class ToolFunctionCallBase extends FunctionCallBase implements Structur
    * The same reasoning as stringValue() applies: a present-but-NULL value is
    * treated as absent, and a value of the wrong type is reported to the caller
    * instead of being coerced into a misleading argument error (an array cast
-   * to int is 1; a word cast to int is 0).
+   * to int is 1; a word cast to int is 0). Two spellings providers use for
+   * whole numbers are accepted as well: a numeric string ("10") and a float
+   * without a fractional part (10.0, which JSON decoders produce for "10.0").
+   * A float with a fractional part is still the wrong type.
    *
    * @param string $name
    *   The context value name.
@@ -258,6 +261,9 @@ abstract class ToolFunctionCallBase extends FunctionCallBase implements Structur
       return $default;
     }
     if (is_string($value) && preg_match('/^-?\d+$/', $value) === 1) {
+      $value = (int) $value;
+    }
+    elseif (is_float($value) && is_finite($value) && floor($value) === $value && $value >= PHP_INT_MIN && $value <= PHP_INT_MAX) {
       $value = (int) $value;
     }
     if (!is_int($value)) {

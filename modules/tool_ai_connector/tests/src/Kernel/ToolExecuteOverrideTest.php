@@ -7,6 +7,7 @@ namespace Drupal\Tests\tool_ai_connector\Kernel;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\ai\Service\FunctionCalling\FunctionCallPluginManager;
 use Drupal\ai\Service\FunctionCalling\OverridableFunctionCallInterface;
+use Drupal\tool\FailureCategory;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
@@ -141,6 +142,78 @@ final class ToolExecuteOverrideTest extends KernelTestBase {
     $rendered_b = $instance_b->normalize()->renderFunctionArray();
     $this->assertSame(['numeric_input_tool'], $rendered_a['parameters']['properties']['tool_id']['enum']);
     $this->assertArrayNotHasKey('enum', $rendered_b['parameters']['properties']['tool_id']);
+  }
+
+  /**
+   * Tests a tool ID rejected by an only_allow override still yields a result.
+   *
+   * The ai_agents module validates the call before executing it and, when a
+   * restriction rejects the model's tool_id, never calls execute(); its image
+   * collection loop then reads getPluginInstance()->getResult() unguarded.
+   * The ID is a real tool, so the stand-in for unresolvable IDs does not
+   * apply: the real instance must be handed back carrying a failure result,
+   * or the whole agent run aborts on a BadMethodCallException.
+   */
+  public function testChoiceRejectedToolIdSeedsFailureOnInstance(): void {
+    $function_call = $this->functionCallManager->createInstance('tool:execute');
+    $definition = clone $function_call->getContextDefinition('tool_id');
+    $definition->addConstraint('Choice', ['choices' => ['numeric_input_tool']]);
+    $function_call->setContextDefinitionOverride('tool_id', $definition);
+    $function_call->setContextValue('tool_id', 'greeting_tool');
+    $function_call->setContextValue('arguments', ['name' => 'Ada']);
+
+    $violations = $function_call->validateContexts();
+    $this->assertGreaterThan(0, $violations->count());
+
+    try {
+      $tool = $function_call->getPluginInstance();
+    }
+    catch (\Throwable $throwable) {
+      $this->fail('Reading the plugin instance after a rejected tool_id threw ' . $throwable::class . ': ' . $throwable->getMessage());
+    }
+    // The real tool is returned so callers can still read its definitions.
+    $this->assertSame('greeting_tool', $tool->getPluginId());
+    $this->assertTrue($tool->hasResult());
+    $this->assertFalse($tool->hasExecuted());
+    $result = $tool->getResult();
+    $this->assertFalse($result->isSuccess());
+    $this->assertStringContainsString(strip_tags((string) $violations->get(0)->getMessage()), (string) $result->getMessage());
+    $this->assertSame(FailureCategory::Input, $result->getFailureCategory());
+
+    // Correcting the tool ID and executing produces a fresh, executed instance.
+    $function_call->setContextValue('tool_id', 'numeric_input_tool');
+    $function_call->setContextValue('arguments', ['number' => 21]);
+    $this->assertCount(0, $function_call->validateContexts());
+    $function_call->execute();
+    $executed = $function_call->getPluginInstance();
+    $this->assertNotSame($tool, $executed);
+    $this->assertTrue($executed->hasExecuted());
+    $this->assertTrue($executed->getResult()->isSuccess());
+    $this->assertSame(['doubled' => 42], $function_call->getStructuredOutput()['outputs']);
+  }
+
+  /**
+   * Tests a tool ID contradicting a force_value override still yields a result.
+   *
+   * @see self::testChoiceRejectedToolIdSeedsFailureOnInstance()
+   */
+  public function testFixedValueContradictedToolIdSeedsFailureOnInstance(): void {
+    $function_call = $this->functionCallManager->createInstance('tool:execute');
+    $definition = clone $function_call->getContextDefinition('tool_id');
+    $definition->addConstraint('FixedValue', 'numeric_input_tool');
+    $definition->setDefaultValue('numeric_input_tool');
+    $definition->setRequired(FALSE);
+    $function_call->setContextDefinitionOverride('tool_id', $definition);
+    $function_call->setContextValue('tool_id', 'greeting_tool');
+
+    $violations = $function_call->validateContexts();
+    $this->assertGreaterThan(0, $violations->count());
+
+    $tool = $function_call->getPluginInstance();
+    $this->assertSame('greeting_tool', $tool->getPluginId());
+    $this->assertTrue($tool->hasResult());
+    $this->assertFalse($tool->getResult()->isSuccess());
+    $this->assertStringContainsString(strip_tags((string) $violations->get(0)->getMessage()), (string) $tool->getResult()->getMessage());
   }
 
 }

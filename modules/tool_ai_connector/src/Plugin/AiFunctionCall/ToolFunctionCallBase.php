@@ -22,7 +22,7 @@ abstract class ToolFunctionCallBase extends FunctionCallBase implements Structur
   /**
    * The response reported before an execution has produced one.
    */
-  private const PENDING_RESPONSE = [
+  protected const PENDING_RESPONSE = [
     'success' => FALSE,
     'message' => 'Tool function has not executed yet.',
     'tool_id' => NULL,

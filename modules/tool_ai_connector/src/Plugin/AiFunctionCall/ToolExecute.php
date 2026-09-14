@@ -8,6 +8,7 @@ use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\ai\Attribute\FunctionCall;
 use Drupal\ai\Service\FunctionCalling\FunctionCallInterface;
+use Drupal\tool\FailureCategory;
 use Drupal\tool\Tool\ToolInterface;
 use Drupal\tool\TypedData\MapInputDefinition;
 use Drupal\tool_ai_connector\ToolAiConnectorInvoker;
@@ -137,9 +138,18 @@ final class ToolExecute extends ToolFunctionCallBase {
    * Returns the selected Tool plugin instance.
    *
    * Callers read the result off the returned instance without checking
-   * hasResult() first — the ai_agents image collection loop does — so a
-   * model-supplied tool ID that does not resolve must not throw here: that is
-   * the abort the connector's failure-result seeding exists to prevent.
+   * hasResult() first — the ai_agents image collection loop does — so the
+   * instance handed out here must always carry a result:
+   * - A model-supplied tool ID that does not resolve yields a stand-in
+   *   carrying the resolution failure, not an exception.
+   * - A tool ID that resolves but was never executed through this function
+   *   call (execute() always leaves an instance behind, so reaching the lazy
+   *   branch means it has not run for this ID) is seeded with a failure
+   *   result before it is returned. That covers an agent restriction on
+   *   tool_id (only_allow / force_value) rejecting the call in
+   *   validateContexts() before execute() ran: the real instance is still
+   *   returned, so callers can read its definitions, but getResult() reports
+   *   the rejection instead of throwing.
    *
    * @see \Drupal\tool_ai_connector\UnresolvedTool
    */
@@ -150,12 +160,39 @@ final class ToolExecute extends ToolFunctionCallBase {
     $tool_id = '';
     try {
       $tool_id = $this->getSelectedToolId();
-      $this->toolInstance = $this->toolApi->createInstance($tool_id, ToolAiConnectorInvoker::create());
+      $tool = $this->toolApi->createInstance($tool_id, ToolAiConnectorInvoker::create());
     }
     catch (\Exception $exception) {
-      $this->toolInstance = $this->unresolvedToolFactory->create($tool_id, $exception->getMessage());
+      return $this->toolInstance = $this->unresolvedToolFactory->create($tool_id, $exception->getMessage());
     }
-    return $this->toolInstance;
+    // Choosing an allowed tool ID (or calling execute()) is what fixes this,
+    // so the failure is categorized as correctable input.
+    $tool->setFailureResult(
+      new TranslatableMarkup('@message', ['@message' => $this->pendingFailureMessage()]),
+      FailureCategory::Input,
+    );
+    return $this->toolInstance = $tool;
+  }
+
+  /**
+   * Describes why the selected tool has no execution result yet.
+   *
+   * @return string
+   *   The context violations when a restriction rejected the call, otherwise
+   *   the generic not-executed message.
+   */
+  protected function pendingFailureMessage(): string {
+    $violations = $this->validateContexts();
+    if ($violations->count() === 0) {
+      return self::PENDING_RESPONSE['message'];
+    }
+    $messages = [];
+    foreach ($violations as $violation) {
+      // Constraint messages carry placeholder markup meant for HTML output;
+      // the result is read as plain text.
+      $messages[] = strip_tags((string) $violation->getMessage());
+    }
+    return 'Tool function call rejected: ' . implode("\n", $messages);
   }
 
   /**

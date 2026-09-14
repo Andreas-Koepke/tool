@@ -334,12 +334,45 @@ final class ToolFunctionCallRobustnessTest extends KernelTestBase {
     $function->setContextValue('tool_id', 'imaginary_tool');
     $stale = $function->getPluginInstance();
     $this->assertTrue($stale->hasResult());
+    $this->assertStringContainsString('not found', (string) $stale->getResult()->getMessage());
 
     $function->setContextValue('tool_id', 'numeric_input_tool');
     $fresh = $function->getPluginInstance();
     $this->assertNotSame($stale, $fresh);
     $this->assertSame('numeric_input_tool', $fresh->getPluginId());
-    $this->assertFalse($fresh->hasResult());
+    // The fresh instance has not run either, so it carries the pending
+    // failure rather than the previous ID's resolution failure.
+    $this->assertTrue($fresh->hasResult());
+    $this->assertFalse($fresh->hasExecuted());
+    $this->assertSame('Tool function has not executed yet.', (string) $fresh->getResult()->getMessage());
+  }
+
+  /**
+   * Tests reading the plugin instance before execution reports a failure.
+   *
+   * A resolvable tool ID used to hand back a real, result-less instance, so
+   * any caller reading getResult() before execute() — or after a
+   * validateContexts() rejection skipped execute() — hit a
+   * BadMethodCallException. The instance is now seeded with the pending
+   * failure so such reads degrade to a readable failure.
+   */
+  public function testUnexecutedReadReportsPendingFailure(): void {
+    $function = $this->functionCallManager->createInstance('tool:execute');
+    $function->setContextValue('tool_id', 'numeric_input_tool');
+
+    $tool = $function->getPluginInstance();
+    $this->assertSame('numeric_input_tool', $tool->getPluginId());
+    $this->assertTrue($tool->hasResult());
+    $this->assertFalse($tool->hasExecuted());
+    $this->assertFalse($tool->getResult()->isSuccess());
+    $this->assertSame('Tool function has not executed yet.', (string) $tool->getResult()->getMessage());
+    $this->assertSame($tool, $function->getPluginInstance(), 'The seeded instance is cached until the call runs or its tool_id changes.');
+
+    // Executing afterwards is unaffected by the seeded read.
+    $function->setContextValue('arguments', ['number' => 21]);
+    $function->execute();
+    $this->assertTrue($function->getStructuredOutput()['success']);
+    $this->assertTrue($function->getPluginInstance()->hasExecuted());
   }
 
   /**

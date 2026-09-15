@@ -12,9 +12,9 @@ use Drupal\file\FileInterface;
  *
  * Accepts local and inline file representations only: file entity IDs,
  * Drupal stream wrapper URIs, and base64 data URIs. Tool API core never
- * performs network fetches — retrieving a remote URL is a tool of its own
- * (see the Tool Belt download tool), where scheme and host restrictions
- * can be enforced.
+ * performs network fetches — retrieving a remote URL belongs in a
+ * dedicated download tool, where scheme and host restrictions can be
+ * enforced.
  */
 interface FileInputNormalizerInterface {
 

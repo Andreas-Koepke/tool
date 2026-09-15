@@ -12,15 +12,16 @@ use Drupal\Core\TypedData\Plugin\DataType\StringData;
 /**
  * The file input data type.
  *
- * Stores a file reference as a string (stream wrapper URI or base64 data
- * URI) or numeric string (file ID). Used by tools that accept file inputs;
- * resolve via file_input.normalizer. Remote URLs are not accepted: fetching
- * a URL is a tool of its own (see the Tool Belt download tool).
+ * The value is always a string: a stream wrapper URI, a base64 data URI,
+ * or a file entity ID given as a numeric string. Used by tools that accept
+ * file inputs; resolve via file_input.normalizer. Remote URLs are not
+ * accepted: fetching a URL belongs in a dedicated download tool where
+ * scheme and host restrictions can be enforced.
  */
 #[DataType(
   id: "file",
   label: new TranslatableMarkup("File"),
-  description: new TranslatableMarkup("A file URI (e.g. public://…), file entity ID, or base64 data URI."),
+  description: new TranslatableMarkup('A file reference string: stream wrapper URI (e.g. public://…), numeric file entity ID (e.g. "42"), or base64 data URI.'),
 )]
 final class FileData extends StringData {
 
@@ -29,7 +30,7 @@ final class FileData extends StringData {
    */
   #[JsonSchema([
     'type' => 'string',
-    'description' => 'File URI (e.g. public://…), file entity ID, or base64 data URI (data:<mediatype>;base64,…)',
+    'description' => 'A file reference string: stream wrapper URI (e.g. public://…), numeric file entity ID (e.g. "42"), or base64 data URI (data:<mediatype>;base64,…)',
   ])]
   public function getCastedValue() {
     return $this->getString();

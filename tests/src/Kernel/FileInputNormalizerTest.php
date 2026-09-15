@@ -1,0 +1,281 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Drupal\Tests\tool\Kernel;
+
+use Drupal\Core\File\FileSystemInterface;
+use Drupal\file\Entity\File;
+use Drupal\KernelTests\KernelTestBase;
+use Drupal\tool\FileInput\Exception\FileInputException;
+use Drupal\tool\FileInput\FileInputNormalizer;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+
+/**
+ * Tests FileInputNormalizer.
+ */
+#[Group('tool')]
+#[CoversClass(FileInputNormalizer::class)]
+#[RunTestsInSeparateProcesses]
+class FileInputNormalizerTest extends KernelTestBase {
+
+  /**
+   * {@inheritdoc}
+   */
+  protected static $modules = [
+    'file',
+    'system',
+    'tool',
+    'user',
+  ];
+
+  /**
+   * The file input normalizer under test.
+   *
+   * @var \Drupal\tool\FileInput\FileInputNormalizerInterface
+   */
+  protected $normalizer;
+
+  /**
+   * An authenticated account for access checks.
+   *
+   * @var \Drupal\Core\Session\AccountInterface
+   */
+  protected $account;
+
+  /**
+   * {@inheritdoc}
+   */
+  protected function setUp(): void {
+    parent::setUp();
+    $this->installEntitySchema('file');
+    $this->installEntitySchema('user');
+    $this->installSchema('file', ['file_usage']);
+    $this->installConfig(['system']);
+
+    $this->normalizer = $this->container->get('file_input.normalizer');
+
+    // Create an authenticated user with UID > 0 so access checks pass.
+    /** @var \Drupal\user\Entity\User $user */
+    $user = \Drupal::entityTypeManager()->getStorage('user')->create([
+      'name' => 'testuser',
+      'status' => 1,
+    ]);
+    $user->save();
+    $this->account = $user;
+  }
+
+  /**
+   * Creates a managed public file entity for use in tests.
+   *
+   * @param string $filename
+   *   The filename to create.
+   * @param string $contents
+   *   The file contents.
+   *
+   * @return \Drupal\file\Entity\File
+   *   The saved file entity.
+   */
+  protected function createManagedFile(string $filename = 'test.txt', string $contents = 'test'): File {
+    // Ensure the public:// directory exists.
+    $publicDir = 'public://';
+    \Drupal::service('file_system')->prepareDirectory($publicDir, FileSystemInterface::CREATE_DIRECTORY);
+    $uri = 'public://' . $filename;
+    file_put_contents(\Drupal::service('file_system')->realpath('public://') . '/' . $filename, $contents);
+
+    $file = File::create([
+      'uri' => $uri,
+      'status' => 1,
+      'uid' => $this->account->id(),
+      'filename' => $filename,
+    ]);
+    $file->save();
+    return $file;
+  }
+
+  /**
+   * Tests normalizing by numeric file entity ID (integer).
+   */
+  public function testNormalizeByFileId(): void {
+    $file = $this->createManagedFile('by_id.txt');
+    $result = $this->normalizer->normalize($file->id(), $this->account);
+    $this->assertSame($file->id(), $result->id());
+  }
+
+  /**
+   * Tests normalizing by a numeric string file entity ID.
+   */
+  public function testNormalizeByNumericStringFileId(): void {
+    $file = $this->createManagedFile('by_string_id.txt');
+    $result = $this->normalizer->normalize((string) $file->id(), $this->account);
+    $this->assertSame($file->id(), $result->id());
+  }
+
+  /**
+   * Tests normalizing by a public stream wrapper URI.
+   */
+  public function testNormalizeByUri(): void {
+    $file = $this->createManagedFile('by_uri.txt');
+    $result = $this->normalizer->normalize($file->getFileUri(), $this->account);
+    $this->assertSame($file->id(), $result->id());
+  }
+
+  /**
+   * Tests normalizing a base64 data URI with a known MIME type.
+   */
+  public function testNormalizeByBase64DataUri(): void {
+    $content = 'Hello, Tool API!';
+    $dataUri = 'data:text/plain;base64,' . base64_encode($content);
+    $result = $this->normalizer->normalize($dataUri, $this->account);
+    $this->assertNotNull($result->id());
+    $this->assertEquals('text/plain', $result->getMimeType());
+    $this->assertTrue($result->isTemporary());
+  }
+
+  /**
+   * Tests that a base64 data URI without an explicit MIME type is accepted.
+   */
+  public function testNormalizeByBase64DataUriNoMime(): void {
+    $dataUri = 'data:;base64,' . base64_encode('raw content');
+    $result = $this->normalizer->normalize($dataUri, $this->account);
+    $this->assertNotNull($result->id());
+    $this->assertEquals('application/octet-stream', $result->getMimeType());
+  }
+
+  /**
+   * Tests that a base64 data URI with an image MIME type is accepted.
+   */
+  public function testNormalizeByBase64DataUriImage(): void {
+    // Minimal 1x1 white PNG.
+    $png = base64_decode(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
+    );
+    $dataUri = 'data:image/png;base64,' . base64_encode($png);
+    $result = $this->normalizer->normalize($dataUri, $this->account);
+    $this->assertEquals('image/png', $result->getMimeType());
+  }
+
+  /**
+   * Tests that an oversized base64 payload is rejected before decoding.
+   */
+  public function testNormalizeByBase64DataUriOverSizeLimit(): void {
+    $normalizer = new FileInputNormalizer(
+      $this->container->get('entity_type.manager'),
+      $this->container->get('file.repository'),
+      $this->container->get('stream_wrapper_manager'),
+      $this->container->get('file_system'),
+      16,
+    );
+    $dataUri = 'data:text/plain;base64,' . base64_encode(str_repeat('x', 17));
+    $this->expectException(FileInputException::class);
+    $this->expectExceptionMessage('maximum size');
+    $normalizer->normalize($dataUri, $this->account);
+  }
+
+  /**
+   * Tests that identical content from two accounts stays isolated.
+   *
+   * The temporary destination is keyed by account and content: keying by
+   * content alone would let a second account adopt and re-own the first
+   * account's temporary file entity.
+   */
+  public function testBase64DataUriDestinationsArePerAccount(): void {
+    $other = \Drupal::entityTypeManager()->getStorage('user')->create([
+      'name' => 'second_user',
+      'status' => 1,
+    ]);
+    $other->save();
+
+    $dataUri = 'data:text/plain;base64,' . base64_encode('shared content');
+    $first = $this->normalizer->normalize($dataUri, $this->account);
+    $second = $this->normalizer->normalize($dataUri, $other);
+
+    $this->assertNotSame($first->getFileUri(), $second->getFileUri());
+    $this->assertNotSame($first->id(), $second->id());
+    $this->assertSame($this->account->id(), $first->getOwnerId());
+    $this->assertSame($other->id(), $second->getOwnerId());
+  }
+
+  /**
+   * Tests browser-executable MIME types fall back to the bin extension.
+   *
+   * Deliberate: an svg or html extension becomes a stored XSS vector the
+   * moment a consuming tool publishes the file to a web-served directory.
+   */
+  public function testBase64DataUriExecutableTypesGetBinExtension(): void {
+    $dataUri = 'data:image/svg+xml;base64,' . base64_encode('<svg xmlns="http://www.w3.org/2000/svg"/>');
+    $result = $this->normalizer->normalize($dataUri, $this->account);
+    $this->assertStringEndsWith('.bin', $result->getFileUri());
+    $this->assertSame('image/svg+xml', $result->getMimeType());
+  }
+
+  /**
+   * Tests that a malformed base64 data URI throws FileInputException.
+   */
+  public function testNormalizeByBase64DataUriMalformed(): void {
+    $this->expectException(FileInputException::class);
+    // Missing the ";base64," separator.
+    $this->normalizer->normalize('data:text/plain,not-base64-format', $this->account);
+  }
+
+  /**
+   * Tests that an invalid base64 payload throws FileInputException.
+   */
+  public function testNormalizeByBase64DataUriInvalidPayload(): void {
+    $this->expectException(FileInputException::class);
+    // "!!!" is not valid base64.
+    $this->normalizer->normalize('data:text/plain;base64,!!!invalid!!!', $this->account);
+  }
+
+  /**
+   * Tests that a non-existent file ID throws FileInputException.
+   */
+  public function testNormalizeFileNotFound(): void {
+    $this->expectException(FileInputException::class);
+    $this->normalizer->normalize(99999, $this->account);
+  }
+
+  /**
+   * Tests that an invalid (zero or negative) file ID throws FileInputException.
+   */
+  public function testNormalizeInvalidFileId(): void {
+    $this->expectException(FileInputException::class);
+    $this->normalizer->normalize(0, $this->account);
+  }
+
+  /**
+   * Tests that an empty string input throws FileInputException.
+   */
+  public function testNormalizeInvalidInput(): void {
+    $this->expectException(FileInputException::class);
+    $this->normalizer->normalize('', $this->account);
+  }
+
+  /**
+   * Tests that null input throws FileInputException.
+   */
+  public function testNormalizeNullInput(): void {
+    $this->expectException(FileInputException::class);
+    $this->normalizer->normalize(NULL, $this->account);
+  }
+
+  /**
+   * Tests that a URI with no file on disk throws FileInputException.
+   */
+  public function testNormalizeUriFileNotOnDisk(): void {
+    $this->expectException(FileInputException::class);
+    $this->normalizer->normalize('public://nonexistent_file_xyz.txt', $this->account);
+  }
+
+  /**
+   * Tests that a FileInterface passed directly is returned after access check.
+   */
+  public function testNormalizeFileEntityDirectly(): void {
+    $file = $this->createManagedFile('direct_entity.txt');
+    $result = $this->normalizer->normalize($file, $this->account);
+    $this->assertSame($file->id(), $result->id());
+  }
+
+}

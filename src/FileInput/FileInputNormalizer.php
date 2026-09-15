@@ -1,0 +1,242 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Drupal\tool\FileInput;
+
+use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\Core\File\FileExists;
+use Drupal\Core\File\FileSystemInterface;
+use Drupal\Core\Session\AccountInterface;
+use Drupal\Core\StreamWrapper\StreamWrapperManagerInterface;
+use Drupal\Core\StringTranslation\StringTranslationTrait;
+use Drupal\file\FileInterface;
+use Drupal\file\FileRepositoryInterface;
+use Drupal\tool\FileInput\Exception\FileInputException;
+
+/**
+ * Normalizes and validates file inputs for tools.
+ */
+final class FileInputNormalizer implements FileInputNormalizerInterface {
+
+  use StringTranslationTrait;
+
+  public function __construct(
+    private readonly EntityTypeManagerInterface $entityTypeManager,
+    private readonly FileRepositoryInterface $fileRepository,
+    private readonly StreamWrapperManagerInterface $streamWrapperManager,
+    private readonly FileSystemInterface $fileSystem,
+    private readonly int $maxBytes = 10485760,
+  ) {}
+
+  /**
+   * {@inheritdoc}
+   */
+  public function normalize(mixed $input, AccountInterface $account): FileInterface {
+    if ($input instanceof FileInterface) {
+      return $this->validateFileEntity($input, $account);
+    }
+
+    if (is_int($input) || (is_string($input) && is_numeric($input))) {
+      return $this->normalizeFileId((int) $input, $account);
+    }
+
+    if (is_string($input)) {
+      $input = trim($input);
+      if ($input === '') {
+        throw FileInputException::invalidInput('File input cannot be empty.');
+      }
+      if (str_starts_with($input, 'data:')) {
+        return $this->normalizeBase64DataUri($input, $account);
+      }
+      $scheme = $this->streamWrapperManager->getScheme($input);
+      if ($scheme && $this->streamWrapperManager->isValidScheme($scheme)) {
+        return $this->normalizeUri($input, $account);
+      }
+    }
+
+    throw FileInputException::invalidInput('File input must be a file entity ID (integer), a Drupal stream wrapper URI (e.g. public:// or private://), or a base64 data URI (e.g. data:text/plain;base64,...).');
+  }
+
+  /**
+   * Validates an existing file entity and checks access.
+   */
+  private function validateFileEntity(FileInterface $file, AccountInterface $account): FileInterface {
+    if ($file->access('view', $account)) {
+      return $file;
+    }
+    throw FileInputException::accessDenied(
+      (string) $this->t('Access denied to file. You may need the "access content" permission or ownership of the file.')
+    );
+  }
+
+  /**
+   * Normalizes a file entity ID to a File entity with access check.
+   */
+  private function normalizeFileId(int $fid, AccountInterface $account): FileInterface {
+    if ($fid <= 0) {
+      throw FileInputException::invalidInput('File ID must be a positive integer.');
+    }
+    $file = $this->entityTypeManager->getStorage('file')->load($fid);
+    if (!$file instanceof FileInterface) {
+      throw FileInputException::notFound(
+        (string) $this->t('File not found for the given file ID.')
+      );
+    }
+    return $this->validateFileEntity($file, $account);
+  }
+
+  /**
+   * Normalizes a stream wrapper URI to a File entity with access check.
+   */
+  private function normalizeUri(string $uri, AccountInterface $account): FileInterface {
+    $uri = $this->streamWrapperManager->normalizeUri($uri);
+    if (!$this->streamWrapperManager->isValidUri($uri)) {
+      throw FileInputException::invalidInput('Invalid file URI: scheme not allowed or malformed.');
+    }
+
+    $realpath = $this->fileSystem->realpath($uri);
+    if ($realpath === FALSE || !is_file($realpath)) {
+      throw FileInputException::notFound(
+        (string) $this->t('File not found at the given URI.')
+      );
+    }
+
+    $file = $this->fileRepository->loadByUri($uri);
+    if ($file instanceof FileInterface) {
+      return $this->validateFileEntity($file, $account);
+    }
+
+    // URI exists on filesystem but no file entity. For private/temporary we
+    // must deny; for public we could allow with a generic check. Deny by
+    // default for consistency and security.
+    throw FileInputException::accessDenied(
+      (string) $this->t('No file entity found for this URI. Access cannot be verified.')
+    );
+  }
+
+  /**
+   * Decodes a base64 data URI and saves it as a temporary file entity.
+   *
+   * Accepts the RFC 2397 data URI format used by AI providers to pass file
+   * content inline: data:<mediatype>;base64,<data>
+   * The mediatype is optional (defaults to application/octet-stream).
+   *
+   * @param string $dataUri
+   *   A data URI starting with "data:".
+   * @param \Drupal\Core\Session\AccountInterface $account
+   *   The account that will own the temporary file entity.
+   *
+   * @return \Drupal\file\FileInterface
+   *   A temporary file entity containing the decoded content.
+   *
+   * @throws \Drupal\tool\FileInput\Exception\FileInputException
+   *   If the data URI is malformed or the base64 payload cannot be decoded.
+   */
+  private function normalizeBase64DataUri(string $dataUri, AccountInterface $account): FileInterface {
+    // Expected format: data:[<mediatype>];base64,<data>.
+    if (!preg_match('/^data:([^;,]*)?;base64,(.+)$/s', $dataUri, $matches)) {
+      throw FileInputException::invalidInput(
+        'Invalid base64 data URI. Expected format: data:<mediatype>;base64,<data>.'
+      );
+    }
+
+    $mime = $matches[1] !== '' ? $matches[1] : 'application/octet-stream';
+    $encoded = $matches[2];
+
+    // Reject oversized payloads before decoding: base64 decodes to at most
+    // 3/4 of its encoded length, so the bound needs no decode and no
+    // buffering of content that would be thrown away.
+    if (strlen($encoded) * 3 / 4 > $this->maxBytes) {
+      throw FileInputException::invalidInput(sprintf(
+        'Base64 data URI exceeds the maximum size of %d bytes.',
+        $this->maxBytes,
+      ));
+    }
+
+    $decoded = base64_decode($encoded, TRUE);
+    if ($decoded === FALSE) {
+      throw FileInputException::invalidInput(
+        (string) $this->t('Base64 data URI contains invalid base64 payload.')
+      );
+    }
+
+    // Derive a safe filename from the MIME type; falls back to "bin".
+    $extension = $this->extensionFromMime($mime);
+    $filename = 'file.' . $extension;
+    // The destination hash includes the account: keying by content alone
+    // would let a second account adopt (and re-own) the temporary file
+    // entity of another user who posted the same content.
+    $destination = 'temporary://tool_b64_' . substr(hash('sha256', $account->id() . ':' . $encoded), 0, 16) . '_' . $filename;
+
+    try {
+      $saved = $this->fileSystem->saveData($decoded, $destination, FileExists::Replace);
+    }
+    catch (\Exception $e) {
+      throw FileInputException::invalidInput(
+        (string) $this->t('Could not save decoded file: @message', ['@message' => $e->getMessage()])
+      );
+    }
+
+    if ($saved === FALSE) {
+      throw FileInputException::invalidInput('Could not save decoded file.');
+    }
+
+    $file = $this->fileRepository->loadByUri($saved);
+    if ($file instanceof FileInterface) {
+      $file->setTemporary();
+      $file->setOwnerId($account->id());
+      $file->setMimeType($mime);
+      $file->save();
+      return $file;
+    }
+
+    $file = $this->entityTypeManager->getStorage('file')->create([
+      'uri' => $saved,
+      'status' => 0,
+      'uid' => $account->id(),
+      'filename' => $filename,
+    ]);
+    $file->setMimeType($mime);
+    $file->save();
+    return $file;
+  }
+
+  /**
+   * Returns a file extension for a given MIME type.
+   *
+   * Falls back to "bin" for unknown or missing types.
+   *
+   * @param string $mime
+   *   A MIME type string (e.g. "image/png").
+   *
+   * @return string
+   *   A file extension without a leading dot (e.g. "png").
+   */
+  private function extensionFromMime(string $mime): string {
+    // Browser-executable types (html, svg) are deliberately absent: they
+    // fall back to "bin" so a consuming tool that later publishes the file
+    // to a web-served directory does not create a stored XSS vector by
+    // accident. A tool that genuinely needs those extensions owns that
+    // decision — and the revalidation — itself.
+    $map = [
+      'text/plain' => 'txt',
+      'text/csv' => 'csv',
+      'text/xml' => 'xml',
+      'application/json' => 'json',
+      'application/xml' => 'xml',
+      'application/pdf' => 'pdf',
+      'application/zip' => 'zip',
+      'application/octet-stream' => 'bin',
+      'image/jpeg' => 'jpg',
+      'image/png' => 'png',
+      'image/gif' => 'gif',
+      'image/webp' => 'webp',
+      'audio/mpeg' => 'mp3',
+      'audio/wav' => 'wav',
+      'video/mp4' => 'mp4',
+    ];
+    return $map[$mime] ?? 'bin';
+  }
+
+}

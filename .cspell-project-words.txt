@@ -17,3 +17,5 @@ superfences
 analyse
 docblocks
 Ansel
+testuser
+mediatype

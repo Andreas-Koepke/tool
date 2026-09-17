@@ -7,7 +7,6 @@ namespace Drupal\tool_test\Plugin\tool\Tool;
 use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Entity\ContentEntityInterface;
-use Drupal\Core\Plugin\Context\EntityContextDefinition;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\tool\Attribute\Tool;
@@ -15,14 +14,15 @@ use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
 use Drupal\tool\Tool\ToolOperation;
 use Drupal\tool\TypedData\EntityInputDefinition;
-use Drupal\tool\TypedData\ListContextDefinition;
+use Drupal\tool\TypedData\EntityOutputDefinition;
 use Drupal\tool\TypedData\ListInputDefinition;
+use Drupal\tool\TypedData\ListOutputDefinition;
 
 /**
  * A test tool that accepts and returns a list of entities.
  *
  * Uses ListInputDefinition with entity item definitions on the input side
- * and ListContextDefinition with entity item definitions on the output side.
+ * and ListOutputDefinition with entity item definitions on the output side.
  * This exercises the ListContextDefinition path in isEntityListDefinition()
  * and the batch input resolve path in the subscriber.
  */
@@ -43,10 +43,10 @@ use Drupal\tool\TypedData\ListInputDefinition;
     ),
   ],
   output_definitions: [
-    'processed' => new ListContextDefinition(
+    'processed' => new ListOutputDefinition(
       label: new TranslatableMarkup('Processed'),
       description: new TranslatableMarkup('The processed entities.'),
-      item_definition: new EntityContextDefinition(
+      item_definition: new EntityOutputDefinition(
         data_type: 'entity:node',
         label: new TranslatableMarkup('Entity'),
         description: new TranslatableMarkup('A processed node entity.'),

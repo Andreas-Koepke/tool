@@ -6,7 +6,6 @@ namespace Drupal\tool_test\Plugin\tool\Tool;
 
 use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Access\AccessResultInterface;
-use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\tool\Attribute\Tool;
@@ -16,6 +15,7 @@ use Drupal\tool\Tool\ToolOperation;
 use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\TypedData\ListInputDefinition;
 use Drupal\tool\TypedData\MapInputDefinition;
+use Drupal\tool\TypedData\OutputDefinition;
 
 /**
  * A test tool covering the full input definition matrix.
@@ -283,7 +283,7 @@ use Drupal\tool\TypedData\MapInputDefinition;
     ),
   ],
   output_definitions: [
-    'received' => new ContextDefinition(
+    'received' => new OutputDefinition(
       data_type: 'any',
       label: new TranslatableMarkup('Received'),
       description: new TranslatableMarkup('Every executable value the tool received.'),

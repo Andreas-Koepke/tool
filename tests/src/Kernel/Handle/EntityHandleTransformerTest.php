@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\tool\Kernel\Handle;
 
-use Drupal\Core\Plugin\Context\ContextDefinition;
-use Drupal\Core\Plugin\Context\EntityContextDefinition;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
@@ -14,7 +12,9 @@ use Drupal\tool\Handle\InvalidHandleException;
 use Drupal\tool\Handle\ToolHandleStore;
 use Drupal\tool\Handle\UnexpectedHandleValueException;
 use Drupal\tool\TypedData\EntityInputDefinition;
+use Drupal\tool\TypedData\EntityOutputDefinition;
 use Drupal\tool\TypedData\InputDefinition;
+use Drupal\tool\TypedData\OutputDefinition;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
@@ -298,7 +298,7 @@ class EntityHandleTransformerTest extends KernelTestBase {
     $input = new EntityInputDefinition('node', 'Loaded entity', '');
     $this->assertSame('(pass a handle from a previous tool call)', (string) $this->transformer->transformInputDefinition($input)->getDescription());
 
-    $output = new EntityContextDefinition('node', 'Loaded entity');
+    $output = new EntityOutputDefinition('node', 'Loaded entity', '');
     $this->assertSame('(returns a handle for use in subsequent tool calls)', (string) $this->transformer->transformOutputDefinition($output)->getDescription());
   }
 
@@ -324,11 +324,9 @@ class EntityHandleTransformerTest extends KernelTestBase {
     $this->assertStringNotContainsString('&#039;', $description);
     $this->assertStringNotContainsString('&amp;', $description);
 
-    $output = new EntityContextDefinition(
+    $output = new EntityOutputDefinition(
       'node',
       'Result',
-      TRUE,
-      FALSE,
       "The node's result.",
     );
     $description = (string) $this->transformer->transformOutputDefinition($output)->getDescription();
@@ -342,17 +340,15 @@ class EntityHandleTransformerTest extends KernelTestBase {
    * @covers ::transformOutputDefinition
    */
   public function testTransformOutputDefinition(): void {
-    $definition = new EntityContextDefinition(
+    $definition = new EntityOutputDefinition(
       'node',
       'Loaded entity',
-      TRUE,
-      FALSE,
       'The loaded node.',
     );
 
     $result = $this->transformer->transformOutputDefinition($definition);
 
-    $this->assertInstanceOf(ContextDefinition::class, $result);
+    $this->assertInstanceOf(OutputDefinition::class, $result);
     $this->assertNotInstanceOf(InputDefinition::class, $result);
     $this->assertEquals('string', $result->getDataType());
     $this->assertEquals('Loaded entity', (string) $result->getLabel());
@@ -368,9 +364,9 @@ class EntityHandleTransformerTest extends KernelTestBase {
    */
   public function testNonContentEntityDefinitionsAreNotTransformed(): void {
     $input = new InputDefinition('string', 'Message', 'A plain string.');
-    $output = new ContextDefinition('string', 'Message', TRUE, FALSE, 'A plain string.');
+    $output = new OutputDefinition('string', 'Message', 'A plain string.');
     $config_entity_input = new EntityInputDefinition('node_type', 'Node type', 'A node type.');
-    $config_entity_output = new EntityContextDefinition('node_type', 'Node type', TRUE, FALSE, 'A node type.');
+    $config_entity_output = new EntityOutputDefinition('node_type', 'Node type', 'A node type.');
 
     $this->assertNull($this->transformer->transformInputDefinition($input));
     $this->assertNull($this->transformer->transformOutputDefinition($output));

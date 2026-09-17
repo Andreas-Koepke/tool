@@ -7,8 +7,6 @@ namespace Drupal\tool_test\Plugin\tool\Tool;
 use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Entity\ContentEntityInterface;
-use Drupal\Core\Plugin\Context\ContextDefinition;
-use Drupal\Core\Plugin\Context\EntityContextDefinition;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\tool\Attribute\Tool;
@@ -16,11 +14,13 @@ use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
 use Drupal\tool\Tool\ToolOperation;
 use Drupal\tool\TypedData\EntityInputDefinition;
+use Drupal\tool\TypedData\EntityOutputDefinition;
 use Drupal\tool\TypedData\InputDefinition;
-use Drupal\tool\TypedData\ListContextDefinition;
 use Drupal\tool\TypedData\ListInputDefinition;
-use Drupal\tool\TypedData\MapContextDefinition;
+use Drupal\tool\TypedData\ListOutputDefinition;
 use Drupal\tool\TypedData\MapInputDefinition;
+use Drupal\tool\TypedData\MapOutputDefinition;
+use Drupal\tool\TypedData\OutputDefinition;
 
 /**
  * A test tool exercising every input/output type combination.
@@ -215,31 +215,31 @@ use Drupal\tool\TypedData\MapInputDefinition;
   ],
   output_definitions: [
     // Scalar output.
-    'summary' => new ContextDefinition(
+    'summary' => new OutputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup('Summary'),
       description: new TranslatableMarkup('A string output.'),
     ),
     // Single entity output.
-    'result_entity' => new EntityContextDefinition(
+    'result_entity' => new EntityOutputDefinition(
       data_type: 'entity:node',
       label: new TranslatableMarkup('Result entity'),
       description: new TranslatableMarkup('A single entity output.'),
       required: FALSE,
     ),
     // Multiple entity output (isMultiple=TRUE).
-    'result_multiple' => new EntityContextDefinition(
+    'result_multiple' => new EntityOutputDefinition(
       data_type: 'entity:node',
       label: new TranslatableMarkup('Result multiple'),
       description: new TranslatableMarkup('Multiple entity outputs.'),
       required: FALSE,
       multiple: TRUE,
     ),
-    // List of entities output (ListContextDefinition).
-    'result_list' => new ListContextDefinition(
+    // List of entities output (ListOutputDefinition).
+    'result_list' => new ListOutputDefinition(
       label: new TranslatableMarkup('Result list'),
       description: new TranslatableMarkup('A list of entity outputs.'),
-      item_definition: new EntityContextDefinition(
+      item_definition: new EntityOutputDefinition(
         data_type: 'entity:node',
         label: new TranslatableMarkup('Entity'),
         description: new TranslatableMarkup('An entity in the list.'),
@@ -247,16 +247,16 @@ use Drupal\tool\TypedData\MapInputDefinition;
       required: FALSE,
     ),
     // Map with entity nested inside.
-    'result_map' => new MapContextDefinition(
+    'result_map' => new MapOutputDefinition(
       label: new TranslatableMarkup('Result map'),
       description: new TranslatableMarkup('A map output with nested entity.'),
       property_definitions: [
-        'note' => new ContextDefinition(
+        'note' => new OutputDefinition(
           data_type: 'string',
           label: new TranslatableMarkup('Note'),
           description: new TranslatableMarkup('A string in the map.'),
         ),
-        'nested_entity' => new EntityContextDefinition(
+        'nested_entity' => new EntityOutputDefinition(
           data_type: 'entity:node',
           label: new TranslatableMarkup('Nested entity'),
           description: new TranslatableMarkup('An entity nested in the output map.'),

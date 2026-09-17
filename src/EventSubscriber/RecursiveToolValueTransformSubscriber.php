@@ -10,7 +10,10 @@ use Drupal\tool\Event\ToolOutputTransformEvent;
 use Drupal\tool\Tool\Invoker;
 use Drupal\tool\Tool\ToolInterface;
 use Drupal\tool\TypedData\ListContextDefinition;
+use Drupal\tool\TypedData\ListOutputDefinition;
 use Drupal\tool\TypedData\MapContextDefinition;
+use Drupal\tool\TypedData\MapOutputDefinition;
+use Drupal\tool\TypedData\OutputDefinitionInterface;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
@@ -184,7 +187,7 @@ final class RecursiveToolValueTransformSubscriber implements EventSubscriberInte
    *   The parent output transform event.
    * @param string $name
    *   The current value name.
-   * @param \Drupal\Core\Plugin\Context\ContextDefinitionInterface $definition
+   * @param \Drupal\tool\TypedData\OutputDefinitionInterface $definition
    *   The definition describing the current value.
    * @param mixed $value
    *   The current value.
@@ -192,7 +195,7 @@ final class RecursiveToolValueTransformSubscriber implements EventSubscriberInte
    * @return mixed
    *   The transformed value.
    */
-  protected function transformOutputChildren(ToolOutputTransformEvent $parent_event, string $name, ContextDefinitionInterface $definition, mixed $value): mixed {
+  protected function transformOutputChildren(ToolOutputTransformEvent $parent_event, string $name, OutputDefinitionInterface $definition, mixed $value): mixed {
     if (!is_array($value)) {
       return $value;
     }
@@ -206,7 +209,7 @@ final class RecursiveToolValueTransformSubscriber implements EventSubscriberInte
       return $value;
     }
 
-    if ($definition instanceof ListContextDefinition) {
+    if ($definition instanceof ListOutputDefinition) {
       $item_definition = $definition->getItemDefinition();
       foreach ($value as $delta => $item) {
         $value[$delta] = $this->dispatchOutputValue($parent_event, $name, $item_definition, $item);
@@ -214,7 +217,7 @@ final class RecursiveToolValueTransformSubscriber implements EventSubscriberInte
       return $value;
     }
 
-    if ($definition instanceof MapContextDefinition) {
+    if ($definition instanceof MapOutputDefinition) {
       foreach ($definition->getPropertyDefinitions() as $property_name => $property_definition) {
         if (array_key_exists($property_name, $value)) {
           $value[$property_name] = $this->dispatchOutputValue($parent_event, $property_name, $property_definition, $value[$property_name]);
@@ -232,7 +235,7 @@ final class RecursiveToolValueTransformSubscriber implements EventSubscriberInte
    *   The parent output transform event.
    * @param string $name
    *   The current value name.
-   * @param \Drupal\Core\Plugin\Context\ContextDefinitionInterface $definition
+   * @param \Drupal\tool\TypedData\OutputDefinitionInterface $definition
    *   The definition describing the current value.
    * @param mixed $value
    *   The current value.
@@ -240,7 +243,7 @@ final class RecursiveToolValueTransformSubscriber implements EventSubscriberInte
    * @return mixed
    *   The transformed value.
    */
-  protected function dispatchOutputValue(ToolOutputTransformEvent $parent_event, string $name, ContextDefinitionInterface $definition, mixed $value): mixed {
+  protected function dispatchOutputValue(ToolOutputTransformEvent $parent_event, string $name, OutputDefinitionInterface $definition, mixed $value): mixed {
     $this->dispatchingOutputChildren = TRUE;
     try {
       $event = new ToolOutputTransformEvent($name, $value, $parent_event->getTool(), $parent_event->getInvoker(), $definition);

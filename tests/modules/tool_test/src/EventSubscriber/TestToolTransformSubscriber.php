@@ -9,6 +9,7 @@ use Drupal\tool\Event\ToolInputTransformEvent;
 use Drupal\tool\Event\ToolOutputDefinitionNormalizeEvent;
 use Drupal\tool\Event\ToolOutputTransformEvent;
 use Drupal\tool\TypedData\InputDefinition;
+use Drupal\tool\TypedData\OutputDefinition;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 
@@ -118,7 +119,7 @@ final class TestToolTransformSubscriber implements EventSubscriberInterface {
     }
 
     if ($event->getName() === 'message') {
-      $event->setDefinition(new InputDefinition(
+      $event->setDefinition(new OutputDefinition(
         data_type: 'string',
         label: new TranslatableMarkup('Token'),
         description: new TranslatableMarkup('A token reference that can be used in subsequent calls.'),

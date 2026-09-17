@@ -16,6 +16,7 @@ use Drupal\tool\Event\ToolOutputDefinitionNormalizeEvent;
 use Drupal\tool\Tool\ToolDefinitionNormalizeDirection;
 use Drupal\tool\TypedData\ListContextDefinition;
 use Drupal\tool\TypedData\MapContextDefinition;
+use Drupal\tool\TypedData\OutputDefinitionInterface;
 use Symfony\Component\Serializer\Normalizer\NormalizerInterface;
 use Symfony\Component\Validator\Constraints\Choice;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
@@ -86,6 +87,28 @@ class ContextDefinitionNormalizer extends ComplexDataNormalizer {
   }
 
   /**
+   * Asserts a definition normalized in the output direction is an output.
+   *
+   * ToolDefinition only stores OutputDefinitionInterface outputs and the
+   * map and list output classes only accept OutputDefinitionInterface
+   * children, so this fails only for a caller that bypasses both.
+   *
+   * @param \Drupal\Core\Plugin\Context\ContextDefinitionInterface $definition
+   *   The definition being normalized.
+   * @param string $name
+   *   The definition name, for the error message.
+   *
+   * @return \Drupal\tool\TypedData\OutputDefinitionInterface
+   *   The same definition.
+   */
+  protected function requireOutputDefinition(ContextDefinitionInterface $definition, string $name): OutputDefinitionInterface {
+    if (!$definition instanceof OutputDefinitionInterface) {
+      throw new \InvalidArgumentException(sprintf("Output '%s' must be a %s, %s given.", $name, OutputDefinitionInterface::class, $definition::class));
+    }
+    return $definition;
+  }
+
+  /**
    * Get combined description from label and description.
    */
   protected function getDescription(ContextDefinitionInterface $definition) : ?string {
@@ -116,7 +139,7 @@ class ContextDefinitionNormalizer extends ComplexDataNormalizer {
         : ToolDefinitionNormalizeDirection::from($context['tool_direction']);
       $event = match ($direction) {
         ToolDefinitionNormalizeDirection::Input => new ToolInputDefinitionNormalizeEvent($context['tool_definition_name'], $object, $context['tool_id'], $context['tool_invoker']),
-        ToolDefinitionNormalizeDirection::Output => new ToolOutputDefinitionNormalizeEvent($context['tool_definition_name'], $object, $context['tool_id'], $context['tool_invoker']),
+        ToolDefinitionNormalizeDirection::Output => new ToolOutputDefinitionNormalizeEvent($context['tool_definition_name'], $this->requireOutputDefinition($object, $context['tool_definition_name']), $context['tool_id'], $context['tool_invoker']),
       };
       $this->eventDispatcher->dispatch($event);
       $object = $event->getDefinition();

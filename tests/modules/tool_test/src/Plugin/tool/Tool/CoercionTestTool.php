@@ -6,7 +6,6 @@ namespace Drupal\tool_test\Plugin\tool\Tool;
 
 use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Access\AccessResultInterface;
-use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\tool\Attribute\Tool;
@@ -16,6 +15,7 @@ use Drupal\tool\Tool\ToolOperation;
 use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\TypedData\ListInputDefinition;
 use Drupal\tool\TypedData\MapInputDefinition;
+use Drupal\tool\TypedData\OutputDefinition;
 
 /**
  * A test tool for verifying input type coercion behavior.
@@ -132,72 +132,72 @@ use Drupal\tool\TypedData\MapInputDefinition;
     ),
   ],
   output_definitions: [
-    'tags' => new ContextDefinition(
+    'tags' => new OutputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup('Tags'),
       multiple: TRUE,
       description: new TranslatableMarkup('The tags that were received.'),
     ),
-    'enabled' => new ContextDefinition(
+    'enabled' => new OutputDefinition(
       data_type: 'boolean',
       label: new TranslatableMarkup('Enabled'),
       description: new TranslatableMarkup('The boolean that was received.'),
     ),
-    'numbers' => new ContextDefinition(
+    'numbers' => new OutputDefinition(
       data_type: 'integer',
       label: new TranslatableMarkup('Numbers'),
       multiple: TRUE,
       description: new TranslatableMarkup('The numbers that were received.'),
     ),
-    'settings' => new ContextDefinition(
+    'settings' => new OutputDefinition(
       data_type: 'any',
       label: new TranslatableMarkup('Settings'),
       required: FALSE,
       description: new TranslatableMarkup('The settings map that was received.'),
     ),
-    'category' => new ContextDefinition(
+    'category' => new OutputDefinition(
       data_type: 'any',
       label: new TranslatableMarkup('Category'),
       required: FALSE,
       description: new TranslatableMarkup('The category that was received.'),
     ),
-    'variants' => new ContextDefinition(
+    'variants' => new OutputDefinition(
       data_type: 'any',
       label: new TranslatableMarkup('Variants'),
       required: FALSE,
       description: new TranslatableMarkup('The variants that were received.'),
     ),
-    'published_at' => new ContextDefinition(
+    'published_at' => new OutputDefinition(
       data_type: 'any',
       label: new TranslatableMarkup('Published at'),
       required: FALSE,
       description: new TranslatableMarkup('The datetime that was received.'),
     ),
-    'starts_on' => new ContextDefinition(
+    'starts_on' => new OutputDefinition(
       data_type: 'any',
       label: new TranslatableMarkup('Starts on'),
       required: FALSE,
       description: new TranslatableMarkup('The date that was received.'),
     ),
-    'occurs_at' => new ContextDefinition(
+    'occurs_at' => new OutputDefinition(
       data_type: 'any',
       label: new TranslatableMarkup('Occurs at'),
       required: FALSE,
       description: new TranslatableMarkup('The date and time that was received.'),
     ),
-    'happened_at' => new ContextDefinition(
+    'happened_at' => new OutputDefinition(
       data_type: 'any',
       label: new TranslatableMarkup('Happened at'),
       required: FALSE,
       description: new TranslatableMarkup('The timestamp that was received.'),
     ),
-    'threshold' => new ContextDefinition(
+    'threshold' => new OutputDefinition(
       data_type: 'any',
       label: new TranslatableMarkup('Threshold'),
       required: FALSE,
       description: new TranslatableMarkup('The threshold that was received.'),
     ),
-    'price' => new ContextDefinition(
+    'price' => new OutputDefinition(
       data_type: 'any',
       label: new TranslatableMarkup('Price'),
       required: FALSE,

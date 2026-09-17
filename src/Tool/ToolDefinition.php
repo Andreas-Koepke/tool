@@ -4,9 +4,11 @@ namespace Drupal\tool\Tool;
 
 use Drupal\Component\Plugin\Definition\DerivablePluginDefinitionInterface;
 use Drupal\Component\Plugin\Definition\PluginDefinition;
+use Drupal\Core\Plugin\Context\ContextDefinitionInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\tool\TypedData\InputDefinitionInterface;
-use Drupal\Core\Plugin\Context\ContextDefinitionInterface;
+use Drupal\tool\TypedData\OutputDefinition;
+use Drupal\tool\TypedData\OutputDefinitionInterface;
 use Drupal\Component\Plugin\Exception\ContextException;
 use Drupal\tool\TypedInputsDefinitionInterface;
 use Drupal\tool\TypedOutputsDefinitionInterface;
@@ -39,7 +41,7 @@ class ToolDefinition extends PluginDefinition implements DerivablePluginDefiniti
   /**
    * The output definitions for this plugin definition.
    *
-   * @var \Drupal\Core\Plugin\Context\ContextDefinitionInterface[]
+   * @var \Drupal\tool\TypedData\OutputDefinitionInterface[]
    */
   protected array $outputDefinitions = [];
 
@@ -97,6 +99,11 @@ class ToolDefinition extends PluginDefinition implements DerivablePluginDefiniti
 
     if (isset($definition['output_definitions'])) {
       foreach ($definition['output_definitions'] as $name => $output_definition) {
+        if ($output_definition instanceof ContextDefinitionInterface && !$output_definition instanceof OutputDefinitionInterface) {
+          // phpcs:ignore Drupal.Semantics.FunctionTriggerError.TriggerErrorSeeUrlFormat -- This project's issues are GitLab work items; drupal.org issue URLs 404.
+          @trigger_error(sprintf("Declaring the '%s' output with %s is deprecated in tool:1.0.0-beta9 and is removed from tool:1.0.0-rc1. Use an OutputDefinitionInterface class instead. See https://git.drupalcode.org/project/tool/-/work_items/3583019", $name, $output_definition::class), E_USER_DEPRECATED);
+          $output_definition = OutputDefinition::fromContextDefinition($output_definition, $name);
+        }
         $this->addOutputDefinition($name, $output_definition);
       }
       unset($definition['output_definitions']);
@@ -207,7 +214,7 @@ class ToolDefinition extends PluginDefinition implements DerivablePluginDefiniti
   /**
    * {@inheritdoc}
    */
-  public function getOutputDefinition(string $name): ContextDefinitionInterface {
+  public function getOutputDefinition(string $name): OutputDefinitionInterface {
     if ($this->hasOutputDefinition($name)) {
       return $this->outputDefinitions[$name];
     }
@@ -217,7 +224,7 @@ class ToolDefinition extends PluginDefinition implements DerivablePluginDefiniti
   /**
    * {@inheritdoc}
    */
-  public function addOutputDefinition(string $name, ContextDefinitionInterface $definition): static {
+  public function addOutputDefinition(string $name, OutputDefinitionInterface $definition): static {
     $this->outputDefinitions[$name] = $definition;
     return $this;
   }

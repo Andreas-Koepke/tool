@@ -72,7 +72,7 @@ Declare each injected service as a typed protected property. Common ones seen in
 | `destructive` | `bool` = FALSE | TRUE for irreversible actions; encourages confirmation. |
 | `input_definitions` | `InputDefinitionInterface[]` | Keyed by input name. |
 | `input_definition_refiners` | `array` | `['input' => ['dependency_input', ...]]`. Requires the class to implement `InputDefinitionRefinerInterface` or the attribute throws. See `refiners-and-derivatives.md`. |
-| `output_definitions` | `ContextDefinitionInterface[]` | Keyed by output name. |
+| `output_definitions` | `OutputDefinitionInterface[]` | Keyed by output name. |
 | `deriver` | `class-string\|null` | A deriver class. See `refiners-and-derivatives.md`. |
 | `forms` | `array<string,string\|false>` | Rarely needed; `configure`/`execute` forms are auto-added by the manager. |
 
@@ -141,8 +141,13 @@ For a tool that acts on an entity, use `EntityInputDefinition` (or `data_type:
 (`EntityDelete`, `EntitySave`, `FieldSetValue`, …) gate access on, and operate
 directly on, that object. Don't re-load it from an id inside `doExecute()`.
 
-Outputs use core `Drupal\Core\Plugin\Context\ContextDefinition` (data_type +
-label + description).
+Outputs use `Drupal\tool\TypedData\OutputDefinition` (data_type + label +
+description; `description` is required, and there is no `locked`). The same
+specialized subclasses exist as for inputs: `MapOutputDefinition` (properties
+must be output definitions), `ListOutputDefinition`, `EntityOutputDefinition`.
+Do not declare outputs with core `ContextDefinition` classes — that is
+deprecated and removed in
+[#3583019](https://git.drupalcode.org/project/tool/-/work_items/3583019).
 
 ## How a Tool runs (mental model)
 

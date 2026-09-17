@@ -6,7 +6,6 @@ namespace Drupal\tool_test\Plugin\tool\Tool;
 
 use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Access\AccessResultInterface;
-use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\tool\Attribute\Tool;
@@ -14,10 +13,11 @@ use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
 use Drupal\tool\Tool\ToolOperation;
 use Drupal\tool\TypedData\InputDefinition;
-use Drupal\tool\TypedData\ListContextDefinition;
 use Drupal\tool\TypedData\ListInputDefinition;
-use Drupal\tool\TypedData\MapContextDefinition;
+use Drupal\tool\TypedData\ListOutputDefinition;
 use Drupal\tool\TypedData\MapInputDefinition;
+use Drupal\tool\TypedData\MapOutputDefinition;
+use Drupal\tool\TypedData\OutputDefinition;
 
 /**
  * A test tool with scalar integer values nested in several structure types.
@@ -66,38 +66,38 @@ use Drupal\tool\TypedData\MapInputDefinition;
     ),
   ],
   output_definitions: [
-    'multiple_numbers' => new ContextDefinition(
+    'multiple_numbers' => new OutputDefinition(
       data_type: 'integer',
       label: new TranslatableMarkup('Multiple numbers'),
       required: TRUE,
       multiple: TRUE,
       description: new TranslatableMarkup('Integer values using a multiple definition.'),
     ),
-    'number_list' => new ListContextDefinition(
+    'number_list' => new ListOutputDefinition(
       label: new TranslatableMarkup('Number list'),
       description: new TranslatableMarkup('Integer values using a list definition.'),
-      item_definition: new ContextDefinition(
+      item_definition: new OutputDefinition(
         data_type: 'integer',
         label: new TranslatableMarkup('List number'),
         description: new TranslatableMarkup('An integer list item.'),
       ),
     ),
-    'number_map' => new MapContextDefinition(
+    'number_map' => new MapOutputDefinition(
       label: new TranslatableMarkup('Number map'),
       description: new TranslatableMarkup('Integer values using a map definition.'),
       property_definitions: [
-        'map_number' => new ContextDefinition(
+        'map_number' => new OutputDefinition(
           data_type: 'integer',
           label: new TranslatableMarkup('Map number'),
           description: new TranslatableMarkup('An integer map property.'),
         ),
       ],
     ),
-    'multiple_number_lists' => new ListContextDefinition(
+    'multiple_number_lists' => new ListOutputDefinition(
       label: new TranslatableMarkup('Multiple number lists'),
       description: new TranslatableMarkup('Integer values using a multiple list definition.'),
       multiple: TRUE,
-      item_definition: new ContextDefinition(
+      item_definition: new OutputDefinition(
         data_type: 'integer',
         label: new TranslatableMarkup('Multiple list number'),
         description: new TranslatableMarkup('An integer multiple list item.'),

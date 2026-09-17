@@ -6,13 +6,13 @@ namespace Drupal\tool_test\Plugin\tool\Tool;
 
 use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Access\AccessResultInterface;
-use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
 use Drupal\tool\Tool\ToolOperation;
+use Drupal\tool\TypedData\OutputDefinition;
 
 /**
  * A test tool whose result does not line up with its output definitions.
@@ -28,12 +28,12 @@ use Drupal\tool\Tool\ToolOperation;
   description: new TranslatableMarkup('A test tool that returns more context values than it declares.'),
   operation: ToolOperation::Read,
   output_definitions: [
-    'declared' => new ContextDefinition(
+    'declared' => new OutputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup('Declared'),
       description: new TranslatableMarkup('A declared output.'),
     ),
-    'optional_note' => new ContextDefinition(
+    'optional_note' => new OutputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup('Optional note'),
       required: FALSE,

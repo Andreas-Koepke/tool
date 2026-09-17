@@ -7,6 +7,7 @@ namespace Drupal\tool\Normalizer;
 use Drupal\Core\Plugin\Context\ContextDefinitionInterface;
 use Drupal\tool\Tool\ToolDefinitionNormalizeDirection;
 use Drupal\tool\Tool\ToolInterface;
+use Drupal\tool\TypedData\OutputDefinitionInterface;
 use Symfony\Component\Serializer\Normalizer\NormalizerInterface;
 
 /**
@@ -150,7 +151,7 @@ class ToolDefinitionSerializer {
    *   The tool instance.
    * @param string $name
    *   The output definition name.
-   * @param \Drupal\Core\Plugin\Context\ContextDefinitionInterface $definition
+   * @param \Drupal\tool\TypedData\OutputDefinitionInterface $definition
    *   The output definition.
    * @param string $format
    *   The normalization format. Defaults to 'json_schema'.
@@ -158,7 +159,7 @@ class ToolDefinitionSerializer {
    * @return array
    *   The normalized output definition.
    */
-  public function normalizeOutputDefinition(ToolInterface $tool, string $name, ContextDefinitionInterface $definition, string $format = 'json_schema'): array {
+  public function normalizeOutputDefinition(ToolInterface $tool, string $name, OutputDefinitionInterface $definition, string $format = 'json_schema'): array {
     return $this->normalizeDefinition($tool, $name, $definition, ToolDefinitionNormalizeDirection::Output, $format);
   }
 

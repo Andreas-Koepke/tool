@@ -2,12 +2,12 @@
 
 namespace Drupal\tool;
 
-use Drupal\Core\Plugin\Context\ContextDefinitionInterface;
 use Drupal\Core\Plugin\Context\ContextInterface;
 use Drupal\Core\Plugin\Context\Context;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
-use Drupal\tool\TypedData\ListContextDefinition;
-use Drupal\tool\TypedData\MapContextDefinition;
+use Drupal\tool\TypedData\ListOutputDefinition;
+use Drupal\tool\TypedData\MapOutputDefinition;
+use Drupal\tool\TypedData\OutputDefinitionInterface;
 use Symfony\Component\Validator\ConstraintViolation;
 use Symfony\Component\Validator\ConstraintViolationList;
 
@@ -80,7 +80,7 @@ trait TypedOutputsTrait {
   /**
    * {@inheritdoc}
    */
-  public function getOutputDefinition(string $name): ContextDefinitionInterface {
+  public function getOutputDefinition(string $name): OutputDefinitionInterface {
     $definition = $this->getPluginDefinition();
     assert($definition instanceof TypedOutputsDefinitionInterface);
     return $definition->getOutputDefinition($name);
@@ -118,7 +118,7 @@ trait TypedOutputsTrait {
       try {
         // Workaround for Drupal core TypedDataManager prototype cache bug.
         // @see https://www.drupal.org/project/drupal/issues/3616328
-        if ($definition instanceof MapContextDefinition || $definition instanceof ListContextDefinition) {
+        if ($definition instanceof MapOutputDefinition || $definition instanceof ListOutputDefinition) {
           $typed_data_manager = \Drupal::service('typed_data_manager');
           $ref = new \ReflectionProperty($typed_data_manager, 'prototypes');
           $ref->setAccessible(TRUE);

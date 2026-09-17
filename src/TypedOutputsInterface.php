@@ -2,8 +2,8 @@
 
 namespace Drupal\tool;
 
-use Drupal\Core\Plugin\Context\ContextDefinitionInterface;
 use Drupal\Core\Plugin\Context\ContextInterface;
+use Drupal\tool\TypedData\OutputDefinitionInterface;
 use Symfony\Component\Validator\ConstraintViolationList;
 
 /**
@@ -77,16 +77,16 @@ interface TypedOutputsInterface {
    * @param string $name
    *   The name of the output context.
    *
-   * @return \Drupal\Core\Plugin\Context\ContextDefinitionInterface
-   *   The output context definition object.
+   * @return \Drupal\tool\TypedData\OutputDefinitionInterface
+   *   The output definition object.
    */
-  public function getOutputDefinition(string $name): ContextDefinitionInterface;
+  public function getOutputDefinition(string $name): OutputDefinitionInterface;
 
   /**
    * Gets all output definitions.
    *
-   * @return \Drupal\Core\Plugin\Context\ContextDefinitionInterface[]
-   *   An array of output context definitions keyed by their names.
+   * @return \Drupal\tool\TypedData\OutputDefinitionInterface[]
+   *   An array of output definitions keyed by their names.
    */
   public function getOutputDefinitions(): array;
 

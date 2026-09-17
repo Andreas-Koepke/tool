@@ -28,12 +28,29 @@ For structured and list inputs the module provides specialized definitions:
 
 ## Output definitions
 
-Outputs are declared with Drupal's `ContextDefinition` (or the module's map and list
-context definitions for structured output). Each output your tool returns from
-`doExecute()` must have a matching definition, keyed by the same name. The runtime
-sets only the output values that correspond to a declared definition; extra values
-in the result are not exposed as outputs, and output transforms are not applied to
-them.
+Outputs are declared with `OutputDefinition`. It mirrors `InputDefinition`: the
+constructor takes the same arguments in the same order, minus `locked`, and
+`description` is required.
+
+Declaring an output with a core `ContextDefinition`, `EntityContextDefinition`,
+`MapContextDefinition`, or `ListContextDefinition` still loads, with a deprecation
+notice. The plugin definition converts it to the matching `*OutputDefinition` class
+and synthesizes a description from the label when none is set. This bridge is
+temporary and is removed in
+[#3583019](https://git.drupalcode.org/project/tool/-/work_items/3583019). Convert
+your declarations now.
+
+For structured and list outputs the module provides matching definitions:
+
+- `MapOutputDefinition` for an object with named properties. Every property must be
+  an `OutputDefinitionInterface`.
+- `ListOutputDefinition` for a repeated value.
+- `EntityOutputDefinition` for an entity reference.
+
+Each output your tool returns from `doExecute()` must have a matching definition,
+keyed by the same name. The runtime sets only the output values that correspond to
+a declared definition; extra values in the result are not exposed as outputs, and
+output transforms are not applied to them.
 
 ## The type system: adapters
 

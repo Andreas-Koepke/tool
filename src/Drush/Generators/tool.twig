@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Drupal\{{ machine_name }}\Plugin\tool\Tool;
 
 use Drupal\Core\Access\AccessResultInterface;
-use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\tool\Attribute\Tool;
@@ -13,6 +12,7 @@ use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
 use Drupal\tool\Tool\ToolOperation;
 use Drupal\tool\TypedData\InputDefinition;
+use Drupal\tool\TypedData\MapOutputDefinition;
 
 /**
  * Plugin implementation of the {{ plugin_label }} tool.
@@ -35,8 +35,7 @@ use Drupal\tool\TypedData\InputDefinition;
     ),
   ],
   output_definitions: [
-    'result' => new ContextDefinition(
-      data_type: 'map',
+    'result' => new MapOutputDefinition(
       label: new TranslatableMarkup('Result'),
       description: new TranslatableMarkup('Structured output for chaining.'),
     ),

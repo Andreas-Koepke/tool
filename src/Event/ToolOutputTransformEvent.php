@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace Drupal\tool\Event;
 
 use Drupal\Component\EventDispatcher\Event;
-use Drupal\Core\Plugin\Context\ContextDefinitionInterface;
 use Drupal\tool\Tool\Invoker;
 use Drupal\tool\Tool\ToolInterface;
+use Drupal\tool\TypedData\OutputDefinitionInterface;
 
 /**
  * Event dispatched per output value when formatted results are requested.
@@ -44,7 +44,7 @@ final class ToolOutputTransformEvent extends Event {
    *   The tool instance that produced the output.
    * @param \Drupal\tool\Tool\Invoker|null $invoker
    *   The invoker, or NULL if no invoker context is set.
-   * @param \Drupal\Core\Plugin\Context\ContextDefinitionInterface $definition
+   * @param \Drupal\tool\TypedData\OutputDefinitionInterface $definition
    *   The effective definition for this value at the current recursion depth.
    */
   public function __construct(
@@ -52,7 +52,7 @@ final class ToolOutputTransformEvent extends Event {
     protected mixed $value,
     protected readonly ToolInterface $tool,
     protected readonly ?Invoker $invoker,
-    protected readonly ContextDefinitionInterface $definition,
+    protected readonly OutputDefinitionInterface $definition,
   ) {
   }
 
@@ -145,10 +145,10 @@ final class ToolOutputTransformEvent extends Event {
    * non-multiple) rather than the top-level definition. Subscribers should
    * prefer this over looking up the definition from the tool by name.
    *
-   * @return \Drupal\Core\Plugin\Context\ContextDefinitionInterface
+   * @return \Drupal\tool\TypedData\OutputDefinitionInterface
    *   The effective definition.
    */
-  public function getDefinition(): ContextDefinitionInterface {
+  public function getDefinition(): OutputDefinitionInterface {
     return $this->definition;
   }
 

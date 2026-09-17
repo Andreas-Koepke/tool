@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\tool\Kernel\Tool;
 
-use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\node\Entity\Node;
@@ -18,7 +17,10 @@ use Drupal\tool\Tool\Invoker;
 use Drupal\tool\Tool\InvokerCapability;
 use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\TypedData\ListContextDefinition;
+use Drupal\tool\TypedData\ListOutputDefinition;
 use Drupal\tool\TypedData\MapContextDefinition;
+use Drupal\tool\TypedData\MapOutputDefinition;
+use Drupal\tool\TypedData\OutputDefinition;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
@@ -130,14 +132,14 @@ class ToolComplexEventTransformTest extends KernelTestBase {
 
         $outputEvents[] = $event->getName();
         if ($event->getName() === 'channel') {
-          $event->setDefinition(new ContextDefinition(
+          $event->setDefinition(new OutputDefinition(
             data_type: 'string',
             label: new TranslatableMarkup('Channel Token'),
             description: new TranslatableMarkup('Deep channel token returned.'),
           ));
         }
         elseif ($event->getName() === 'label') {
-          $event->setDefinition(new ContextDefinition(
+          $event->setDefinition(new OutputDefinition(
             data_type: 'string',
             label: new TranslatableMarkup('Label Token'),
             description: new TranslatableMarkup('Nested item label token returned.'),
@@ -409,7 +411,7 @@ class ToolComplexEventTransformTest extends KernelTestBase {
 
         $definition = $event->getDefinition();
         if ($definition->getDataType() === 'integer' && in_array($event->getName(), $outputNames, TRUE)) {
-          $event->setDefinition(new ContextDefinition(
+          $event->setDefinition(new OutputDefinition(
             data_type: 'string',
             label: $definition->getLabel() ?: new TranslatableMarkup('String value'),
             required: $definition->isRequired(),
@@ -486,16 +488,16 @@ class ToolComplexEventTransformTest extends KernelTestBase {
     $this->assertTrue($multipleOutputDefinition->isMultiple());
 
     $listOutputDefinition = $tool->getOutputDefinition('number_list');
-    $this->assertInstanceOf(ListContextDefinition::class, $listOutputDefinition);
+    $this->assertInstanceOf(ListOutputDefinition::class, $listOutputDefinition);
     $this->assertFalse($listOutputDefinition->isMultiple());
     $this->assertSame('integer', $listOutputDefinition->getItemDefinition()->getDataType());
 
     $mapOutputDefinition = $tool->getOutputDefinition('number_map');
-    $this->assertInstanceOf(MapContextDefinition::class, $mapOutputDefinition);
+    $this->assertInstanceOf(MapOutputDefinition::class, $mapOutputDefinition);
     $this->assertSame('integer', $mapOutputDefinition->getPropertyDefinition('map_number')->getDataType());
 
     $multipleListOutputDefinition = $tool->getOutputDefinition('multiple_number_lists');
-    $this->assertInstanceOf(ListContextDefinition::class, $multipleListOutputDefinition);
+    $this->assertInstanceOf(ListOutputDefinition::class, $multipleListOutputDefinition);
     $this->assertTrue($multipleListOutputDefinition->isMultiple());
     $this->assertSame('integer', $multipleListOutputDefinition->getItemDefinition()->getDataType());
 

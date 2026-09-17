@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Drupal\tool\EventSubscriber;
 
 use Drupal\Core\Entity\ContentEntityInterface;
-use Drupal\Core\Plugin\Context\ContextDefinitionInterface;
 use Drupal\tool\Event\ToolInputDefinitionNormalizeEvent;
 use Drupal\tool\Event\ToolInputTransformEvent;
 use Drupal\tool\Event\ToolOutputDefinitionNormalizeEvent;
@@ -13,7 +12,8 @@ use Drupal\tool\Event\ToolOutputTransformEvent;
 use Drupal\tool\Handle\EntityHandleTransformer;
 use Drupal\tool\Tool\InvokerCapability;
 use Drupal\tool\TypedData\InputDefinitionInterface;
-use Drupal\tool\TypedData\ListContextDefinition;
+use Drupal\tool\TypedData\ListOutputDefinition;
+use Drupal\tool\TypedData\OutputDefinitionInterface;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 
 /**
@@ -203,19 +203,19 @@ final class EntityHandleTransformSubscriber implements EventSubscriberInterface 
   /**
    * Determines if a definition describes a list of content entities.
    *
-   * @param \Drupal\Core\Plugin\Context\ContextDefinitionInterface $definition
-   *   The context definition.
+   * @param \Drupal\tool\TypedData\OutputDefinitionInterface $definition
+   *   The output definition.
    *
    * @return bool
-   *   TRUE for a multiple entity definition or a ListContextDefinition whose
+   *   TRUE for a multiple entity definition or a ListOutputDefinition whose
    *   item definition is an entity.
    */
-  protected function isEntityListDefinition(ContextDefinitionInterface $definition): bool {
+  protected function isEntityListDefinition(OutputDefinitionInterface $definition): bool {
     if ($definition->isMultiple() && $this->entityHandleTransformer->isContentEntityDefinition($definition)) {
       return TRUE;
     }
 
-    if ($definition instanceof ListContextDefinition) {
+    if ($definition instanceof ListOutputDefinition) {
       return $this->entityHandleTransformer->isContentEntityDefinition($definition->getItemDefinition());
     }
 

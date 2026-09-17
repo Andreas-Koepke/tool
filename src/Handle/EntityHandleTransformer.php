@@ -6,11 +6,12 @@ namespace Drupal\tool\Handle;
 
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
-use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\Plugin\Context\ContextDefinitionInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\TypedData\InputDefinitionInterface;
+use Drupal\tool\TypedData\OutputDefinition;
+use Drupal\tool\TypedData\OutputDefinitionInterface;
 
 /**
  * Handles entity handle upcasting/downcasting logic.
@@ -190,28 +191,28 @@ class EntityHandleTransformer {
    * If the definition is a content entity type, returns a string context
    * definition describing it as a handle. Otherwise, returns NULL.
    *
-   * @param \Drupal\Core\Plugin\Context\ContextDefinitionInterface $definition
+   * @param \Drupal\tool\TypedData\OutputDefinitionInterface $definition
    *   The output definition.
    *
-   * @return \Drupal\Core\Plugin\Context\ContextDefinitionInterface|null
+   * @return \Drupal\tool\TypedData\OutputDefinitionInterface|null
    *   The transformed definition, or NULL if not a content entity type.
    */
-  public function transformOutputDefinition(ContextDefinitionInterface $definition): ?ContextDefinitionInterface {
+  public function transformOutputDefinition(OutputDefinitionInterface $definition): ?OutputDefinitionInterface {
     if (!$this->isContentEntityDefinition($definition)) {
       return NULL;
     }
 
     $description = $this->appendHandleNote($definition, 'returns a handle for use in subsequent tool calls');
 
-    return new ContextDefinition(
+    return new OutputDefinition(
       'string',
       $definition->getLabel() ?: new TranslatableMarkup('Entity handle'),
-      $definition->isRequired(),
-      $definition->isMultiple(),
       // Passed as a plain string: wrapping in a TranslatableMarkup '@'
       // placeholder would HTML-escape it (apostrophes become &#039; in
       // LLM-facing schemas), and the fragments are already translated.
       $description,
+      $definition->isRequired(),
+      $definition->isMultiple(),
     );
   }
 

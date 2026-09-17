@@ -6,13 +6,13 @@ namespace Drupal\tool_test\Plugin\tool\Tool;
 
 use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Access\AccessResultInterface;
-use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\tool\Attribute\Tool;
 use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
 use Drupal\tool\Tool\ToolOperation;
+use Drupal\tool\TypedData\OutputDefinition;
 
 /**
  * A test tool that reports the acting user ID.
@@ -23,7 +23,7 @@ use Drupal\tool\Tool\ToolOperation;
   description: new TranslatableMarkup('A test tool that reports the ID of the user executing it.'),
   operation: ToolOperation::Read,
   output_definitions: [
-    'uid' => new ContextDefinition(
+    'uid' => new OutputDefinition(
       data_type: 'integer',
       label: new TranslatableMarkup('User ID'),
       description: new TranslatableMarkup('The ID of the user executing the tool.'),

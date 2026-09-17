@@ -38,8 +38,9 @@ final class Tool extends Plugin {
    * @param array|null $input_definition_refiners
    *   (optional) Input definition refiners configuration for dynamic input
    *    refinement.
-   * @param \Drupal\Core\Plugin\Context\ContextDefinitionInterface[] $output_definitions
-   *   (optional) Leave empty, will be auto filled by $input_definitions.
+   * @param \Drupal\tool\TypedData\OutputDefinitionInterface[] $output_definitions
+   *   (optional) An array of output definitions describing what the tool
+   *   returns, keyed by output name.
    * @param class-string|null $deriver
    *   (optional) The deriver class.
    * @param array<string, string|false> $forms

@@ -7,8 +7,6 @@ namespace Drupal\tool_test\Plugin\tool\Tool;
 use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Entity\ContentEntityInterface;
-use Drupal\Core\Plugin\Context\ContextDefinition;
-use Drupal\Core\Plugin\Context\EntityContextDefinition;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\tool\Attribute\Tool;
@@ -16,11 +14,13 @@ use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
 use Drupal\tool\Tool\ToolOperation;
 use Drupal\tool\TypedData\EntityInputDefinition;
+use Drupal\tool\TypedData\EntityOutputDefinition;
 use Drupal\tool\TypedData\InputDefinition;
-use Drupal\tool\TypedData\ListContextDefinition;
 use Drupal\tool\TypedData\ListInputDefinition;
-use Drupal\tool\TypedData\MapContextDefinition;
+use Drupal\tool\TypedData\ListOutputDefinition;
 use Drupal\tool\TypedData\MapInputDefinition;
+use Drupal\tool\TypedData\MapOutputDefinition;
+use Drupal\tool\TypedData\OutputDefinition;
 
 /**
  * A test tool with nested entity inputs and outputs.
@@ -86,48 +86,48 @@ use Drupal\tool\TypedData\MapInputDefinition;
     ),
   ],
   output_definitions: [
-    'report' => new MapContextDefinition(
+    'report' => new MapOutputDefinition(
       label: new TranslatableMarkup('Report'),
       description: new TranslatableMarkup('A complex output report.'),
       property_definitions: [
-        'summary' => new ContextDefinition(
+        'summary' => new OutputDefinition(
           data_type: 'string',
           label: new TranslatableMarkup('Summary'),
           description: new TranslatableMarkup('The report summary.'),
         ),
-        'profile' => new MapContextDefinition(
+        'profile' => new MapOutputDefinition(
           label: new TranslatableMarkup('Profile'),
           description: new TranslatableMarkup('Nested profile output.'),
           property_definitions: [
-            'alias' => new ContextDefinition(
+            'alias' => new OutputDefinition(
               data_type: 'string',
               label: new TranslatableMarkup('Alias'),
               description: new TranslatableMarkup('The output alias.'),
             ),
-            'featured_entity' => new EntityContextDefinition(
+            'featured_entity' => new EntityOutputDefinition(
               data_type: 'node',
               label: new TranslatableMarkup('Featured entity'),
               description: new TranslatableMarkup('A featured profile entity.'),
             ),
           ],
         ),
-        'items' => new ListContextDefinition(
+        'items' => new ListOutputDefinition(
           label: new TranslatableMarkup('Items'),
           description: new TranslatableMarkup('Nested output items.'),
-          item_definition: new MapContextDefinition(
+          item_definition: new MapOutputDefinition(
             label: new TranslatableMarkup('Item'),
             description: new TranslatableMarkup('A nested output item.'),
             property_definitions: [
-              'label' => new ContextDefinition(
+              'label' => new OutputDefinition(
                 data_type: 'string',
                 label: new TranslatableMarkup('Label'),
                 description: new TranslatableMarkup('The output item label.'),
               ),
-              'metadata' => new MapContextDefinition(
+              'metadata' => new MapOutputDefinition(
                 label: new TranslatableMarkup('Metadata'),
                 description: new TranslatableMarkup('Deep output item metadata.'),
                 property_definitions: [
-                  'related_entity' => new EntityContextDefinition(
+                  'related_entity' => new EntityOutputDefinition(
                     data_type: 'node',
                     label: new TranslatableMarkup('Related entity'),
                     description: new TranslatableMarkup('A related item entity.'),

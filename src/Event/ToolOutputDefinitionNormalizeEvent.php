@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Drupal\tool\Event;
 
 use Drupal\Component\EventDispatcher\Event;
-use Drupal\Core\Plugin\Context\ContextDefinitionInterface;
 use Drupal\tool\Tool\Invoker;
+use Drupal\tool\TypedData\OutputDefinitionInterface;
 
 /**
  * Event dispatched during normalization of a tool output definition.
@@ -27,7 +27,7 @@ final class ToolOutputDefinitionNormalizeEvent extends Event {
    *
    * @param string $name
    *   The name/key of this definition within its parent context.
-   * @param \Drupal\Core\Plugin\Context\ContextDefinitionInterface $definition
+   * @param \Drupal\tool\TypedData\OutputDefinitionInterface $definition
    *   The definition being normalized.
    * @param string $toolId
    *   The tool plugin ID.
@@ -36,7 +36,7 @@ final class ToolOutputDefinitionNormalizeEvent extends Event {
    */
   public function __construct(
     protected readonly string $name,
-    protected ContextDefinitionInterface $definition,
+    protected OutputDefinitionInterface $definition,
     protected readonly string $toolId,
     protected readonly ?Invoker $invoker = NULL,
   ) {
@@ -55,10 +55,10 @@ final class ToolOutputDefinitionNormalizeEvent extends Event {
   /**
    * Gets the definition being normalized.
    *
-   * @return \Drupal\Core\Plugin\Context\ContextDefinitionInterface
+   * @return \Drupal\tool\TypedData\OutputDefinitionInterface
    *   The current definition (possibly transformed by a prior subscriber).
    */
-  public function getDefinition(): ContextDefinitionInterface {
+  public function getDefinition(): OutputDefinitionInterface {
     return $this->definition;
   }
 
@@ -68,12 +68,12 @@ final class ToolOutputDefinitionNormalizeEvent extends Event {
    * Subscribers can use this to replace the definition with a version
    * appropriate for the invoker's schema representation.
    *
-   * @param \Drupal\Core\Plugin\Context\ContextDefinitionInterface $definition
+   * @param \Drupal\tool\TypedData\OutputDefinitionInterface $definition
    *   The new definition.
    *
    * @return $this
    */
-  public function setDefinition(ContextDefinitionInterface $definition): static {
+  public function setDefinition(OutputDefinitionInterface $definition): static {
     $this->definition = $definition;
     return $this;
   }

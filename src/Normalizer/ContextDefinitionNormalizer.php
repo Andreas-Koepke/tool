@@ -230,11 +230,6 @@ class ContextDefinitionNormalizer extends ComplexDataNormalizer {
       if ($default_value = $object->getDefaultValue()) {
         $schema['default'] = $default_value;
       }
-      // Examples are annotations like default, read off the post-transform
-      // definition; a swapped-in definition without examples sheds them.
-      if ($object instanceof InputDefinitionInterface && ($examples = $object->getExamples())) {
-        $schema['examples'] = array_values($examples);
-      }
       if ($constraints = $object->getConstraints()) {
         $schema = $this->applyConstraintSchema($constraints, $schema);
       }
@@ -252,6 +247,14 @@ class ContextDefinitionNormalizer extends ComplexDataNormalizer {
       $schema = [
         'type' => 'string',
       ];
+    }
+
+    // Examples are annotations like default, read off the post-transform
+    // definition; a swapped-in definition without examples sheds them. They
+    // always describe a single value: for a multiple input the cloned item
+    // definition carries them onto `items` and the array level stays clean.
+    if (!$object->isMultiple() && $object instanceof InputDefinitionInterface && ($examples = $object->getExamples())) {
+      $schema['examples'] = array_values($examples);
     }
 
     if (empty($schema['description']) && $description = $this->getDescription($object)) {

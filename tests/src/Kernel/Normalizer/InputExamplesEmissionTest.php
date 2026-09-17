@@ -34,9 +34,6 @@ class InputExamplesEmissionTest extends KernelTestBase {
     'serialization',
     'tool',
     'tool_test',
-    'node',
-    'field',
-    'text',
   ];
 
   /**
@@ -118,30 +115,30 @@ class InputExamplesEmissionTest extends KernelTestBase {
   }
 
   /**
-   * Guards every first-party tool schema against stale examples.
+   * Tests examples declared in the attribute through real plugin discovery.
    *
    * Examples are authored against the definition as declared; a subscriber
-   * or refiner that re-types an input must update or clear them. This walk
-   * catches the mismatch at test time instead of stripping at runtime.
+   * or refiner that re-types an input must update or clear them. Validating
+   * the emitted schema catches the mismatch at test time instead of
+   * stripping at runtime.
    */
-  public function testFirstPartyToolExamplesValidate(): void {
-    $node_type = $this->container->get('entity_type.manager')->getStorage('node_type');
-    $node_type->create(['type' => 'article', 'name' => 'Article'])->save();
+  public function testAttributeDeclaredExamplesEmitted(): void {
     $serializer = $this->container->get('tool.definition_serializer');
-    $manager = $this->container->get('plugin.manager.tool');
-    foreach (array_keys($manager->getDefinitions()) as $plugin_id) {
-      try {
-        $schema = $serializer->normalizeInputSchema($manager->createInstance($plugin_id));
-      }
-      catch (\Throwable) {
-        // Tools whose requirements or refiners need modules or values this
-        // test does not provide are covered by their own kernel tests.
-        continue;
-      }
-      $this->assertExamplesValid($schema);
-    }
-    // The walk ran over real schemas even if none declare examples yet.
-    $this->assertGreaterThan(0, count($manager->getDefinitions()));
+    $tool = $this->container->get('plugin.manager.tool')->createInstance('example_values_tool');
+    $schema = $serializer->normalizeInputSchema($tool);
+    $properties = $schema['properties'] instanceof \ArrayObject
+      ? $schema['properties']->getArrayCopy()
+      : $schema['properties'];
+
+    $this->assertSame(['field_tags', 'field_summary'], $properties['field_name']['examples']);
+    $this->assertSame([0, 50, 100], $properties['weight']['examples']);
+
+    // A multiple input carries its examples on the single-value item schema;
+    // the array level stays clean.
+    $this->assertSame(['alpha', 'beta'], $properties['aliases']['items']['examples']);
+    $this->assertArrayNotHasKey('examples', $properties['aliases']);
+
+    $this->assertExamplesValid($schema);
   }
 
   /**

@@ -38,10 +38,14 @@ class InputDefinition extends ContextDefinition implements InputDefinitionInterf
    * @param bool $locked
    *   Whether the input is locked, meaning it cannot be changed by context or
    *   configuration.
+   * @param array $examples
+   *   Illustrative example values emitted as the JSON Schema examples
+   *   keyword.
    */
-  public function __construct($data_type, string|TranslatableMarkup $label, string|TranslatableMarkup $description, $required = TRUE, $multiple = FALSE, $default_value = NULL, ?array $constraints = [], bool $locked = FALSE) {
+  public function __construct($data_type, string|TranslatableMarkup $label, string|TranslatableMarkup $description, $required = TRUE, $multiple = FALSE, $default_value = NULL, ?array $constraints = [], bool $locked = FALSE, array $examples = []) {
     parent::__construct($data_type, $label, $required, $multiple, $description, $default_value, $constraints);
     $this->isLocked = $locked;
+    $this->examples = $examples;
   }
 
   /**

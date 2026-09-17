@@ -32,20 +32,27 @@ An input definition can carry illustrative example values, emitted as the JSON
 Schema `examples` keyword next to `default` when the definition is serialized.
 Examples help a non-deterministic caller (an LLM function call, an MCP client)
 produce well-formed values for inputs whose shape is not obvious from the type
-and description alone:
+and description alone. Declare them in the `#[Tool]` attribute:
 
 ```php
-$definition->setExamples(['field_tags', 'field_summary']);
+'field_name' => new InputDefinition(
+  data_type: 'string',
+  label: new TranslatableMarkup('Field name'),
+  description: new TranslatableMarkup('The machine name of the field.'),
+  examples: ['field_tags', 'field_summary'],
+),
 ```
+
+`setExamples()` sets them on an already built definition. Examples always
+describe a single value: on a `multiple: TRUE` input they are emitted on the
+item schema (`items.examples`) and the array level stays clean.
 
 Examples are annotations, not validation constraints: they are emitted verbatim
 and never validated or stripped at runtime. They are authored against the
 definition as declared — an event subscriber or refiner that re-types an input
 in place is responsible for updating or clearing its examples, the same
 contract that applies to `default_value`. A subscriber that swaps in a whole
-replacement definition sheds them automatically. Because examples are set with
-a method call, they cannot be declared inside a `#[Tool]` attribute; set them
-from `refineInputDefinition()` or wherever definitions are built imperatively.
+replacement definition sheds them automatically.
 
 ## Output definitions
 

@@ -14,8 +14,9 @@ composer require drupal/tool
 drush en tool
 ```
 
-The base `tool` module has no dependencies beyond Drupal core. On its own it adds
-the tool plugin type and the Drush commands, but no tools and no user interface.
+The base `tool` module depends only on Drupal core's Serialization module,
+which is enabled automatically. On its own it adds the tool plugin type and the
+Drush commands, but no tools and no user interface.
 
 ## Optional submodules
 

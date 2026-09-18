@@ -6,6 +6,8 @@ namespace Drupal\tool\Drush\Commands;
 
 use Drupal\Component\Serialization\Json;
 use Drupal\Component\Utility\Unicode;
+use Drupal\tool\Drush\DrushInvoker;
+use Drupal\tool\Normalizer\ToolDefinitionSerializer;
 use Drupal\tool\Tool\ToolDefinition;
 use Drupal\tool\Tool\ToolManager;
 use Drush\Attributes\Argument;
@@ -31,10 +33,14 @@ final class ToolInfoCommand extends DrushCommands {
    *
    * @param \Drupal\tool\Tool\ToolManager $toolManager
    *   The tool plugin manager.
+   * @param \Drupal\tool\Normalizer\ToolDefinitionSerializer $definitionSerializer
+   *   The tool definition serializer.
    */
   public function __construct(
     #[Autowire(service: 'plugin.manager.tool')]
     private readonly ToolManager $toolManager,
+    #[Autowire(service: 'tool.definition_serializer')]
+    private readonly ToolDefinitionSerializer $definitionSerializer,
   ) {
     parent::__construct();
   }
@@ -66,14 +72,15 @@ final class ToolInfoCommand extends DrushCommands {
 
     /** @var \Drupal\tool\Tool\ToolDefinition $definition */
     $definition = $this->toolManager->getDefinition($tool_id);
+    $schemas = $this->buildSchemas($tool_id);
 
     if ($options['format'] === 'json') {
-      $this->outputInfoAsJson($tool_id, $definition);
+      $this->outputInfoAsJson($tool_id, $definition, $schemas);
       return self::EXIT_SUCCESS;
     }
 
     if ($options['format'] === 'markdown') {
-      $this->outputInfoAsMarkdown($tool_id, $definition);
+      $this->outputInfoAsMarkdown($tool_id, $definition, $schemas['input']);
       return self::EXIT_SUCCESS;
     }
 
@@ -89,7 +96,7 @@ final class ToolInfoCommand extends DrushCommands {
     $this->io()->writeln('<comment>Provider:</comment> ' . ($definition->getProvider() ?? 'Unknown'));
     $this->io()->writeln('');
 
-    $this->outputInputDefinitions($definition);
+    $this->outputInputDefinitions($definition, $schemas['input']);
     $this->outputOutputDefinitions($definition);
 
     $this->io()->writeln('<info>Usage Example:</info>');
@@ -104,8 +111,10 @@ final class ToolInfoCommand extends DrushCommands {
    *   The tool plugin ID.
    * @param \Drupal\tool\Tool\ToolDefinition $definition
    *   The tool definition.
+   * @param array $inputSchema
+   *   The JSON Schema of the tool's inputs.
    */
-  private function outputInfoAsMarkdown(string $tool_id, ToolDefinition $definition): void {
+  private function outputInfoAsMarkdown(string $tool_id, ToolDefinition $definition, array $inputSchema): void {
     $output = $this->output();
 
     $output->writeln('# ' . $tool_id);
@@ -118,22 +127,22 @@ final class ToolInfoCommand extends DrushCommands {
     $output->writeln('');
 
     // Input definitions.
-    $inputDefinitions = $definition->getInputDefinitions(TRUE);
-    if (!empty($inputDefinitions)) {
+    $inputRows = $this->buildInputRows($definition, $inputSchema);
+    if (!empty($inputRows)) {
       $output->writeln('## Input Definitions');
       $output->writeln('');
-      $output->writeln('| Name | Type | Required | Multiple | Locked | Description |');
-      $output->writeln('|------|------|----------|----------|--------|-------------|');
-      foreach ($inputDefinitions as $name => $inputDef) {
-        $output->writeln(sprintf(
-          '| %s | %s | %s | %s | %s | %s |',
-          $name,
-          $inputDef->getDataType(),
-          $inputDef->isRequired() ? 'Yes' : 'No',
-          $inputDef->isMultiple() ? 'Yes' : 'No',
-          $inputDef->isLocked() ? 'Yes' : 'No',
-          (string) $inputDef->getDescription(),
-        ));
+      $output->writeln('| Name | Type | Required | Multiple | Locked | Constraints | Description |');
+      $output->writeln('|------|------|----------|----------|--------|-------------|-------------|');
+      foreach ($inputRows as $row) {
+        $output->writeln($this->markdownRow([
+          $row['name'],
+          $row['type'],
+          $row['required'],
+          $row['multiple'],
+          $row['locked'],
+          $row['constraints'],
+          $row['description'],
+        ]));
       }
       $output->writeln('');
     }
@@ -150,14 +159,13 @@ final class ToolInfoCommand extends DrushCommands {
       $output->writeln('| Name | Type | Required | Multiple | Description |');
       $output->writeln('|------|------|----------|----------|-------------|');
       foreach ($outputDefinitions as $name => $outputDef) {
-        $output->writeln(sprintf(
-          '| %s | %s | %s | %s | %s |',
+        $output->writeln($this->markdownRow([
           $name,
           $outputDef->getDataType(),
           $outputDef->isRequired() ? 'Yes' : 'No',
           $outputDef->isMultiple() ? 'Yes' : 'No',
           (string) $outputDef->getDescription(),
-        ));
+        ]));
       }
       $output->writeln('');
     }
@@ -175,14 +183,36 @@ final class ToolInfoCommand extends DrushCommands {
   }
 
   /**
+   * Formats one markdown table row.
+   *
+   * A pipe inside a cell would start a new column and a newline a new row,
+   * so both are neutralized before the cells are joined.
+   *
+   * @param list<string> $cells
+   *   The cell contents.
+   *
+   * @return string
+   *   The row.
+   */
+  private function markdownRow(array $cells): string {
+    $escaped = array_map(
+      static fn(string $cell): string => str_replace(["\r\n", "\r", "\n", '|'], [' ', ' ', ' ', '\|'], $cell),
+      $cells,
+    );
+    return '| ' . implode(' | ', $escaped) . ' |';
+  }
+
+  /**
    * Output tool info as JSON format.
    *
    * @param string $tool_id
    *   The tool plugin ID.
    * @param \Drupal\tool\Tool\ToolDefinition $definition
    *   The tool definition.
+   * @param array{input: array, output: array} $schemas
+   *   The input and output JSON Schemas.
    */
-  private function outputInfoAsJson(string $tool_id, ToolDefinition $definition): void {
+  private function outputInfoAsJson(string $tool_id, ToolDefinition $definition, array $schemas): void {
     $data = [
       'id' => $tool_id,
       'label' => (string) $definition->getLabel(),
@@ -217,7 +247,185 @@ final class ToolInfoCommand extends DrushCommands {
       ];
     }
 
+    $data['input_schema'] = $schemas['input'];
+    $data['output_schema'] = $schemas['output'];
+
     $this->output()->writeln(Json::encode($data));
+  }
+
+  /**
+   * Normalizes the tool's inputs and outputs to JSON Schema.
+   *
+   * The serializer needs a tool instance rather than the definition because
+   * normalization is invoker-aware: ToolDefinitionNormalizeEvent subscribers
+   * key on the invoker to reshape definitions at that boundary.
+   *
+   * @param string $tool_id
+   *   The tool plugin ID.
+   *
+   * @return array{input: array, output: array}
+   *   The input object schema and the output schemas keyed by name.
+   */
+  private function buildSchemas(string $tool_id): array {
+    $tool = $this->toolManager->createInstance($tool_id, [], DrushInvoker::create());
+    return [
+      'input' => $this->definitionSerializer->normalizeInputSchema($tool, include_locked: TRUE),
+      'output' => $this->definitionSerializer->normalizeOutputDefinitions($tool),
+    ];
+  }
+
+  /**
+   * Builds one display row per input, plus a row per property of a map input.
+   *
+   * @param \Drupal\tool\Tool\ToolDefinition $definition
+   *   The tool definition.
+   * @param array $inputSchema
+   *   The JSON Schema of the tool's inputs.
+   *
+   * @return list<array{name: string, type: string, required: string, multiple: string, locked: string, label: string, description: string, constraints: string}>
+   *   The rows in declaration order.
+   */
+  private function buildInputRows(ToolDefinition $definition, array $inputSchema): array {
+    $properties = $this->schemaProperties($inputSchema);
+    $rows = [];
+    foreach ($definition->getInputDefinitions(TRUE) as $name => $inputDef) {
+      $schema = $properties[$name] ?? [];
+      $rows[] = [
+        'name' => $name,
+        'type' => $inputDef->getDataType(),
+        'required' => $inputDef->isRequired() ? 'Yes' : 'No',
+        'multiple' => $inputDef->isMultiple() ? 'Yes' : 'No',
+        'locked' => $inputDef->isLocked() ? 'Yes' : 'No',
+        'label' => (string) $inputDef->getLabel(),
+        'description' => (string) $inputDef->getDescription(),
+        'constraints' => $this->summarizeConstraints($schema),
+      ];
+      foreach ($this->buildPropertyRows($schema, 1) as $row) {
+        $rows[] = $row;
+      }
+    }
+    return $rows;
+  }
+
+  /**
+   * Builds indented rows for the properties of a map schema.
+   *
+   * @param array $schema
+   *   The schema of a map input, or of a list whose items are maps.
+   * @param int $depth
+   *   The nesting depth, used to indent the property name.
+   *
+   * @return list<array{name: string, type: string, required: string, multiple: string, locked: string, label: string, description: string, constraints: string}>
+   *   The property rows, empty for a scalar schema.
+   */
+  private function buildPropertyRows(array $schema, int $depth): array {
+    // A multiple map input emits its property schema under 'items'.
+    if (isset($schema['items']) && is_array($schema['items'])) {
+      $schema = $schema['items'];
+    }
+    $required = isset($schema['required']) && is_array($schema['required']) ? $schema['required'] : [];
+    $rows = [];
+    foreach ($this->schemaProperties($schema) as $name => $property) {
+      // An optional multiple property is typed ['array', 'null'], so resolve
+      // the type rather than comparing the raw keyword. A multiple row shows
+      // the item type, as the top-level rows do.
+      $multiple = $this->schemaType($property) === 'array';
+      $valueSchema = $multiple && isset($property['items']) && is_array($property['items']) ? $property['items'] : $property;
+      $rows[] = [
+        'name' => str_repeat('  ', $depth) . '└ ' . $name,
+        'type' => $this->schemaType($valueSchema),
+        'required' => in_array($name, $required, TRUE) ? 'Yes' : 'No',
+        'multiple' => $multiple ? 'Yes' : 'No',
+        'locked' => '',
+        'label' => is_string($property['title'] ?? NULL) ? $property['title'] : '',
+        'description' => is_string($property['description'] ?? NULL) ? $property['description'] : '',
+        'constraints' => $this->summarizeConstraints($property),
+      ];
+      foreach ($this->buildPropertyRows($property, $depth + 1) as $row) {
+        $rows[] = $row;
+      }
+    }
+    return $rows;
+  }
+
+  /**
+   * Reads the 'properties' member of an object schema as a plain array.
+   *
+   * An empty properties member is an \ArrayObject so it encodes as {}.
+   *
+   * @param array $schema
+   *   An object schema.
+   *
+   * @return array<string, array>
+   *   The property schemas keyed by name.
+   */
+  private function schemaProperties(array $schema): array {
+    $properties = $schema['properties'] ?? [];
+    if ($properties instanceof \ArrayObject) {
+      $properties = $properties->getArrayCopy();
+    }
+    if (!is_array($properties)) {
+      return [];
+    }
+    return array_filter($properties, 'is_array');
+  }
+
+  /**
+   * Reads the JSON Schema type of a value, ignoring a null branch.
+   *
+   * @param array $schema
+   *   The value schema.
+   *
+   * @return string
+   *   The type name, or an empty string when the schema declares none.
+   */
+  private function schemaType(array $schema): string {
+    if (isset($schema['type'])) {
+      $types = is_array($schema['type']) ? $schema['type'] : [$schema['type']];
+      return implode('|', array_diff(array_map('strval', $types), ['null']));
+    }
+    // Optional scalars on 11.1+ cores are emitted as oneOf [type, null].
+    $branches = isset($schema['oneOf']) && is_array($schema['oneOf']) ? $schema['oneOf'] : [];
+    foreach ($branches as $branch) {
+      if (is_array($branch) && isset($branch['type']) && $branch['type'] !== 'null') {
+        return $this->schemaType($branch);
+      }
+    }
+    return '';
+  }
+
+  /**
+   * Summarizes the schema keywords that narrow a value beyond its type.
+   *
+   * @param array $schema
+   *   The value schema.
+   *
+   * @return string
+   *   A comma-separated summary, or an empty string when nothing narrows it.
+   */
+  private function summarizeConstraints(array $schema): string {
+    $parts = [];
+    if (isset($schema['enum']) && is_array($schema['enum'])) {
+      $parts[] = implode('|', array_map(
+        static fn(mixed $value): string => is_string($value) ? $value : Json::encode($value),
+        $schema['enum'],
+      ));
+    }
+    if (array_key_exists('const', $schema)) {
+      $parts[] = 'const ' . Json::encode($schema['const']);
+    }
+    foreach (['format', 'pattern', 'minimum', 'maximum', 'minLength', 'maxLength', 'minItems', 'maxItems'] as $keyword) {
+      if (isset($schema[$keyword]) && is_scalar($schema[$keyword])) {
+        $parts[] = $keyword . ' ' . $schema[$keyword];
+      }
+    }
+    if (isset($schema['items']) && is_array($schema['items'])) {
+      $items = $this->summarizeConstraints($schema['items']);
+      if ($items !== '') {
+        $parts[] = 'items: ' . $items;
+      }
+    }
+    return implode(', ', $parts);
   }
 
   /**
@@ -225,25 +433,28 @@ final class ToolInfoCommand extends DrushCommands {
    *
    * @param \Drupal\tool\Tool\ToolDefinition $definition
    *   The tool definition.
+   * @param array $inputSchema
+   *   The JSON Schema of the tool's inputs.
    */
-  private function outputInputDefinitions(ToolDefinition $definition): void {
-    $inputDefinitions = $definition->getInputDefinitions(TRUE);
-    if (!empty($inputDefinitions)) {
+  private function outputInputDefinitions(ToolDefinition $definition, array $inputSchema): void {
+    $inputRows = $this->buildInputRows($definition, $inputSchema);
+    if (!empty($inputRows)) {
       $this->io()->writeln('<info>Input Definitions:</info>');
       $this->io()->writeln('');
 
       $table = new Table($this->output());
-      $table->setHeaders(['Name', 'Type', 'Required', 'Multiple', 'Locked', 'Label', 'Description']);
+      $table->setHeaders(['Name', 'Type', 'Required', 'Multiple', 'Locked', 'Label', 'Constraints', 'Description']);
 
-      foreach ($inputDefinitions as $name => $inputDef) {
+      foreach ($inputRows as $row) {
         $table->addRow([
-          $name,
-          $inputDef->getDataType(),
-          $inputDef->isRequired() ? 'Yes' : 'No',
-          $inputDef->isMultiple() ? 'Yes' : 'No',
-          $inputDef->isLocked() ? 'Yes' : 'No',
-          (string) $inputDef->getLabel(),
-          Unicode::truncate((string) $inputDef->getDescription(), 40, TRUE, TRUE),
+          $row['name'],
+          $row['type'],
+          $row['required'],
+          $row['multiple'],
+          $row['locked'],
+          $row['label'],
+          $row['constraints'],
+          Unicode::truncate($row['description'], 40, TRUE, TRUE),
         ]);
       }
 

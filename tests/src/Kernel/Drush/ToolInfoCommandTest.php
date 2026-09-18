@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\tool\Kernel\Drush;
 
+use Drupal\Component\Serialization\Json;
 use Drupal\tool\Drush\Commands\ToolInfoCommand;
 use Drush\Commands\DrushCommands;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -19,6 +20,16 @@ use Symfony\Component\Console\Output\BufferedOutput;
 class ToolInfoCommandTest extends DrushCommandTestBase {
 
   /**
+   * {@inheritdoc}
+   */
+  protected static $modules = [
+    'serialization',
+    'tool',
+    'tool_test',
+    'user',
+  ];
+
+  /**
    * Creates a configured ToolInfoCommand instance.
    *
    * @param \Symfony\Component\Console\Input\ArrayInput $input
@@ -30,7 +41,7 @@ class ToolInfoCommandTest extends DrushCommandTestBase {
    *   The command instance.
    */
   protected function createCommand(ArrayInput $input, BufferedOutput $output): ToolInfoCommand {
-    $command = new ToolInfoCommand($this->toolManager);
+    $command = new ToolInfoCommand($this->toolManager, $this->container->get('tool.definition_serializer'));
     $this->configureCommand($command, $input, $output);
     return $command;
   }
@@ -158,6 +169,77 @@ class ToolInfoCommandTest extends DrushCommandTestBase {
     $this->assertStringContainsString('```bash', $content);
     $this->assertStringContainsString('drush tool:run greeting_tool', $content);
     $this->assertStringContainsString('```', $content);
+  }
+
+  /**
+   * Tests that JSON output carries the input and output JSON Schemas.
+   */
+  public function testToolInfoJsonIncludesSchemas(): void {
+    $input = new ArrayInput([]);
+    $output = new BufferedOutput();
+    $command = $this->createCommand($input, $output);
+
+    $result = $command->toolInfo('schema_matrix_tool', ['format' => 'json']);
+
+    $this->assertSame(DrushCommands::EXIT_SUCCESS, $result);
+    $data = Json::decode($output->fetch());
+
+    // The flat inputs stay as they were: downstream skills read them.
+    $this->assertSame('string', $data['inputs']['enum_string']['type']);
+    $this->assertFalse($data['inputs']['enum_string']['locked']);
+    $this->assertSame('map', $data['inputs']['typed_map']['type']);
+
+    $properties = $data['input_schema']['properties'];
+    $this->assertSame('object', $data['input_schema']['type']);
+    $this->assertSame(['alpha', 'beta', 'gamma'], $properties['enum_string']['enum']);
+    $this->assertSame([1, 2, 3], $properties['enum_integer']['enum']);
+    $this->assertSame(['title', 'limit', 'verbose'], array_keys($properties['typed_map']['properties']));
+    $this->assertSame(['title'], $properties['typed_map']['required']);
+    $this->assertSame(1, $properties['range_integer']['minimum']);
+    $this->assertSame(10, $properties['range_integer']['maximum']);
+
+    $this->assertSame(['received'], array_keys($data['output_schema']));
+    $this->assertSame('Received', $data['output_schema']['received']['title']);
+  }
+
+  /**
+   * Tests that the table shows constraints and map properties.
+   */
+  public function testToolInfoTableShowsConstraints(): void {
+    $input = new ArrayInput([]);
+    $output = new BufferedOutput();
+    $command = $this->createCommand($input, $output);
+
+    $command->toolInfo('schema_matrix_tool');
+
+    $content = $output->fetch();
+    $this->assertStringContainsString('Constraints', $content);
+    $this->assertStringContainsString('alpha|beta|gamma', $content);
+    $this->assertStringContainsString('minimum 1, maximum 10', $content);
+    $this->assertStringContainsString('└ title', $content);
+    $this->assertStringContainsString('└ inner', $content);
+    $this->assertStringContainsString('└ count', $content);
+    // An optional multiple property is typed ['array', 'null'] in the schema.
+    $this->assertMatchesRegularExpression('/└ flags\s+\|\s+boolean\s+\|\s+No\s+\|\s+Yes\s+\|/', $content);
+  }
+
+  /**
+   * Tests that markdown shows constraints and map properties.
+   */
+  public function testToolInfoMarkdownShowsConstraints(): void {
+    $input = new ArrayInput([]);
+    $output = new BufferedOutput();
+    $command = $this->createCommand($input, $output);
+
+    $command->toolInfo('schema_matrix_tool', ['format' => 'markdown']);
+
+    $content = $output->fetch();
+    $this->assertStringContainsString('| Name | Type | Required | Multiple | Locked | Constraints | Description |', $content);
+    // A raw pipe in a cell would split the enum across columns.
+    $this->assertStringContainsString('| enum_string | string | No | No | No | alpha\|beta\|gamma |', $content);
+    $this->assertStringNotContainsString('| alpha|beta|gamma |', $content);
+    $this->assertStringContainsString('|   └ title | string | Yes |', $content);
+    $this->assertStringContainsString('|   └ flags | boolean | No | Yes |', $content);
   }
 
   /**

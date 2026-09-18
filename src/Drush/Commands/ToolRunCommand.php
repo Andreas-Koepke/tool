@@ -8,6 +8,7 @@ use Drupal\Component\Serialization\Json;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Session\AccountSwitcherInterface;
 use Drupal\Core\Session\AnonymousUserSession;
+use Drupal\tool\Drush\DrushInvoker;
 use Drupal\tool\Tool\ToolManager;
 use Drush\Attributes\Argument;
 use Drush\Attributes\Command;
@@ -153,7 +154,7 @@ final class ToolRunCommand extends DrushCommands {
   private function executeTool(string $tool_id, array $inputValues, array $options): int {
     // Create tool instance.
     /** @var \Drupal\tool\Tool\ToolInterface $tool */
-    $tool = $this->toolManager->createInstance($tool_id);
+    $tool = $this->toolManager->createInstance($tool_id, [], DrushInvoker::create());
 
     // Set input values.
     foreach ($inputValues as $name => $value) {

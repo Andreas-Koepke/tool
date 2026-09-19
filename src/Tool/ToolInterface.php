@@ -192,4 +192,16 @@ interface ToolInterface extends ExecutableResultInterface, TypedInputsInterface,
    */
   public function access(?AccountInterface $account = NULL, bool $return_as_object = FALSE): bool|AccessResultInterface;
 
+  /**
+   * Checks if the tool is executable.
+   *
+   * This method determines whether the tool meets all requirements to be
+   * executed. This can include checking for required services, configuration,
+   * dependencies, or any other conditions that must be met.
+   *
+   * @return bool
+   *   TRUE if the tool is executable, FALSE otherwise.
+   */
+  public function isExecutable(): bool;
+
 }

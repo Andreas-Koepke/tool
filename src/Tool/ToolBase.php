@@ -237,6 +237,13 @@ abstract class ToolBase extends PluginBase implements ToolInterface, ContainerFa
   }
 
   /**
+   * {@inheritdoc}
+   */
+  public function isExecutable(): bool {
+    return TRUE;
+  }
+
+  /**
    * Checks access for the tool.
    *
    * This method is used to determine if the current user has access to execute

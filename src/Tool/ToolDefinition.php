@@ -74,6 +74,13 @@ class ToolDefinition extends PluginDefinition implements DerivablePluginDefiniti
   protected ToolOperation $operation;
 
   /**
+   * Whether the tool is executable.
+   *
+   * @var bool|null
+   */
+  protected ?bool $executable = NULL;
+
+  /**
    * The name of the deriver of this tool definition, if any.
    *
    * @var string|null
@@ -463,6 +470,29 @@ class ToolDefinition extends PluginDefinition implements DerivablePluginDefiniti
    */
   public function setOperation(ToolOperation $operation): static {
     $this->operation = $operation;
+    return $this;
+  }
+
+  /**
+   * Gets whether this tool is executable.
+   *
+   * @return bool|null
+   *   TRUE if the tool is executable, FALSE if not, NULL if not yet determined.
+   */
+  public function isExecutable(): ?bool {
+    return $this->executable;
+  }
+
+  /**
+   * Sets whether this tool is executable.
+   *
+   * @param bool $executable
+   *   TRUE if the tool is executable, FALSE otherwise.
+   *
+   * @return $this
+   */
+  public function setExecutable(bool $executable): static {
+    $this->executable = $executable;
     return $this;
   }
 

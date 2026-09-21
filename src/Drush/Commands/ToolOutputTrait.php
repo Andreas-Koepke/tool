@@ -6,6 +6,9 @@ namespace Drupal\tool\Drush\Commands;
 
 use Drupal\Component\Serialization\Json;
 use Drupal\Component\Utility\Unicode;
+use Drupal\tool\Drush\RequirementStatus;
+use Drupal\tool\Drush\UnmetFilter;
+use Drupal\tool\Tool\ToolManager;
 use Symfony\Component\Console\Helper\Table;
 use Symfony\Component\Console\Output\OutputInterface;
 
@@ -15,16 +18,58 @@ use Symfony\Component\Console\Output\OutputInterface;
 trait ToolOutputTrait {
 
   /**
+   * Probes the requirements of every listed tool.
+   *
+   * @param \Drupal\tool\Tool\ToolManager $manager
+   *   The tool plugin manager.
+   * @param \Drupal\tool\Tool\ToolDefinition[] $definitions
+   *   The tool definitions keyed by plugin ID.
+   *
+   * @return \Drupal\tool\Drush\RequirementStatus[]
+   *   The statuses keyed by plugin ID.
+   */
+  private function requirementStatuses(ToolManager $manager, array $definitions): array {
+    $statuses = [];
+    foreach (array_keys($definitions) as $plugin_id) {
+      $statuses[$plugin_id] = RequirementStatus::forTool($manager, (string) $plugin_id);
+    }
+    return $statuses;
+  }
+
+  /**
+   * Drops the tools the --unmet option excludes.
+   *
+   * @param \Drupal\tool\Tool\ToolDefinition[] $definitions
+   *   The tool definitions keyed by plugin ID.
+   * @param \Drupal\tool\Drush\RequirementStatus[] $statuses
+   *   The statuses keyed by plugin ID.
+   * @param \Drupal\tool\Drush\UnmetFilter $filter
+   *   The parsed --unmet option.
+   *
+   * @return \Drupal\tool\Tool\ToolDefinition[]
+   *   The definitions that stay in the listing.
+   */
+  private function filterByRequirementStatus(array $definitions, array $statuses, UnmetFilter $filter): array {
+    return array_filter(
+      $definitions,
+      fn(string|int $plugin_id) => $filter->keeps($statuses[$plugin_id]),
+      ARRAY_FILTER_USE_KEY,
+    );
+  }
+
+  /**
    * Output tools as a table.
    *
    * @param \Drupal\tool\Tool\ToolDefinition[] $definitions
    *   The tool definitions keyed by plugin ID.
+   * @param \Drupal\tool\Drush\RequirementStatus[] $statuses
+   *   The statuses keyed by plugin ID.
    * @param \Symfony\Component\Console\Output\OutputInterface $output
    *   The output interface.
    */
-  private function outputToolsAsTable(array $definitions, OutputInterface $output): void {
+  private function outputToolsAsTable(array $definitions, array $statuses, OutputInterface $output): void {
     $table = new Table($output);
-    $table->setHeaders(['ID', 'Label', 'Operation', 'Description']);
+    $table->setHeaders(['ID', 'Label', 'Operation', 'Requirements', 'Description']);
 
     foreach ($definitions as $plugin_id => $definition) {
       $description = (string) $definition->getDescription();
@@ -33,6 +78,7 @@ trait ToolOutputTrait {
         $plugin_id,
         (string) $definition->getLabel(),
         $definition->getOperation()->value,
+        $statuses[$plugin_id]->label(),
         $description,
       ]);
     }
@@ -45,12 +91,14 @@ trait ToolOutputTrait {
    *
    * @param \Drupal\tool\Tool\ToolDefinition[] $definitions
    *   The tool definitions keyed by plugin ID.
+   * @param \Drupal\tool\Drush\RequirementStatus[] $statuses
+   *   The statuses keyed by plugin ID.
    * @param \Symfony\Component\Console\Output\OutputInterface $output
    *   The output interface.
    * @param string|null $summary
    *   Optional summary line to display at the end.
    */
-  private function outputToolsAsMarkdown(array $definitions, OutputInterface $output, ?string $summary = NULL): void {
+  private function outputToolsAsMarkdown(array $definitions, array $statuses, OutputInterface $output, ?string $summary = NULL): void {
     $output->writeln('# Tools');
     $output->writeln('');
 
@@ -60,6 +108,7 @@ trait ToolOutputTrait {
       $output->writeln('');
       $output->writeln('**Label:** ' . (string) $definition->getLabel());
       $output->writeln('**Operation:** ' . $definition->getOperation()->value);
+      $output->writeln('**Requirements:** ' . $statuses[$plugin_id]->label());
       $output->writeln('');
       $output->writeln('**Description:**');
       $output->writeln((string) $definition->getDescription());

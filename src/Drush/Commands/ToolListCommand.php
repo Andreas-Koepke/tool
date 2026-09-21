@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\tool\Drush\Commands;
 
+use Drupal\tool\Drush\UnmetFilter;
 use Drupal\tool\Tool\ToolManager;
 use Drupal\tool\Tool\ToolOperation;
 use Drush\Attributes\Command;
@@ -43,15 +44,25 @@ final class ToolListCommand extends DrushCommands {
   #[Command(name: 'tool:list', aliases: ['tools', 'tlist'])]
   #[Option(name: 'format', description: 'Output format: table (default) or markdown.')]
   #[Option(name: 'operation', description: 'Filter by operation: explain, read, transform, trigger, write.')]
+  #[Option(name: 'unmet', description: 'Tools with unmet requirements: show (default), hide, or only.')]
   #[Usage(name: 'drush tool:list', description: 'List all available tools.')]
   #[Usage(name: 'drush tool:list --format=markdown', description: 'List all tools as markdown with full descriptions.')]
   #[Usage(name: 'drush tool:list --operation=read', description: 'List only read-only tools.')]
+  #[Usage(name: 'drush tool:list --unmet=only', description: 'List only tools that still need configuration.')]
   public function listTools(
     array $options = [
       'format' => 'table',
       'operation' => NULL,
+      'unmet' => 'show',
     ],
   ): int {
+    $unmetOption = (string) ($options['unmet'] ?? UnmetFilter::Show->value);
+    $unmetFilter = UnmetFilter::tryFrom($unmetOption);
+    if (!$unmetFilter) {
+      $this->io()->writeln('<error>Invalid unmet: ' . $unmetOption . '. Valid values: ' . UnmetFilter::describeValues() . '</error>');
+      return self::EXIT_FAILURE;
+    }
+
     $definitions = $this->toolManager->getDefinitions();
 
     // Filter by operation if specified.
@@ -64,17 +75,20 @@ final class ToolListCommand extends DrushCommands {
       $definitions = array_filter($definitions, fn($def) => $def->getOperation() === $operation);
     }
 
+    $statuses = $this->requirementStatuses($this->toolManager, $definitions);
+    $definitions = $this->filterByRequirementStatus($definitions, $statuses, $unmetFilter);
+
     if (empty($definitions)) {
       $this->io()->writeln('<comment>No tools found.</comment>');
       return self::EXIT_SUCCESS;
     }
 
     if ($options['format'] === 'markdown') {
-      $this->outputToolsAsMarkdown($definitions, $this->output());
+      $this->outputToolsAsMarkdown($definitions, $statuses, $this->output());
       return self::EXIT_SUCCESS;
     }
 
-    $this->outputToolsAsTable($definitions, $this->output());
+    $this->outputToolsAsTable($definitions, $statuses, $this->output());
     $this->io()->writeln('');
     $this->io()->writeln('<info>Total tools: ' . count($definitions) . '</info>');
     return self::EXIT_SUCCESS;

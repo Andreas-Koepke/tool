@@ -67,6 +67,109 @@ class ToolSearchCommandTest extends DrushCommandTestBase {
   }
 
   /**
+   * Tests that search results show each tool's requirement status.
+   */
+  public function testSearchShowsRequirementStatus(): void {
+    $input = new ArrayInput([]);
+    $output = new BufferedOutput();
+    $command = $this->createCommand($input, $output);
+
+    $result = $command->searchTools('requirements');
+
+    $content = $output->fetch();
+    $this->assertSame(DrushCommands::EXIT_SUCCESS, $result);
+    $this->assertStringContainsString('Requirements', $content);
+    $this->assertMatchesRegularExpression('/no_requirements_tool .*\| Met /', $content);
+    $this->assertMatchesRegularExpression('/unmet_requirements_tool .*\| Test API key is not configured\. /', $content);
+    $this->assertStringContainsString('Found 2 tool(s) matching: requirements', $content);
+  }
+
+  /**
+   * Tests that --unmet=hide drops matching tools with unmet requirements.
+   */
+  public function testSearchHideUnmet(): void {
+    $input = new ArrayInput([]);
+    $output = new BufferedOutput();
+    $command = $this->createCommand($input, $output);
+
+    $result = $command->searchTools('requirements', [
+      'match' => 'or',
+      'format' => 'table',
+      'operation' => NULL,
+      'unmet' => 'hide',
+    ]);
+
+    $content = $output->fetch();
+    $this->assertSame(DrushCommands::EXIT_SUCCESS, $result);
+    $this->assertStringContainsString('no_requirements_tool', $content);
+    $this->assertStringNotContainsString('unmet_requirements_tool', $content);
+    $this->assertStringContainsString('Found 1 tool(s) matching: requirements', $content);
+  }
+
+  /**
+   * Tests that --unmet=only keeps just the matches with unmet requirements.
+   */
+  public function testSearchOnlyUnmet(): void {
+    $input = new ArrayInput([]);
+    $output = new BufferedOutput();
+    $command = $this->createCommand($input, $output);
+
+    $result = $command->searchTools('requirements', [
+      'match' => 'or',
+      'format' => 'markdown',
+      'operation' => NULL,
+      'unmet' => 'only',
+    ]);
+
+    $content = $output->fetch();
+    $this->assertSame(DrushCommands::EXIT_SUCCESS, $result);
+    $this->assertStringNotContainsString('## no_requirements_tool', $content);
+    $this->assertStringContainsString('## unmet_requirements_tool', $content);
+    $this->assertStringContainsString('**Requirements:** Test API key is not configured.', $content);
+    $this->assertStringContainsString('Found 1 tool(s) matching: requirements', $content);
+  }
+
+  /**
+   * Tests that a filter leaving no matches reports no tools found.
+   */
+  public function testSearchUnmetFilterLeavesNoMatches(): void {
+    $input = new ArrayInput([]);
+    $output = new BufferedOutput();
+    $command = $this->createCommand($input, $output);
+
+    $result = $command->searchTools('greeting', [
+      'match' => 'or',
+      'format' => 'table',
+      'operation' => NULL,
+      'unmet' => 'only',
+    ]);
+
+    $content = $output->fetch();
+    $this->assertSame(DrushCommands::EXIT_SUCCESS, $result);
+    $this->assertStringContainsString('No tools found matching: greeting', $content);
+  }
+
+  /**
+   * Tests that tool:search rejects an invalid --unmet value.
+   */
+  public function testSearchInvalidUnmet(): void {
+    $input = new ArrayInput([]);
+    $output = new BufferedOutput();
+    $command = $this->createCommand($input, $output);
+
+    $result = $command->searchTools('greeting', [
+      'match' => 'or',
+      'format' => 'table',
+      'operation' => NULL,
+      'unmet' => 'bogus',
+    ]);
+
+    $content = $output->fetch();
+    $this->assertSame(DrushCommands::EXIT_FAILURE, $result);
+    $this->assertStringContainsString('Invalid unmet: bogus. Valid values: show, hide, only', $content);
+  }
+
+  /**
    * Tests that tool:search rejects empty keywords.
    */
   public function testSearchEmptyKeywords(): void {

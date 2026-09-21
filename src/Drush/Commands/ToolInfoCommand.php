@@ -7,6 +7,7 @@ namespace Drupal\tool\Drush\Commands;
 use Drupal\Component\Serialization\Json;
 use Drupal\Component\Utility\Unicode;
 use Drupal\tool\Drush\DrushInvoker;
+use Drupal\tool\Drush\RequirementStatus;
 use Drupal\tool\Normalizer\ToolDefinitionSerializer;
 use Drupal\tool\Tool\ToolDefinition;
 use Drupal\tool\Tool\ToolManager;
@@ -72,15 +73,16 @@ final class ToolInfoCommand extends DrushCommands {
 
     /** @var \Drupal\tool\Tool\ToolDefinition $definition */
     $definition = $this->toolManager->getDefinition($tool_id);
+    $requirements = RequirementStatus::forTool($this->toolManager, $tool_id);
     $schemas = $this->buildSchemas($tool_id);
 
     if ($options['format'] === 'json') {
-      $this->outputInfoAsJson($tool_id, $definition, $schemas);
+      $this->outputInfoAsJson($tool_id, $definition, $requirements, $schemas);
       return self::EXIT_SUCCESS;
     }
 
     if ($options['format'] === 'markdown') {
-      $this->outputInfoAsMarkdown($tool_id, $definition, $schemas['input']);
+      $this->outputInfoAsMarkdown($tool_id, $definition, $requirements, $schemas['input'] ?? []);
       return self::EXIT_SUCCESS;
     }
 
@@ -94,9 +96,10 @@ final class ToolInfoCommand extends DrushCommands {
     $this->io()->writeln('<comment>Operation:</comment> ' . (string) $definition->getOperation()->getLabel() . ' (' . (string) $definition->getOperation()->value . ')');
     $this->io()->writeln('<comment>Destructive:</comment> ' . ($definition->isDestructive() ? 'Yes' : 'No'));
     $this->io()->writeln('<comment>Provider:</comment> ' . ($definition->getProvider() ?? 'Unknown'));
+    $this->io()->writeln('<comment>Requirements:</comment> ' . $requirements->label());
     $this->io()->writeln('');
 
-    $this->outputInputDefinitions($definition, $schemas['input']);
+    $this->outputInputDefinitions($definition, $schemas['input'] ?? []);
     $this->outputOutputDefinitions($definition);
 
     $this->io()->writeln('<info>Usage Example:</info>');
@@ -111,10 +114,12 @@ final class ToolInfoCommand extends DrushCommands {
    *   The tool plugin ID.
    * @param \Drupal\tool\Tool\ToolDefinition $definition
    *   The tool definition.
+   * @param \Drupal\tool\Drush\RequirementStatus $requirements
+   *   The tool's requirement status.
    * @param array $inputSchema
-   *   The JSON Schema of the tool's inputs.
+   *   The JSON Schema of the tool's inputs, empty when it has none.
    */
-  private function outputInfoAsMarkdown(string $tool_id, ToolDefinition $definition, array $inputSchema): void {
+  private function outputInfoAsMarkdown(string $tool_id, ToolDefinition $definition, RequirementStatus $requirements, array $inputSchema): void {
     $output = $this->output();
 
     $output->writeln('# ' . $tool_id);
@@ -124,6 +129,7 @@ final class ToolInfoCommand extends DrushCommands {
     $output->writeln('**Operation:** ' . (string) $definition->getOperation()->getLabel() . ' (' . $definition->getOperation()->value . ')');
     $output->writeln('**Destructive:** ' . ($definition->isDestructive() ? 'Yes' : 'No'));
     $output->writeln('**Provider:** ' . ($definition->getProvider() ?? 'Unknown'));
+    $output->writeln('**Requirements:** ' . $requirements->label());
     $output->writeln('');
 
     // Input definitions.
@@ -209,10 +215,13 @@ final class ToolInfoCommand extends DrushCommands {
    *   The tool plugin ID.
    * @param \Drupal\tool\Tool\ToolDefinition $definition
    *   The tool definition.
-   * @param array{input: array, output: array} $schemas
-   *   The input and output JSON Schemas.
+   * @param \Drupal\tool\Drush\RequirementStatus $requirements
+   *   The tool's requirement status.
+   * @param array{input: array, output: array}|null $schemas
+   *   The input and output JSON Schemas, NULL when the tool could not be
+   *   instantiated.
    */
-  private function outputInfoAsJson(string $tool_id, ToolDefinition $definition, array $schemas): void {
+  private function outputInfoAsJson(string $tool_id, ToolDefinition $definition, RequirementStatus $requirements, ?array $schemas): void {
     $data = [
       'id' => $tool_id,
       'label' => (string) $definition->getLabel(),
@@ -220,6 +229,7 @@ final class ToolInfoCommand extends DrushCommands {
       'operation' => $definition->getOperation()->value,
       'destructive' => $definition->isDestructive(),
       'provider' => $definition->getProvider() ?? 'unknown',
+      'requirements' => $requirements->toArray(),
     ];
 
     $inputDefinitions = $definition->getInputDefinitions(TRUE);
@@ -247,8 +257,10 @@ final class ToolInfoCommand extends DrushCommands {
       ];
     }
 
-    $data['input_schema'] = $schemas['input'];
-    $data['output_schema'] = $schemas['output'];
+    if ($schemas !== NULL) {
+      $data['input_schema'] = $schemas['input'];
+      $data['output_schema'] = $schemas['output'];
+    }
 
     $this->output()->writeln(Json::encode($data));
   }
@@ -263,11 +275,19 @@ final class ToolInfoCommand extends DrushCommands {
    * @param string $tool_id
    *   The tool plugin ID.
    *
-   * @return array{input: array, output: array}
-   *   The input object schema and the output schemas keyed by name.
+   * @return array{input: array, output: array}|null
+   *   The input object schema and the output schemas keyed by name, or NULL
+   *   when the tool cannot be instantiated.
    */
-  private function buildSchemas(string $tool_id): array {
-    $tool = $this->toolManager->createInstance($tool_id, [], DrushInvoker::create());
+  private function buildSchemas(string $tool_id): ?array {
+    try {
+      $tool = $this->toolManager->createInstance($tool_id, [], DrushInvoker::create());
+    }
+    catch (\Throwable) {
+      // The requirement status already reports why create() failed, and
+      // there is no instance to normalize.
+      return NULL;
+    }
     return [
       'input' => $this->definitionSerializer->normalizeInputSchema($tool, include_locked: TRUE),
       'output' => $this->definitionSerializer->normalizeOutputDefinitions($tool),

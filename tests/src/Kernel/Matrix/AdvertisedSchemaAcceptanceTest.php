@@ -90,6 +90,10 @@ class AdvertisedSchemaAcceptanceTest extends KernelTestBase {
       // asserts. A tool that rejects every value cannot satisfy an
       // acceptance property.
       'refiner_contract_tool' => 'throws on set by design',
+      // A fixture whose create() throws, so the Drush listing commands can
+      // prove one broken plugin does not hide the rest. It has no schema
+      // to accept values against.
+      'broken_constructor_tool' => 'throws on create by design',
     ];
   }
 

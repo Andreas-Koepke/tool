@@ -18,10 +18,19 @@ Options:
 - `--format`: `table` (default) or `markdown`. Markdown prints full descriptions.
 - `--operation`: filter by operation. One of `explain`, `read`, `transform`,
   `trigger`, `write`.
+- `--unmet`: what to do with tools whose requirements are unmet. `show`
+  (default) lists them with the reason, `hide` drops them, `only` lists nothing
+  else.
+
+Each row carries a `Requirements` column: `Met`, or the message from the tool's
+`checkRequirements()`. See [Requirement status](#requirement-status).
 
 ```bash
 # Only read-only tools, as markdown.
 drush tool:list --operation=read --format=markdown
+
+# What still needs configuring before it can run.
+drush tool:list --unmet=only
 ```
 
 ## tool:search
@@ -39,15 +48,22 @@ Options:
 - `--match`: `or` (default, match any keyword) or `and` (match all keywords).
 - `--format`: `table` (default) or `markdown`.
 - `--operation`: filter by operation, as above.
+- `--unmet`: `show` (default), `hide`, or `only`, as above.
+
+Results carry the same `Requirements` column as `tool:list`. Only the tools that
+match the keywords are probed.
 
 ```bash
 drush tool:search "email send" --match=and
+
+# Matching tools that are ready to run.
+drush tool:search "email" --unmet=hide
 ```
 
 ## tool:info
 
-Show the full definition of one tool: its operation, flags, and input and output
-definitions.
+Show the full definition of one tool: its operation, flags, requirement status,
+and input and output definitions.
 
 ```bash
 drush tool:info send_email
@@ -60,6 +76,31 @@ Options:
 - `--format`: `table` (default), `markdown`, or `json`.
 
 The `json` format is useful for feeding a tool definition into other tooling.
+It carries the tool's JSON Schema as `input_schema` and `output_schema`, and its
+requirement status as `requirements`:
+
+```json
+"requirements": {"met": false, "message": "Test API key is not configured."}
+```
+
+`tool:info` exits `0` whether or not the requirements are met. It describes the
+tool; `requirements.met` is the signal for scripts.
+
+## Requirement status
+
+`checkRequirements()` is a configuration-time signal: it tells you whether a tool
+is ready to use before you add it to a workflow or agent. `tool:list`,
+`tool:search`, and `tool:info` instantiate the tool and call it, then report one
+of:
+
+- `Met`: the tool raised no `RequirementsException`.
+- The exception message, such as `Test API key is not configured.`
+- `Could not instantiate tool: ...` when the plugin's `create()` throws, for
+  example because its provider has a broken dependency. One such plugin never
+  hides the rest of the listing.
+
+Execution never consults `checkRequirements()`. A tool with unmet requirements
+still runs through `tool:run` and fails on its own terms.
 
 ## tool:run
 
@@ -109,6 +150,6 @@ whose operation is `write` or `trigger`.
 Successful commands return exit code `0`. `tool:run` returns `1` for an unknown
 tool, invalid input or user, denied access, an execution error, or a failed result.
 `tool:info` returns `1` for an unknown tool. `tool:list` and `tool:search` return
-`1` for an invalid operation filter, and `tool:search` also returns `1` when no
-search keywords are provided. An empty list or a search with no matches is a
-successful result (`0`), not an error.
+`1` for an invalid `--operation` or `--unmet` value, and `tool:search` also
+returns `1` when no search keywords are provided. An empty list or a search with
+no matches is a successful result (`0`), not an error.

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\tool\Drush\Commands;
 
+use Drupal\tool\Drush\UnmetFilter;
 use Drupal\tool\Tool\ToolManager;
 use Drupal\tool\Tool\ToolOperation;
 use Drush\Attributes\Argument;
@@ -48,22 +49,32 @@ final class ToolSearchCommand extends DrushCommands {
   #[Option(name: 'match', description: 'Match mode: or (default) or and.')]
   #[Option(name: 'format', description: 'Output format: table (default) or markdown.')]
   #[Option(name: 'operation', description: 'Filter by operation: explain, read, transform, trigger, write.')]
+  #[Option(name: 'unmet', description: 'Tools with unmet requirements: show (default), hide, or only.')]
   #[Usage(name: 'drush tool:search "email send"', description: 'Search for tools matching "email" OR "send".')]
   #[Usage(name: 'drush tool:search "email send" --match=and', description: 'Search for tools matching "email" AND "send".')]
   #[Usage(name: 'drush tool:search "email send" --format=markdown', description: 'Search with full descriptions in markdown.')]
   #[Usage(name: 'drush tool:search "email" --operation=read', description: 'Search for read-only tools matching "email".')]
+  #[Usage(name: 'drush tool:search "email" --unmet=hide', description: 'Search only tools whose requirements are met.')]
   public function searchTools(
     string $keywords,
     array $options = [
       'match' => 'or',
       'format' => 'table',
       'operation' => NULL,
+      'unmet' => 'show',
     ],
   ): int {
     $searchTerms = array_filter(array_map('trim', explode(' ', strtolower($keywords))));
 
     if (empty($searchTerms)) {
       $this->io()->writeln('<error>Please provide at least one search keyword.</error>');
+      return self::EXIT_FAILURE;
+    }
+
+    $unmetOption = (string) ($options['unmet'] ?? UnmetFilter::Show->value);
+    $unmetFilter = UnmetFilter::tryFrom($unmetOption);
+    if (!$unmetFilter) {
+      $this->io()->writeln('<error>Invalid unmet: ' . $unmetOption . '. Valid values: ' . UnmetFilter::describeValues() . '</error>');
       return self::EXIT_FAILURE;
     }
 
@@ -120,6 +131,9 @@ final class ToolSearchCommand extends DrushCommands {
       }
     }
 
+    $statuses = $this->requirementStatuses($this->toolManager, $matchingTools);
+    $matchingTools = $this->filterByRequirementStatus($matchingTools, $statuses, $unmetFilter);
+
     if (empty($matchingTools)) {
       $this->io()->writeln('<comment>No tools found matching: ' . implode(" $operator ", $searchTerms) . '</comment>');
       return self::EXIT_SUCCESS;
@@ -128,11 +142,11 @@ final class ToolSearchCommand extends DrushCommands {
     $summary = 'Found ' . count($matchingTools) . ' tool(s) matching: ' . implode(" $operator ", $searchTerms);
 
     if ($options['format'] === 'markdown') {
-      $this->outputToolsAsMarkdown($matchingTools, $this->output(), $summary);
+      $this->outputToolsAsMarkdown($matchingTools, $statuses, $this->output(), $summary);
       return self::EXIT_SUCCESS;
     }
 
-    $this->outputToolsAsTable($matchingTools, $this->output());
+    $this->outputToolsAsTable($matchingTools, $statuses, $this->output());
     $this->io()->writeln('');
     $this->io()->writeln('<info>' . $summary . '</info>');
     return self::EXIT_SUCCESS;

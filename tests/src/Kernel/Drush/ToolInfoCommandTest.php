@@ -96,6 +96,65 @@ class ToolInfoCommandTest extends DrushCommandTestBase {
   }
 
   /**
+   * Tests that the table shows whether requirements are met.
+   */
+  public function testToolInfoShowsRequirementStatus(): void {
+    $input = new ArrayInput([]);
+    $output = new BufferedOutput();
+    $command = $this->createCommand($input, $output);
+
+    $command->toolInfo('no_requirements_tool');
+    $this->assertStringContainsString('Requirements: Met', $output->fetch());
+
+    $result = $command->toolInfo('unmet_requirements_tool');
+    $content = $output->fetch();
+    $this->assertSame(DrushCommands::EXIT_SUCCESS, $result);
+    $this->assertStringContainsString('Requirements: Test API key is not configured.', $content);
+
+    $command->toolInfo('broken_constructor_tool');
+    $this->assertStringContainsString('Requirements: Could not instantiate tool: Service "tool_test.missing" not found.', $output->fetch());
+  }
+
+  /**
+   * Tests that markdown shows whether requirements are met.
+   */
+  public function testToolInfoMarkdownShowsRequirementStatus(): void {
+    $input = new ArrayInput([]);
+    $output = new BufferedOutput();
+    $command = $this->createCommand($input, $output);
+
+    $command->toolInfo('unmet_requirements_tool', ['format' => 'markdown']);
+
+    $this->assertStringContainsString('**Requirements:** Test API key is not configured.', $output->fetch());
+  }
+
+  /**
+   * Tests that JSON carries the requirement status.
+   */
+  public function testToolInfoJsonIncludesRequirementStatus(): void {
+    $input = new ArrayInput([]);
+    $output = new BufferedOutput();
+    $command = $this->createCommand($input, $output);
+
+    $command->toolInfo('no_requirements_tool', ['format' => 'json']);
+    $data = Json::decode($output->fetch());
+    $this->assertSame(['met' => TRUE, 'message' => NULL], $data['requirements']);
+
+    $result = $command->toolInfo('unmet_requirements_tool', ['format' => 'json']);
+    $data = Json::decode($output->fetch());
+    $this->assertSame(DrushCommands::EXIT_SUCCESS, $result);
+    $this->assertSame(['met' => FALSE, 'message' => 'Test API key is not configured.'], $data['requirements']);
+    $this->assertArrayHasKey('input_schema', $data);
+
+    $result = $command->toolInfo('broken_constructor_tool', ['format' => 'json']);
+    $data = Json::decode($output->fetch());
+    $this->assertSame(DrushCommands::EXIT_SUCCESS, $result);
+    $this->assertFalse($data['requirements']['met']);
+    $this->assertArrayNotHasKey('input_schema', $data);
+    $this->assertArrayNotHasKey('output_schema', $data);
+  }
+
+  /**
    * Tests info for a nonexistent tool.
    */
   public function testToolInfoNotFound(): void {

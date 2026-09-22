@@ -47,12 +47,13 @@ final class ToolSearchCommand extends DrushCommands {
   #[Command(name: 'tool:search', aliases: ['tsearch'])]
   #[Argument(name: 'keywords', description: 'Space-separated keywords to search for.')]
   #[Option(name: 'match', description: 'Match mode: or (default) or and.')]
-  #[Option(name: 'format', description: 'Output format: table (default) or markdown.')]
+  #[Option(name: 'format', description: 'Output format: table (default), markdown, or json.')]
   #[Option(name: 'operation', description: 'Filter by operation: explain, read, transform, trigger, write.')]
   #[Option(name: 'unmet', description: 'Tools with unmet requirements: show (default), hide, or only.')]
   #[Usage(name: 'drush tool:search "email send"', description: 'Search for tools matching "email" OR "send".')]
   #[Usage(name: 'drush tool:search "email send" --match=and', description: 'Search for tools matching "email" AND "send".')]
   #[Usage(name: 'drush tool:search "email send" --format=markdown', description: 'Search with full descriptions in markdown.')]
+  #[Usage(name: 'drush tool:search "email" --format=json', description: 'Search and print the matches as a JSON list of summaries.')]
   #[Usage(name: 'drush tool:search "email" --operation=read', description: 'Search for read-only tools matching "email".')]
   #[Usage(name: 'drush tool:search "email" --unmet=hide', description: 'Search only tools whose requirements are met.')]
   public function searchTools(
@@ -88,11 +89,6 @@ final class ToolSearchCommand extends DrushCommands {
         return self::EXIT_FAILURE;
       }
       $definitions = array_filter($definitions, fn($def) => $def->getOperation() === $operation);
-    }
-
-    if (empty($definitions)) {
-      $this->io()->writeln('<comment>No tools found.</comment>');
-      return self::EXIT_SUCCESS;
     }
 
     $useAndFilter = strtolower($options['match']) === 'and';
@@ -134,8 +130,8 @@ final class ToolSearchCommand extends DrushCommands {
     $statuses = $this->requirementStatuses($this->toolManager, $matchingTools);
     $matchingTools = $this->filterByRequirementStatus($matchingTools, $statuses, $unmetFilter);
 
-    if (empty($matchingTools)) {
-      $this->io()->writeln('<comment>No tools found matching: ' . implode(" $operator ", $searchTerms) . '</comment>');
+    if ($options['format'] === 'json') {
+      $this->outputToolsAsJson($matchingTools, $statuses, $this->output());
       return self::EXIT_SUCCESS;
     }
 
@@ -143,6 +139,11 @@ final class ToolSearchCommand extends DrushCommands {
 
     if ($options['format'] === 'markdown') {
       $this->outputToolsAsMarkdown($matchingTools, $statuses, $this->output(), $summary);
+      return self::EXIT_SUCCESS;
+    }
+
+    if (empty($matchingTools)) {
+      $this->io()->writeln('<comment>No tools found matching: ' . implode(" $operator ", $searchTerms) . '</comment>');
       return self::EXIT_SUCCESS;
     }
 

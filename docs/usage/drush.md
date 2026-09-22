@@ -15,7 +15,8 @@ Aliases: `tools`, `tlist`.
 
 Options:
 
-- `--format`: `table` (default) or `markdown`. Markdown prints full descriptions.
+- `--format`: `table` (default), `markdown`, or `json`. Markdown prints full
+  descriptions. JSON prints a list of tool summaries, see below.
 - `--operation`: filter by operation. One of `explain`, `read`, `transform`,
   `trigger`, `write`.
 - `--unmet`: what to do with tools whose requirements are unmet. `show`
@@ -33,6 +34,27 @@ drush tool:list --operation=read --format=markdown
 drush tool:list --unmet=only
 ```
 
+The `json` format prints one document: a list with one summary per tool, or
+`[]` when nothing matches. Each summary carries the same fields as
+`tool:info --format=json` minus the input and output definitions and schemas:
+
+```json
+[
+  {
+    "id": "send_email",
+    "label": "Send email",
+    "description": "Sends an email to the given recipient.",
+    "operation": "trigger",
+    "destructive": false,
+    "provider": "my_module",
+    "requirements": {"met": true, "message": null}
+  }
+]
+```
+
+No count or summary line follows the JSON. Take the count from the list length,
+and call `tool:info` on an `id` for its schema.
+
 ## tool:search
 
 Search tools by keyword against their label, ID, and description.
@@ -46,7 +68,7 @@ Aliases: `tsearch`.
 Options:
 
 - `--match`: `or` (default, match any keyword) or `and` (match all keywords).
-- `--format`: `table` (default) or `markdown`.
+- `--format`: `table` (default), `markdown`, or `json`, as above.
 - `--operation`: filter by operation, as above.
 - `--unmet`: `show` (default), `hide`, or `only`, as above.
 

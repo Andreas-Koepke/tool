@@ -42,11 +42,12 @@ final class ToolListCommand extends DrushCommands {
    *   Command options.
    */
   #[Command(name: 'tool:list', aliases: ['tools', 'tlist'])]
-  #[Option(name: 'format', description: 'Output format: table (default) or markdown.')]
+  #[Option(name: 'format', description: 'Output format: table (default), markdown, or json.')]
   #[Option(name: 'operation', description: 'Filter by operation: explain, read, transform, trigger, write.')]
   #[Option(name: 'unmet', description: 'Tools with unmet requirements: show (default), hide, or only.')]
   #[Usage(name: 'drush tool:list', description: 'List all available tools.')]
   #[Usage(name: 'drush tool:list --format=markdown', description: 'List all tools as markdown with full descriptions.')]
+  #[Usage(name: 'drush tool:list --format=json', description: 'List all tools as a JSON list of summaries.')]
   #[Usage(name: 'drush tool:list --operation=read', description: 'List only read-only tools.')]
   #[Usage(name: 'drush tool:list --unmet=only', description: 'List only tools that still need configuration.')]
   public function listTools(
@@ -78,13 +79,18 @@ final class ToolListCommand extends DrushCommands {
     $statuses = $this->requirementStatuses($this->toolManager, $definitions);
     $definitions = $this->filterByRequirementStatus($definitions, $statuses, $unmetFilter);
 
-    if (empty($definitions)) {
-      $this->io()->writeln('<comment>No tools found.</comment>');
+    if ($options['format'] === 'json') {
+      $this->outputToolsAsJson($definitions, $statuses, $this->output());
       return self::EXIT_SUCCESS;
     }
 
     if ($options['format'] === 'markdown') {
       $this->outputToolsAsMarkdown($definitions, $statuses, $this->output());
+      return self::EXIT_SUCCESS;
+    }
+
+    if (empty($definitions)) {
+      $this->io()->writeln('<comment>No tools found.</comment>');
       return self::EXIT_SUCCESS;
     }
 

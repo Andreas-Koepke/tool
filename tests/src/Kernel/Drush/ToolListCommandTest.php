@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\tool\Kernel\Drush;
 
+use Drupal\Component\Serialization\Json;
 use Drupal\tool\Drush\Commands\ToolListCommand;
 use Drush\Commands\DrushCommands;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -167,6 +168,94 @@ class ToolListCommandTest extends DrushCommandTestBase {
     $content = $output->fetch();
     $this->assertSame(DrushCommands::EXIT_FAILURE, $result);
     $this->assertStringContainsString('Invalid unmet: bogus. Valid values: show, hide, only', $content);
+  }
+
+  /**
+   * Tests that --format=json prints one summary per tool and nothing else.
+   */
+  public function testListToolsJson(): void {
+    $input = new ArrayInput([]);
+    $output = new BufferedOutput();
+    $command = $this->createCommand($input, $output);
+
+    $result = $command->listTools(['format' => 'json']);
+
+    $content = $output->fetch();
+    $this->assertSame(DrushCommands::EXIT_SUCCESS, $result);
+    $this->assertStringNotContainsString('Total tools', $content);
+    $tools = Json::decode($content);
+    $this->assertIsList($tools);
+    $this->assertCount(count($this->toolManager->getDefinitions()), $tools);
+
+    $byId = array_column($tools, NULL, 'id');
+    $this->assertSame([
+      'id' => 'no_requirements_tool',
+      'label' => 'No Requirements Tool',
+      'description' => 'A test tool with no requirements.',
+      'operation' => 'read',
+      'destructive' => FALSE,
+      'provider' => 'tool_test',
+      'requirements' => ['met' => TRUE, 'message' => NULL],
+    ], $byId['no_requirements_tool']);
+    $this->assertSame(['met' => FALSE, 'message' => 'Test API key is not configured.'], $byId['unmet_requirements_tool']['requirements']);
+    $this->assertArrayNotHasKey('input_schema', $byId['no_requirements_tool']);
+  }
+
+  /**
+   * Tests that --format=json honors the operation and unmet filters.
+   */
+  public function testListToolsJsonAppliesFilters(): void {
+    $input = new ArrayInput([]);
+    $output = new BufferedOutput();
+    $command = $this->createCommand($input, $output);
+
+    $command->listTools(['format' => 'json', 'operation' => 'read', 'unmet' => 'only']);
+
+    $tools = Json::decode($output->fetch());
+    $this->assertEqualsCanonicalizing(['broken_constructor_tool', 'unmet_requirements_tool'], array_column($tools, 'id'));
+    $this->assertSame(['read'], array_unique(array_column($tools, 'operation')));
+  }
+
+  /**
+   * Tests that a filter leaving no tools reports no tools found.
+   */
+  public function testListToolsFilterLeavesNoTools(): void {
+    $input = new ArrayInput([]);
+    $output = new BufferedOutput();
+    $command = $this->createCommand($input, $output);
+
+    $result = $command->listTools(['format' => 'table', 'operation' => 'trigger']);
+
+    $this->assertSame(DrushCommands::EXIT_SUCCESS, $result);
+    $this->assertSame("No tools found.\n", $output->fetch());
+  }
+
+  /**
+   * Tests that --format=markdown keeps its shape when nothing is listed.
+   */
+  public function testListToolsMarkdownNoTools(): void {
+    $input = new ArrayInput([]);
+    $output = new BufferedOutput();
+    $command = $this->createCommand($input, $output);
+
+    $result = $command->listTools(['format' => 'markdown', 'operation' => 'trigger']);
+
+    $this->assertSame(DrushCommands::EXIT_SUCCESS, $result);
+    $this->assertSame("# Tools\n\n*Total tools: 0*\n", $output->fetch());
+  }
+
+  /**
+   * Tests that --format=json prints an empty list when nothing is listed.
+   */
+  public function testListToolsJsonNoTools(): void {
+    $input = new ArrayInput([]);
+    $output = new BufferedOutput();
+    $command = $this->createCommand($input, $output);
+
+    $result = $command->listTools(['format' => 'json', 'operation' => 'trigger']);
+
+    $this->assertSame(DrushCommands::EXIT_SUCCESS, $result);
+    $this->assertSame("[]\n", $output->fetch());
   }
 
   /**

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\tool\Kernel\Drush;
 
+use Drupal\Component\Serialization\Json;
 use Drupal\tool\Drush\Commands\ToolSearchCommand;
 use Drush\Commands\DrushCommands;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -150,6 +151,25 @@ class ToolSearchCommandTest extends DrushCommandTestBase {
   }
 
   /**
+   * Tests that an operation filter leaving no candidates reports the keywords.
+   */
+  public function testSearchOperationFilterLeavesNoMatches(): void {
+    $input = new ArrayInput([]);
+    $output = new BufferedOutput();
+    $command = $this->createCommand($input, $output);
+
+    $result = $command->searchTools('greeting', [
+      'match' => 'or',
+      'format' => 'table',
+      'operation' => 'trigger',
+      'unmet' => 'show',
+    ]);
+
+    $this->assertSame(DrushCommands::EXIT_SUCCESS, $result);
+    $this->assertSame("No tools found matching: greeting\n", $output->fetch());
+  }
+
+  /**
    * Tests that tool:search rejects an invalid --unmet value.
    */
   public function testSearchInvalidUnmet(): void {
@@ -167,6 +187,88 @@ class ToolSearchCommandTest extends DrushCommandTestBase {
     $content = $output->fetch();
     $this->assertSame(DrushCommands::EXIT_FAILURE, $result);
     $this->assertStringContainsString('Invalid unmet: bogus. Valid values: show, hide, only', $content);
+  }
+
+  /**
+   * Tests that --format=json prints the matches and no summary line.
+   */
+  public function testSearchJson(): void {
+    $input = new ArrayInput([]);
+    $output = new BufferedOutput();
+    $command = $this->createCommand($input, $output);
+
+    $result = $command->searchTools('requirements', [
+      'match' => 'or',
+      'format' => 'json',
+      'operation' => NULL,
+      'unmet' => 'show',
+    ]);
+
+    $content = $output->fetch();
+    $this->assertSame(DrushCommands::EXIT_SUCCESS, $result);
+    $this->assertStringNotContainsString('Found', $content);
+    $tools = Json::decode($content);
+    $this->assertIsList($tools);
+    $byId = array_column($tools, NULL, 'id');
+    $this->assertEqualsCanonicalizing(['no_requirements_tool', 'unmet_requirements_tool'], array_keys($byId));
+    $this->assertSame(['met' => TRUE, 'message' => NULL], $byId['no_requirements_tool']['requirements']);
+    $this->assertSame(['met' => FALSE, 'message' => 'Test API key is not configured.'], $byId['unmet_requirements_tool']['requirements']);
+  }
+
+  /**
+   * Tests that --format=json with --unmet=hide drops the unmet matches.
+   */
+  public function testSearchJsonHideUnmet(): void {
+    $input = new ArrayInput([]);
+    $output = new BufferedOutput();
+    $command = $this->createCommand($input, $output);
+
+    $command->searchTools('requirements', [
+      'match' => 'or',
+      'format' => 'json',
+      'operation' => NULL,
+      'unmet' => 'hide',
+    ]);
+
+    $this->assertSame(['no_requirements_tool'], array_column(Json::decode($output->fetch()), 'id'));
+  }
+
+  /**
+   * Tests that --format=markdown keeps its shape when nothing matches.
+   */
+  public function testSearchMarkdownNoMatches(): void {
+    $input = new ArrayInput([]);
+    $output = new BufferedOutput();
+    $command = $this->createCommand($input, $output);
+
+    $result = $command->searchTools('nothing_matches_this', [
+      'match' => 'or',
+      'format' => 'markdown',
+      'operation' => NULL,
+      'unmet' => 'show',
+    ]);
+
+    $this->assertSame(DrushCommands::EXIT_SUCCESS, $result);
+    $this->assertSame("# Tools\n\n*Found 0 tool(s) matching: nothing_matches_this*\n", $output->fetch());
+  }
+
+  /**
+   * Tests that --format=json prints an empty list when nothing matches.
+   */
+  public function testSearchJsonNoMatches(): void {
+    $input = new ArrayInput([]);
+    $output = new BufferedOutput();
+    $command = $this->createCommand($input, $output);
+
+    $result = $command->searchTools('nothing_matches_this', [
+      'match' => 'or',
+      'format' => 'json',
+      'operation' => NULL,
+      'unmet' => 'show',
+    ]);
+
+    $this->assertSame(DrushCommands::EXIT_SUCCESS, $result);
+    $this->assertSame("[]\n", $output->fetch());
   }
 
   /**

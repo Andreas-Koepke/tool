@@ -8,6 +8,7 @@ use Drupal\Component\Serialization\Json;
 use Drupal\Component\Utility\Unicode;
 use Drupal\tool\Drush\RequirementStatus;
 use Drupal\tool\Drush\UnmetFilter;
+use Drupal\tool\Tool\ToolDefinition;
 use Drupal\tool\Tool\ToolManager;
 use Symfony\Component\Console\Helper\Table;
 use Symfony\Component\Console\Output\OutputInterface;
@@ -55,6 +56,51 @@ trait ToolOutputTrait {
       fn(string|int $plugin_id) => $filter->keeps($statuses[$plugin_id]),
       ARRAY_FILTER_USE_KEY,
     );
+  }
+
+  /**
+   * Builds the per-tool fields shared by the JSON output of every command.
+   *
+   * @param string $plugin_id
+   *   The tool plugin ID.
+   * @param \Drupal\tool\Tool\ToolDefinition $definition
+   *   The tool definition.
+   * @param \Drupal\tool\Drush\RequirementStatus $requirements
+   *   The tool's requirement status.
+   *
+   * @return array{id: string, label: string, description: string, operation: string, destructive: bool, provider: string, requirements: array{met: bool, message: string|null}}
+   *   The summary fields.
+   */
+  private function buildToolSummary(string $plugin_id, ToolDefinition $definition, RequirementStatus $requirements): array {
+    return [
+      'id' => $plugin_id,
+      'label' => (string) $definition->getLabel(),
+      'description' => (string) $definition->getDescription(),
+      'operation' => $definition->getOperation()->value,
+      'destructive' => $definition->isDestructive(),
+      'provider' => $definition->getProvider() ?? 'unknown',
+      'requirements' => $requirements->toArray(),
+    ];
+  }
+
+  /**
+   * Output tools as a JSON list of summaries.
+   *
+   * An empty listing is `[]`, so a consumer always gets one document.
+   *
+   * @param \Drupal\tool\Tool\ToolDefinition[] $definitions
+   *   The tool definitions keyed by plugin ID.
+   * @param \Drupal\tool\Drush\RequirementStatus[] $statuses
+   *   The statuses keyed by plugin ID.
+   * @param \Symfony\Component\Console\Output\OutputInterface $output
+   *   The output interface.
+   */
+  private function outputToolsAsJson(array $definitions, array $statuses, OutputInterface $output): void {
+    $tools = [];
+    foreach ($definitions as $plugin_id => $definition) {
+      $tools[] = $this->buildToolSummary((string) $plugin_id, $definition, $statuses[$plugin_id]);
+    }
+    $output->writeln(Json::encode($tools));
   }
 
   /**

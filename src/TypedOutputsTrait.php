@@ -2,9 +2,14 @@
 
 namespace Drupal\tool;
 
-use Drupal\Core\Plugin\Context\ContextInterface;
+use Drupal\Component\Plugin\Exception\ContextException;
 use Drupal\Core\Plugin\Context\Context;
+use Drupal\Core\Plugin\Context\ContextDefinitionInterface;
+use Drupal\Core\Plugin\Context\ContextInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\Core\TypedData\TypedDataInterface;
+use Drupal\Core\TypedData\TypedDataTrait;
+use Drupal\tool\TypedData\EffectiveDataDefinition;
 use Drupal\tool\TypedData\ListOutputDefinition;
 use Drupal\tool\TypedData\MapOutputDefinition;
 use Drupal\tool\TypedData\OutputDefinitionInterface;
@@ -16,10 +21,18 @@ use Symfony\Component\Validator\ConstraintViolationList;
  */
 trait TypedOutputsTrait {
 
+  use TypedDataTrait;
+
   /**
-   * The context objects representing the output of this plugin.
+   * The typed data objects holding the set output values.
    *
-   * @var \Drupal\Core\Plugin\Context\ContextInterface[]
+   * Only outputs that were explicitly set have an entry. A NULL entry
+   * marks an output explicitly set to NULL: it has no typed data - map and
+   * list typed data would read a stored NULL back as an empty array - and
+   * reads resolve through the definition default, the way a value-less
+   * core Context resolved before #3583018.
+   *
+   * @var array<string, \Drupal\Core\TypedData\TypedDataInterface|null>
    */
   protected array $outputs = [];
 
@@ -27,8 +40,10 @@ trait TypedOutputsTrait {
    * {@inheritdoc}
    */
   public function setOutputValue(string $name, mixed $value): static {
-    $context = Context::createFromContext($this->getOutput($name), $value);
-    $this->outputs[$name] = $context;
+    $definition = $this->getOutputDefinition($name);
+    $this->outputs[$name] = $value === NULL
+      ? NULL
+      : $this->getTypedDataManager()->create(EffectiveDataDefinition::createFrom($definition), $value);
     return $this;
   }
 
@@ -36,34 +51,54 @@ trait TypedOutputsTrait {
    * {@inheritdoc}
    */
   public function getOutputs(): array {
-    // Make sure all context objects are initialized.
-    foreach ($this->getOutputDefinitions() as $name => $definition) {
-      $this->getOutput($name);
+    // phpcs:ignore Drupal.Semantics.FunctionTriggerError.TriggerErrorSeeUrlFormat -- This project's issues are GitLab work items; drupal.org issue URLs 404.
+    @trigger_error('Drupal\tool\TypedOutputsInterface::getOutputs() is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Use getOutputValues() or getOutputData() instead. See https://git.drupalcode.org/project/tool/-/work_items/3583019', E_USER_DEPRECATED);
+    $outputs = [];
+    foreach (array_keys($this->getOutputDefinitions()) as $name) {
+      $outputs[$name] = $this->mintOutputContext($name);
     }
-    return $this->outputs;
+    return $outputs;
   }
 
   /**
    * {@inheritdoc}
    */
   public function getOutput(string $name): ContextInterface {
-    // Check for a valid context value.
-    if (!isset($this->outputs[$name])) {
-      $this->outputs[$name] = new Context($this->getOutputDefinition($name));
+    // phpcs:ignore Drupal.Semantics.FunctionTriggerError.TriggerErrorSeeUrlFormat -- This project's issues are GitLab work items; drupal.org issue URLs 404.
+    @trigger_error('Drupal\tool\TypedOutputsInterface::getOutput() is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Use getOutputData() or getOutputValue() instead. See https://git.drupalcode.org/project/tool/-/work_items/3583019', E_USER_DEPRECATED);
+    return $this->mintOutputContext($name);
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function getOutputData(string $name): TypedDataInterface {
+    if (($this->outputs[$name] ?? NULL) instanceof TypedDataInterface) {
+      return $this->outputs[$name];
     }
-    return $this->outputs[$name];
+    $definition = $this->getOutputDefinition($name);
+    return $this->getTypedDataManager()
+      ->create(EffectiveDataDefinition::createFrom($definition), $definition->getDefaultValue());
   }
 
   /**
    * {@inheritdoc}
    */
   public function getOutputValue(string $name): mixed {
-    // Delegate to getOutput() so unset outputs behave consistently with
-    // getOutputs(): an optional output a tool did not fill in reads as its
-    // default value (usually NULL), while core's Context still throws for a
-    // required output that was never set, and an undeclared name throws from
-    // the definition lookup.
-    return $this->getOutput($name)->getContextValue();
+    $stored = $this->outputs[$name] ?? NULL;
+    if ($stored instanceof TypedDataInterface) {
+      return $this->getTypedDataManager()->getCanonicalRepresentation($stored);
+    }
+    // An output that was never set, or was set to NULL, reads as its
+    // default value, while a required output without one throws - the
+    // same resolution core's Context applied before #3583018. An
+    // undeclared name throws from the definition lookup.
+    $definition = $this->getOutputDefinition($name);
+    $default_value = $definition->getDefaultValue();
+    if (!isset($default_value) && $definition->isRequired()) {
+      throw new ContextException("The '{$definition->getDataType()}' context is required and not present.");
+    }
+    return $default_value;
   }
 
   /**
@@ -101,7 +136,7 @@ trait TypedOutputsTrait {
   public function validateOutputs(): ConstraintViolationList {
     $violations = new ConstraintViolationList();
     foreach ($this->getOutputDefinitions() as $name => $definition) {
-      if (!isset($this->outputs[$name])) {
+      if (!array_key_exists($name, $this->outputs)) {
         // Output was never set — skip unless required.
         if ($definition->isRequired()) {
           $violations->add(new ConstraintViolation(
@@ -116,15 +151,24 @@ trait TypedOutputsTrait {
         continue;
       }
       try {
-        // Workaround for Drupal core TypedDataManager prototype cache bug.
+        // Workaround for Drupal core TypedDataManager prototype cache bug:
+        // map properties and list items of the stored typed data are
+        // instantiated through a prototype cache whose keys do not include
+        // the property's data type or constraints, so same-named children
+        // of different definitions collide.
         // @see https://www.drupal.org/project/drupal/issues/3616328
-        if ($definition instanceof MapOutputDefinition || $definition instanceof ListOutputDefinition) {
+        if ($definition instanceof MapOutputDefinition || $definition instanceof ListOutputDefinition || $definition->isMultiple()) {
           $typed_data_manager = \Drupal::service('typed_data_manager');
           $ref = new \ReflectionProperty($typed_data_manager, 'prototypes');
           $ref->setAccessible(TRUE);
           $ref->setValue($typed_data_manager, []);
         }
-        $violations->addAll($this->outputs[$name]->validate());
+        // An output explicitly set to NULL validates as empty typed data,
+        // as a value-less core Context did: NotNull reports the missing
+        // value when the output is required.
+        $stored = $this->outputs[$name]
+          ?? $this->getTypedDataManager()->create(EffectiveDataDefinition::createFrom($definition));
+        $violations->addAll($stored->validate());
       }
       catch (\Exception $e) {
         $violations->add(new ConstraintViolation(
@@ -141,6 +185,29 @@ trait TypedOutputsTrait {
       }
     }
     return $violations;
+  }
+
+  /**
+   * Builds a core context carrying an output's stored value.
+   *
+   * Serves the deprecated context accessors during the #3583018 window;
+   * leaves with them in #3583019.
+   *
+   * @param string $name
+   *   The output name.
+   *
+   * @return \Drupal\Core\Plugin\Context\ContextInterface
+   *   A context minted on demand; not stored, so mutating it does not
+   *   change the output value.
+   */
+  private function mintOutputContext(string $name): ContextInterface {
+    $definition = $this->getOutputDefinition($name);
+    assert($definition instanceof ContextDefinitionInterface);
+    $stored = $this->outputs[$name] ?? NULL;
+    $value = $stored instanceof TypedDataInterface
+      ? $this->getTypedDataManager()->getCanonicalRepresentation($stored)
+      : NULL;
+    return new Context($definition, $value);
   }
 
 }

@@ -3,6 +3,7 @@
 namespace Drupal\tool;
 
 use Drupal\Core\Plugin\Context\ContextInterface;
+use Drupal\Core\TypedData\TypedDataInterface;
 use Drupal\tool\TypedData\OutputDefinitionInterface;
 use Symfony\Component\Validator\ConstraintViolationList;
 
@@ -28,7 +29,13 @@ interface TypedOutputsInterface {
    * Gets all output contexts.
    *
    * @return \Drupal\Core\Plugin\Context\ContextInterface[]
-   *   An array of output contexts keyed by their names.
+   *   An array of output contexts keyed by their names, minted on demand
+   *   from the stored values.
+   *
+   * @deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Use
+   *   self::getOutputValues() or self::getOutputData() instead.
+   *
+   * @see https://git.drupalcode.org/project/tool/-/work_items/3583019
    */
   public function getOutputs(): array;
 
@@ -39,9 +46,28 @@ interface TypedOutputsInterface {
    *   The name of the output context.
    *
    * @return \Drupal\Core\Plugin\Context\ContextInterface
-   *   The output context object.
+   *   A context minted on demand from the stored value; not stored, so
+   *   mutating it does not change the output value.
+   *
+   * @deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Use
+   *   self::getOutputData() or self::getOutputValue() instead.
+   *
+   * @see https://git.drupalcode.org/project/tool/-/work_items/3583019
    */
   public function getOutput(string $name): ContextInterface;
+
+  /**
+   * Gets the typed data holding a specific output's value.
+   *
+   * @param string $name
+   *   The name of the output.
+   *
+   * @return \Drupal\Core\TypedData\TypedDataInterface
+   *   The stored typed data, or, for an output without a stored value,
+   *   fresh typed data carrying the definition's default value. The fresh
+   *   object is not stored.
+   */
+  public function getOutputData(string $name): TypedDataInterface;
 
   /**
    * Gets the value of a specific output context.

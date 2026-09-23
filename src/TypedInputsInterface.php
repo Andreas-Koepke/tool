@@ -4,6 +4,7 @@ namespace Drupal\tool;
 
 use Drupal\Component\Plugin\ConfigurableInterface;
 use Drupal\Core\Plugin\Context\ContextInterface;
+use Drupal\Core\TypedData\TypedDataInterface;
 use Drupal\tool\TypedData\InputDefinitionInterface;
 use Symfony\Component\Validator\ConstraintViolationListInterface;
 
@@ -159,7 +160,13 @@ interface TypedInputsInterface extends ConfigurableInterface {
    * Gets all input contexts.
    *
    * @return \Drupal\Core\Plugin\Context\ContextInterface[]
-   *   An array of input contexts keyed by their names.
+   *   An array of input contexts keyed by their names, minted on demand
+   *   from the stored values.
+   *
+   * @deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Use
+   *   self::getInputValues() or self::getInputData() instead.
+   *
+   * @see https://git.drupalcode.org/project/tool/-/work_items/3583019
    */
   public function getInputs(): array;
 
@@ -170,7 +177,13 @@ interface TypedInputsInterface extends ConfigurableInterface {
    *   The name of the input context.
    *
    * @return \Drupal\Core\Plugin\Context\ContextInterface
-   *   The input context object.
+   *   A context minted on demand from the stored value; not stored, so
+   *   mutating it does not change the input value.
+   *
+   * @deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Use
+   *   self::getInputData() or self::getInputValue() instead.
+   *
+   * @see https://git.drupalcode.org/project/tool/-/work_items/3583019
    */
   public function getInput(string $name): ContextInterface;
 
@@ -180,12 +193,32 @@ interface TypedInputsInterface extends ConfigurableInterface {
    * @param string $name
    *   The name of the context.
    * @param \Drupal\Core\Plugin\Context\ContextInterface $input
-   *   The context object to set.
+   *   The context object whose value to store. The value is read out and
+   *   stored as typed data under the declared input definition; the context
+   *   object itself is not kept.
    *
    * @return $this
    *   The current instance for method chaining.
+   *
+   * @deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Use
+   *   self::setInputValue() instead.
+   *
+   * @see https://git.drupalcode.org/project/tool/-/work_items/3583019
    */
   public function setInput(string $name, ContextInterface $input): static;
+
+  /**
+   * Gets the typed data holding a specific input's value.
+   *
+   * @param string $name
+   *   The name of the input.
+   *
+   * @return \Drupal\Core\TypedData\TypedDataInterface
+   *   The stored typed data, or, for an input without a stored value, fresh
+   *   typed data carrying the definition's default value. The fresh object
+   *   is not stored.
+   */
+  public function getInputData(string $name): TypedDataInterface;
 
   /**
    * Checks if a specific input has a value set.

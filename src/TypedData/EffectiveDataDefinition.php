@@ -1,0 +1,119 @@
+<?php
+
+namespace Drupal\tool\TypedData;
+
+use Drupal\Core\Plugin\Context\ContextDefinitionInterface;
+use Drupal\Core\TypedData\DataDefinition;
+use Drupal\Core\TypedData\DataDefinitionInterface;
+use Drupal\Core\TypedData\ListDataDefinitionInterface;
+use Drupal\Core\TypedData\MapDataDefinition;
+
+/**
+ * Builds the data definition a value is stored and validated against.
+ *
+ * The input and output definition families report only the constraints the
+ * tool author declared: the published JSON Schema is built from
+ * getConstraints() and must not advertise the typed-data defaults.
+ * Validation has the opposite need - typed data validates whatever the
+ * definition reports, and dropping the defaults (PrimitiveType, NotNull on
+ * required definitions, data-type constraints, the entity classes' dynamic
+ * EntityType and Bundle constraints) would silently stop type-checking
+ * every value.
+ *
+ * This builder resolves the tension the way core's ContextDefinition
+ * resolved it: it rebuilds a fresh core definition of the declared data
+ * type from the type registry - so the definition class always matches
+ * what the data type's typed-data class expects - copies the label,
+ * description and required flag across, and merges the author constraints
+ * into the rebuilt definition's own. A multiple definition rebuilds as a
+ * list of its data type. Map property definitions are copied across,
+ * rebuilt recursively; list item definitions are not - the rebuilt list
+ * keeps its data type's untyped item, matching the previous behavior,
+ * with list items validated against the declared item definition by
+ * TypedInputsTrait::validateInputValue() instead.
+ *
+ * @internal
+ *   Value-storage plumbing for TypedInputsTrait, TypedOutputsTrait and
+ *   ContextDefinitionNormalizer; not a public API.
+ */
+final class EffectiveDataDefinition {
+
+  /**
+   * Builds the effective definition for value storage and validation.
+   *
+   * @param \Drupal\Core\TypedData\DataDefinitionInterface|\Drupal\Core\Plugin\Context\ContextDefinitionInterface $definition
+   *   The declared definition, usually an input or output definition. A
+   *   core context definition - possible as the property or item of an
+   *   input definition until #3583019 - answers through its own
+   *   getDataDefinition() rebuild.
+   *
+   * @return \Drupal\Core\TypedData\DataDefinitionInterface
+   *   A fresh core definition carrying the merged constraint set; a list
+   *   definition wrapping the data type when the declared definition is
+   *   multiple. The declared definition is never modified.
+   *
+   * @throws \Exception
+   *   When the declared data type is not a known typed-data type.
+   */
+  public static function createFrom(DataDefinitionInterface|ContextDefinitionInterface $definition): DataDefinitionInterface {
+    if (!$definition instanceof DataDefinitionInterface) {
+      return $definition->getDataDefinition();
+    }
+
+    $manager = \Drupal::typedDataManager();
+    $is_multiple = ($definition instanceof InputDefinitionInterface || $definition instanceof OutputDefinitionInterface)
+      && $definition->isMultiple();
+    if ($is_multiple) {
+      $effective = $manager->createListDataDefinition($definition->getDataType());
+    }
+    else {
+      $effective = $manager->createDataDefinition($definition->getDataType());
+    }
+    if (!$effective) {
+      throw new \Exception("The data type '{$definition->getDataType()}' is invalid");
+    }
+    // The manager is typed as returning the interface, which has no
+    // setters; every core definition class is a DataDefinition.
+    assert($effective instanceof DataDefinition);
+    $effective->setLabel($definition->getLabel())
+      ->setDescription($definition->getDescription())
+      ->setRequired($definition->isRequired());
+    $effective->setConstraints($effective->getConstraints() + $definition->getConstraints());
+
+    if ($is_multiple) {
+      assert($effective instanceof ListDataDefinitionInterface);
+      $item = $effective->getItemDefinition();
+      assert($item instanceof DataDefinition);
+      // Scalar input definitions applied their declared constraints to each
+      // item of a multiple value; keep that scope unchanged.
+      if ($definition instanceof InputDefinition) {
+        foreach ($definition->getConstraints() as $constraint_name => $options) {
+          $item->addConstraint($constraint_name, $options);
+        }
+      }
+      self::copyPropertyDefinitions($definition, $item);
+    }
+    else {
+      self::copyPropertyDefinitions($definition, $effective);
+    }
+    return $effective;
+  }
+
+  /**
+   * Copies a map family definition's properties onto a rebuilt definition.
+   *
+   * @param \Drupal\Core\TypedData\DataDefinitionInterface $declared
+   *   The declared definition.
+   * @param \Drupal\Core\TypedData\DataDefinitionInterface $effective
+   *   The freshly rebuilt definition, or the item definition of the list
+   *   wrapping a multiple declared definition.
+   */
+  private static function copyPropertyDefinitions(DataDefinitionInterface $declared, DataDefinitionInterface $effective): void {
+    if ($declared instanceof MapDataDefinition && $effective instanceof MapDataDefinition) {
+      foreach ($declared->getPropertyDefinitions() as $name => $property) {
+        $effective->setPropertyDefinition($name, self::createFrom($property));
+      }
+    }
+  }
+
+}

@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace Drupal\tool\Drush\Commands;
 
 use Drupal\Component\Serialization\Json;
+use Drupal\Core\Access\AccessResultReasonInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Session\AccountSwitcherInterface;
 use Drupal\Core\Session\AnonymousUserSession;
 use Drupal\tool\Drush\DrushInvoker;
+use Drupal\tool\Drush\RunErrorType;
 use Drupal\tool\Tool\ToolManager;
 use Drush\Attributes\Argument;
 use Drush\Attributes\Command;
@@ -70,7 +72,7 @@ final class ToolRunCommand extends DrushCommands {
     ],
   ): int {
     if (!$this->toolManager->hasDefinition($tool_id)) {
-      $this->writeError("Tool '$tool_id' not found.", $options['json']);
+      $this->writeError("Tool '$tool_id' not found.", $options['json'], RunErrorType::ToolNotFound);
       return self::EXIT_FAILURE;
     }
 
@@ -80,7 +82,7 @@ final class ToolRunCommand extends DrushCommands {
       $inputValues = $this->parseInputValues($options['input']);
     }
     catch (\InvalidArgumentException $e) {
-      $this->writeError($e->getMessage(), $options['json']);
+      $this->writeError($e->getMessage(), $options['json'], RunErrorType::InvalidOption);
       return self::EXIT_FAILURE;
     }
 
@@ -94,11 +96,11 @@ final class ToolRunCommand extends DrushCommands {
         ->getStorage('user')
         ->load($uid);
       if (!$account) {
-        $this->writeError("User '$uid' not found.", $options['json']);
+        $this->writeError("User '$uid' not found.", $options['json'], RunErrorType::UserNotFound);
         return self::EXIT_FAILURE;
       }
       if ($account->isBlocked()) {
-        $this->writeError("User '$uid' is blocked.", $options['json']);
+        $this->writeError("User '$uid' is blocked.", $options['json'], RunErrorType::UserBlocked);
         return self::EXIT_FAILURE;
       }
     }
@@ -162,14 +164,33 @@ final class ToolRunCommand extends DrushCommands {
         $tool->setInputValue($name, $value);
       }
       catch (\Exception $e) {
-        $this->writeError("Error setting input '$name': " . $e->getMessage(), $options['json']);
+        $this->writeError("Error setting input '$name': " . $e->getMessage(), $options['json'], RunErrorType::InvalidInput);
         return self::EXIT_FAILURE;
       }
     }
 
-    // Check access.
-    if (!$tool->access()) {
-      $this->writeError("Access denied for tool '$tool_id'.", $options['json']);
+    // Validate before the access check. access() fails closed with a generic
+    // reason on invalid input (#3582961), so checking it first would report a
+    // missing or invalid input as a permission problem, and the caller would
+    // give up instead of correcting the input.
+    $violations = $tool->validateInputs();
+    if ($violations->count() > 0) {
+      $messages = [];
+      foreach ($violations as $violation) {
+        $messages[] = (string) $violation->getMessage();
+      }
+      $this->writeError("Input validation failed for tool '$tool_id': " . implode(' ', $messages), $options['json'], RunErrorType::InvalidInput);
+      return self::EXIT_FAILURE;
+    }
+
+    // Check access, keeping the reason the tool gives for a denial.
+    $access = $tool->access(return_as_object: TRUE);
+    if (!$access->isAllowed()) {
+      $reason = $access instanceof AccessResultReasonInterface ? $access->getReason() : NULL;
+      $message = $reason
+        ? "Access denied for tool '$tool_id': $reason"
+        : "Access denied for tool '$tool_id'.";
+      $this->writeError($message, $options['json'], RunErrorType::AccessDenied);
       return self::EXIT_FAILURE;
     }
 
@@ -183,7 +204,7 @@ final class ToolRunCommand extends DrushCommands {
       $tool->execute();
     }
     catch (\Exception $e) {
-      $this->writeError('Execution failed: ' . $e->getMessage(), $options['json']);
+      $this->writeError('Execution failed: ' . $e->getMessage(), $options['json'], RunErrorType::ExecutionFailed);
       return self::EXIT_FAILURE;
     }
 
@@ -354,12 +375,15 @@ final class ToolRunCommand extends DrushCommands {
    *   The error message.
    * @param bool $json
    *   Whether to output as JSON.
+   * @param \Drupal\tool\Drush\RunErrorType $type
+   *   Why the command failed, carried as error_type in the JSON output.
    */
-  private function writeError(string $message, bool $json): void {
+  private function writeError(string $message, bool $json, RunErrorType $type): void {
     if ($json) {
       $this->io()->writeln(Json::encode([
         'success' => FALSE,
         'error' => $message,
+        'error_type' => $type->value,
       ]));
     }
     else {

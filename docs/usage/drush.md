@@ -167,6 +167,51 @@ drush tool:run send_email --uid=2 \
 Because `tool:run` executes real actions, run it deliberately, especially for tools
 whose operation is `write` or `trigger`.
 
+### Errors
+
+The command validates the inputs before it checks access, and reports the two
+apart. A missing or invalid input names the input and what is wrong with it. A
+denial carries the reason the tool gives, when it gives one:
+
+```text
+Input validation failed for tool 'send_email': Input recipient: This value should not be null.
+Access denied for tool 'send_email': The 'send emails' permission is required.
+```
+
+The order matters: `access()` fails closed with a generic reason when the
+inputs are invalid, so a command that checked access first would report an
+argument problem as a permission problem.
+
+With `--json`, a failure before the tool runs is one document with `success`
+`false`, the message as `error`, and an `error_type` to branch on:
+
+```json
+{
+  "success": false,
+  "error": "Access denied for tool 'send_email': The 'send emails' permission is required.",
+  "error_type": "access_denied"
+}
+```
+
+The error types are:
+
+- `tool_not_found`: no tool has that ID.
+- `invalid_option`: `--uid` or `--input` could not be parsed.
+- `user_not_found`: no account has the `--uid` ID.
+- `user_blocked`: the `--uid` account is blocked.
+- `invalid_input`: the tool rejected an input value, or the inputs failed
+  validation.
+- `access_denied`: the account may not run the tool with these inputs.
+- `execution_failed`: `execute()` threw. `ToolBase` turns anything
+  `doExecute()` throws into a failed result, so with it this only happens when
+  the result holds an output value its output definition cannot store: a bug
+  in the tool, not in the call.
+
+A tool that runs and reports its own failure is a result, not an error: that
+document has `success` `false`, the tool's `message`, and no `error_type`. An
+exception thrown inside `doExecute()` is one of these, because `ToolBase`
+catches it and reports a failed result.
+
 ## Exit codes
 
 Successful commands return exit code `0`. `tool:run` returns `1` for an unknown

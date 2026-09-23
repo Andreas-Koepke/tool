@@ -249,7 +249,197 @@ class ToolRunCommandTest extends DrushCommandTestBase {
 
     $content = $output->fetch();
     $this->assertSame(DrushCommands::EXIT_FAILURE, $result);
-    $this->assertStringContainsString("Access denied for tool 'permission_gated_tool'.", $content);
+    $this->assertStringContainsString("Access denied for tool 'permission_gated_tool': The 'administer users' permission is required.", $content);
+    $this->assertStringNotContainsString('Running tool:', $content);
+  }
+
+  /**
+   * Tests that a denial reports the reason the tool gives.
+   */
+  public function testRunToolAccessDeniedReason(): void {
+    $input = new ArrayInput([]);
+    $output = new BufferedOutput();
+    $command = $this->createCommand($input, $output);
+
+    $result = $command->runTool('access_denied_tool', [
+      'input' => [],
+      'json' => FALSE,
+      'uid' => 1,
+    ]);
+
+    $content = $output->fetch();
+    $this->assertSame(DrushCommands::EXIT_FAILURE, $result);
+    $this->assertStringContainsString("Access denied for tool 'access_denied_tool': Denied by design.", $content);
+    $this->assertStringNotContainsString('Running tool:', $content);
+  }
+
+  /**
+   * Tests that a missing required input is reported as such, not as a denial.
+   *
+   * The command validates before it checks access because access() fails
+   * closed with a generic reason on invalid input (#3582961), which would
+   * otherwise report the missing input as a permission problem.
+   */
+  public function testRunToolMissingRequiredInput(): void {
+    $input = new ArrayInput([]);
+    $output = new BufferedOutput();
+    $command = $this->createCommand($input, $output);
+
+    $result = $command->runTool('numeric_input_tool', [
+      'input' => [],
+      'json' => FALSE,
+      'uid' => 1,
+    ]);
+
+    $content = $output->fetch();
+    $this->assertSame(DrushCommands::EXIT_FAILURE, $result);
+    $this->assertStringContainsString("Input validation failed for tool 'numeric_input_tool': Input number: This value should not be null.", $content);
+    $this->assertStringNotContainsString('Access denied', $content);
+    $this->assertStringNotContainsString('Running tool:', $content);
+  }
+
+  /**
+   * Tests that JSON output names why the command failed.
+   */
+  #[DataProvider('errorTypeProvider')]
+  public function testRunToolJsonErrorType(string $tool_id, array $options, string $expected_type, string $expected_error): void {
+    $input = new ArrayInput([]);
+    $output = new BufferedOutput();
+    $command = $this->createCommand($input, $output);
+
+    $result = $command->runTool($tool_id, $options);
+
+    $decoded = json_decode($output->fetch(), TRUE);
+    $this->assertSame(DrushCommands::EXIT_FAILURE, $result);
+    $this->assertNotNull($decoded);
+    $this->assertFalse($decoded['success']);
+    $this->assertSame($expected_error, $decoded['error']);
+    $this->assertSame($expected_type, $decoded['error_type']);
+    $this->assertArrayNotHasKey('outputs', $decoded);
+  }
+
+  /**
+   * Provides one failing invocation per error type the command reports.
+   */
+  public static function errorTypeProvider(): array {
+    return [
+      'unknown tool' => [
+        'nonexistent_tool',
+        ['input' => [], 'json' => TRUE, 'uid' => NULL],
+        'tool_not_found',
+        "Tool 'nonexistent_tool' not found.",
+      ],
+      'invalid --uid' => [
+        'no_requirements_tool',
+        ['input' => [], 'json' => TRUE, 'uid' => 'admin'],
+        'invalid_option',
+        "Invalid --uid value 'admin': expected a non-negative integer user ID.",
+      ],
+      'invalid --input' => [
+        'greeting_tool',
+        ['input' => ['bogus'], 'json' => TRUE, 'uid' => NULL],
+        'invalid_option',
+        "Invalid input 'bogus': expected JSON or a name=value pair.",
+      ],
+      'unknown user' => [
+        'no_requirements_tool',
+        ['input' => [], 'json' => TRUE, 'uid' => 99],
+        'user_not_found',
+        "User '99' not found.",
+      ],
+      'rejected input' => [
+        'locked_input_tool',
+        ['input' => ['{"api_mode":"changed"}'], 'json' => TRUE, 'uid' => 1],
+        'invalid_input',
+        "Error setting input 'api_mode': The api_mode input is locked and cannot be changed.",
+      ],
+      'missing required input' => [
+        'numeric_input_tool',
+        ['input' => [], 'json' => TRUE, 'uid' => 1],
+        'invalid_input',
+        "Input validation failed for tool 'numeric_input_tool': Input number: This value should not be null.",
+      ],
+      'access denied' => [
+        'access_denied_tool',
+        ['input' => [], 'json' => TRUE, 'uid' => 1],
+        'access_denied',
+        "Access denied for tool 'access_denied_tool': Denied by design.",
+      ],
+      'invalid output' => [
+        'invalid_output_tool',
+        ['input' => [], 'json' => TRUE, 'uid' => 1],
+        'execution_failed',
+        'Execution failed: Invalid values given. Values must be represented as an associative array.',
+      ],
+    ];
+  }
+
+  /**
+   * Tests that a blocked --uid account is named as such in JSON output.
+   */
+  public function testRunToolBlockedUidJson(): void {
+    $this->container->get('entity_type.manager')
+      ->getStorage('user')
+      ->create([
+        'uid' => 2,
+        'name' => 'blocked',
+        'status' => 0,
+      ])
+      ->save();
+
+    $input = new ArrayInput([]);
+    $output = new BufferedOutput();
+    $command = $this->createCommand($input, $output);
+
+    $result = $command->runTool('no_requirements_tool', [
+      'input' => [],
+      'json' => TRUE,
+      'uid' => 2,
+    ]);
+
+    $decoded = json_decode($output->fetch(), TRUE);
+    $this->assertSame(DrushCommands::EXIT_FAILURE, $result);
+    $this->assertNotNull($decoded);
+    $this->assertFalse($decoded['success']);
+    $this->assertSame("User '2' is blocked.", $decoded['error']);
+    $this->assertSame('user_blocked', $decoded['error_type']);
+  }
+
+  /**
+   * Tests that a tool's own failure result is a result, not an error.
+   *
+   * That includes an exception thrown inside doExecute(): ToolBase catches
+   * it and reports a failed result, so no error_type is involved.
+   */
+  #[DataProvider('failedResultProvider')]
+  public function testRunToolFailedResultJsonHasNoErrorType(string $tool_id): void {
+    $input = new ArrayInput([]);
+    $output = new BufferedOutput();
+    $command = $this->createCommand($input, $output);
+
+    $result = $command->runTool($tool_id, [
+      'input' => [],
+      'json' => TRUE,
+      'uid' => 1,
+    ]);
+
+    $decoded = json_decode($output->fetch(), TRUE);
+    $this->assertSame(DrushCommands::EXIT_FAILURE, $result);
+    $this->assertNotNull($decoded);
+    $this->assertFalse($decoded['success']);
+    $this->assertArrayHasKey('message', $decoded);
+    $this->assertArrayNotHasKey('error', $decoded);
+    $this->assertArrayNotHasKey('error_type', $decoded);
+  }
+
+  /**
+   * Provides tools whose execution ends in a failure result.
+   */
+  public static function failedResultProvider(): array {
+    return [
+      'failure result' => ['failing_tool'],
+      'exception in doExecute()' => ['throwing_tool'],
+    ];
   }
 
   /**
@@ -496,6 +686,7 @@ class ToolRunCommandTest extends DrushCommandTestBase {
     $this->assertSame(DrushCommands::EXIT_FAILURE, $result);
     $this->assertFalse($decoded['success']);
     $this->assertStringContainsString('Invalid --uid value', $decoded['error']);
+    $this->assertSame('invalid_option', $decoded['error_type']);
     $this->assertArrayNotHasKey('outputs', $decoded);
   }
 
@@ -590,6 +781,7 @@ class ToolRunCommandTest extends DrushCommandTestBase {
     $this->assertNotNull($decoded);
     $this->assertFalse($decoded['success']);
     $this->assertSame("Invalid input name '0': names must be non-empty and must not be integer keys.", $decoded['error']);
+    $this->assertSame('invalid_option', $decoded['error_type']);
   }
 
   /**
@@ -612,6 +804,7 @@ class ToolRunCommandTest extends DrushCommandTestBase {
     $this->assertNotNull($decoded);
     $this->assertFalse($decoded['success']);
     $this->assertSame("Invalid input name '0': names must be non-empty and must not be integer keys.", $decoded['error']);
+    $this->assertSame('invalid_option', $decoded['error_type']);
   }
 
   /**
@@ -634,6 +827,7 @@ class ToolRunCommandTest extends DrushCommandTestBase {
     $this->assertNotNull($decoded);
     $this->assertFalse($decoded['success']);
     $this->assertStringContainsString("Invalid input '0'", $decoded['error']);
+    $this->assertSame('invalid_option', $decoded['error_type']);
   }
 
   /**

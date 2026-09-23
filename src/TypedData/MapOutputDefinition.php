@@ -7,7 +7,7 @@ use Drupal\Core\StringTranslation\TranslatableMarkup;
 /**
  * Defines a map output definition.
  */
-class MapOutputDefinition extends MapContextDefinition implements OutputDefinitionInterface {
+class MapOutputDefinition extends MapDefinitionBase implements OutputDefinitionInterface {
 
   /**
    * Constructs a new output definition object.
@@ -29,12 +29,9 @@ class MapOutputDefinition extends MapContextDefinition implements OutputDefiniti
    *   An array of property definitions keyed by property name.
    */
   public function __construct(string|TranslatableMarkup $label, string|TranslatableMarkup $description, $required = TRUE, $multiple = FALSE, $default_value = NULL, array $constraints = [], array $property_definitions = []) {
-    foreach ($property_definitions as $property_definition) {
-      if (!$property_definition instanceof OutputDefinitionInterface) {
-        throw new \InvalidArgumentException('Property definitions must be instances of OutputDefinitionInterface.');
-      }
-    }
-    parent::__construct('map', $label, $required, $multiple, $description, $default_value, $constraints, $property_definitions);
+    parent::__construct(['type' => 'map']);
+    $this->initializeBridge($label, $description, $required, $multiple, $default_value, $constraints);
+    $this->setPropertyDefinitions($property_definitions);
   }
 
   /**
@@ -54,7 +51,7 @@ class MapOutputDefinition extends MapContextDefinition implements OutputDefiniti
   /**
    * {@inheritdoc}
    *
-   * Enforces the same output boundary as the constructor.
+   * Enforces the output boundary before the shared checks in the base run.
    */
   public function setPropertyDefinitions(array $property_definitions): static {
     foreach ($property_definitions as $property_definition) {

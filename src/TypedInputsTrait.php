@@ -11,8 +11,8 @@ use Drupal\Core\TypedData\TypedDataTrait;
 use Drupal\tool\Exception\InputException;
 use Drupal\tool\TypedData\InputDefinitionInterface;
 use Drupal\tool\TypedData\InputDefinitionRefinerInterface;
-use Drupal\tool\TypedData\ListContextDefinition;
-use Drupal\tool\TypedData\MapContextDefinition;
+use Drupal\Core\TypedData\ListDataDefinition;
+use Drupal\Core\TypedData\MapDataDefinition;
 use Symfony\Component\Validator\ConstraintViolation;
 use Symfony\Component\Validator\ConstraintViolationList;
 use Symfony\Component\Validator\ConstraintViolationListInterface;
@@ -406,7 +406,7 @@ trait TypedInputsTrait {
     // ListInputDefinition whose item type narrows the original's declared
     // type. This is valid narrowing: the outer shape stays "array of items"
     // and the item contract only gets stricter.
-    if ($original->isMultiple() && $refined_type === 'list' && $refined instanceof ListContextDefinition) {
+    if ($original->isMultiple() && $refined_type === 'list' && $refined instanceof ListDataDefinition) {
       $item_type = $refined->getItemDefinition()->getDataType();
       if ($item_type !== 'any' && $item_type !== $original_type && !str_starts_with($item_type, $original_type . ':')) {
         throw new \LogicException(sprintf(
@@ -523,7 +523,7 @@ trait TypedInputsTrait {
       // Typed-data validation recursively covers map properties, but not the
       // items of an ItemList, so list items must be validated here against
       // the list's item definition (#3582982).
-      if ($definition instanceof ListContextDefinition && is_array($value)
+      if ($definition instanceof ListDataDefinition && is_array($value)
         && ($list_item_definition = $definition->getItemDefinition()) instanceof InputDefinitionInterface) {
         foreach ($value as $delta => $item) {
           $this->addItemViolations($violations, $this->validateInputValue($list_item_definition, $item), $delta);
@@ -537,7 +537,7 @@ trait TypedInputsTrait {
       // Each property recurses through validateInputValue() which already
       // handles NULL+optional, entity type-checks, lists, and nested maps.
       // (#3583004)
-      elseif ($definition instanceof MapContextDefinition && is_array($value) && $definition->getPropertyDefinitions()) {
+      elseif ($definition instanceof MapDataDefinition && is_array($value) && $definition->getPropertyDefinitions()) {
         foreach ($definition->getPropertyDefinitions() as $property_name => $property_definition) {
           if (!array_key_exists($property_name, $value)) {
             // Not provided — PATCH semantics: absence means "not touched".
@@ -567,7 +567,7 @@ trait TypedInputsTrait {
           // MapDataDefinitions (or ListDataDefinitions) define a property/item
           // with the same name but different types or constraints.
           // @see https://www.drupal.org/project/drupal/issues/3616328
-          if ($definition instanceof MapContextDefinition || $definition instanceof ListContextDefinition) {
+          if ($definition instanceof MapDataDefinition || $definition instanceof ListDataDefinition) {
             $typed_data_manager = \Drupal::service('typed_data_manager');
             $ref = new \ReflectionProperty($typed_data_manager, 'prototypes');
             $ref->setAccessible(TRUE);

@@ -28,7 +28,7 @@ use Symfony\Component\EventDispatcher\EventSubscriberInterface;
  * Input lists are not resolved here. RecursiveToolValueTransformSubscriber
  * re-dispatches the input event once per item with a single-value definition,
  * and onInputTransform() resolves each of those. That also covers
- * ListContextDefinition inputs, whose own data type is "list" and never
+ * ListInputDefinition inputs, whose own data type is "list" and never
  * matches the entity check.
  *
  * Output lists are transformed in one pass so the hint is a single summarized

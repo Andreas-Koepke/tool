@@ -15,8 +15,8 @@ use Drupal\tool\Event\ToolInputDefinitionNormalizeEvent;
 use Drupal\tool\Event\ToolOutputDefinitionNormalizeEvent;
 use Drupal\tool\Tool\ToolDefinitionNormalizeDirection;
 use Drupal\tool\TypedData\InputDefinitionInterface;
-use Drupal\tool\TypedData\ListContextDefinition;
-use Drupal\tool\TypedData\MapContextDefinition;
+use Drupal\Core\TypedData\ListDataDefinition;
+use Drupal\Core\TypedData\MapDataDefinition;
 use Drupal\tool\TypedData\OutputDefinitionInterface;
 use Symfony\Component\Serializer\Normalizer\NormalizerInterface;
 use Symfony\Component\Validator\Constraints\Choice;
@@ -165,7 +165,7 @@ class ContextDefinitionNormalizer extends ComplexDataNormalizer {
           $schema['description'] = 'Array of ' . (string) $object->getLabel();
         }
       }
-      elseif ($object instanceof ListContextDefinition) {
+      elseif ($object instanceof ListDataDefinition) {
         $schema['description'] = $this->getDescription($object);
         if ($object->getItemDefinition()) {
           $schema['items'] = $this->serializer->normalize($object->getItemDefinition(), 'json_schema', $context);
@@ -175,8 +175,8 @@ class ContextDefinitionNormalizer extends ComplexDataNormalizer {
         $schema = $this->applyListConstraintSchema($constraints, $schema);
       }
     }
-    elseif ($object instanceof MapContextDefinition) {
-      // Handle MapContextDefinition specifically.
+    elseif ($object instanceof MapDataDefinition) {
+      // Handle map definitions specifically.
       $schema = ['type' => 'object'];
       foreach ($object->getPropertyDefinitions() as $property_name => $property) {
         $child_context = $context;

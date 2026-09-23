@@ -2,13 +2,12 @@
 
 namespace Drupal\tool\TypedData;
 
-use Drupal\Core\Plugin\Context\EntityContextDefinition;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 
 /**
  * Defines an entity output definition.
  */
-class EntityOutputDefinition extends EntityContextDefinition implements OutputDefinitionInterface {
+class EntityOutputDefinition extends EntityDefinitionBase implements OutputDefinitionInterface {
 
   /**
    * Constructs a new output definition object.
@@ -30,17 +29,21 @@ class EntityOutputDefinition extends EntityContextDefinition implements OutputDe
    *   array constraint options or a NULL.
    */
   public function __construct($data_type, string|TranslatableMarkup $label, string|TranslatableMarkup $description, $required = TRUE, $multiple = FALSE, $default_value = NULL, array $constraints = []) {
-    parent::__construct($data_type, $label, $required, $multiple, $description, $default_value, $constraints);
+    parent::__construct(['type' => static::normalizeEntityDataType($data_type)]);
+    $this->initializeBridge($label, $description, $required, $multiple, $default_value, $constraints);
   }
 
   /**
    * {@inheritdoc}
    *
-   * Overridden because the inherited factory does not satisfy this class's
-   * required label and description. Accepts both 'entity:node' and bare
-   * 'node' forms; the parent constructor normalizes the prefix.
+   * Overridden because the inherited factory takes an entity type ID and a
+   * bundle and does not satisfy this class's required label and description.
+   * Accepts both 'entity:node' and bare 'node' forms; the constructor
+   * normalizes the prefix. $bundle exists only because PHP requires this
+   * override to accept everything EntityDataDefinition::create() accepts; it
+   * is ignored.
    */
-  public static function create($data_type = 'any') {
+  public static function create($data_type = 'any', $bundle = NULL) {
     return new static(
       $data_type,
       new TranslatableMarkup('Entity output'),

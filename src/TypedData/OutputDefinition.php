@@ -2,15 +2,22 @@
 
 namespace Drupal\tool\TypedData;
 
-use Drupal\Core\Plugin\Context\ContextDefinition;
+use Drupal\Core\Entity\TypedData\EntityDataDefinitionInterface;
 use Drupal\Core\Plugin\Context\ContextDefinitionInterface;
 use Drupal\Core\Plugin\Context\EntityContextDefinition;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\Core\TypedData\DataDefinition;
+use Drupal\Core\TypedData\ListDataDefinition;
+use Drupal\Core\TypedData\MapDataDefinition;
 
 /**
  * Defines an output definition.
+ *
+ * A typed-data definition that also answers as a core context definition
+ * while the context system is being detached (#3583016).
  */
-class OutputDefinition extends ContextDefinition implements OutputDefinitionInterface {
+class OutputDefinition extends DataDefinition implements OutputDefinitionInterface {
+  use ContextDefinitionBridgeTrait;
 
   /**
    * Constructs a new output definition object.
@@ -32,7 +39,8 @@ class OutputDefinition extends ContextDefinition implements OutputDefinitionInte
    *   array constraint options or a NULL.
    */
   public function __construct($data_type, string|TranslatableMarkup $label, string|TranslatableMarkup $description, $required = TRUE, $multiple = FALSE, $default_value = NULL, ?array $constraints = []) {
-    parent::__construct($data_type, $label, $required, $multiple, $description, $default_value, $constraints);
+    parent::__construct(['type' => $data_type]);
+    $this->initializeBridge($label, $description, $required, $multiple, $default_value, $constraints ?? []);
   }
 
   /**
@@ -45,7 +53,7 @@ class OutputDefinition extends ContextDefinition implements OutputDefinitionInte
   public static function create($data_type = 'any') {
     if (str_starts_with($data_type, 'entity:')) {
       // The entity branch cannot return static: EntityOutputDefinition
-      // extends core's EntityContextDefinition, not this class — the same
+      // extends core's EntityDataDefinition, not this class - the same
       // shape as core's ContextDefinition::create().
       // @phpstan-ignore return.type
       return EntityOutputDefinition::create($data_type);
@@ -99,18 +107,24 @@ class OutputDefinition extends ContextDefinition implements OutputDefinitionInte
         : sprintf('The %s output.', $label);
     }
 
-    if ($definition instanceof MapContextDefinition) {
+    // Match by typed-data parent, not by class: the deprecated
+    // MapContextDefinition and ListContextDefinition shells and the input
+    // family are all MapDataDefinition or ListDataDefinition now (#3583017),
+    // and none of them descends from the other any more. Core's
+    // EntityContextDefinition is not an EntityDataDefinition, so the entity
+    // branch checks both.
+    if ($definition instanceof MapDataDefinition) {
       $properties = [];
       foreach ($definition->getPropertyDefinitions() as $property_name => $property_definition) {
         $properties[$property_name] = static::fromContextDefinition($property_definition, $property_name);
       }
       return new MapOutputDefinition($label, $description, $definition->isRequired(), $definition->isMultiple(), $definition->getDefaultValue(), $definition->getConstraints(), $properties);
     }
-    if ($definition instanceof ListContextDefinition) {
+    if ($definition instanceof ListDataDefinition) {
       $item = static::fromContextDefinition($definition->getItemDefinition(), $name);
       return new ListOutputDefinition($label, $description, $definition->isRequired(), $definition->isMultiple(), $definition->getDefaultValue(), $definition->getConstraints(), $item);
     }
-    if ($definition instanceof EntityContextDefinition) {
+    if ($definition instanceof EntityContextDefinition || $definition instanceof EntityDataDefinitionInterface) {
       return new EntityOutputDefinition($definition->getDataType(), $label, $description, $definition->isRequired(), $definition->isMultiple(), $definition->getDefaultValue(), $definition->getConstraints());
     }
     return new static($definition->getDataType(), $label, $description, $definition->isRequired(), $definition->isMultiple(), $definition->getDefaultValue(), $definition->getConstraints());

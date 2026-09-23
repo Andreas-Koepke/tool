@@ -9,9 +9,9 @@ use Drupal\tool\Event\ToolInputTransformEvent;
 use Drupal\tool\Event\ToolOutputTransformEvent;
 use Drupal\tool\Tool\Invoker;
 use Drupal\tool\Tool\ToolInterface;
-use Drupal\tool\TypedData\ListContextDefinition;
+use Drupal\Core\TypedData\ListDataDefinition;
 use Drupal\tool\TypedData\ListOutputDefinition;
-use Drupal\tool\TypedData\MapContextDefinition;
+use Drupal\Core\TypedData\MapDataDefinition;
 use Drupal\tool\TypedData\MapOutputDefinition;
 use Drupal\tool\TypedData\OutputDefinitionInterface;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
@@ -130,7 +130,7 @@ final class RecursiveToolValueTransformSubscriber implements EventSubscriberInte
       return $value;
     }
 
-    if ($definition instanceof ListContextDefinition) {
+    if ($definition instanceof ListDataDefinition) {
       $item_definition = $definition->getItemDefinition();
       foreach ($value as $delta => $item) {
         $value[$delta] = $this->dispatchInputValue($tool, $name, $item_definition, $item, $invoker);
@@ -138,7 +138,7 @@ final class RecursiveToolValueTransformSubscriber implements EventSubscriberInte
       return $value;
     }
 
-    if ($definition instanceof MapContextDefinition) {
+    if ($definition instanceof MapDataDefinition) {
       foreach ($definition->getPropertyDefinitions() as $property_name => $property_definition) {
         if (array_key_exists($property_name, $value)) {
           $value[$property_name] = $this->dispatchInputValue($tool, $property_name, $property_definition, $value[$property_name], $invoker);

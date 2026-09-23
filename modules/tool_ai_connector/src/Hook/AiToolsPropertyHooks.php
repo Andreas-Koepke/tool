@@ -7,7 +7,7 @@ namespace Drupal\tool_ai_connector\Hook;
 use Drupal\ai\OperationType\Chat\Tools\ToolsPropertyInputInterface;
 use Drupal\Core\Hook\Attribute\Hook;
 use Drupal\Core\Plugin\Context\ContextDefinitionInterface;
-use Drupal\tool\TypedData\MapContextDefinition;
+use Drupal\Core\TypedData\MapDataDefinition;
 
 /**
  * Implements hook_ai_tools_property_alter().
@@ -19,7 +19,7 @@ final class AiToolsPropertyHooks {
    */
   #[Hook('ai_tools_property_alter')]
   public function aiToolsPropertyAlter(ToolsPropertyInputInterface $property, ContextDefinitionInterface $definition): void {
-    if ($definition instanceof MapContextDefinition) {
+    if ($definition instanceof MapDataDefinition) {
       // @phpstan-ignore-next-line
       $properties = \Drupal::service('ai.context_definition_normalizer')->normalize($definition->getPropertyDefinitions()); // phpcs:ignore
       $property->setType('object');

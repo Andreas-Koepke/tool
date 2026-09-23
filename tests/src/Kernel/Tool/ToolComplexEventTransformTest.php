@@ -16,9 +16,9 @@ use Drupal\tool\Handle\ToolHandleStore;
 use Drupal\tool\Tool\Invoker;
 use Drupal\tool\Tool\InvokerCapability;
 use Drupal\tool\TypedData\InputDefinition;
-use Drupal\tool\TypedData\ListContextDefinition;
+use Drupal\tool\TypedData\ListInputDefinition;
 use Drupal\tool\TypedData\ListOutputDefinition;
-use Drupal\tool\TypedData\MapContextDefinition;
+use Drupal\tool\TypedData\MapInputDefinition;
 use Drupal\tool\TypedData\MapOutputDefinition;
 use Drupal\tool\TypedData\OutputDefinition;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -470,16 +470,16 @@ class ToolComplexEventTransformTest extends KernelTestBase {
     $this->assertTrue($multipleInputDefinition->isMultiple());
 
     $listInputDefinition = $tool->getInputDefinition('number_list');
-    $this->assertInstanceOf(ListContextDefinition::class, $listInputDefinition);
+    $this->assertInstanceOf(ListInputDefinition::class, $listInputDefinition);
     $this->assertFalse($listInputDefinition->isMultiple());
     $this->assertSame('integer', $listInputDefinition->getItemDefinition()->getDataType());
 
     $mapInputDefinition = $tool->getInputDefinition('number_map');
-    $this->assertInstanceOf(MapContextDefinition::class, $mapInputDefinition);
+    $this->assertInstanceOf(MapInputDefinition::class, $mapInputDefinition);
     $this->assertSame('integer', $mapInputDefinition->getPropertyDefinition('map_number')->getDataType());
 
     $multipleListInputDefinition = $tool->getInputDefinition('multiple_number_lists');
-    $this->assertInstanceOf(ListContextDefinition::class, $multipleListInputDefinition);
+    $this->assertInstanceOf(ListInputDefinition::class, $multipleListInputDefinition);
     $this->assertTrue($multipleListInputDefinition->isMultiple());
     $this->assertSame('integer', $multipleListInputDefinition->getItemDefinition()->getDataType());
 

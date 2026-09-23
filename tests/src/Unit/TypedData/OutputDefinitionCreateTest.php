@@ -10,10 +10,14 @@ use Drupal\Core\Plugin\Context\EntityContextDefinition;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Tests\UnitTestCase;
 use Drupal\tool\Tool\ToolDefinition;
+use Drupal\tool\TypedData\EntityInputDefinition;
 use Drupal\tool\TypedData\EntityOutputDefinition;
+use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\TypedData\ListContextDefinition;
+use Drupal\tool\TypedData\ListInputDefinition;
 use Drupal\tool\TypedData\ListOutputDefinition;
 use Drupal\tool\TypedData\MapContextDefinition;
+use Drupal\tool\TypedData\MapInputDefinition;
 use Drupal\tool\TypedData\MapOutputDefinition;
 use Drupal\tool\TypedData\OutputDefinition;
 use Drupal\tool\TypedData\OutputDefinitionInterface;
@@ -236,7 +240,10 @@ class OutputDefinitionCreateTest extends UnitTestCase {
    *
    * @covers \Drupal\tool\TypedData\OutputDefinition::fromContextDefinition
    */
+  #[IgnoreDeprecations]
   public function testBridgeConvertsNestedMapAndList(): void {
+    $this->expectUserDeprecationMessage('\Drupal\tool\TypedData\MapContextDefinition is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Use \Drupal\tool\TypedData\MapInputDefinition or \Drupal\tool\TypedData\MapOutputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583019');
+    $this->expectUserDeprecationMessage('\Drupal\tool\TypedData\ListContextDefinition is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Use \Drupal\tool\TypedData\ListInputDefinition or \Drupal\tool\TypedData\ListOutputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583019');
     $core = new MapContextDefinition(label: 'Report', property_definitions: [
       'summary' => new ContextDefinition('string', 'Summary'),
       'tags' => new ListContextDefinition(label: 'Tags', item_definition: new ContextDefinition('string', 'Tag')),
@@ -253,6 +260,36 @@ class OutputDefinitionCreateTest extends UnitTestCase {
     $this->assertInstanceOf(ListOutputDefinition::class, $tags);
     $this->assertInstanceOf(OutputDefinition::class, $tags->getItemDefinition());
     $this->assertSame('Tag', (string) $tags->getItemDefinition()->getLabel());
+  }
+
+  /**
+   * Tests the bridge keeps the structure of input-family definitions.
+   *
+   * Since #3583017 the input classes no longer descend from the deprecated
+   * MapContextDefinition and ListContextDefinition shells, so the bridge must
+   * match them by their typed-data parents or a map output declared with
+   * MapInputDefinition would lose its properties.
+   *
+   * @covers \Drupal\tool\TypedData\OutputDefinition::fromContextDefinition
+   */
+  public function testBridgeConvertsInputFamily(): void {
+    $map = new MapInputDefinition('Report', 'R.', property_definitions: [
+      'summary' => new InputDefinition('string', 'Summary', 'S.'),
+    ]);
+    $output = OutputDefinition::fromContextDefinition($map, 'report');
+    $this->assertInstanceOf(MapOutputDefinition::class, $output);
+    $summary = $output->getPropertyDefinition('summary');
+    $this->assertInstanceOf(OutputDefinition::class, $summary);
+    $this->assertSame('string', $summary->getDataType());
+
+    $list = new ListInputDefinition('Tags', 'T.', item_definition: new InputDefinition('string', 'Tag', 'T.'));
+    $output = OutputDefinition::fromContextDefinition($list, 'tags');
+    $this->assertInstanceOf(ListOutputDefinition::class, $output);
+    $this->assertSame('string', $output->getItemDefinition()->getDataType());
+
+    $output = OutputDefinition::fromContextDefinition(new EntityInputDefinition('node', 'Node', 'N.'), 'node');
+    $this->assertInstanceOf(EntityOutputDefinition::class, $output);
+    $this->assertSame('entity:node', $output->getDataType());
   }
 
 }

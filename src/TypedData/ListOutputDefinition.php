@@ -4,11 +4,12 @@ namespace Drupal\tool\TypedData;
 
 use Drupal\Core\Plugin\Context\ContextDefinitionInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\Core\TypedData\DataDefinitionInterface;
 
 /**
  * Defines a list output definition.
  */
-class ListOutputDefinition extends ListContextDefinition implements OutputDefinitionInterface {
+class ListOutputDefinition extends ListDefinitionBase implements OutputDefinitionInterface {
 
   /**
    * Constructs a new output definition object.
@@ -30,7 +31,10 @@ class ListOutputDefinition extends ListContextDefinition implements OutputDefini
    *   The definition for list items.
    */
   public function __construct(string|TranslatableMarkup $label, string|TranslatableMarkup $description, $required = TRUE, $multiple = FALSE, $default_value = NULL, array $constraints = [], ?OutputDefinitionInterface $item_definition = NULL) {
-    parent::__construct('list', $label, $required, $multiple, $description, $default_value, $constraints, $item_definition);
+    parent::__construct(['type' => 'list']);
+    // @phpstan-ignore assign.propertyType
+    $this->itemDefinition = $item_definition;
+    $this->initializeBridge($label, $description, $required, $multiple, $default_value, $constraints);
   }
 
   /**
@@ -50,10 +54,9 @@ class ListOutputDefinition extends ListContextDefinition implements OutputDefini
   /**
    * {@inheritdoc}
    *
-   * The parameter type is inherited, so the output boundary is enforced at
-   * runtime to match the constructor.
+   * Enforces the output boundary before the shared check in the base runs.
    */
-  public function setItemDefinition(ContextDefinitionInterface $item_definition): static {
+  public function setItemDefinition(DataDefinitionInterface|ContextDefinitionInterface $item_definition): static {
     if (!$item_definition instanceof OutputDefinitionInterface) {
       throw new \InvalidArgumentException('The item definition must be an instance of OutputDefinitionInterface.');
     }
@@ -62,6 +65,8 @@ class ListOutputDefinition extends ListContextDefinition implements OutputDefini
 
   /**
    * {@inheritdoc}
+   *
+   * The fallback item is an output definition, not the base's core one.
    */
   public function getItemDefinition(): OutputDefinitionInterface {
     if (!$this->itemDefinition instanceof OutputDefinitionInterface) {

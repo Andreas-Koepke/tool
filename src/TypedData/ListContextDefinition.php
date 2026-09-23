@@ -2,20 +2,19 @@
 
 namespace Drupal\tool\TypedData;
 
-use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\Plugin\Context\ContextDefinitionInterface;
 
 /**
  * Defines a context definition for list data types.
+ *
+ * @deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Use
+ *   \Drupal\tool\TypedData\ListInputDefinition or
+ *   \Drupal\tool\TypedData\ListOutputDefinition instead.
+ *
+ * @phpcs:ignore Drupal.Commenting.Deprecated.DeprecatedWrongSeeUrlFormat -- This project's issues are GitLab work items; drupal.org issue URLs 404.
+ * @see https://git.drupalcode.org/project/tool/-/work_items/3583019
  */
-class ListContextDefinition extends ContextDefinition {
-
-  /**
-   * The item definition for list values.
-   *
-   * @var \Drupal\Core\Plugin\Context\ContextDefinitionInterface|null
-   */
-  protected ?ContextDefinitionInterface $itemDefinition;
+class ListContextDefinition extends ListDefinitionBase {
 
   /**
    * Constructs a new context definition object.
@@ -40,35 +39,12 @@ class ListContextDefinition extends ContextDefinition {
    */
   // @phpstan-ignore constructor.unusedParameter
   public function __construct($data_type = 'list', $label = NULL, $required = TRUE, $multiple = FALSE, $description = NULL, $default_value = NULL, array $constraints = [], ?ContextDefinitionInterface $item_definition = NULL) {
-    parent::__construct('list', $label, $required, $multiple, $description, $default_value, $constraints);
+    // phpcs:ignore Drupal.Semantics.FunctionTriggerError.TriggerErrorSeeUrlFormat -- This project's issues are GitLab work items; drupal.org issue URLs 404.
+    @trigger_error('\Drupal\tool\TypedData\ListContextDefinition is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Use \Drupal\tool\TypedData\ListInputDefinition or \Drupal\tool\TypedData\ListOutputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583019', E_USER_DEPRECATED);
+    parent::__construct(['type' => 'list']);
+    // @phpstan-ignore assign.propertyType
     $this->itemDefinition = $item_definition;
-  }
-
-  /**
-   * Ensures the item definition is not shared by cloned definitions.
-   */
-  public function __clone() {
-    if (isset($this->itemDefinition)) {
-      $this->itemDefinition = clone $this->itemDefinition;
-    }
-  }
-
-  /**
-   * Sets the item definition.
-   */
-  public function setItemDefinition(ContextDefinitionInterface $item_definition): static {
-    $this->itemDefinition = $item_definition;
-    return $this;
-  }
-
-  /**
-   * Gets the item definition.
-   */
-  public function getItemDefinition(): ContextDefinitionInterface {
-    if (!$this->itemDefinition) {
-      return new ContextDefinition('any', 'Any');
-    }
-    return $this->itemDefinition;
+    $this->initializeBridge($label, $description, $required, $multiple, $default_value, $constraints);
   }
 
 }

@@ -5,22 +5,22 @@ namespace Drupal\tool\TypedData;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 
 /**
- * Defines a list input context definition.
+ * Defines a list input definition.
  */
-class ListInputDefinition extends ListContextDefinition implements InputDefinitionInterface {
+class ListInputDefinition extends ListDefinitionBase implements InputDefinitionInterface {
   use InputDefinitionTrait;
 
   /**
-   * Constructs a new context definition object.
+   * Constructs a new list input definition object.
    *
    * @param string|\Drupal\Core\StringTranslation\TranslatableMarkup $label
-   *   The label of this context definition for the UI.
+   *   The label of this input definition for the UI.
    * @param string|\Drupal\Core\StringTranslation\TranslatableMarkup $description
-   *   The description of this context definition for the UI.
+   *   The description of this input definition for the UI.
    * @param bool $required
-   *   Whether the context definition is required.
+   *   Whether the input definition is required.
    * @param bool $multiple
-   *   Whether the context definition is multivalue.
+   *   Whether the input definition is multivalue.
    * @param mixed $default_value
    *   The default value of this definition.
    * @param array<string, mixed> $constraints
@@ -33,7 +33,10 @@ class ListInputDefinition extends ListContextDefinition implements InputDefiniti
    *   configuration.
    */
   public function __construct(string|TranslatableMarkup $label, string|TranslatableMarkup $description, $required = TRUE, $multiple = FALSE, $default_value = NULL, array $constraints = [], ?InputDefinitionInterface $item_definition = NULL, bool $locked = FALSE) {
-    parent::__construct('list', $label, $required, $multiple, $description, $default_value, $constraints, $item_definition);
+    parent::__construct(['type' => 'list']);
+    // @phpstan-ignore assign.propertyType
+    $this->itemDefinition = $item_definition;
+    $this->initializeBridge($label, $description, $required, $multiple, $default_value, $constraints);
     $this->isLocked = $locked;
   }
 

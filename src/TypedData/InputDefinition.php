@@ -6,30 +6,35 @@ use Drupal\Core\Config\Schema\SequenceDataDefinition;
 use Drupal\Core\Config\TypedConfigManagerInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\TypedData\Attribute\DataType;
+use Drupal\Core\TypedData\DataDefinition;
 use Drupal\Core\TypedData\DataDefinitionInterface;
-use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\TypedData\ListDataDefinitionInterface;
 use Drupal\Core\TypedData\MapDataDefinition;
 
 /**
- * Defines a context definition for input data types.
+ * Defines an input definition.
+ *
+ * A typed-data definition that also answers as a core context definition
+ * while the context system is being detached (#3583016).
  */
-class InputDefinition extends ContextDefinition implements InputDefinitionInterface {
-  use InputDefinitionTrait;
+class InputDefinition extends DataDefinition implements InputDefinitionInterface {
+  use ContextDefinitionBridgeTrait, InputDefinitionTrait {
+    ContextDefinitionBridgeTrait::getDataDefinition as protected buildDataDefinition;
+  }
 
   /**
-   * Constructs a new context definition object.
+   * Constructs a new input definition object.
    *
    * @param string $data_type
    *   The required data type.
    * @param string|\Drupal\Core\StringTranslation\TranslatableMarkup $label
-   *   The label of this context definition for the UI.
+   *   The label of this input definition for the UI.
    * @param string|\Drupal\Core\StringTranslation\TranslatableMarkup $description
-   *   The description of this context definition for the UI.
+   *   The description of this input definition for the UI.
    * @param bool $required
-   *   Whether the context definition is required.
+   *   Whether the input definition is required.
    * @param bool $multiple
-   *   Whether the context definition is multivalue.
+   *   Whether the input definition is multivalue.
    * @param mixed $default_value
    *   The default value of this definition.
    * @param array<string, mixed> $constraints
@@ -43,7 +48,8 @@ class InputDefinition extends ContextDefinition implements InputDefinitionInterf
    *   keyword.
    */
   public function __construct($data_type, string|TranslatableMarkup $label, string|TranslatableMarkup $description, $required = TRUE, $multiple = FALSE, $default_value = NULL, ?array $constraints = [], bool $locked = FALSE, array $examples = []) {
-    parent::__construct($data_type, $label, $required, $multiple, $description, $default_value, $constraints);
+    parent::__construct(['type' => $data_type]);
+    $this->initializeBridge($label, $description, $required, $multiple, $default_value, $constraints ?? []);
     $this->isLocked = $locked;
     $this->examples = $examples;
   }
@@ -58,7 +64,7 @@ class InputDefinition extends ContextDefinition implements InputDefinitionInterf
   public static function create($data_type = 'any') {
     if (str_starts_with($data_type, 'entity:')) {
       // The entity branch cannot return static: EntityInputDefinition
-      // extends core's EntityContextDefinition, not this class — the same
+      // extends core's EntityDataDefinition, not this class - the same
       // shape as core's ContextDefinition::create().
       // @phpstan-ignore return.type
       return EntityInputDefinition::create($data_type);
@@ -74,7 +80,7 @@ class InputDefinition extends ContextDefinition implements InputDefinitionInterf
    * {@inheritdoc}
    */
   public function getDataDefinition() {
-    $definition = parent::getDataDefinition();
+    $definition = $this->buildDataDefinition();
     // @todo Fix upstream.
     if ($this->isMultiple() && $definition instanceof ListDataDefinitionInterface) {
       $item_definition = $definition->getItemDefinition();

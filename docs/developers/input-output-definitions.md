@@ -6,8 +6,8 @@ serialized for an AI function or MCP tool.
 
 ## Input definitions
 
-Inputs are declared with `InputDefinition`, which extends Drupal's
-`ContextDefinition`. Its constructor takes:
+Inputs are declared with `InputDefinition`, a typed-data definition (it extends
+core's `DataDefinition`). Its constructor takes:
 
 | Argument | Default | Purpose |
 |---|---|---|

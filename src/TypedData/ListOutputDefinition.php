@@ -10,6 +10,7 @@ use Drupal\Core\TypedData\DataDefinitionInterface;
  * Defines a list output definition.
  */
 class ListOutputDefinition extends ListDefinitionBase implements OutputDefinitionInterface {
+  use ExamplesTrait;
 
   /**
    * Constructs a new output definition object.

@@ -6,12 +6,16 @@ namespace Drupal\Tests\tool\Kernel\Normalizer;
 
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\Core\Plugin\Context\ContextDefinitionInterface;
 use Drupal\tool\TypedData\InputDefinition;
+use Drupal\tool\TypedData\OutputDefinition;
 use JsonSchema\Validator;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests the JSON Schema examples keyword emitted for input definitions.
+ *
+ * Output definitions share the keyword; one test here covers them.
  *
  * Examples are annotations, not validation constraints: they are emitted
  * verbatim next to default, survive the optional-input null handling, and
@@ -39,13 +43,13 @@ class InputExamplesEmissionTest extends KernelTestBase {
   /**
    * Normalizes a definition to JSON Schema through the serializer.
    *
-   * @param \Drupal\tool\TypedData\InputDefinition $definition
-   *   The input definition.
+   * @param \Drupal\Core\Plugin\Context\ContextDefinitionInterface $definition
+   *   The input or output definition.
    *
    * @return array
    *   The emitted JSON Schema.
    */
-  protected function normalize(InputDefinition $definition): array {
+  protected function normalize(ContextDefinitionInterface $definition): array {
     return $this->container->get('serializer')->normalize($definition, 'json_schema');
   }
 
@@ -112,6 +116,26 @@ class InputExamplesEmissionTest extends KernelTestBase {
     );
     $definition->setExamples([0, 50, 100]);
     $this->assertExamplesValid($this->normalize($definition));
+  }
+
+  /**
+   * Tests that output definitions emit examples the way inputs do.
+   */
+  public function testOutputExamplesEmitted(): void {
+    $definition = new OutputDefinition(
+      data_type: 'string',
+      label: new TranslatableMarkup('Status'),
+      description: new TranslatableMarkup('The order status.'),
+      examples: ['draft', 'completed'],
+    );
+    $schema = $this->normalize($definition);
+    $this->assertSame(['draft', 'completed'], $schema['examples']);
+    $this->assertExamplesValid($schema);
+
+    $definition->setMultiple();
+    $schema = $this->normalize($definition);
+    $this->assertSame(['draft', 'completed'], $schema['items']['examples']);
+    $this->assertArrayNotHasKey('examples', $schema);
   }
 
   /**

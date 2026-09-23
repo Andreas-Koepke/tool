@@ -17,7 +17,7 @@ use Drupal\Core\TypedData\MapDataDefinition;
  * while the context system is being detached (#3583016).
  */
 class OutputDefinition extends DataDefinition implements OutputDefinitionInterface {
-  use ContextDefinitionBridgeTrait;
+  use ContextDefinitionBridgeTrait, ExamplesTrait;
 
   /**
    * Constructs a new output definition object.
@@ -37,10 +37,14 @@ class OutputDefinition extends DataDefinition implements OutputDefinitionInterfa
    * @param array<string, mixed> $constraints
    *   An array of constraints keyed by the constraint name and a value of an
    *   array constraint options or a NULL.
+   * @param array $examples
+   *   Illustrative example values emitted as the JSON Schema examples
+   *   keyword.
    */
-  public function __construct($data_type, string|TranslatableMarkup $label, string|TranslatableMarkup $description, $required = TRUE, $multiple = FALSE, $default_value = NULL, ?array $constraints = []) {
+  public function __construct($data_type, string|TranslatableMarkup $label, string|TranslatableMarkup $description, $required = TRUE, $multiple = FALSE, $default_value = NULL, ?array $constraints = [], array $examples = []) {
     parent::__construct(['type' => $data_type]);
     $this->initializeBridge($label, $description, $required, $multiple, $default_value, $constraints ?? []);
+    $this->examples = $examples;
   }
 
   /**

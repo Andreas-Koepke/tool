@@ -8,6 +8,7 @@ use Drupal\Core\StringTranslation\TranslatableMarkup;
  * Defines a map output definition.
  */
 class MapOutputDefinition extends MapDefinitionBase implements OutputDefinitionInterface {
+  use ExamplesTrait;
 
   /**
    * Constructs a new output definition object.

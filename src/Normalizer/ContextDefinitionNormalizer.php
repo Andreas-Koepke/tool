@@ -253,7 +253,7 @@ class ContextDefinitionNormalizer extends ComplexDataNormalizer {
     // definition; a swapped-in definition without examples sheds them. They
     // always describe a single value: for a multiple input the cloned item
     // definition carries them onto `items` and the array level stays clean.
-    if (!$object->isMultiple() && $object instanceof InputDefinitionInterface && ($examples = $object->getExamples())) {
+    if (!$object->isMultiple() && ($object instanceof InputDefinitionInterface || $object instanceof OutputDefinitionInterface) && ($examples = $object->getExamples())) {
       $schema['examples'] = array_values($examples);
     }
 

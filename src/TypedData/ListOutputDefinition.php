@@ -34,7 +34,7 @@ class ListOutputDefinition extends ListDefinitionBase implements OutputDefinitio
     parent::__construct(['type' => 'list']);
     // @phpstan-ignore assign.propertyType
     $this->itemDefinition = $item_definition;
-    $this->initializeBridge($label, $description, $required, $multiple, $default_value, $constraints);
+    $this->initializeDefinition($label, $description, $required, $multiple, $default_value, $constraints);
   }
 
   /**

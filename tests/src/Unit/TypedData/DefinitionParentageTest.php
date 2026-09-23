@@ -8,6 +8,7 @@ use Drupal\Core\Entity\TypedData\EntityDataDefinition;
 use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\Plugin\Context\ContextDefinitionInterface;
 use Drupal\Core\TypedData\DataDefinition;
+use Drupal\Core\TypedData\DataDefinitionInterface;
 use Drupal\Core\TypedData\ListDataDefinition;
 use Drupal\Core\TypedData\MapDataDefinition;
 use Drupal\Tests\UnitTestCase;
@@ -16,17 +17,14 @@ use Drupal\tool\TypedData\EntityInputDefinition;
 use Drupal\tool\TypedData\EntityOutputDefinition;
 use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\TypedData\InputDefinitionInterface;
-use Drupal\tool\TypedData\ListContextDefinition;
 use Drupal\tool\TypedData\ListDefinitionBase;
 use Drupal\tool\TypedData\ListInputDefinition;
 use Drupal\tool\TypedData\ListOutputDefinition;
-use Drupal\tool\TypedData\MapContextDefinition;
 use Drupal\tool\TypedData\MapDefinitionBase;
 use Drupal\tool\TypedData\MapInputDefinition;
 use Drupal\tool\TypedData\MapOutputDefinition;
 use Drupal\tool\TypedData\OutputDefinition;
 use Drupal\tool\TypedData\OutputDefinitionInterface;
-use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 
 /**
  * Tests the typed-data parentage of the definition families.
@@ -40,7 +38,7 @@ use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 class DefinitionParentageTest extends UnitTestCase {
 
   /**
-   * Every class extends its typed-data parent and still bridges to context.
+   * Every class extends its typed-data parent and left the context system.
    */
   public function testParentage(): void {
     $cases = [
@@ -55,9 +53,9 @@ class DefinitionParentageTest extends UnitTestCase {
     ];
     foreach ($cases as [$definition, $parent, $interface]) {
       $this->assertInstanceOf($parent, $definition);
-      $this->assertInstanceOf(ContextDefinitionInterface::class, $definition);
+      $this->assertInstanceOf(DataDefinitionInterface::class, $definition);
       $this->assertInstanceOf($interface, $definition);
-      $this->assertNotInstanceOf(ContextDefinition::class, $definition);
+      $this->assertNotInstanceOf(ContextDefinitionInterface::class, $definition);
     }
     // Each structured family shares one abstract base per typed-data parent,
     // so "one of our map definitions" has a name.
@@ -135,8 +133,10 @@ class DefinitionParentageTest extends UnitTestCase {
   public function testCloneIsolatesChildren(): void {
     $map = new MapInputDefinition('L', 'D', property_definitions: ['a' => new InputDefinition('string', 'A', 'A.')]);
     $clone = clone $map;
-    $this->assertNotSame($map->getPropertyDefinition('a'), $clone->getPropertyDefinition('a'));
-    $clone->getPropertyDefinition('a')->setLabel('changed');
+    $cloned_property = $clone->getPropertyDefinition('a');
+    $this->assertInstanceOf(InputDefinition::class, $cloned_property);
+    $this->assertNotSame($map->getPropertyDefinition('a'), $cloned_property);
+    $cloned_property->setLabel('changed');
     $this->assertSame('A', $map->getPropertyDefinition('a')->getLabel());
 
     $list = new ListOutputDefinition('L', 'D', item_definition: new OutputDefinition('string', 'I', 'I.'));
@@ -180,50 +180,25 @@ class DefinitionParentageTest extends UnitTestCase {
   }
 
   /**
-   * The list setter accepts context definitions and rejects bare data ones.
+   * The list setter accepts family definitions and rejects everything else.
    */
   public function testListItemBoundary(): void {
     $list = new ListInputDefinition('L', 'D');
-    $list->setItemDefinition(new ContextDefinition('string', 'S'));
+    $list->setItemDefinition(new InputDefinition('string', 'S', 'S.'));
     $this->assertSame('string', $list->getItemDefinition()->getDataType());
     $this->expectException(\InvalidArgumentException::class);
     $list->setItemDefinition(DataDefinition::create('string'));
   }
 
   /**
-   * The deprecated shells keep their context-style constructors.
+   * The list setter rejects core context definitions.
    *
-   * They extend the family bases beside the input and output classes, not
-   * under them, so a shell declared as an input is still rejected by
-   * addInputDefinition(). Constructing one raises the deprecation.
+   * They are no longer data definitions from the family's point of view,
+   * so the parameter type itself enforces the boundary.
    */
-  #[IgnoreDeprecations]
-  public function testDeprecatedShells(): void {
-    $this->expectUserDeprecationMessage('\Drupal\tool\TypedData\MapContextDefinition is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Use \Drupal\tool\TypedData\MapInputDefinition or \Drupal\tool\TypedData\MapOutputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583019');
-    $this->expectUserDeprecationMessage('\Drupal\tool\TypedData\ListContextDefinition is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Use \Drupal\tool\TypedData\ListInputDefinition or \Drupal\tool\TypedData\ListOutputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583019');
-
-    $map = new MapContextDefinition(label: 'Report', property_definitions: ['summary' => new ContextDefinition('string', 'Summary')]);
-    $this->assertInstanceOf(MapDefinitionBase::class, $map);
-    $this->assertInstanceOf(MapDataDefinition::class, $map);
-    $this->assertInstanceOf(ContextDefinitionInterface::class, $map);
-    $this->assertNotInstanceOf(ContextDefinition::class, $map);
-    $this->assertNotInstanceOf(InputDefinitionInterface::class, $map);
-    $this->assertNotInstanceOf(OutputDefinitionInterface::class, $map);
-    $this->assertSame('Report', $map->getLabel());
-    $this->assertNull($map->getDescription());
-    $this->assertSame(['summary'], array_keys($map->getPropertyDefinitions()));
-    $this->assertInstanceOf(ContextDefinition::class, $map->getPropertyDefinition('summary'));
-
-    $list = new ListContextDefinition(item_definition: new ContextDefinition('string', 'Tag'));
-    $this->assertInstanceOf(ListDefinitionBase::class, $list);
-    $this->assertInstanceOf(ListDataDefinition::class, $list);
-    $this->assertInstanceOf(ContextDefinitionInterface::class, $list);
-    $this->assertNotInstanceOf(ContextDefinition::class, $list);
-    $this->assertNotInstanceOf(InputDefinitionInterface::class, $list);
-    $this->assertNotInstanceOf(OutputDefinitionInterface::class, $list);
-    $this->assertNull($list->getLabel());
-    $this->assertSame('string', $list->getItemDefinition()->getDataType());
-    $this->assertSame('Any', (string) (new ListContextDefinition())->getItemDefinition()->getLabel());
+  public function testListItemRejectsCoreContextDefinition(): void {
+    $this->expectException(\TypeError::class);
+    (new ListInputDefinition('L', 'D'))->setItemDefinition(new ContextDefinition('string', 'S'));
   }
 
 }

@@ -13,14 +13,10 @@ use Drupal\Core\TypedData\MapDataDefinition;
 
 /**
  * Defines an input definition.
- *
- * A typed-data definition that also answers as a core context definition
- * while the context system is being detached (#3583016).
  */
 class InputDefinition extends DataDefinition implements InputDefinitionInterface {
-  use ContextDefinitionBridgeTrait, InputDefinitionTrait {
-    ContextDefinitionBridgeTrait::getDataDefinition as protected buildDataDefinition;
-  }
+  use ToolDataDefinitionTrait;
+  use InputDefinitionTrait;
 
   /**
    * Constructs a new input definition object.
@@ -49,7 +45,7 @@ class InputDefinition extends DataDefinition implements InputDefinitionInterface
    */
   public function __construct($data_type, string|TranslatableMarkup $label, string|TranslatableMarkup $description, $required = TRUE, $multiple = FALSE, $default_value = NULL, ?array $constraints = [], bool $locked = FALSE, array $examples = []) {
     parent::__construct(['type' => $data_type]);
-    $this->initializeBridge($label, $description, $required, $multiple, $default_value, $constraints ?? []);
+    $this->initializeDefinition($label, $description, $required, $multiple, $default_value, $constraints ?? []);
     $this->isLocked = $locked;
     $this->examples = $examples;
   }
@@ -74,21 +70,6 @@ class InputDefinition extends DataDefinition implements InputDefinitionInterface
       new TranslatableMarkup('Input'),
       new TranslatableMarkup('A @type input.', ['@type' => $data_type]),
     );
-  }
-
-  /**
-   * {@inheritdoc}
-   */
-  public function getDataDefinition() {
-    $definition = $this->buildDataDefinition();
-    // @todo Fix upstream.
-    if ($this->isMultiple() && $definition instanceof ListDataDefinitionInterface) {
-      $item_definition = $definition->getItemDefinition();
-      foreach ($this->getConstraints() as $name => $options) {
-        $item_definition->addConstraint($name, $options);
-      }
-    }
-    return $definition;
   }
 
   /**

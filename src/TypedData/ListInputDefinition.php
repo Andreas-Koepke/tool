@@ -36,7 +36,7 @@ class ListInputDefinition extends ListDefinitionBase implements InputDefinitionI
     parent::__construct(['type' => 'list']);
     // @phpstan-ignore assign.propertyType
     $this->itemDefinition = $item_definition;
-    $this->initializeBridge($label, $description, $required, $multiple, $default_value, $constraints);
+    $this->initializeDefinition($label, $description, $required, $multiple, $default_value, $constraints);
     $this->isLocked = $locked;
   }
 
@@ -52,6 +52,18 @@ class ListInputDefinition extends ListDefinitionBase implements InputDefinitionI
       new TranslatableMarkup('List input'),
       new TranslatableMarkup('A list input.'),
     );
+  }
+
+  /**
+   * {@inheritdoc}
+   *
+   * A list declared without an item definition yields an "any" input item.
+   */
+  public function getItemDefinition(): InputDefinitionInterface {
+    if (!$this->itemDefinition instanceof InputDefinitionInterface) {
+      return InputDefinition::create('any');
+    }
+    return $this->itemDefinition;
   }
 
 }

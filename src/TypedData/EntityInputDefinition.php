@@ -37,7 +37,7 @@ class EntityInputDefinition extends EntityDefinitionBase implements InputDefinit
    */
   public function __construct($data_type, string|TranslatableMarkup $label, string|TranslatableMarkup $description, $required = TRUE, $multiple = FALSE, $default_value = NULL, array $constraints = [], bool $locked = FALSE, array $examples = []) {
     parent::__construct(['type' => static::normalizeEntityDataType($data_type)]);
-    $this->initializeBridge($label, $description, $required, $multiple, $default_value, $constraints);
+    $this->initializeDefinition($label, $description, $required, $multiple, $default_value, $constraints);
     $this->isLocked = $locked;
     $this->examples = $examples;
   }

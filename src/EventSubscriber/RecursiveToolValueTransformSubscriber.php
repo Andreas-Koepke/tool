@@ -8,7 +8,6 @@ use Drupal\tool\Event\ToolInputTransformEvent;
 use Drupal\tool\Event\ToolOutputTransformEvent;
 use Drupal\tool\Tool\Invoker;
 use Drupal\tool\Tool\ToolInterface;
-use Drupal\Core\Plugin\Context\ContextDefinitionInterface;
 use Drupal\tool\TypedData\InputDefinitionInterface;
 use Drupal\Core\TypedData\ListDataDefinition;
 use Drupal\tool\TypedData\ListOutputDefinition;
@@ -107,10 +106,8 @@ final class RecursiveToolValueTransformSubscriber implements EventSubscriberInte
    *   The tool receiving the input value.
    * @param string $name
    *   The current value name.
-   * @param \Drupal\tool\TypedData\InputDefinitionInterface|\Drupal\Core\Plugin\Context\ContextDefinitionInterface $definition
-   *   The definition describing the current value. Core context
-   *   definitions remain possible as the children of input definitions
-   *   until #3583019.
+   * @param \Drupal\tool\TypedData\InputDefinitionInterface $definition
+   *   The definition describing the current value.
    * @param mixed $value
    *   The current value.
    * @param \Drupal\tool\Tool\Invoker|null $invoker
@@ -119,7 +116,7 @@ final class RecursiveToolValueTransformSubscriber implements EventSubscriberInte
    * @return mixed
    *   The transformed value.
    */
-  protected function transformInputChildren(ToolInterface $tool, string $name, InputDefinitionInterface|ContextDefinitionInterface $definition, mixed $value, ?Invoker $invoker): mixed {
+  protected function transformInputChildren(ToolInterface $tool, string $name, InputDefinitionInterface $definition, mixed $value, ?Invoker $invoker): mixed {
     if (!is_array($value)) {
       return $value;
     }
@@ -159,10 +156,8 @@ final class RecursiveToolValueTransformSubscriber implements EventSubscriberInte
    *   The tool receiving the input value.
    * @param string $name
    *   The current value name.
-   * @param \Drupal\tool\TypedData\InputDefinitionInterface|\Drupal\Core\Plugin\Context\ContextDefinitionInterface $definition
-   *   The definition describing the current value. Core context
-   *   definitions remain possible as the children of input definitions
-   *   until #3583019.
+   * @param \Drupal\tool\TypedData\InputDefinitionInterface $definition
+   *   The definition describing the current value.
    * @param mixed $value
    *   The current value.
    * @param \Drupal\tool\Tool\Invoker|null $invoker
@@ -171,7 +166,7 @@ final class RecursiveToolValueTransformSubscriber implements EventSubscriberInte
    * @return mixed
    *   The transformed value.
    */
-  protected function dispatchInputValue(ToolInterface $tool, string $name, InputDefinitionInterface|ContextDefinitionInterface $definition, mixed $value, ?Invoker $invoker): mixed {
+  protected function dispatchInputValue(ToolInterface $tool, string $name, InputDefinitionInterface $definition, mixed $value, ?Invoker $invoker): mixed {
     $this->dispatchingInputChildren = TRUE;
     try {
       $event = new ToolInputTransformEvent($name, $value, $tool, $invoker, $definition);

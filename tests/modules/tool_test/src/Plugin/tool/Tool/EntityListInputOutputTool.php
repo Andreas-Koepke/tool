@@ -23,7 +23,7 @@ use Drupal\tool\TypedData\ListOutputDefinition;
  *
  * Uses ListInputDefinition with entity item definitions on the input side
  * and ListOutputDefinition with entity item definitions on the output side.
- * This exercises the ListContextDefinition path in isEntityListDefinition()
+ * This exercises the list definition path in isEntityListDefinition()
  * and the batch input resolve path in the subscriber.
  */
 #[Tool(

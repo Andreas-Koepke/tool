@@ -12,12 +12,9 @@ use Drupal\Core\TypedData\MapDataDefinition;
 
 /**
  * Defines an output definition.
- *
- * A typed-data definition that also answers as a core context definition
- * while the context system is being detached (#3583016).
  */
 class OutputDefinition extends DataDefinition implements OutputDefinitionInterface {
-  use ContextDefinitionBridgeTrait;
+  use ToolDataDefinitionTrait;
 
   /**
    * Constructs a new output definition object.
@@ -40,7 +37,7 @@ class OutputDefinition extends DataDefinition implements OutputDefinitionInterfa
    */
   public function __construct($data_type, string|TranslatableMarkup $label, string|TranslatableMarkup $description, $required = TRUE, $multiple = FALSE, $default_value = NULL, ?array $constraints = []) {
     parent::__construct(['type' => $data_type]);
-    $this->initializeBridge($label, $description, $required, $multiple, $default_value, $constraints ?? []);
+    $this->initializeDefinition($label, $description, $required, $multiple, $default_value, $constraints ?? []);
   }
 
   /**
@@ -73,9 +70,10 @@ class OutputDefinition extends DataDefinition implements OutputDefinitionInterfa
    * are converted recursively. A missing description is synthesized from the
    * label so the LLM-facing schema always carries one.
    *
-   * @param \Drupal\Core\Plugin\Context\ContextDefinitionInterface $definition
-   *   The definition to convert. Returned unchanged when it already is an
-   *   output definition.
+   * @param \Drupal\Core\Plugin\Context\ContextDefinitionInterface|\Drupal\tool\TypedData\InputDefinitionInterface|\Drupal\tool\TypedData\OutputDefinitionInterface $definition
+   *   The definition to convert - a core context definition, or an input
+   *   definition declared where an output belongs. Returned unchanged when
+   *   it already is an output definition.
    * @param string $name
    *   The output name, used as the fallback label.
    *
@@ -86,7 +84,7 @@ class OutputDefinition extends DataDefinition implements OutputDefinitionInterfa
    *   Removed together with the ContextDefinitionInterface parentage in
    *   https://git.drupalcode.org/project/tool/-/work_items/3583019.
    */
-  public static function fromContextDefinition(ContextDefinitionInterface $definition, string $name): OutputDefinitionInterface {
+  public static function fromContextDefinition(ContextDefinitionInterface|InputDefinitionInterface|OutputDefinitionInterface $definition, string $name): OutputDefinitionInterface {
     if ($definition instanceof OutputDefinitionInterface) {
       return $definition;
     }
@@ -107,10 +105,8 @@ class OutputDefinition extends DataDefinition implements OutputDefinitionInterfa
         : sprintf('The %s output.', $label);
     }
 
-    // Match by typed-data parent, not by class: the deprecated
-    // MapContextDefinition and ListContextDefinition shells and the input
-    // family are all MapDataDefinition or ListDataDefinition now (#3583017),
-    // and none of them descends from the other any more. Core's
+    // Match by typed-data parent, not by class, so structured input
+    // definitions convert alongside plain core ones. Core's
     // EntityContextDefinition is not an EntityDataDefinition, so the entity
     // branch checks both.
     if ($definition instanceof MapDataDefinition) {

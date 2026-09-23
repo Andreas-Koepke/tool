@@ -10,6 +10,7 @@ use Drupal\KernelTests\KernelTestBase;
 use Drupal\ai\Service\FunctionCalling\OverridableFunctionCallInterface;
 use Drupal\tool\TypedData\EntityInputDefinition;
 use Drupal\tool\TypedData\MapInputDefinition;
+use Drupal\tool_ai_connector\Context\ToolContextDefinition;
 use Drupal\tool_ai_connector\Plugin\AiFunctionCall\ToolPluginBase;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
@@ -148,7 +149,10 @@ final class ToolPluginBaseOverrideTest extends KernelTestBase {
     $instance = $this->functionCallManager->createInstance('tool:greeting_tool');
     $this->assertInstanceOf(ToolPluginBase::class, $instance);
 
-    $instance->setContextDefinitionOverride('name', new MapInputDefinition(
+    // Overrides cross the ai module boundary typed on core context
+    // definitions; a tool-shaped override travels as an adapter, whose
+    // wrapped definition the schema build recovers (#3583018).
+    $instance->setContextDefinitionOverride('name', ToolContextDefinition::fromToolDefinition(new MapInputDefinition(
       label: new TranslatableMarkup('Override payload'),
       description: new TranslatableMarkup('A tool-style override payload.'),
       property_definitions: [
@@ -158,7 +162,7 @@ final class ToolPluginBaseOverrideTest extends KernelTestBase {
           description: new TranslatableMarkup('A nested entity override.'),
         ),
       ],
-    ));
+    )));
 
     $schema = $instance->getInputSchema();
     $featured_entity_schema = $schema['properties']['name']['properties']['featured_entity'];

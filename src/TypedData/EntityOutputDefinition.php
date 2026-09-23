@@ -30,7 +30,7 @@ class EntityOutputDefinition extends EntityDefinitionBase implements OutputDefin
    */
   public function __construct($data_type, string|TranslatableMarkup $label, string|TranslatableMarkup $description, $required = TRUE, $multiple = FALSE, $default_value = NULL, array $constraints = []) {
     parent::__construct(['type' => static::normalizeEntityDataType($data_type)]);
-    $this->initializeBridge($label, $description, $required, $multiple, $default_value, $constraints);
+    $this->initializeDefinition($label, $description, $required, $multiple, $default_value, $constraints);
   }
 
   /**

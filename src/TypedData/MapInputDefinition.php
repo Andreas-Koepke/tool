@@ -34,7 +34,7 @@ class MapInputDefinition extends MapDefinitionBase implements InputDefinitionInt
    */
   public function __construct(string|TranslatableMarkup $label, string|TranslatableMarkup $description, $required = TRUE, $multiple = FALSE, $default_value = NULL, array $constraints = [], array $property_definitions = [], bool $locked = FALSE) {
     parent::__construct(['type' => 'map']);
-    $this->initializeBridge($label, $description, $required, $multiple, $default_value, $constraints);
+    $this->initializeDefinition($label, $description, $required, $multiple, $default_value, $constraints);
     $this->setPropertyDefinitions($property_definitions);
     $this->isLocked = $locked;
   }

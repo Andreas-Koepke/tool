@@ -43,9 +43,8 @@ final class EffectiveDataDefinition {
    *
    * @param \Drupal\Core\TypedData\DataDefinitionInterface|\Drupal\Core\Plugin\Context\ContextDefinitionInterface $definition
    *   The declared definition, usually an input or output definition. A
-   *   core context definition - possible as the property or item of an
-   *   input definition until #3583019 - answers through its own
-   *   getDataDefinition() rebuild.
+   *   core context definition - the ai module's override path still
+   *   supplies them - answers through its own getDataDefinition() rebuild.
    *
    * @return \Drupal\Core\TypedData\DataDefinitionInterface
    *   A fresh core definition carrying the merged constraint set; a list

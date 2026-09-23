@@ -7,18 +7,19 @@ namespace Drupal\Tests\tool\Kernel\TypedData;
 use Drupal\Core\TypedData\ListDataDefinitionInterface;
 use Drupal\Core\TypedData\MapDataDefinition;
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\tool\TypedData\EffectiveDataDefinition;
 use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\TypedData\MapInputDefinition;
 use Drupal\tool\TypedData\OutputDefinition;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
- * Tests the context bridge on the re-parented definitions (#3583017).
+ * Tests the effective definition rebuild used for storage and validation.
  *
  * @group tool
  */
 #[RunTestsInSeparateProcesses]
-class DefinitionBridgeTest extends KernelTestBase {
+class EffectiveDataDefinitionTest extends KernelTestBase {
 
   /**
    * {@inheritdoc}
@@ -28,15 +29,15 @@ class DefinitionBridgeTest extends KernelTestBase {
   /**
    * The rebuilt data definition carries typed data's default constraints.
    *
-   * Validation reads the constraints of the data definition a Context is
-   * created from, so the defaults ContextDefinition::getDataDefinition() used
-   * to merge must still be there, while getConstraints() stays author-only.
+   * Validation reads the constraints of the definition the stored typed
+   * data was created from, so the defaults must be merged there while the
+   * declared definition's getConstraints() stays author-only.
    */
   public function testDataDefinitionCarriesDefaults(): void {
     $definition = new InputDefinition('integer', 'Count', 'How many.', constraints: ['Range' => ['min' => 1]]);
     $this->assertSame(['Range' => ['min' => 1]], $definition->getConstraints());
 
-    $data_definition = $definition->getDataDefinition();
+    $data_definition = EffectiveDataDefinition::createFrom($definition);
     $this->assertNotSame($definition, $data_definition);
     $constraints = $data_definition->getConstraints();
     $this->assertArrayHasKey('PrimitiveType', $constraints);
@@ -51,7 +52,7 @@ class DefinitionBridgeTest extends KernelTestBase {
    */
   public function testMultipleWrapsInList(): void {
     $definition = new OutputDefinition('string', 'Tags', 'Tags.', multiple: TRUE);
-    $data_definition = $definition->getDataDefinition();
+    $data_definition = EffectiveDataDefinition::createFrom($definition);
     $this->assertInstanceOf(ListDataDefinitionInterface::class, $data_definition);
     $this->assertSame('string', $data_definition->getItemDefinition()->getDataType());
   }
@@ -63,7 +64,7 @@ class DefinitionBridgeTest extends KernelTestBase {
     $definition = new MapInputDefinition('Map', 'Map.', property_definitions: [
       'count' => new InputDefinition('integer', 'Count', 'Count.'),
     ]);
-    $data_definition = $definition->getDataDefinition();
+    $data_definition = EffectiveDataDefinition::createFrom($definition);
     $this->assertInstanceOf(MapDataDefinition::class, $data_definition);
     $count = $data_definition->getPropertyDefinition('count');
     $this->assertSame('integer', $count->getDataType());
@@ -72,7 +73,7 @@ class DefinitionBridgeTest extends KernelTestBase {
     $multiple = new MapInputDefinition('Maps', 'Maps.', multiple: TRUE, property_definitions: [
       'count' => new InputDefinition('integer', 'Count', 'Count.'),
     ]);
-    $data_definition = $multiple->getDataDefinition();
+    $data_definition = EffectiveDataDefinition::createFrom($multiple);
     $this->assertInstanceOf(ListDataDefinitionInterface::class, $data_definition);
     $item = $data_definition->getItemDefinition();
     $this->assertInstanceOf(MapDataDefinition::class, $item);

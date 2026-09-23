@@ -508,6 +508,20 @@ trait TypedInputsTrait {
     if (!$definition->isRequired() && $value === NULL) {
       return $violations;
     }
+    // A required list or map accepts an empty value but not NULL. Typed data
+    // no longer rejects NULL for them; see
+    // ContextDefinitionBridgeTrait::getDataDefinition().
+    if ($value === NULL && ($definition->isMultiple() || $definition instanceof ListDataDefinition || $definition instanceof MapDataDefinition)) {
+      $violations->add(new ConstraintViolation(
+        new TranslatableMarkup('This value should not be null.'),
+        '',
+        [],
+        NULL,
+        '',
+        NULL
+      ));
+      return $violations;
+    }
     if ($definition->isMultiple() && is_array($value)) {
       $item_definition = clone $definition;
       $item_definition->setMultiple(FALSE);

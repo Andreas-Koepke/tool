@@ -6,6 +6,8 @@ use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\Plugin\Context\ContextInterface;
 use Drupal\Core\TypedData\DataDefinition;
 use Drupal\Core\TypedData\DataDefinitionInterface;
+use Drupal\Core\TypedData\ListDataDefinitionInterface;
+use Drupal\Core\TypedData\MapDataDefinition;
 
 /**
  * Keeps a typed-data definition answering as a core context definition.
@@ -153,9 +155,14 @@ trait ContextDefinitionBridgeTrait {
     // The manager is typed as returning the interface, which has no setters;
     // every core definition class is a DataDefinition.
     assert($definition instanceof DataDefinition);
+    // Core's NotNull validator treats an empty list or map as NULL, so a
+    // required one would reject the [] and {} its JSON Schema allows. Only
+    // the tool definition is required; presence is checked by
+    // validateInputValue() and validateOutputs() instead.
+    $is_collection = $definition instanceof ListDataDefinitionInterface || $definition instanceof MapDataDefinition;
     $definition->setLabel($this->getLabel())
       ->setDescription($this->getDescription())
-      ->setRequired($this->isRequired());
+      ->setRequired($this->isRequired() && !$is_collection);
     $constraints = $definition->getConstraints() + $this->getConstraints();
     $definition->setConstraints($constraints);
     return $this->completeDataDefinition($definition);

@@ -3,6 +3,7 @@
 namespace Drupal\tool_ai_connector\Plugin\AiFunctionCall;
 
 use Drupal\Core\Access\AccessResultReasonInterface;
+use Drupal\Core\Plugin\Context\Context;
 use Drupal\Core\Plugin\Context\ContextDefinitionInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\ai\Attribute\FunctionCall;
@@ -16,6 +17,9 @@ use Drupal\tool\Handle\HandleExceptionInterface;
 use Drupal\tool\Normalizer\ToolDefinitionSerializer;
 use Drupal\tool\Tool\ToolInterface;
 use Drupal\tool\Tool\ToolManager;
+use Drupal\tool\TypedData\InputDefinitionInterface;
+use Drupal\tool_ai_connector\Context\ToolContextDefinition;
+use Drupal\tool_ai_connector\Context\ToolContextDefinitionInterface;
 use Drupal\tool_ai_connector\Plugin\AiFunctionCall\Derivative\ToolPluginDeriver;
 use Drupal\tool_ai_connector\SchemaToolsPropertyConverter;
 use Drupal\tool_ai_connector\ToolAiConnectorInvoker;
@@ -61,6 +65,13 @@ final class ToolPluginBase extends FunctionCallBase implements StructuredExecuta
    * @var array
    */
   protected array $values = [];
+
+  /**
+   * Context definition adapters keyed by input name.
+   *
+   * @var array<string, \Drupal\Core\Plugin\Context\ContextDefinitionInterface&\Drupal\tool_ai_connector\Context\ToolContextDefinitionInterface>
+   */
+  protected array $adaptedContextDefinitions = [];
 
   /**
    * An externally set structured output override (e.g. a replay).
@@ -154,11 +165,16 @@ final class ToolPluginBase extends FunctionCallBase implements StructuredExecuta
       foreach (array_keys($this->getPluginInstance()->getInputDefinitions()) as $name) {
         if (array_key_exists($name, $this->values)) {
           $this->getPluginInstance()->setInputValue($name, $this->unescapePropertyKeys($this->values[$name]));
-          // Mirror the tool's input context into the parent contexts so
-          // context data is readable after execution (#3576586). Done here
-          // rather than in setContextValue() so contexts hold transformed
-          // values (upcasted entities, not handle strings).
-          $this->setContext($name, $this->getPluginInstance()->getInput($name));
+          // Mirror the tool's input into the parent contexts so context
+          // data is readable after execution (#3576586). Done here rather
+          // than in setContextValue() so contexts hold transformed values
+          // (upcasted entities, not handle strings). The context is built
+          // at this boundary: the Tool API stores typed data and no longer
+          // deals in core contexts (#3583018).
+          $tool = $this->getPluginInstance();
+          $context_definition = ToolContextDefinition::fromToolDefinition($tool->getInputDefinition($name));
+          $context_value = $tool->hasInputValue($name) ? $tool->getInputData($name)->getValue() : NULL;
+          $this->setContext($name, new Context($context_definition, $context_value));
         }
       }
       // Validate explicitly before the access check. access() fails closed
@@ -420,7 +436,27 @@ final class ToolPluginBase extends FunctionCallBase implements StructuredExecuta
   public function getContextDefinitions() {
     // phpcs:ignore
     // @see https://git.drupalcode.org/project/ai/-/work_items/3584421
-    return parent::getContextDefinitions() + $this->getPluginInstance()->getInputDefinitions();
+    // The ai module's contract is typed on core context definitions, and
+    // the deriver seeds the attribute-level definitions with the tool's
+    // own, which are typed data since #3583017. Adapt every tool
+    // definition at this boundary - the seeded ones included, or the
+    // adapters would be shadowed by the merge - and let the adapters carry
+    // the original definitions for consumers needing the richer shape.
+    $definitions = parent::getContextDefinitions() + $this->getPluginInstance()->getInputDefinitions();
+    foreach ($definitions as $name => $definition) {
+      if ($definition instanceof InputDefinitionInterface) {
+        // Reuse the adapter while it wraps the same definition object, so
+        // repeated reads stay identity-stable; input refinement swaps the
+        // definition and gets a fresh adapter.
+        $adapted = $this->adaptedContextDefinitions[$name] ?? NULL;
+        if ($adapted === NULL || $adapted->getToolDefinition() !== $definition) {
+          $adapted = ToolContextDefinition::fromToolDefinition($definition);
+          $this->adaptedContextDefinitions[$name] = $adapted;
+        }
+        $definitions[$name] = $adapted;
+      }
+    }
+    return $definitions;
   }
 
   /**
@@ -492,10 +528,26 @@ final class ToolPluginBase extends FunctionCallBase implements StructuredExecuta
 
     $tool = $this->getPluginInstance();
     foreach ($this->contextDefinitionOverrides as $name => $definition) {
+      $target = $definition;
+      if ($definition instanceof ToolContextDefinitionInterface) {
+        // An override cloned from one of this class's adapters - the ai
+        // module does this to pin values or change the required flag -
+        // the original tool definition. Rebuild the override on a clone of
+        // it so map structure and entity handle rewrites survive, with the
+        // adapter's scalar mutations applied on top.
+        $target = clone $target->getToolDefinition();
+        if ($target instanceof InputDefinitionInterface) {
+          $target->setRequired($definition->isRequired());
+          $target->setDefaultValue($definition->getDefaultValue());
+          foreach ($definition->getConstraints() as $constraint_name => $options) {
+            $target->addConstraint($constraint_name, $options);
+          }
+        }
+      }
       $schema['properties'][$name] = $this->toolDefinitionSerializer->normalizeInputDefinition(
         $tool,
         $name,
-        $definition,
+        $target,
       );
       if ($definition instanceof ContextDefinitionInterface && $definition->isRequired()) {
         $schema['required'][] = $name;

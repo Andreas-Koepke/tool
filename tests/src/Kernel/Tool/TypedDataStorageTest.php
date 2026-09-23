@@ -10,6 +10,7 @@ use Drupal\Core\Plugin\Context\ContextInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\TypedData\TypedDataInterface;
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\tool\Tool\ToolDefinition;
 use Drupal\tool\Tool\ToolManager;
 use Drupal\tool\Exception\InputException;
 use Drupal\tool\TypedData\EntityInputDefinition;
@@ -274,7 +275,9 @@ class TypedDataStorageTest extends KernelTestBase {
     $this->installEntitySchema('user');
     $this->installEntitySchema('entity_test');
     $tool = $this->toolManager->createInstance('numeric_input_tool');
-    $tool->getPluginDefinition()->addOutputDefinition('subject', new EntityOutputDefinition(
+    $definition = $tool->getPluginDefinition();
+    $this->assertInstanceOf(ToolDefinition::class, $definition);
+    $definition->addOutputDefinition('subject', new EntityOutputDefinition(
       'entity:entity_test',
       new TranslatableMarkup('Subject'),
       new TranslatableMarkup('The subject entity.'),

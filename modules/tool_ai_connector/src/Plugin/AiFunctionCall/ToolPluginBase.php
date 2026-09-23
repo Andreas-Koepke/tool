@@ -535,7 +535,7 @@ final class ToolPluginBase extends FunctionCallBase implements StructuredExecuta
         // the original tool definition. Rebuild the override on a clone of
         // it so map structure and entity handle rewrites survive, with the
         // adapter's scalar mutations applied on top.
-        $target = clone $target->getToolDefinition();
+        $target = clone $definition->getToolDefinition();
         if ($target instanceof InputDefinitionInterface) {
           $target->setRequired($definition->isRequired());
           $target->setDefaultValue($definition->getDefaultValue());

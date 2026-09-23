@@ -6,6 +6,7 @@ namespace Drupal\Tests\tool_ai_connector\Kernel;
 
 use Drupal\Core\Plugin\Context\Context;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\Core\TypedData\ComplexDataInterface;
 use Drupal\Core\TypedData\MapDataDefinition;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\tool\TypedData\EntityInputDefinition;
@@ -120,7 +121,9 @@ final class ContextDefinitionAdapterTest extends KernelTestBase {
     $this->assertArrayHasKey('name', $data_definition->getPropertyDefinitions());
 
     $context = new Context($adapted, ['name' => 'Ada']);
-    $this->assertSame('Ada', $context->getContextData()->get('name')->getValue());
+    $data = $context->getContextData();
+    $this->assertInstanceOf(ComplexDataInterface::class, $data);
+    $this->assertSame('Ada', $data->get('name')->getValue());
   }
 
   /**

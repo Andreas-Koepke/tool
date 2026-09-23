@@ -11,6 +11,7 @@ use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\TypedData\Plugin\DataType\Map;
 use Drupal\KernelTests\KernelTestBase;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use Drupal\tool\Tool\ToolDefinition;
 use Drupal\tool\Tool\ToolManager;
 use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\TypedData\ListInputDefinition;
@@ -268,6 +269,7 @@ class PrototypeCacheWorkaroundTest extends KernelTestBase {
   public function testOutputMapPropertyCollision(): void {
     $tool = $this->toolManager->createInstance('no_requirements_tool');
     $definition = $tool->getPluginDefinition();
+    $this->assertInstanceOf(ToolDefinition::class, $definition);
     $definition->addOutputDefinition('first', new MapOutputDefinition(
       label: new TranslatableMarkup('First'),
       description: new TranslatableMarkup('A map whose value is an integer.'),
@@ -297,7 +299,7 @@ class PrototypeCacheWorkaroundTest extends KernelTestBase {
     ));
 
     $tool->setOutputValue('first', ['value' => 1]);
-    $tool->setOutputValue('second', ['value' => 'toolong']);
+    $tool->setOutputValue('second', ['value' => 'overlong']);
 
     $violations = $tool->validateOutputs();
     $this->assertCount(1, $violations);

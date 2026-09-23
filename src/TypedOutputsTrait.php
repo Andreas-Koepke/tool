@@ -51,7 +51,6 @@ trait TypedOutputsTrait {
    * {@inheritdoc}
    */
   public function getOutputs(): array {
-    // phpcs:ignore Drupal.Semantics.FunctionTriggerError.TriggerErrorSeeUrlFormat -- This project's issues are GitLab work items; drupal.org issue URLs 404.
     @trigger_error('Drupal\tool\TypedOutputsInterface::getOutputs() is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Use getOutputValues() or getOutputData() instead. See https://git.drupalcode.org/project/tool/-/work_items/3583019', E_USER_DEPRECATED);
     $outputs = [];
     foreach (array_keys($this->getOutputDefinitions()) as $name) {
@@ -64,7 +63,6 @@ trait TypedOutputsTrait {
    * {@inheritdoc}
    */
   public function getOutput(string $name): ContextInterface {
-    // phpcs:ignore Drupal.Semantics.FunctionTriggerError.TriggerErrorSeeUrlFormat -- This project's issues are GitLab work items; drupal.org issue URLs 404.
     @trigger_error('Drupal\tool\TypedOutputsInterface::getOutput() is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Use getOutputData() or getOutputValue() instead. See https://git.drupalcode.org/project/tool/-/work_items/3583019', E_USER_DEPRECATED);
     return $this->mintOutputContext($name);
   }

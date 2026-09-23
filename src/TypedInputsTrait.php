@@ -249,7 +249,6 @@ trait TypedInputsTrait {
    * {@inheritdoc}
    */
   public function getInputs(): array {
-    // phpcs:ignore Drupal.Semantics.FunctionTriggerError.TriggerErrorSeeUrlFormat -- This project's issues are GitLab work items; drupal.org issue URLs 404.
     @trigger_error('Drupal\tool\TypedInputsInterface::getInputs() is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Use getInputValues() or getInputData() instead. See https://git.drupalcode.org/project/tool/-/work_items/3583019', E_USER_DEPRECATED);
     $inputs = [];
     foreach (array_keys($this->getInputDefinitions()) as $name) {
@@ -262,7 +261,6 @@ trait TypedInputsTrait {
    * {@inheritdoc}
    */
   public function getInput(string $name): ContextInterface {
-    // phpcs:ignore Drupal.Semantics.FunctionTriggerError.TriggerErrorSeeUrlFormat -- This project's issues are GitLab work items; drupal.org issue URLs 404.
     @trigger_error('Drupal\tool\TypedInputsInterface::getInput() is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Use getInputData() or getInputValue() instead. See https://git.drupalcode.org/project/tool/-/work_items/3583019', E_USER_DEPRECATED);
     return $this->mintInputContext($name);
   }
@@ -271,7 +269,6 @@ trait TypedInputsTrait {
    * {@inheritdoc}
    */
   public function setInput(string $name, ContextInterface $input): static {
-    // phpcs:ignore Drupal.Semantics.FunctionTriggerError.TriggerErrorSeeUrlFormat -- This project's issues are GitLab work items; drupal.org issue URLs 404.
     @trigger_error('Drupal\tool\TypedInputsInterface::setInput() is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Use setInputValue() instead. See https://git.drupalcode.org/project/tool/-/work_items/3583019', E_USER_DEPRECATED);
     $definition = $this->getInputDefinition($name);
     $value = $input->hasContextValue() ? $input->getContextValue() : NULL;

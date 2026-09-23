@@ -14,6 +14,7 @@ use Drupal\serialization\Normalizer\ComplexDataNormalizer;
 use Drupal\tool\Event\ToolInputDefinitionNormalizeEvent;
 use Drupal\tool\Event\ToolOutputDefinitionNormalizeEvent;
 use Drupal\tool\Tool\ToolDefinitionNormalizeDirection;
+use Drupal\tool\TypedData\EffectiveDataDefinition;
 use Drupal\tool\TypedData\InputDefinitionInterface;
 use Drupal\Core\TypedData\ListDataDefinition;
 use Drupal\Core\TypedData\MapDataDefinition;
@@ -94,7 +95,7 @@ class ContextDefinitionNormalizer extends ComplexDataNormalizer {
    * map and list output classes only accept OutputDefinitionInterface
    * children, so this fails only for a caller that bypasses both.
    *
-   * @param \Drupal\Core\Plugin\Context\ContextDefinitionInterface $definition
+   * @param \Drupal\tool\TypedData\InputDefinitionInterface|\Drupal\tool\TypedData\OutputDefinitionInterface|\Drupal\Core\Plugin\Context\ContextDefinitionInterface $definition
    *   The definition being normalized.
    * @param string $name
    *   The definition name, for the error message.
@@ -102,7 +103,7 @@ class ContextDefinitionNormalizer extends ComplexDataNormalizer {
    * @return \Drupal\tool\TypedData\OutputDefinitionInterface
    *   The same definition.
    */
-  protected function requireOutputDefinition(ContextDefinitionInterface $definition, string $name): OutputDefinitionInterface {
+  protected function requireOutputDefinition(InputDefinitionInterface|OutputDefinitionInterface|ContextDefinitionInterface $definition, string $name): OutputDefinitionInterface {
     if (!$definition instanceof OutputDefinitionInterface) {
       throw new \InvalidArgumentException(sprintf("Output '%s' must be a %s, %s given.", $name, OutputDefinitionInterface::class, $definition::class));
     }
@@ -112,7 +113,7 @@ class ContextDefinitionNormalizer extends ComplexDataNormalizer {
   /**
    * Get combined description from label and description.
    */
-  protected function getDescription(ContextDefinitionInterface $definition) : ?string {
+  protected function getDescription(InputDefinitionInterface|OutputDefinitionInterface|ContextDefinitionInterface $definition) : ?string {
     if ($description = (string) $definition->getLabel()) {
       if ((string) $definition->getDescription()) {
         $description .= ': ' . (string) $definition->getDescription();
@@ -128,7 +129,7 @@ class ContextDefinitionNormalizer extends ComplexDataNormalizer {
    * {@inheritdoc}
    */
   protected function getNormalizationSchema(mixed $object, array $context = []): array {
-    assert($object instanceof ContextDefinitionInterface);
+    assert($object instanceof InputDefinitionInterface || $object instanceof OutputDefinitionInterface || $object instanceof ContextDefinitionInterface);
     assert($this->serializer instanceof NormalizerInterface);
 
     // If invoker context is provided, dispatch event to allow definition
@@ -146,8 +147,12 @@ class ContextDefinitionNormalizer extends ComplexDataNormalizer {
       $object = $event->getDefinition();
     }
 
-    // If multiple or a list, handle item definition.
-    if ($object->getDataDefinition() instanceof ListDataDefinitionInterface) {
+    // If multiple or a list, handle item definition. Checked against the
+    // definition itself rather than through getDataDefinition(): the
+    // definition families are typed data (#3583017) and the bridge rebuild
+    // is being retired (#3583018). A core context definition from the ai
+    // override path answers through isMultiple() and its data type.
+    if ($object->isMultiple() || $object instanceof ListDataDefinitionInterface || $object->getDataType() === 'list') {
       $schema = [
         'type' => 'array',
       ];
@@ -195,11 +200,11 @@ class ContextDefinitionNormalizer extends ComplexDataNormalizer {
       // than the {} JSON Schema expects for object members.
       $schema['properties'] ??= new \ArrayObject();
     }
-    elseif ($schema = $this->serializer->normalize($this->getTypedData($object->getDataDefinition()), 'json_schema', $context)) {
+    elseif ($schema = $this->serializer->normalize($this->getTypedData($this->getDataDefinition($object)), 'json_schema', $context)) {
       // Both the legacy path and core's normalizers describe decimals with
       // the non-standard `format: number`; rebuild as a patterned string so
       // consumers get an enforceable contract that preserves precision.
-      if ($object->getDataDefinition()->getDataType() === 'decimal') {
+      if ($this->getDataDefinition($object)->getDataType() === 'decimal') {
         $schema = [
           'type' => 'string',
           'pattern' => self::DECIMAL_PATTERN,
@@ -208,13 +213,13 @@ class ContextDefinitionNormalizer extends ComplexDataNormalizer {
       }
       // On the legacy path timestamps stay integers; core (11.1+) already
       // describes them as RFC 3339 date-time strings.
-      elseif ($object->getDataDefinition()->getDataType() === 'timestamp' && ($schema['type'] ?? NULL) === 'integer') {
+      elseif ($this->getDataDefinition($object)->getDataType() === 'timestamp' && ($schema['type'] ?? NULL) === 'integer') {
         $type_note = 'A Unix timestamp in seconds.';
       }
       // Core's DateTimeIso8601Normalizer schema says `date` (its date-only
       // field case), but bare typed data normalizes to RFC 3339 date-time
       // strings, which is what tool inputs and outputs carry.
-      elseif ($object->getDataDefinition()->getDataType() === 'datetime_iso8601') {
+      elseif ($this->getDataDefinition($object)->getDataType() === 'datetime_iso8601') {
         // Only emit a format when the definition explicitly declares which
         // datetime flavor it is via a marker constraint. This allows
         // FieldSetValue (or any tool) to signal date-only vs full datetime
@@ -234,7 +239,7 @@ class ContextDefinitionNormalizer extends ComplexDataNormalizer {
         $schema = $this->applyConstraintSchema($constraints, $schema);
       }
     }
-    elseif ($object->getDataDefinition()->getDataType() === 'any') {
+    elseif ($this->getDataDefinition($object)->getDataType() === 'any') {
       // An untyped input accepts any JSON value, so its schema constrains
       // nothing. Core's schema-aware normalizers (11.1+) already emit an
       // untyped schema; this branch covers the legacy path, whose string
@@ -610,8 +615,31 @@ class ContextDefinitionNormalizer extends ComplexDataNormalizer {
       return [];
     }
     return [
+      InputDefinitionInterface::class => TRUE,
+      OutputDefinitionInterface::class => TRUE,
+      // Core context definitions stay supported: the ai module's override
+      // path (setContextDefinitionOverride()) still delivers them.
       ContextDefinitionInterface::class => TRUE,
     ];
+  }
+
+  /**
+   * Resolves the typed-data definition a schema is derived from.
+   *
+   * A definition family object rebuilds through EffectiveDataDefinition -
+   * the declared class need not match the data type's typed-data class (a
+   * plain 'map'-typed definition is not a MapDataDefinition) - and a core
+   * context definition from the ai override path rebuilds through its own
+   * getDataDefinition().
+   *
+   * @param \Drupal\tool\TypedData\InputDefinitionInterface|\Drupal\tool\TypedData\OutputDefinitionInterface|\Drupal\Core\Plugin\Context\ContextDefinitionInterface $object
+   *   The definition being normalized.
+   *
+   * @return \Drupal\Core\TypedData\DataDefinitionInterface
+   *   The typed-data definition.
+   */
+  protected function getDataDefinition(InputDefinitionInterface|OutputDefinitionInterface|ContextDefinitionInterface $object): DataDefinitionInterface {
+    return EffectiveDataDefinition::createFrom($object);
   }
 
 }

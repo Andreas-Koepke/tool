@@ -7,6 +7,7 @@ namespace Drupal\tool\Normalizer;
 use Drupal\Core\Plugin\Context\ContextDefinitionInterface;
 use Drupal\tool\Tool\ToolDefinitionNormalizeDirection;
 use Drupal\tool\Tool\ToolInterface;
+use Drupal\tool\TypedData\InputDefinitionInterface;
 use Drupal\tool\TypedData\OutputDefinitionInterface;
 use Symfony\Component\Serializer\Normalizer\NormalizerInterface;
 
@@ -106,15 +107,16 @@ class ToolDefinitionSerializer {
    *   The tool instance.
    * @param string $name
    *   The input definition name.
-   * @param \Drupal\Core\Plugin\Context\ContextDefinitionInterface $definition
-   *   The input definition.
+   * @param \Drupal\tool\TypedData\InputDefinitionInterface|\Drupal\Core\Plugin\Context\ContextDefinitionInterface $definition
+   *   The input definition. Core context definitions are accepted for the
+   *   ai module's override path, which supplies them (#3583018).
    * @param string $format
    *   The normalization format. Defaults to 'json_schema'.
    *
    * @return array
    *   The normalized input definition.
    */
-  public function normalizeInputDefinition(ToolInterface $tool, string $name, ContextDefinitionInterface $definition, string $format = 'json_schema'): array {
+  public function normalizeInputDefinition(ToolInterface $tool, string $name, InputDefinitionInterface|ContextDefinitionInterface $definition, string $format = 'json_schema'): array {
     return $this->normalizeDefinition($tool, $name, $definition, ToolDefinitionNormalizeDirection::Input, $format);
   }
 
@@ -186,8 +188,9 @@ class ToolDefinitionSerializer {
    *   The tool instance.
    * @param string $name
    *   The definition name.
-   * @param \Drupal\Core\Plugin\Context\ContextDefinitionInterface $definition
-   *   The definition.
+   * @param \Drupal\tool\TypedData\InputDefinitionInterface|\Drupal\tool\TypedData\OutputDefinitionInterface|\Drupal\Core\Plugin\Context\ContextDefinitionInterface $definition
+   *   The definition. Core context definitions are accepted for the ai
+   *   module's override path, which supplies them (#3583018).
    * @param \Drupal\tool\Tool\ToolDefinitionNormalizeDirection $direction
    *   Whether the definition is an input or output definition.
    * @param string $format
@@ -196,7 +199,7 @@ class ToolDefinitionSerializer {
    * @return array
    *   The normalized definition.
    */
-  protected function normalizeDefinition(ToolInterface $tool, string $name, ContextDefinitionInterface $definition, ToolDefinitionNormalizeDirection $direction, string $format): array {
+  protected function normalizeDefinition(ToolInterface $tool, string $name, InputDefinitionInterface|OutputDefinitionInterface|ContextDefinitionInterface $definition, ToolDefinitionNormalizeDirection $direction, string $format): array {
     $this->assertSerializerAvailable();
 
     $context = $this->buildBaseContext($tool) + [

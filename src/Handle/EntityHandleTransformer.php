@@ -7,6 +7,7 @@ namespace Drupal\tool\Handle;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Plugin\Context\ContextDefinitionInterface;
+use Drupal\Core\TypedData\DataDefinitionInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\TypedData\InputDefinitionInterface;
@@ -222,7 +223,7 @@ class EntityHandleTransformer {
    * The label is left out on purpose: ContextDefinitionNormalizer prefixes
    * it when building the schema description, so including it here doubles it.
    *
-   * @param \Drupal\Core\Plugin\Context\ContextDefinitionInterface $definition
+   * @param \Drupal\Core\TypedData\DataDefinitionInterface|\Drupal\Core\Plugin\Context\ContextDefinitionInterface $definition
    *   The original definition.
    * @param string $note
    *   The handle note, without parentheses.
@@ -230,7 +231,7 @@ class EntityHandleTransformer {
    * @return string
    *   The original description followed by the parenthesized note.
    */
-  private function appendHandleNote(ContextDefinitionInterface $definition, string $note): string {
+  private function appendHandleNote(DataDefinitionInterface|ContextDefinitionInterface $definition, string $note): string {
     $description = (string) $definition->getDescription();
     return ($description === '' ? '' : $description . ' ') . '(' . $note . ')';
   }
@@ -238,13 +239,15 @@ class EntityHandleTransformer {
   /**
    * Determines whether a definition represents a content entity.
    *
-   * @param \Drupal\Core\Plugin\Context\ContextDefinitionInterface $definition
-   *   The context definition.
+   * @param \Drupal\Core\TypedData\DataDefinitionInterface|\Drupal\Core\Plugin\Context\ContextDefinitionInterface $definition
+   *   The definition. The definition families satisfy the typed-data side
+   *   (#3583017); core context definitions stay accepted for external
+   *   callers.
    *
    * @return bool
    *   TRUE if the definition represents a content entity.
    */
-  public function isContentEntityDefinition(ContextDefinitionInterface $definition): bool {
+  public function isContentEntityDefinition(DataDefinitionInterface|ContextDefinitionInterface $definition): bool {
     $data_type = $definition->getDataType();
     if ($data_type === 'entity') {
       return TRUE;

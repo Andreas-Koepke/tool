@@ -7,25 +7,34 @@ namespace Drupal\Tests\tool\Kernel\Tool;
 use Drupal\Core\TypedData\DataDefinition;
 use Drupal\Core\TypedData\ListDataDefinition;
 use Drupal\Core\TypedData\MapDataDefinition;
+use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\TypedData\Plugin\DataType\Map;
 use Drupal\KernelTests\KernelTestBase;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Drupal\tool\Tool\ToolManager;
 use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\TypedData\ListInputDefinition;
 use Drupal\tool\TypedData\MapInputDefinition;
+use Drupal\tool\TypedData\MapOutputDefinition;
+use Drupal\tool\TypedData\OutputDefinition;
 
 /**
  * Tests the TypedDataManager prototype cache collision workaround.
  *
  * Verifies that tool input/output validation is not affected by Drupal core's
  * TypedDataManager prototype cache bug, where Map properties with the same
- * name but different types/constraints collide in the cache.
+ * name but different types/constraints collide in the cache. Input
+ * validation walks structures itself, but stored output values validate
+ * through core typed data, whose lazily created children go through the
+ * colliding cache - the workaround resets it before every structured
+ * validation.
  *
  * @group tool
  * @coversDefaultClass \Drupal\tool\TypedInputsTrait
  *
  * @see https://www.drupal.org/project/drupal/issues/3616328
  */
+#[RunTestsInSeparateProcesses]
 class PrototypeCacheWorkaroundTest extends KernelTestBase {
 
   /**
@@ -244,6 +253,57 @@ class PrototypeCacheWorkaroundTest extends KernelTestBase {
 
     $violations = $tool->validateInputValue($definition, ['exceeds max']);
     $this->assertGreaterThan(0, $violations->count(), 'List item constraint should not be silently dropped by the prototype cache.');
+  }
+
+  /**
+   * Tests same-named map output properties do not cross-contaminate.
+   *
+   * Stored output values validate through core typed data, whose map
+   * properties are instantiated through the prototype cache. Two outputs
+   * declaring a same-named property with different types and constraints
+   * must each validate against their own declaration.
+   *
+   * @covers \Drupal\tool\TypedOutputsTrait::validateOutputs
+   */
+  public function testOutputMapPropertyCollision(): void {
+    $tool = $this->toolManager->createInstance('no_requirements_tool');
+    $definition = $tool->getPluginDefinition();
+    $definition->addOutputDefinition('first', new MapOutputDefinition(
+      label: new TranslatableMarkup('First'),
+      description: new TranslatableMarkup('A map whose value is an integer.'),
+      required: FALSE,
+      property_definitions: [
+        'value' => new OutputDefinition(
+          data_type: 'integer',
+          label: new TranslatableMarkup('Value'),
+          description: new TranslatableMarkup('An integer value.'),
+          required: FALSE,
+        ),
+      ],
+    ));
+    $definition->addOutputDefinition('second', new MapOutputDefinition(
+      label: new TranslatableMarkup('Second'),
+      description: new TranslatableMarkup('A map whose value is a short string.'),
+      required: FALSE,
+      property_definitions: [
+        'value' => new OutputDefinition(
+          data_type: 'string',
+          label: new TranslatableMarkup('Value'),
+          description: new TranslatableMarkup('A short string value.'),
+          required: FALSE,
+          constraints: ['Length' => ['max' => 3]],
+        ),
+      ],
+    ));
+
+    $tool->setOutputValue('first', ['value' => 1]);
+    $tool->setOutputValue('second', ['value' => 'toolong']);
+
+    $violations = $tool->validateOutputs();
+    $this->assertCount(1, $violations);
+    $message = (string) $violations->get(0)->getMessage();
+    $this->assertStringNotContainsString('primitive type', $message);
+    $this->assertStringContainsString('characters or less', $message);
   }
 
 }

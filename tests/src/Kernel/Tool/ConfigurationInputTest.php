@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\tool\Kernel\Tool;
 
-use Drupal\Core\Plugin\Context\Context;
+use Drupal\Core\TypedData\TypedDataInterface;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\tool\Tool\ToolManager;
 use PHPUnit\Framework\Attributes\Group;
@@ -56,7 +56,7 @@ class ConfigurationInputTest extends KernelTestBase {
     $tool->setConfigurationValue('number', 21);
 
     $this->assertSame(21, $tool->getConfigurationValue('number'));
-    $this->assertInstanceOf(Context::class, $tool->getConfigurationValue('number', TRUE));
+    $this->assertInstanceOf(TypedDataInterface::class, $tool->getConfigurationValue('number', TRUE));
     $this->assertNull($tool->getConfigurationValue('never_set'));
   }
 
@@ -95,7 +95,7 @@ class ConfigurationInputTest extends KernelTestBase {
     // Unset keys fall back to the definition default instead of throwing.
     $configuration = $tool->getConfiguration();
     $this->assertArrayHasKey('number', $configuration);
-    $this->assertNotInstanceOf(Context::class, $configuration['number']);
+    $this->assertNotInstanceOf(TypedDataInterface::class, $configuration['number']);
 
     $tool->setConfigurationValue('number', 21);
     $configuration = $tool->getConfiguration();

@@ -110,7 +110,7 @@ class ToolDefinition extends PluginDefinition implements DerivablePluginDefiniti
 
     if (isset($definition['output_definitions'])) {
       foreach ($definition['output_definitions'] as $name => $output_definition) {
-        if ($output_definition instanceof ContextDefinitionInterface && !$output_definition instanceof OutputDefinitionInterface) {
+        if (($output_definition instanceof ContextDefinitionInterface || $output_definition instanceof InputDefinitionInterface) && !$output_definition instanceof OutputDefinitionInterface) {
           @trigger_error(sprintf("Declaring the '%s' output with %s is deprecated in tool:1.0.0-beta9 and is removed from tool:1.0.0-rc1. Use an OutputDefinitionInterface class instead. See https://git.drupalcode.org/project/tool/-/work_items/3583050", $name, $output_definition::class), E_USER_DEPRECATED);
           $output_definition = OutputDefinition::fromContextDefinition($output_definition, $name);
         }

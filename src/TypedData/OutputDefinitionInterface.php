@@ -2,7 +2,6 @@
 
 namespace Drupal\tool\TypedData;
 
-use Drupal\Core\Plugin\Context\ContextDefinitionInterface;
 use Drupal\Core\TypedData\DataDefinitionInterface;
 
 /**
@@ -12,14 +11,13 @@ use Drupal\Core\TypedData\DataDefinitionInterface;
  * definition directly. The interface owns the type boundary so output-only
  * metadata can be added later without narrowing a frozen parameter type.
  */
-interface OutputDefinitionInterface extends ContextDefinitionInterface, DataDefinitionInterface {
+interface OutputDefinitionInterface extends DataDefinitionInterface {
 
   /**
    * Determines whether the data is multi-valued.
    *
-   * Declared here so the method survives the removal of the
-   * ContextDefinitionInterface parentage (#3583019): multiplicity is part
-   * of this definition family's own contract, not the context system's.
+   * Multiplicity is part of this definition family's own contract, not
+   * typed data's.
    *
    * @return bool
    *   Whether the definition represents multiple values.
@@ -50,9 +48,6 @@ interface OutputDefinitionInterface extends ContextDefinitionInterface, DataDefi
 
   /**
    * Gets the default value.
-   *
-   * Declared here so the method survives the removal of the
-   * ContextDefinitionInterface parentage (#3583019).
    *
    * @return mixed
    *   The default value, or NULL when none is set.

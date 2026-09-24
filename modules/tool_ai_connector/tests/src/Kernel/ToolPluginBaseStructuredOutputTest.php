@@ -615,13 +615,13 @@ final class ToolPluginBaseStructuredOutputTest extends KernelTestBase {
   }
 
   /**
-   * Tests ListContextDefinition output path produces a batch hint.
+   * Tests the list output definition path produces a batch hint.
    *
    * This exercises the isEntityListDefinition() path that checks for
-   * ListContextDefinition with entity item definitions, as opposed to the
+   * a list output definition with entity item definitions, as opposed to the
    * isMultiple() path tested by testEntityListOutputProducesBatchHint().
    */
-  public function testListContextDefinitionOutputProducesBatchHint(): void {
+  public function testListOutputDefinitionProducesBatchHint(): void {
     $node1 = Node::create([
       'type' => 'article',
       'title' => 'List Node 1',

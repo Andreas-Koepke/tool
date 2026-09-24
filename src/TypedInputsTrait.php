@@ -5,9 +5,6 @@ namespace Drupal\tool;
 use Drupal\Component\Plugin\Exception\ContextException;
 use Drupal\Core\DependencyInjection\DependencySerializationTrait;
 use Drupal\Core\Entity\ContentEntityInterface;
-use Drupal\Core\Plugin\Context\Context;
-use Drupal\Core\Plugin\Context\ContextDefinitionInterface;
-use Drupal\Core\Plugin\Context\ContextInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\TypedData\TypedDataInterface;
 use Drupal\Core\TypedData\TypedDataTrait;
@@ -249,40 +246,6 @@ trait TypedInputsTrait {
   /**
    * {@inheritdoc}
    */
-  public function getInputs(): array {
-    @trigger_error('Drupal\tool\TypedInputsInterface::getInputs() is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Use getInputValues() or getInputData() instead. See https://git.drupalcode.org/project/tool/-/work_items/3583019', E_USER_DEPRECATED);
-    $inputs = [];
-    foreach (array_keys($this->getInputDefinitions()) as $name) {
-      $inputs[$name] = $this->mintInputContext($name);
-    }
-    return $inputs;
-  }
-
-  /**
-   * {@inheritdoc}
-   */
-  public function getInput(string $name): ContextInterface {
-    @trigger_error('Drupal\tool\TypedInputsInterface::getInput() is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Use getInputData() or getInputValue() instead. See https://git.drupalcode.org/project/tool/-/work_items/3583019', E_USER_DEPRECATED);
-    return $this->mintInputContext($name);
-  }
-
-  /**
-   * {@inheritdoc}
-   */
-  public function setInput(string $name, ContextInterface $input): static {
-    @trigger_error('Drupal\tool\TypedInputsInterface::setInput() is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Use setInputValue() instead. See https://git.drupalcode.org/project/tool/-/work_items/3583019', E_USER_DEPRECATED);
-    $definition = $this->getInputDefinition($name);
-    $value = $input->hasContextValue() ? $input->getContextValue() : NULL;
-    // Mirrors setInputValue(): a value-less context stores the NULL marker.
-    $this->storage[self::STORAGE_INPUT][$name] = $value === NULL
-      ? NULL
-      : $this->getTypedDataManager()->create(EffectiveDataDefinition::createFrom($definition), $value);
-    return $this;
-  }
-
-  /**
-   * {@inheritdoc}
-   */
   public function getInputData(string $name): TypedDataInterface {
     $definition = $this->getInputDefinition($name);
     $stored = $this->storage[self::STORAGE_INPUT][$name] ?? NULL;
@@ -312,29 +275,6 @@ trait TypedInputsTrait {
       throw new ContextException("The '{$definition->getDataType()}' context is required and not present.");
     }
     return $default_value;
-  }
-
-  /**
-   * Builds a core context carrying an input's stored value.
-   *
-   * Serves the deprecated context accessors during the #3583018 window;
-   * leaves with them in #3583019.
-   *
-   * @param string $name
-   *   The input name.
-   *
-   * @return \Drupal\Core\Plugin\Context\ContextInterface
-   *   A context minted on demand; not stored, so mutating it does not
-   *   change the input value.
-   */
-  private function mintInputContext(string $name): ContextInterface {
-    $definition = $this->getInputDefinition($name);
-    assert($definition instanceof ContextDefinitionInterface);
-    $stored = $this->storage[self::STORAGE_INPUT][$name] ?? NULL;
-    $value = $stored instanceof TypedDataInterface
-      ? $this->getTypedDataManager()->getCanonicalRepresentation($stored)
-      : NULL;
-    return new Context($definition, $value);
   }
 
   /**

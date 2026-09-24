@@ -2,8 +2,8 @@
 
 namespace Drupal\tool;
 
-use Drupal\Core\Plugin\Context\ContextDefinitionInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\Core\TypedData\DataDefinitionInterface;
 use Drupal\Core\TypedData\ListDataDefinition;
 use Drupal\Core\TypedData\MapDataDefinition;
 use Symfony\Component\Validator\ConstraintViolation;
@@ -66,7 +66,7 @@ trait ValueViolationsTrait {
    *
    * @see https://www.drupal.org/project/drupal/issues/3616328
    */
-  protected function resetTypedDataPrototypes(ContextDefinitionInterface $definition): void {
+  protected function resetTypedDataPrototypes(DataDefinitionInterface $definition): void {
     if (!$definition instanceof MapDataDefinition && !$definition instanceof ListDataDefinition) {
       return;
     }

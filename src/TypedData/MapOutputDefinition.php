@@ -31,7 +31,7 @@ class MapOutputDefinition extends MapDefinitionBase implements OutputDefinitionI
    */
   public function __construct(string|TranslatableMarkup $label, string|TranslatableMarkup $description, $required = TRUE, $multiple = FALSE, $default_value = NULL, array $constraints = [], array $property_definitions = []) {
     parent::__construct(['type' => 'map']);
-    $this->initializeBridge($label, $description, $required, $multiple, $default_value, $constraints);
+    $this->initializeDefinition($label, $description, $required, $multiple, $default_value, $constraints);
     $this->setPropertyDefinitions($property_definitions);
   }
 

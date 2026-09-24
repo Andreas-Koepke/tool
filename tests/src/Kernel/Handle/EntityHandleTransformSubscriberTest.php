@@ -127,13 +127,13 @@ final class EntityHandleTransformSubscriberTest extends KernelTestBase {
   }
 
   /**
-   * Tests a ListContextDefinition whose items are entities.
+   * Tests a list input definition whose items are entities.
    *
    * The list's own data type is "list", so the subscriber never matches the
    * outer definition; the recursive subscriber dispatches each item with the
    * entity item definition.
    */
-  public function testListContextDefinitionItemsAreResolved(): void {
+  public function testListDefinitionItemsAreResolved(): void {
     [$handle1, $handle2] = $this->storeNodes('List 1', 'List 2');
 
     $tool = $this->toolManager->createInstance(

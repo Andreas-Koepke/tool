@@ -461,7 +461,7 @@ final class ComprehensiveEntityHandleTransformTest extends KernelTestBase {
   }
 
   /**
-   * Tests list entity output transform (ListContextDefinition batch hint).
+   * Tests list entity output transform (list output definition batch hint).
    */
   public function testListEntityOutputTransform(): void {
     $node1 = $this->createNode('ListOut 1');

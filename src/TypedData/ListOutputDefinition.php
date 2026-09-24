@@ -2,7 +2,6 @@
 
 namespace Drupal\tool\TypedData;
 
-use Drupal\Core\Plugin\Context\ContextDefinitionInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\TypedData\DataDefinitionInterface;
 
@@ -35,7 +34,7 @@ class ListOutputDefinition extends ListDefinitionBase implements OutputDefinitio
     parent::__construct(['type' => 'list']);
     // @phpstan-ignore assign.propertyType
     $this->itemDefinition = $item_definition;
-    $this->initializeBridge($label, $description, $required, $multiple, $default_value, $constraints);
+    $this->initializeDefinition($label, $description, $required, $multiple, $default_value, $constraints);
   }
 
   /**
@@ -57,7 +56,7 @@ class ListOutputDefinition extends ListDefinitionBase implements OutputDefinitio
    *
    * Enforces the output boundary before the shared check in the base runs.
    */
-  public function setItemDefinition(DataDefinitionInterface|ContextDefinitionInterface $item_definition): static {
+  public function setItemDefinition(DataDefinitionInterface $item_definition): static {
     if (!$item_definition instanceof OutputDefinitionInterface) {
       throw new \InvalidArgumentException('The item definition must be an instance of OutputDefinitionInterface.');
     }

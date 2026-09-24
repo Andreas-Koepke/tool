@@ -6,7 +6,6 @@ namespace Drupal\tool_test\Plugin\tool\Tool;
 
 use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Access\AccessResultInterface;
-use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\tool\Attribute\Tool;
@@ -25,9 +24,7 @@ use Drupal\tool\TypedData\OutputDefinition;
  * InputDefinition and OutputDefinition classes rather than the map and
  * list families; value storage and validation must build typed data whose
  * definition class matches the data type regardless (#3583018). The
- * profile map also carries a multiple property and a core context
- * definition property, both of which the input side accepts until
- * #3583019.
+ * profile map also carries a multiple property.
  */
 #[Tool(
   id: 'plain_structure_tool',
@@ -49,7 +46,7 @@ use Drupal\tool\TypedData\OutputDefinition;
     ),
     'profile' => new MapInputDefinition(
       label: new TranslatableMarkup('Profile'),
-      description: new TranslatableMarkup('A map with a multiple property and a core property.'),
+      description: new TranslatableMarkup('A map with a multiple property.'),
       required: FALSE,
       property_definitions: [
         'tags' => new InputDefinition(
@@ -58,12 +55,6 @@ use Drupal\tool\TypedData\OutputDefinition;
           description: new TranslatableMarkup('A multiple string property.'),
           required: FALSE,
           multiple: TRUE,
-        ),
-        'legacy' => new ContextDefinition(
-          data_type: 'string',
-          label: new TranslatableMarkup('Legacy'),
-          required: FALSE,
-          description: 'A core context definition property.',
         ),
       ],
     ),

@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Drupal\tool\Event;
 
 use Drupal\Component\EventDispatcher\Event;
-use Drupal\Core\Plugin\Context\ContextDefinitionInterface;
 use Drupal\tool\Tool\Invoker;
 use Drupal\tool\Tool\ToolInterface;
 use Drupal\tool\TypedData\InputDefinitionInterface;
@@ -35,17 +34,16 @@ final class ToolInputTransformEvent extends Event {
    *   The tool instance receiving the input.
    * @param \Drupal\tool\Tool\Invoker|null $invoker
    *   The invoker, or NULL if no invoker context is set.
-   * @param \Drupal\tool\TypedData\InputDefinitionInterface|\Drupal\Core\Plugin\Context\ContextDefinitionInterface $definition
+   * @param \Drupal\tool\TypedData\InputDefinitionInterface $definition
    *   The effective definition for this value at the current recursion
-   *   depth. Core context definitions remain possible as the children of
-   *   input definitions until #3583019.
+   *   depth.
    */
   public function __construct(
     protected readonly string $inputName,
     protected mixed $value,
     protected readonly ToolInterface $tool,
     protected readonly ?Invoker $invoker,
-    protected readonly InputDefinitionInterface|ContextDefinitionInterface $definition,
+    protected readonly InputDefinitionInterface $definition,
   ) {
   }
 
@@ -111,10 +109,10 @@ final class ToolInputTransformEvent extends Event {
    * non-multiple) rather than the top-level definition. Subscribers should
    * prefer this over looking up the definition from the tool by name.
    *
-   * @return \Drupal\tool\TypedData\InputDefinitionInterface|\Drupal\Core\Plugin\Context\ContextDefinitionInterface
+   * @return \Drupal\tool\TypedData\InputDefinitionInterface
    *   The effective definition.
    */
-  public function getDefinition(): InputDefinitionInterface|ContextDefinitionInterface {
+  public function getDefinition(): InputDefinitionInterface {
     return $this->definition;
   }
 

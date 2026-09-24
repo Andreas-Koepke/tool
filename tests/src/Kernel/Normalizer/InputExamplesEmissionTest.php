@@ -6,9 +6,10 @@ namespace Drupal\Tests\tool\Kernel\Normalizer;
 
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\KernelTests\KernelTestBase;
-use Drupal\Core\Plugin\Context\ContextDefinitionInterface;
 use Drupal\tool\TypedData\InputDefinition;
+use Drupal\tool\TypedData\InputDefinitionInterface;
 use Drupal\tool\TypedData\OutputDefinition;
+use Drupal\tool\TypedData\OutputDefinitionInterface;
 use JsonSchema\Validator;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
@@ -43,13 +44,13 @@ class InputExamplesEmissionTest extends KernelTestBase {
   /**
    * Normalizes a definition to JSON Schema through the serializer.
    *
-   * @param \Drupal\Core\Plugin\Context\ContextDefinitionInterface $definition
+   * @param \Drupal\tool\TypedData\InputDefinitionInterface|\Drupal\tool\TypedData\OutputDefinitionInterface $definition
    *   The input or output definition.
    *
    * @return array
    *   The emitted JSON Schema.
    */
-  protected function normalize(ContextDefinitionInterface $definition): array {
+  protected function normalize(InputDefinitionInterface|OutputDefinitionInterface $definition): array {
     return $this->container->get('serializer')->normalize($definition, 'json_schema');
   }
 

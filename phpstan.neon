@@ -26,18 +26,5 @@ parameters:
     -
       identifier: interface.extendsDeprecatedInterface
       path: src/Tool/ToolInterface.php
-    # MapContextDefinition and ListContextDefinition are deprecated shells
-    # (#3583017). Their tests construct them on purpose, until both go in
-    # #3583019.
-    -
-      identifier: method.deprecatedClass
-      paths:
-        - tests/src/Unit/TypedData/DefinitionParentageTest.php
-        - tests/src/Unit/TypedData/OutputDefinitionCreateTest.php
-    -
-      identifier: new.deprecatedClass
-      paths:
-        - tests/src/Unit/TypedData/DefinitionParentageTest.php
-        - tests/src/Unit/TypedData/OutputDefinitionCreateTest.php
   bootstrapFiles:
     - phpstan-bootstrap.php

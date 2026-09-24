@@ -60,13 +60,13 @@ Outputs are declared with `OutputDefinition`. It mirrors `InputDefinition`: the
 constructor takes the same arguments in the same order, minus `locked`, and
 `description` is required.
 
-Declaring an output with a core `ContextDefinition`, `EntityContextDefinition`,
-`MapContextDefinition`, or `ListContextDefinition` still loads, with a deprecation
-notice. The plugin definition converts it to the matching `*OutputDefinition` class
-and synthesizes a description from the label when none is set. This bridge is
-temporary and is removed in
-[#3583019](https://git.drupalcode.org/project/tool/-/work_items/3583019). Convert
-your declarations now.
+Declaring an output with a core `ContextDefinition` or
+`EntityContextDefinition` - or with an input definition class - still loads,
+with a deprecation notice. The plugin definition converts it to the matching
+`*OutputDefinition` class and synthesizes a description from the label when
+none is set. This acceptance shim is temporary
+([#3583050](https://git.drupalcode.org/project/tool/-/work_items/3583050)
+removes it before rc1). Convert your declarations now.
 
 For structured and list outputs the module provides matching definitions:
 

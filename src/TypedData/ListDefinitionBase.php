@@ -2,26 +2,18 @@
 
 namespace Drupal\tool\TypedData;
 
-use Drupal\Core\Plugin\Context\ContextDefinition;
-use Drupal\Core\Plugin\Context\ContextDefinitionInterface;
 use Drupal\Core\TypedData\DataDefinitionInterface;
 use Drupal\Core\TypedData\ListDataDefinition;
 
 /**
  * Base class of the list definition family.
  *
- * Extended by ListInputDefinition, ListOutputDefinition and the deprecated
- * ListContextDefinition. Carries what ListContextDefinition used to give the
- * first two by inheritance: an item definition that survives cloning, accepts
- * core context definitions, and falls back to an "any" item when none was
- * declared.
- *
- * The ContextDefinitionInterface parentage and the bridge trait leave with
- * https://git.drupalcode.org/project/tool/-/work_items/3583019; the class
- * stays as the shared parent of the family.
+ * Extended by ListInputDefinition and ListOutputDefinition. Carries an
+ * item definition that survives cloning; each family falls back to an
+ * "any" item of its own kind when none was declared.
  */
-abstract class ListDefinitionBase extends ListDataDefinition implements ContextDefinitionInterface {
-  use ContextDefinitionBridgeTrait;
+abstract class ListDefinitionBase extends ListDataDefinition {
+  use ToolDataDefinitionTrait;
 
   /**
    * Ensures the item definition is not shared by cloned definitions.
@@ -38,34 +30,20 @@ abstract class ListDefinitionBase extends ListDataDefinition implements ContextD
   /**
    * Sets the item definition.
    *
-   * The parameter is widened to the typed-data parent's type, as PHP requires
-   * of an override; the context boundary ListContextDefinition enforced with
-   * its signature is enforced here at runtime instead.
+   * The parameter matches the typed-data parent's type, as PHP requires of
+   * an override; the family boundary is enforced at runtime instead.
    *
-   * @param \Drupal\Core\TypedData\DataDefinitionInterface|\Drupal\Core\Plugin\Context\ContextDefinitionInterface $definition
+   * @param \Drupal\Core\TypedData\DataDefinitionInterface $definition
    *   The item definition.
    *
    * @return $this
    */
-  public function setItemDefinition(DataDefinitionInterface|ContextDefinitionInterface $definition): static {
-    if (!$definition instanceof ContextDefinitionInterface) {
-      throw new \InvalidArgumentException('The item definition must be an instance of ContextDefinitionInterface.');
+  public function setItemDefinition(DataDefinitionInterface $definition): static {
+    if (!$definition instanceof InputDefinitionInterface && !$definition instanceof OutputDefinitionInterface) {
+      throw new \InvalidArgumentException('The item definition must be an input or output definition.');
     }
-    // The parent declares the property as a data definition; the bridge
-    // stores context definitions in it until #3583019.
-    // @phpstan-ignore assign.propertyType
     $this->itemDefinition = $definition;
     return $this;
-  }
-
-  /**
-   * Gets the item definition.
-   */
-  public function getItemDefinition(): ContextDefinitionInterface {
-    if (!$this->itemDefinition instanceof ContextDefinitionInterface) {
-      return new ContextDefinition('any', 'Any');
-    }
-    return $this->itemDefinition;
   }
 
 }

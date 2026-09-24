@@ -4,9 +4,6 @@ namespace Drupal\tool;
 
 use Drupal\Component\Plugin\Exception\ContextException;
 use Drupal\Core\Entity\EntityInterface;
-use Drupal\Core\Plugin\Context\Context;
-use Drupal\Core\Plugin\Context\ContextDefinitionInterface;
-use Drupal\Core\Plugin\Context\ContextInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\TypedData\TypedDataInterface;
 use Drupal\Core\TypedData\TypedDataTrait;
@@ -47,26 +44,6 @@ trait TypedOutputsTrait {
       ? NULL
       : $this->getTypedDataManager()->create(EffectiveDataDefinition::createFrom($definition), $value);
     return $this;
-  }
-
-  /**
-   * {@inheritdoc}
-   */
-  public function getOutputs(): array {
-    @trigger_error('Drupal\tool\TypedOutputsInterface::getOutputs() is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Use getOutputValues() or getOutputData() instead. See https://git.drupalcode.org/project/tool/-/work_items/3583019', E_USER_DEPRECATED);
-    $outputs = [];
-    foreach (array_keys($this->getOutputDefinitions()) as $name) {
-      $outputs[$name] = $this->mintOutputContext($name);
-    }
-    return $outputs;
-  }
-
-  /**
-   * {@inheritdoc}
-   */
-  public function getOutput(string $name): ContextInterface {
-    @trigger_error('Drupal\tool\TypedOutputsInterface::getOutput() is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Use getOutputData() or getOutputValue() instead. See https://git.drupalcode.org/project/tool/-/work_items/3583019', E_USER_DEPRECATED);
-    return $this->mintOutputContext($name);
   }
 
   /**
@@ -287,29 +264,6 @@ trait TypedOutputsTrait {
       ));
     }
     return $violations;
-  }
-
-  /**
-   * Builds a core context carrying an output's stored value.
-   *
-   * Serves the deprecated context accessors during the #3583018 window;
-   * leaves with them in #3583019.
-   *
-   * @param string $name
-   *   The output name.
-   *
-   * @return \Drupal\Core\Plugin\Context\ContextInterface
-   *   A context minted on demand; not stored, so mutating it does not
-   *   change the output value.
-   */
-  private function mintOutputContext(string $name): ContextInterface {
-    $definition = $this->getOutputDefinition($name);
-    assert($definition instanceof ContextDefinitionInterface);
-    $stored = $this->outputs[$name] ?? NULL;
-    $value = $stored instanceof TypedDataInterface
-      ? $this->getTypedDataManager()->getCanonicalRepresentation($stored)
-      : NULL;
-    return new Context($definition, $value);
   }
 
 }

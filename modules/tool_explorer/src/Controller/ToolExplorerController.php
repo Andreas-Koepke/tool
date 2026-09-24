@@ -15,6 +15,7 @@ use Drupal\tool\TypedData\Adapter\TypedDataAdapterTrait;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Drupal\Component\Serialization\Yaml;
+use Drupal\tool\TypedData\EffectiveDataDefinition;
 
 /**
  * Controller for Tool Explorer pages.
@@ -364,7 +365,7 @@ class ToolExplorerController extends ControllerBase {
     ];
 
     foreach ($input_definitions as $name => $input_definition) {
-      $data_definition = $input_definition->getDataDefinition();
+      $data_definition = EffectiveDataDefinition::createFrom($input_definition);
       $adapter = $this->getAdapterInstance($data_definition, $name);
       $schema['mapping'][$name] = $adapter->getSchemaDefinition($data_definition);
     }

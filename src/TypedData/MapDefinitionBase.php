@@ -2,26 +2,18 @@
 
 namespace Drupal\tool\TypedData;
 
-use Drupal\Core\Plugin\Context\ContextDefinitionInterface;
 use Drupal\Core\TypedData\DataDefinitionInterface;
-use Drupal\Core\TypedData\ListDataDefinition;
 use Drupal\Core\TypedData\MapDataDefinition;
 
 /**
  * Base class of the map definition family.
  *
- * Extended by MapInputDefinition, MapOutputDefinition and the deprecated
- * MapContextDefinition. Carries what MapContextDefinition used to give the
- * first two by inheritance: authored property definitions that survive
- * cloning and serialization, a default value assembled from the properties,
- * and property data definitions copied into the rebuilt map.
- *
- * The ContextDefinitionInterface parentage and the bridge trait leave with
- * https://git.drupalcode.org/project/tool/-/work_items/3583019; the class
- * stays as the shared parent of the family.
+ * Extended by MapInputDefinition and MapOutputDefinition. Carries authored
+ * property definitions that survive cloning and serialization, and a
+ * default value assembled from the properties.
  */
-abstract class MapDefinitionBase extends MapDataDefinition implements ContextDefinitionInterface {
-  use ContextDefinitionBridgeTrait;
+abstract class MapDefinitionBase extends MapDataDefinition {
+  use ToolDataDefinitionTrait;
 
   /**
    * Ensures property definitions are not shared by cloned definitions.
@@ -48,7 +40,7 @@ abstract class MapDefinitionBase extends MapDataDefinition implements ContextDef
   /**
    * Sets the property definitions.
    *
-   * @param \Drupal\Core\Plugin\Context\ContextDefinitionInterface[] $property_definitions
+   * @param array<string, \Drupal\tool\TypedData\InputDefinitionInterface|\Drupal\tool\TypedData\OutputDefinitionInterface> $property_definitions
    *   The property definitions keyed by property name.
    *
    * @return $this
@@ -58,13 +50,10 @@ abstract class MapDefinitionBase extends MapDataDefinition implements ContextDef
       if (!is_string($name)) {
         throw new \InvalidArgumentException('Value definition names must be strings.');
       }
-      if (!$property_definition instanceof ContextDefinitionInterface) {
-        throw new \InvalidArgumentException('Value definitions must be instances of ContextDefinitionInterface.');
+      if (!$property_definition instanceof InputDefinitionInterface && !$property_definition instanceof OutputDefinitionInterface) {
+        throw new \InvalidArgumentException('Value definitions must be input or output definitions.');
       }
     }
-    // The parent declares the property as data definitions; the bridge
-    // stores context definitions in it until #3583019.
-    // @phpstan-ignore assign.propertyType
     $this->propertyDefinitions = $property_definitions;
     return $this;
   }
@@ -72,7 +61,7 @@ abstract class MapDefinitionBase extends MapDataDefinition implements ContextDef
   /**
    * Gets the property definitions.
    *
-   * @return \Drupal\Core\Plugin\Context\ContextDefinitionInterface[]
+   * @return array<string, \Drupal\tool\TypedData\InputDefinitionInterface|\Drupal\tool\TypedData\OutputDefinitionInterface>
    *   The property definitions keyed by property name.
    */
   public function getPropertyDefinitions(): array {
@@ -83,18 +72,17 @@ abstract class MapDefinitionBase extends MapDataDefinition implements ContextDef
   /**
    * Gets a specific property definition by name.
    */
-  public function getPropertyDefinition($name): ?ContextDefinitionInterface {
+  public function getPropertyDefinition($name): ?DataDefinitionInterface {
     $definition = $this->propertyDefinitions[$name] ?? NULL;
-    return $definition instanceof ContextDefinitionInterface ? $definition : NULL;
+    return $definition instanceof InputDefinitionInterface || $definition instanceof OutputDefinitionInterface ? $definition : NULL;
   }
 
   /**
    * {@inheritdoc}
    *
-   * MapContextDefinition::getDefaultValue(): a map with no explicit default
-   * that is not required stays NULL, so an absent optional map is not turned
-   * into a half-filled array that fails validation. A required one assembles
-   * its default from the properties.
+   * A map with no explicit default that is not required stays NULL, so an
+   * absent optional map is not turned into a half-filled array that fails
+   * validation. A required one assembles its default from the properties.
    */
   public function getDefaultValue() {
     $default = $this->defaultValue;
@@ -107,32 +95,6 @@ abstract class MapDefinitionBase extends MapDataDefinition implements ContextDef
       }
     }
     return $default;
-  }
-
-  /**
-   * {@inheritdoc}
-   *
-   * MapContextDefinition::getDataDefinition(): each property's own rebuilt
-   * data definition is copied into the fresh map, or into the map that is the
-   * item of the list when multiple.
-   */
-  protected function completeDataDefinition(DataDefinitionInterface $definition): DataDefinitionInterface {
-    if ($this->isMultiple()) {
-      assert($definition instanceof ListDataDefinition);
-      $item_definition = $definition->getItemDefinition();
-      assert($item_definition instanceof MapDataDefinition);
-      foreach ($this->getPropertyDefinitions() as $name => $property_definition) {
-        $item_definition->setPropertyDefinition($name, $property_definition->getDataDefinition());
-      }
-      $definition->setItemDefinition($item_definition);
-    }
-    else {
-      assert($definition instanceof MapDataDefinition);
-      foreach ($this->getPropertyDefinitions() as $name => $property_definition) {
-        $definition->setPropertyDefinition($name, $property_definition->getDataDefinition());
-      }
-    }
-    return $definition;
   }
 
 }

@@ -3,7 +3,6 @@
 namespace Drupal\tool\TypedData;
 
 use Drupal\Core\Entity\TypedData\EntityDataDefinition;
-use Drupal\Core\Plugin\Context\ContextDefinitionInterface;
 
 /**
  * Base class of the entity definition family.
@@ -12,13 +11,9 @@ use Drupal\Core\Plugin\Context\ContextDefinitionInterface;
  * EntityDataDefinition derives its data type from an EntityType constraint;
  * ours is declared, as it was on EntityContextDefinition, and never carries
  * that constraint because getConstraints() feeds the published schema.
- *
- * The ContextDefinitionInterface parentage and the bridge trait leave with
- * https://git.drupalcode.org/project/tool/-/work_items/3583019; the class
- * stays as the shared parent of the family.
  */
-abstract class EntityDefinitionBase extends EntityDataDefinition implements ContextDefinitionInterface {
-  use ContextDefinitionBridgeTrait;
+abstract class EntityDefinitionBase extends EntityDataDefinition {
+  use ToolDataDefinitionTrait;
 
   /**
    * Prefixes a bare entity type ID with 'entity:'.
@@ -69,8 +64,7 @@ abstract class EntityDefinitionBase extends EntityDataDefinition implements Cont
    * type ID for a bundle-qualified type (see above), so the entity type
    * manager throws. Nothing in the tool stack walks the properties of an
    * entity definition, so this returns none rather than leaving that path
-   * open. Revisit when the family stops answering as a context definition in
-   * #3583019.
+   * open.
    */
   public function getPropertyDefinitions(): array {
     return [];

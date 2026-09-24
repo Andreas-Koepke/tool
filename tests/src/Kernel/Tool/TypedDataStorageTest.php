@@ -5,8 +5,6 @@ declare(strict_types=1);
 namespace Drupal\Tests\tool\Kernel\Tool;
 
 use Drupal\Component\Plugin\Exception\ContextException;
-use Drupal\Core\Plugin\Context\Context;
-use Drupal\Core\Plugin\Context\ContextInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\TypedData\TypedDataInterface;
 use Drupal\KernelTests\KernelTestBase;
@@ -17,7 +15,6 @@ use Drupal\tool\TypedData\EntityInputDefinition;
 use Drupal\tool\TypedData\EntityOutputDefinition;
 use Drupal\tool\TypedData\InputDefinition;
 use Drupal\user\Entity\User;
-use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
@@ -198,20 +195,19 @@ class TypedDataStorageTest extends KernelTestBase {
   }
 
   /**
-   * Tests map children that are multiple or core context definitions.
+   * Tests map children that are multiple definitions.
    *
    * A multiple property must stay addressable through the map's effective
-   * definition, and a core context definition child keeps working until
-   * #3583019.
+   * definition.
    *
    * @covers ::validateInputs
    * @covers \Drupal\tool\TypedOutputsTrait::validateOutputs
    */
   public function testStructuredChildren(): void {
     $tool = $this->toolManager->createInstance('plain_structure_tool');
-    $tool->setInputValue('profile', ['tags' => ['a', 'b'], 'legacy' => 'ok']);
+    $tool->setInputValue('profile', ['tags' => ['a', 'b']]);
     $this->assertCount(0, $tool->validateInputs());
-    $this->assertSame(['tags' => ['a', 'b'], 'legacy' => 'ok'], $tool->getInputValue('profile'));
+    $this->assertSame(['tags' => ['a', 'b']], $tool->getInputValue('profile'));
 
     $tool->setOutputValue('stats', ['tags' => ['a', 'b']]);
     $this->assertCount(0, $tool->validateOutputs());
@@ -245,42 +241,6 @@ class TypedDataStorageTest extends KernelTestBase {
     // The output accessor is inspection-only as well.
     $tool->getOutputData('doubled')->setValue(99);
     $this->assertSame(10, $tool->getOutputValue('doubled'));
-  }
-
-  /**
-   * Tests the deprecated context accessors mint contexts on demand.
-   *
-   * @covers ::getInput
-   * @covers ::getInputs
-   * @covers ::setInput
-   * @covers \Drupal\tool\TypedOutputsTrait::getOutput
-   * @covers \Drupal\tool\TypedOutputsTrait::getOutputs
-   */
-  #[IgnoreDeprecations]
-  public function testDeprecatedContextAccessors(): void {
-    $this->expectUserDeprecationMessage('Drupal\tool\TypedInputsInterface::getInput() is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Use getInputData() or getInputValue() instead. See https://git.drupalcode.org/project/tool/-/work_items/3583019');
-    $this->expectUserDeprecationMessage('Drupal\tool\TypedInputsInterface::getInputs() is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Use getInputValues() or getInputData() instead. See https://git.drupalcode.org/project/tool/-/work_items/3583019');
-    $this->expectUserDeprecationMessage('Drupal\tool\TypedInputsInterface::setInput() is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Use setInputValue() instead. See https://git.drupalcode.org/project/tool/-/work_items/3583019');
-    $this->expectUserDeprecationMessage('Drupal\tool\TypedOutputsInterface::getOutput() is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Use getOutputData() or getOutputValue() instead. See https://git.drupalcode.org/project/tool/-/work_items/3583019');
-    $this->expectUserDeprecationMessage('Drupal\tool\TypedOutputsInterface::getOutputs() is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Use getOutputValues() or getOutputData() instead. See https://git.drupalcode.org/project/tool/-/work_items/3583019');
-
-    $tool = $this->toolManager->createInstance('numeric_input_tool');
-    $tool->setInputValue('number', 5);
-
-    // The minted context carries the stored value but is not the storage:
-    // mutating it does not change the input.
-    $input = $tool->getInput('number');
-    $this->assertInstanceOf(ContextInterface::class, $input);
-    $this->assertSame(5, $input->getContextValue());
-    $this->assertSame(['number'], array_keys($tool->getInputs()));
-
-    // setInput() stores the context's value as typed data.
-    $tool->setInput('number', new Context($tool->getInputDefinition('number'), 9));
-    $this->assertSame(9, $tool->getInputValue('number'));
-
-    $tool->setOutputValue('doubled', 18);
-    $this->assertSame(18, $tool->getOutput('doubled')->getContextValue());
-    $this->assertSame(['doubled'], array_keys($tool->getOutputs()));
   }
 
   /**

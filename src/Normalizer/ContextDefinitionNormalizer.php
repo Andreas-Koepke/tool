@@ -159,11 +159,9 @@ class ContextDefinitionNormalizer extends ComplexDataNormalizer {
         $item_definition = clone $object;
         $item_definition->setMultiple(FALSE);
         $item_definition->setRequired(TRUE);
+        $item_definition->setLabel('');
+        $item_definition->setDescription('');
         $schema['items'] = $this->serializer->normalize($item_definition, 'json_schema', $context);
-        if ($description = $this->getDescription($object)) {
-          $schema['items']['description'] = (string) $description;
-          $schema['description'] = 'Array of ' . (string) $object->getLabel();
-        }
       }
       elseif ($object instanceof ListDataDefinition) {
         $schema['description'] = $this->getDescription($object);

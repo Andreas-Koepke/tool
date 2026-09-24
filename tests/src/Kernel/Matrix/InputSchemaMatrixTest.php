@@ -230,12 +230,8 @@ class InputSchemaMatrixTest extends KernelTestBase {
       ],
       'multi_string' => [
         'type' => ['array', 'null'],
-        'items' => [
-          'type' => 'string',
-          'description' => 'Multi string: A multiple string input.',
-          'title' => 'Multi string',
-        ],
-        'description' => 'Array of Multi string',
+        'items' => ['type' => 'string'],
+        'description' => 'Multi string: A multiple string input.',
         'title' => 'Multi string',
       ],
       'integer_list' => [
@@ -253,10 +249,8 @@ class InputSchemaMatrixTest extends KernelTestBase {
         'items' => [
           'type' => 'string',
           'format' => 'date-time',
-          'description' => 'Multi datetime: A multiple date and time input.',
-          'title' => 'Multi datetime',
         ],
-        'description' => 'Array of Multi datetime',
+        'description' => 'Multi datetime: A multiple date and time input.',
         'title' => 'Multi datetime',
       ],
       'free_map' => [
@@ -300,10 +294,8 @@ class InputSchemaMatrixTest extends KernelTestBase {
               'title' => 'Quantity',
             ],
           ],
-          'description' => 'Multi map: A multiple map input.',
-          'title' => 'Multi map',
         ],
-        'description' => 'Array of Multi map',
+        'description' => 'Multi map: A multiple map input.',
         'title' => 'Multi map',
       ],
       'nested_map' => [
@@ -354,10 +346,8 @@ class InputSchemaMatrixTest extends KernelTestBase {
               'title' => 'Sizes',
             ],
           ],
-          'description' => 'Deep variants: A multiple map whose items hold a list.',
-          'title' => 'Deep variants',
         ],
-        'description' => 'Array of Deep variants',
+        'description' => 'Deep variants: A multiple map whose items hold a list.',
         'title' => 'Deep variants',
       ],
       // Both paths emit an untyped schema for 'any': every JSON value

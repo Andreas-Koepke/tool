@@ -167,13 +167,9 @@ class RicherSchemaEmissionTest extends KernelTestBase {
   public function testCountConstraintEmitsItemBounds(): void {
     $this->assertEquals([
       'type' => ['array', 'null'],
-      'items' => [
-        'type' => 'string',
-        'title' => 'Labels',
-        'description' => 'Labels: A count-constrained multiple string input.',
-      ],
+      'items' => ['type' => 'string'],
       'title' => 'Labels',
-      'description' => 'Array of Labels',
+      'description' => 'Labels: A count-constrained multiple string input.',
       'minItems' => 1,
       'maxItems' => 5,
     ], $this->normalized['labels']);

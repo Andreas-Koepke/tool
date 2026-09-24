@@ -7,6 +7,7 @@ namespace Drupal\tool_ai_connector\Context;
 use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\Plugin\Context\ContextDefinitionInterface;
 use Drupal\Core\TypedData\DataDefinitionInterface;
+use Drupal\Core\TypedData\ListDataDefinitionInterface;
 
 /**
  * A core context definition adapted from a tool input definition.
@@ -26,6 +27,12 @@ final class ToolContextDefinition extends ContextDefinition implements ToolConte
    * core context shape; consumers needing it recover the tool definition
    * through getToolDefinition().
    *
+   * A list crosses as core's multiple, the one place the flag still exists
+   * (#3583049): the adapter takes the data type of the item, multiple TRUE
+   * and the constraints a multiple definition held - those of the item and
+   * the list's Count - so the ai module reads a list the way it read a
+   * multiple definition before multiple inputs became lists.
+   *
    * @param \Drupal\Core\TypedData\DataDefinitionInterface $definition
    *   The tool input definition.
    *
@@ -36,6 +43,12 @@ final class ToolContextDefinition extends ContextDefinition implements ToolConte
   public static function fromToolDefinition(DataDefinitionInterface $definition): ContextDefinitionInterface&ToolContextDefinitionInterface {
     $data_type = $definition->getDataType();
     $multiple = method_exists($definition, 'isMultiple') && $definition->isMultiple();
+    $constraints = $definition->getConstraints();
+    if ($definition instanceof ListDataDefinitionInterface && ($item_definition = $definition->getItemDefinition()) !== NULL) {
+      $data_type = $item_definition->getDataType();
+      $multiple = TRUE;
+      $constraints = self::getMultipleConstraints($definition);
+    }
     $default_value = method_exists($definition, 'getDefaultValue') ? $definition->getDefaultValue() : NULL;
     // Only a type naming a concrete entity type routes to the entity-aware
     // class: core's EntityContextDefinition prefixes a bare 'entity' into
@@ -51,7 +64,7 @@ final class ToolContextDefinition extends ContextDefinition implements ToolConte
       $multiple,
       $definition->getDescription(),
       $default_value,
-      $definition->getConstraints(),
+      $constraints,
     );
     return $adapted->setToolDefinition($definition);
   }

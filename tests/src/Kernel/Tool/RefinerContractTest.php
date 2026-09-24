@@ -110,12 +110,12 @@ class RefinerContractTest extends KernelTestBase {
   }
 
   /**
-   * Tests that a multiple map refined to a list of the same type is allowed.
+   * Tests that a list of maps refined to a list of the same type is allowed.
    *
-   * A MapInputDefinition with multiple:TRUE advertises the same schema shape
-   * as an explicit list of maps. A refiner may replace it with a
+   * The target was a multiple map, which is now declared as the list of
+   * maps it converts to (#3583049). A refiner may replace it with a
    * ListInputDefinition whose item type matches or narrows the original's
-   * declared data type. This is valid narrowing.
+   * item type. This is valid narrowing.
    */
   public function testMultipleMapToListOfMapsAllowed(): void {
     $tool = $this->toolManager->createInstance('refiner_contract_tool');
@@ -125,11 +125,11 @@ class RefinerContractTest extends KernelTestBase {
   }
 
   /**
-   * Tests that a multiple map refined to a list with changed item type throws.
+   * Tests that a list of maps refined to a list of strings throws.
    *
    * When the item data type of the refined list does not match or narrow the
-   * original's declared type (map → string), the narrowing contract is
-   * violated and a LogicException must be thrown.
+   * original's item type (map → string), the narrowing contract is violated
+   * and a LogicException must be thrown.
    */
   public function testMultipleMapToListOfStringsThrows(): void {
     $tool = $this->toolManager->createInstance('refiner_contract_tool');

@@ -26,11 +26,17 @@ use Drupal\tool\TypedData\OutputDefinition;
   description: new TranslatableMarkup('A test tool with various input types for coercion testing.'),
   operation: ToolOperation::Transform,
   input_definitions: [
-    'tags' => new InputDefinition(
-      data_type: 'string',
+    // The tags and variants inputs are declared as the lists that
+    // multiple: TRUE converts to (#3583049): their unlabeled items keep the
+    // schema of the former multiple inputs.
+    'tags' => new ListInputDefinition(
       label: new TranslatableMarkup('Tags'),
       description: new TranslatableMarkup('A multiple string input.'),
-      multiple: TRUE,
+      item_definition: new InputDefinition(
+        data_type: 'string',
+        label: '',
+        description: '',
+      ),
     ),
     'enabled' => new InputDefinition(
       data_type: 'boolean',
@@ -65,25 +71,28 @@ use Drupal\tool\TypedData\OutputDefinition;
         ),
       ],
     ),
-    'variants' => new MapInputDefinition(
+    'variants' => new ListInputDefinition(
       label: new TranslatableMarkup('Variants'),
       description: new TranslatableMarkup('A multiple map input.'),
       required: FALSE,
-      multiple: TRUE,
-      property_definitions: [
-        'sku' => new InputDefinition(
-          data_type: 'string',
-          label: new TranslatableMarkup('SKU'),
-          description: new TranslatableMarkup('A stock keeping unit.'),
-          required: FALSE,
-        ),
-        'quantity' => new InputDefinition(
-          data_type: 'integer',
-          label: new TranslatableMarkup('Quantity'),
-          description: new TranslatableMarkup('A quantity.'),
-          required: FALSE,
-        ),
-      ],
+      item_definition: new MapInputDefinition(
+        label: '',
+        description: '',
+        property_definitions: [
+          'sku' => new InputDefinition(
+            data_type: 'string',
+            label: new TranslatableMarkup('SKU'),
+            description: new TranslatableMarkup('A stock keeping unit.'),
+            required: FALSE,
+          ),
+          'quantity' => new InputDefinition(
+            data_type: 'integer',
+            label: new TranslatableMarkup('Quantity'),
+            description: new TranslatableMarkup('A quantity.'),
+            required: FALSE,
+          ),
+        ],
+      ),
     ),
     'category' => new InputDefinition(
       data_type: 'string',

@@ -3,6 +3,7 @@
 namespace Drupal\tool;
 
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\Core\TypedData\DataDefinition;
 use Drupal\Core\TypedData\DataDefinitionInterface;
 use Drupal\Core\TypedData\ListDataDefinition;
 use Drupal\Core\TypedData\MapDataDefinition;
@@ -53,6 +54,30 @@ trait ValueViolationsTrait {
         $violation->getCause()
       ));
     }
+  }
+
+  /**
+   * Gets the definition the items of a list are validated against.
+   *
+   * Violation messages name a value by the label of its definition. An item
+   * declared without a label, such as the item of a list converted from a
+   * multiple definition, would leave a blank there, so a copy of the item
+   * carrying the label of the list stands in for it. The copy is only
+   * validated against and never advertised, so no schema changes.
+   *
+   * @param \Drupal\Core\TypedData\ListDataDefinition $definition
+   *   The list definition.
+   *
+   * @return \Drupal\Core\TypedData\DataDefinitionInterface|null
+   *   The item definition, or NULL when the list has none.
+   */
+  protected function getItemDefinitionForViolations(ListDataDefinition $definition): ?DataDefinitionInterface {
+    $item_definition = $definition->getItemDefinition();
+    if ($item_definition instanceof DataDefinition && (string) $item_definition->getLabel() === '' && (string) $definition->getLabel() !== '') {
+      $item_definition = clone $item_definition;
+      $item_definition->setLabel($definition->getLabel());
+    }
+    return $item_definition;
   }
 
   /**

@@ -28,11 +28,16 @@ use Drupal\tool\TypedData\OutputDefinition;
   description: new TranslatableMarkup('A test tool with scalar values in nested structures.'),
   operation: ToolOperation::Transform,
   input_definitions: [
-    'multiple_numbers' => new InputDefinition(
-      data_type: 'integer',
+    // Declared as the list a multiple input converts to (#3583049); the
+    // outputs keep a multiple definition.
+    'multiple_numbers' => new ListInputDefinition(
       label: new TranslatableMarkup('Multiple numbers'),
       description: new TranslatableMarkup('Integer values using a multiple definition.'),
-      multiple: TRUE,
+      item_definition: new InputDefinition(
+        data_type: 'integer',
+        label: '',
+        description: '',
+      ),
     ),
     'number_list' => new ListInputDefinition(
       label: new TranslatableMarkup('Number list'),
@@ -54,14 +59,20 @@ use Drupal\tool\TypedData\OutputDefinition;
         ),
       ],
     ),
+    // A list of lists is declared level by level: a list definition takes
+    // no multiple flag (#3583049). The inner list carries no label or
+    // description, as the item of a multiple list did.
     'multiple_number_lists' => new ListInputDefinition(
       label: new TranslatableMarkup('Multiple number lists'),
       description: new TranslatableMarkup('Integer values using a multiple list definition.'),
-      multiple: TRUE,
-      item_definition: new InputDefinition(
-        data_type: 'integer',
-        label: new TranslatableMarkup('Multiple list number'),
-        description: new TranslatableMarkup('An integer multiple list item.'),
+      item_definition: new ListInputDefinition(
+        label: '',
+        description: '',
+        item_definition: new InputDefinition(
+          data_type: 'integer',
+          label: new TranslatableMarkup('Multiple list number'),
+          description: new TranslatableMarkup('An integer multiple list item.'),
+        ),
       ),
     ),
   ],
@@ -96,11 +107,14 @@ use Drupal\tool\TypedData\OutputDefinition;
     'multiple_number_lists' => new ListOutputDefinition(
       label: new TranslatableMarkup('Multiple number lists'),
       description: new TranslatableMarkup('Integer values using a multiple list definition.'),
-      multiple: TRUE,
-      item_definition: new OutputDefinition(
-        data_type: 'integer',
-        label: new TranslatableMarkup('Multiple list number'),
-        description: new TranslatableMarkup('An integer multiple list item.'),
+      item_definition: new ListOutputDefinition(
+        label: '',
+        description: '',
+        item_definition: new OutputDefinition(
+          data_type: 'integer',
+          label: new TranslatableMarkup('Multiple list number'),
+          description: new TranslatableMarkup('An integer multiple list item.'),
+        ),
       ),
     ),
   ],

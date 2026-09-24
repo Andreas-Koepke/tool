@@ -109,8 +109,9 @@ class TransformSubscriberInteractionTest extends KernelTestBase {
     $top_events = 0;
     $this->listen('multi_map', -150, function (ToolInputTransformEvent $event) use (&$seen, &$top_events): void {
       // Child dispatches re-enter this listener with the item definition;
-      // only the top-level (still multiple) event carries the whole list.
-      if ($event->getDefinition()->isMultiple()) {
+      // only the top-level event carries the list definition and the whole
+      // list.
+      if ($event->getDefinition()->getDataType() === 'list') {
         $seen = $event->getValue();
         $top_events++;
       }
@@ -170,9 +171,9 @@ class TransformSubscriberInteractionTest extends KernelTestBase {
    * Tests that recursive dispatch carries the item-level definition.
    *
    * Subscribers must trust getDefinition() over looking the definition up
-   * by name: the top-level event carries the multiple definition, and each
-   * child dispatch carries the non-multiple item definition. Without this,
-   * item-level coercion would re-apply list rules to every item.
+   * by name: the top-level event carries the list definition, and each
+   * child dispatch carries the item definition. Without this, item-level
+   * coercion would re-apply list rules to every item.
    */
   public function testRecursiveDispatchCarriesItemLevelDefinition(): void {
     $seen = [];
@@ -186,7 +187,7 @@ class TransformSubscriberInteractionTest extends KernelTestBase {
     $this->executeWith('multi_string', ['one', 'two']);
 
     $this->assertSame([
-      ['data_type' => 'string', 'multiple' => TRUE],
+      ['data_type' => 'list', 'multiple' => FALSE],
       ['data_type' => 'string', 'multiple' => FALSE],
       ['data_type' => 'string', 'multiple' => FALSE],
     ], $seen);

@@ -169,14 +169,13 @@ class DefinitionParentageTest extends UnitTestCase {
     assert($nested instanceof MapInputDefinition);
     $this->assertSame(['b'], array_keys($nested->getPropertyDefinitions()));
 
-    $list = new ListInputDefinition('L', 'D', multiple: TRUE, default_value: [[1]], item_definition: new InputDefinition('integer', 'I', 'I.'));
+    $list = new ListInputDefinition('L', 'D', default_value: [1], item_definition: new InputDefinition('integer', 'I', 'I.'));
     $restored = unserialize(serialize($list), [
       'allowed_classes' => [ListInputDefinition::class, InputDefinition::class],
     ]);
     assert($restored instanceof ListInputDefinition);
     $this->assertSame('integer', $restored->getItemDefinition()->getDataType());
-    $this->assertTrue($restored->isMultiple());
-    $this->assertSame([[1]], $restored->getDefaultValue());
+    $this->assertSame([1], $restored->getDefaultValue());
   }
 
   /**

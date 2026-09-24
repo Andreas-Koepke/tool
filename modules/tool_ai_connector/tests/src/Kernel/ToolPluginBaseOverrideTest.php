@@ -5,13 +5,17 @@ declare(strict_types=1);
 namespace Drupal\Tests\tool_ai_connector\Kernel;
 
 use Drupal\Core\Plugin\Context\ContextDefinition;
+use Drupal\Core\Plugin\Context\ContextDefinitionInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\ai\Service\FunctionCalling\OverridableFunctionCallInterface;
 use Drupal\tool\TypedData\EntityInputDefinition;
+use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\TypedData\MapInputDefinition;
 use Drupal\tool_ai_connector\Context\ToolContextDefinition;
+use Drupal\tool_ai_connector\Context\ToolContextDefinitionInterface;
 use Drupal\tool_ai_connector\Plugin\AiFunctionCall\ToolPluginBase;
+use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
@@ -24,6 +28,11 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
  */
 #[RunTestsInSeparateProcesses]
 final class ToolPluginBaseOverrideTest extends KernelTestBase {
+
+  /**
+   * The deprecation that declaring the multiple input these tests use raises.
+   */
+  protected const MULTIPLE_DEPRECATION = "Declaring the 'tags' input with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListInputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049";
 
   /**
    * {@inheritdoc}
@@ -173,6 +182,87 @@ final class ToolPluginBaseOverrideTest extends KernelTestBase {
     $rendered_featured_entity_schema = $rendered['parameters']['properties']['name']['properties']['featured_entity'];
     $this->assertSame('string', $rendered_featured_entity_schema['type']);
     $this->assertStringContainsString('pass a handle', $rendered_featured_entity_schema['description']);
+  }
+
+  /**
+   * Tests a converted multiple input crosses as core's multiple.
+   *
+   * The ai module reads the list a multiple input converts to (#3583049) as
+   * the multiple definition it was: the item's data type, multiple TRUE.
+   */
+  #[IgnoreDeprecations]
+  public function testConvertedMultipleInputAdaptsAsCoreMultiple(): void {
+    $this->expectDeprecation(self::MULTIPLE_DEPRECATION);
+    $this->declareMultipleInput();
+    $instance = $this->functionCallManager->createInstance('tool:greeting_tool');
+
+    $definition = $instance->getContextDefinition('tags');
+    $this->assertInstanceOf(ContextDefinitionInterface::class, $definition);
+    $this->assertInstanceOf(ToolContextDefinitionInterface::class, $definition);
+    $this->assertSame('string', $definition->getDataType());
+    $this->assertTrue($definition->isMultiple());
+    $this->assertFalse($definition->isRequired());
+  }
+
+  /**
+   * Tests an only_allow override advertises the allowed item values.
+   *
+   * The only_allow restriction of ai_agents adds Choice to a clone of the
+   * adapter. On a multiple definition Choice bound each item and reached the
+   * schema as items.enum, and so it must on a converted multiple input.
+   */
+  #[IgnoreDeprecations]
+  public function testOnlyAllowOverrideAdvertisesItemEnum(): void {
+    $this->expectDeprecation(self::MULTIPLE_DEPRECATION);
+    $this->declareMultipleInput();
+    $instance = $this->functionCallManager->createInstance('tool:greeting_tool');
+    $this->assertInstanceOf(ToolPluginBase::class, $instance);
+
+    $override = clone $instance->getContextDefinition('tags');
+    $override->addConstraint('Choice', ['news', 'sports']);
+    $instance->setContextDefinitionOverride('tags', $override);
+
+    $schema = $instance->getInputSchema();
+    $this->assertSame(['array', 'null'], $schema['properties']['tags']['type']);
+    $this->assertSame(['news', 'sports'], $schema['properties']['tags']['items']['enum']);
+    $this->assertArrayNotHasKey('enum', $schema['properties']['tags']);
+  }
+
+  /**
+   * Tests execute() mirrors a converted multiple input into its context.
+   */
+  #[IgnoreDeprecations]
+  public function testExecuteMirrorsConvertedMultipleInput(): void {
+    $this->expectDeprecation(self::MULTIPLE_DEPRECATION);
+    $this->declareMultipleInput();
+    $instance = $this->functionCallManager->createInstance('tool:greeting_tool');
+    $this->assertInstanceOf(ToolPluginBase::class, $instance);
+    $instance->setContextValue('name', 'Ada');
+    $instance->setContextValue('tags', ['news', 'sports']);
+    $instance->execute();
+
+    $this->assertTrue($instance->getStructuredOutput()['success']);
+    $this->assertSame(['news', 'sports'], $instance->getContextValue('tags'));
+    $context_definition = $instance->getContext('tags')->getContextDefinition();
+    $this->assertSame('string', $context_definition->getDataType());
+    $this->assertTrue($context_definition->isMultiple());
+  }
+
+  /**
+   * Declares a multiple input on the greeting tool.
+   *
+   * The tool definition converts it to a list, with the deprecation in
+   * self::MULTIPLE_DEPRECATION (#3583049). Declared before any function call
+   * is created, so the derived function call definitions carry it as well.
+   */
+  protected function declareMultipleInput(): void {
+    $this->container->get('plugin.manager.tool')->getDefinition('greeting_tool')->addInputDefinition('tags', new InputDefinition(
+      data_type: 'string',
+      label: new TranslatableMarkup('Tags'),
+      description: new TranslatableMarkup('Some tags.'),
+      required: FALSE,
+      multiple: TRUE,
+    ));
   }
 
 }

@@ -465,9 +465,12 @@ class ToolComplexEventTransformTest extends KernelTestBase {
     );
 
     $tool = $this->toolManager->createInstance('recursive_scalar_transform_tool', [], static::INVOKER_ID);
+    // The multiple_numbers input is declared as the list that a multiple
+    // input converts to (#3583049).
     $multipleInputDefinition = $tool->getInputDefinition('multiple_numbers');
-    $this->assertSame('integer', $multipleInputDefinition->getDataType());
-    $this->assertTrue($multipleInputDefinition->isMultiple());
+    $this->assertInstanceOf(ListInputDefinition::class, $multipleInputDefinition);
+    $this->assertFalse($multipleInputDefinition->isMultiple());
+    $this->assertSame('integer', $multipleInputDefinition->getItemDefinition()->getDataType());
 
     $listInputDefinition = $tool->getInputDefinition('number_list');
     $this->assertInstanceOf(ListInputDefinition::class, $listInputDefinition);
@@ -480,8 +483,9 @@ class ToolComplexEventTransformTest extends KernelTestBase {
 
     $multipleListInputDefinition = $tool->getInputDefinition('multiple_number_lists');
     $this->assertInstanceOf(ListInputDefinition::class, $multipleListInputDefinition);
-    $this->assertTrue($multipleListInputDefinition->isMultiple());
-    $this->assertSame('integer', $multipleListInputDefinition->getItemDefinition()->getDataType());
+    $innerListInputDefinition = $multipleListInputDefinition->getItemDefinition();
+    $this->assertInstanceOf(ListInputDefinition::class, $innerListInputDefinition);
+    $this->assertSame('integer', $innerListInputDefinition->getItemDefinition()->getDataType());
 
     $multipleOutputDefinition = $tool->getOutputDefinition('multiple_numbers');
     $this->assertSame('integer', $multipleOutputDefinition->getDataType());
@@ -498,8 +502,9 @@ class ToolComplexEventTransformTest extends KernelTestBase {
 
     $multipleListOutputDefinition = $tool->getOutputDefinition('multiple_number_lists');
     $this->assertInstanceOf(ListOutputDefinition::class, $multipleListOutputDefinition);
-    $this->assertTrue($multipleListOutputDefinition->isMultiple());
-    $this->assertSame('integer', $multipleListOutputDefinition->getItemDefinition()->getDataType());
+    $innerListOutputDefinition = $multipleListOutputDefinition->getItemDefinition();
+    $this->assertInstanceOf(ListOutputDefinition::class, $innerListOutputDefinition);
+    $this->assertSame('integer', $innerListOutputDefinition->getItemDefinition()->getDataType());
 
     $inputSchema = $this->definitionSerializer->normalizeInputDefinitions($tool);
     $this->assertSame('array', $inputSchema['multiple_numbers']['type']);

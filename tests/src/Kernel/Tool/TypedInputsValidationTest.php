@@ -5,12 +5,15 @@ declare(strict_types=1);
 namespace Drupal\Tests\tool\Kernel\Tool;
 
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\tool\Tool\ToolDefinition;
 use Drupal\tool\Tool\ToolInterface;
 use Drupal\tool\Tool\ToolManager;
+use Drupal\tool\TypedData\EntityInputDefinition;
 use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\TypedData\ListInputDefinition;
 use Drupal\tool\TypedData\MapInputDefinition;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
@@ -295,6 +298,73 @@ class TypedInputsValidationTest extends KernelTestBase {
       static fn($violation) => strip_tags((string) $violation->getMessage()),
       iterator_to_array($violations),
     ));
+  }
+
+  /**
+   * Tests a multiple input validates as the list it is converted to.
+   *
+   * The constraints of the list above, declared on a multiple input: a tool
+   * definition converts it to a list with a deprecation (#3583049), after
+   * which Count binds the list and Length each item, exactly as they do on
+   * the explicit list.
+   *
+   * @param array $value
+   *   The list value.
+   * @param string[] $expected
+   *   The expected violation messages as plain text.
+   *
+   * @covers ::validateInputValue
+   * @dataProvider listConstraintProvider
+   */
+  #[DataProvider('listConstraintProvider')]
+  #[IgnoreDeprecations]
+  public function testValidatesConvertedMultipleConstraints(array $value, array $expected): void {
+    $this->expectDeprecation("Declaring the 'codes' input with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListInputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049");
+    $definition = (new ToolDefinition(['id' => 'converted_tool']))
+      ->addInputDefinition('codes', new InputDefinition(
+        data_type: 'string',
+        label: 'Codes',
+        description: 'A count-constrained multiple string input.',
+        multiple: TRUE,
+        constraints: ['Count' => ['min' => 2], 'Length' => ['min' => 3]],
+      ))
+      ->getInputDefinition('codes');
+    $this->assertInstanceOf(ListInputDefinition::class, $definition);
+
+    $violations = $this->getTool()->validateInputValue($definition, $value);
+    $this->assertCount(count($expected), $violations);
+    $this->assertSame($expected, array_map(
+      static fn($violation) => strip_tags((string) $violation->getMessage()),
+      iterator_to_array($violations),
+    ));
+  }
+
+  /**
+   * Tests an item violation of a converted multiple input names the input.
+   *
+   * The item of the list a multiple input converts to carries no label
+   * (#3583049), so a message built from it names the list instead, as it
+   * named the multiple input before the conversion.
+   *
+   * @covers ::validateInputValue
+   */
+  #[IgnoreDeprecations]
+  public function testConvertedMultipleItemViolationNamesInput(): void {
+    $this->expectDeprecation("Declaring the 'accounts' input with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListInputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049");
+    $definition = (new ToolDefinition(['id' => 'converted_tool']))
+      ->addInputDefinition('accounts', new EntityInputDefinition(
+        data_type: 'user',
+        label: 'Accounts',
+        description: 'Some accounts.',
+        multiple: TRUE,
+      ))
+      ->getInputDefinition('accounts');
+    $this->assertInstanceOf(ListInputDefinition::class, $definition);
+    $this->assertSame('', (string) $definition->getItemDefinition()->getLabel());
+
+    $violations = $this->getTool()->validateInputValue($definition, ['not-an-entity']);
+    $this->assertCount(1, $violations);
+    $this->assertSame('(item 0) The Accounts input must be an entity.', (string) $violations->get(0)->getMessage());
   }
 
   /**

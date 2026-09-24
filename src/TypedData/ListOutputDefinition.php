@@ -20,8 +20,6 @@ class ListOutputDefinition extends ListDefinitionBase implements OutputDefinitio
    *   The description of this output definition for the UI.
    * @param bool $required
    *   Whether the tool must set this output.
-   * @param bool $multiple
-   *   Whether the output is multivalue.
    * @param mixed $default_value
    *   The default value of this definition.
    * @param array<string, mixed> $constraints
@@ -30,11 +28,11 @@ class ListOutputDefinition extends ListDefinitionBase implements OutputDefinitio
    * @param \Drupal\tool\TypedData\OutputDefinitionInterface|null $item_definition
    *   The definition for list items.
    */
-  public function __construct(string|TranslatableMarkup $label, string|TranslatableMarkup $description, $required = TRUE, $multiple = FALSE, $default_value = NULL, array $constraints = [], ?OutputDefinitionInterface $item_definition = NULL) {
+  public function __construct(string|TranslatableMarkup $label, string|TranslatableMarkup $description, $required = TRUE, $default_value = NULL, array $constraints = [], ?OutputDefinitionInterface $item_definition = NULL) {
     parent::__construct(['type' => 'list']);
     // @phpstan-ignore assign.propertyType
     $this->itemDefinition = $item_definition;
-    $this->initializeDefinition($label, $description, $required, $multiple, $default_value, $constraints);
+    $this->initializeDefinition($label, $description, $required, FALSE, $default_value, $constraints);
   }
 
   /**

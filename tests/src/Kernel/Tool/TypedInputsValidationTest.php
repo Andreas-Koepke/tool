@@ -10,6 +10,7 @@ use Drupal\tool\Tool\ToolManager;
 use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\TypedData\ListInputDefinition;
 use Drupal\tool\TypedData\MapInputDefinition;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
@@ -193,6 +194,56 @@ class TypedInputsValidationTest extends KernelTestBase {
   }
 
   /**
+   * Provides values for a list declaring constraints on itself and its items.
+   *
+   * @return \Generator
+   *   Cases of [list value, expected violation messages as plain text].
+   */
+  public static function listConstraintProvider(): \Generator {
+    yield 'too few items' => [
+      ['abcd'],
+      ['This collection should contain 2 elements or more.'],
+    ];
+    yield 'item too short' => [
+      ['abcd', 'x'],
+      ['(item 1) This value is too short. It should have 3 characters or more.'],
+    ];
+    yield 'empty list' => [
+      [],
+      ['This collection should contain 2 elements or more.'],
+    ];
+  }
+
+  /**
+   * Tests the constraints declared on a ListInputDefinition are validated.
+   *
+   * The list's own constraints, such as Count, bind the list as a whole,
+   * while the item definition's constraints bind each item. Each failure is
+   * reported once: item violations must not repeat at the list level.
+   *
+   * @param array $value
+   *   The list value.
+   * @param string[] $expected
+   *   The expected violation messages as plain text.
+   *
+   * @covers ::validateInputValue
+   * @dataProvider listConstraintProvider
+   */
+  #[DataProvider('listConstraintProvider')]
+  public function testValidatesListDefinitionConstraints(array $value, array $expected): void {
+    $violations = $this->getTool()->validateInputValue(
+      $this->getConstrainedListDefinition(),
+      $value,
+    );
+
+    $this->assertCount(count($expected), $violations);
+    $this->assertSame($expected, array_map(
+      static fn($violation) => strip_tags((string) $violation->getMessage()),
+      iterator_to_array($violations),
+    ));
+  }
+
+  /**
    * Tests items of a list nested inside a map are validated.
    *
    * Typed-data validation covers scalar map properties, but a list-typed
@@ -237,6 +288,23 @@ class TypedInputsValidationTest extends KernelTestBase {
    */
   protected function getTool(): ToolInterface {
     return $this->toolManager->createInstance('no_requirements_tool');
+  }
+
+  /**
+   * Gets a list definition declaring constraints on the list and its items.
+   */
+  protected function getConstrainedListDefinition(): ListInputDefinition {
+    return new ListInputDefinition(
+      label: 'Codes',
+      description: 'A count-constrained list of strings.',
+      constraints: ['Count' => ['min' => 2]],
+      item_definition: new InputDefinition(
+        data_type: 'string',
+        label: 'Code',
+        description: 'A length-constrained string item.',
+        constraints: ['Length' => ['min' => 3]],
+      ),
+    );
   }
 
   /**

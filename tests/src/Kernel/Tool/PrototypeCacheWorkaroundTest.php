@@ -257,6 +257,46 @@ class PrototypeCacheWorkaroundTest extends KernelTestBase {
   }
 
   /**
+   * Tests list constraints are not validated against a polluted prototype.
+   *
+   * A list declaring its own constraints validates through core typed data,
+   * whose rebuilt list holds 'any' items. An earlier list of 'any' items in
+   * the same request caches a prototype for them, so list constraint
+   * validation must not read a polluted item prototype (core #3616328).
+   *
+   * @covers ::validateInputValue
+   * @covers ::validateListConstraints
+   */
+  public function testListConstraintsNotPollutedByItemPrototype(): void {
+    $typed_data_manager = \Drupal::typedDataManager();
+
+    // Pollute: list of 'any' items with a Length(max: 1) constraint.
+    $polluting_list = ListDataDefinition::createFromItemType('any');
+    $polluting_item = $polluting_list->getItemDefinition();
+    assert($polluting_item instanceof DataDefinition);
+    $polluting_item->addConstraint('Length', ['max' => 1]);
+    $typed_data_manager->create($polluting_list, ['zz']);
+
+    // Validate a list with Count(min: 2) and Length(min: 3) on its items.
+    $tool = $this->toolManager->createInstance('no_requirements_tool');
+    $definition = new ListInputDefinition(
+      label: 'Codes',
+      description: 'A count-constrained list of strings.',
+      required: FALSE,
+      constraints: ['Count' => ['min' => 2]],
+      item_definition: new InputDefinition(
+        data_type: 'string',
+        label: 'Code',
+        description: 'A length-constrained string item.',
+        constraints: ['Length' => ['min' => 3]],
+      ),
+    );
+
+    $violations = $tool->validateInputValue($definition, ['alpha', 'beta']);
+    $this->assertCount(0, $violations, (string) $violations);
+  }
+
+  /**
    * Tests same-named map output properties do not cross-contaminate.
    *
    * Stored output values validate through core typed data, whose map

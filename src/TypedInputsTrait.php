@@ -559,6 +559,7 @@ trait TypedInputsTrait {
         foreach ($value as $delta => $item) {
           $this->addItemViolations($violations, $this->validateInputValue($list_item_definition, $item), $delta);
         }
+        $violations->addAll($this->validateListConstraints($definition, $value));
       }
       // Maps with declared properties are validated property-by-property
       // rather than delegating to core's $context->validate(). This avoids
@@ -630,6 +631,39 @@ trait TypedInputsTrait {
       }
     }
     return $violations;
+  }
+
+  /**
+   * Validates a list input against the constraints its author declared.
+   *
+   * Only the declared constraints run, not the typed-data defaults: the
+   * NotNull default reads an empty list as missing, which the advertised
+   * JSON Schema does not (#3583040).
+   *
+   * @param \Drupal\Core\TypedData\ListDataDefinition&\Drupal\tool\TypedData\InputDefinitionInterface $definition
+   *   The list input definition.
+   * @param array $value
+   *   The list value.
+   *
+   * @return \Symfony\Component\Validator\ConstraintViolationListInterface
+   *   The violations of the constraints declared on the list itself; its
+   *   items are validated against the item definition separately.
+   */
+  protected function validateListConstraints(ListDataDefinition&InputDefinitionInterface $definition, array $value): ConstraintViolationListInterface {
+    $declared_constraints = $definition->getConstraints();
+    if ($declared_constraints === []) {
+      return new ConstraintViolationList();
+    }
+    $typed_data_manager = $this->getTypedDataManager();
+    $constraint_manager = $typed_data_manager->getValidationConstraintManager();
+    $constraints = [];
+    foreach ($declared_constraints as $name => $options) {
+      $constraints[] = $constraint_manager->create($name, $options);
+    }
+    // Earlier lists of 'any' items would poison the item prototype (#3616328).
+    $this->resetTypedDataPrototypes($definition);
+    $list = $typed_data_manager->create(EffectiveDataDefinition::createFrom($definition), $value);
+    return $typed_data_manager->getValidator()->validate($list, $constraints);
   }
 
   /**

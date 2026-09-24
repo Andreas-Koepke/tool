@@ -13,8 +13,9 @@ tools come from other modules.
 
 - **Tool Explorer** (`tool_explorer`): an admin UI to browse and execute registered
   tools.
-- **Tool - AI Connector** (`tool_ai_connector`): exposes tools to the AI module as
-  function calls. Experimental.
+- **Tool - AI Connector** (`tool_ai_connector`): exposes tools to the AI module
+  through three fixed discovery, planning, and execution function calls.
+  Experimental.
 
 ## Requirements
 

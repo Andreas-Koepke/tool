@@ -61,8 +61,7 @@ class ExecutableResultTest extends UnitTestCase {
    *
    * A tool that calls ExecutableResult::failure($message) directly, without
    * naming a category, keeps the behavior it had before #3582993: consumers
-   * such as ToolPluginBase::getStructuredOutput() still attach the input
-   * schema for it.
+   * such as ToolApi::execute() still attach the input schema for it.
    *
    * @covers ::failure
    * @covers ::getFailureCategory

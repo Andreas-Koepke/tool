@@ -34,9 +34,10 @@ No requirements beyond the base module. See [Tool Explorer](usage/tool-explorer.
 
 ### Tool - AI Connector
 
-Exposes every registered tool to the [AI module](https://www.drupal.org/project/ai)
-as a function call, so AI agents and chat can invoke them. This submodule is
-experimental.
+Exposes registered tools to the [AI module](https://www.drupal.org/project/ai)
+through three fixed function calls (discover, plan, execute), so AI agents and chat
+can invoke any tool without each one being advertised as its own function. This
+submodule is experimental.
 
 ```bash
 composer require drupal/ai

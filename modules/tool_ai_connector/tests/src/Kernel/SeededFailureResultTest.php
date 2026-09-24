@@ -74,7 +74,7 @@ final class SeededFailureResultTest extends KernelTestBase {
     $handle = $handle_store->store($node);
 
     $function_call = $this->container->get('plugin.manager.ai.function_calls')
-      ->createInstance('tool:comprehensive_types_tool');
+      ->createInstance('tool:execute', ['tool_id' => 'comprehensive_types_tool']);
     $function_call->setContextValue('name', 'test');
     $function_call->setContextValue('count', 1);
     $function_call->setContextValue('entity', $handle);
@@ -109,7 +109,7 @@ final class SeededFailureResultTest extends KernelTestBase {
     $handle = $this->container->get('tool.handle_store')->store($node);
 
     $function_call = $this->container->get('plugin.manager.ai.function_calls')
-      ->createInstance('tool:comprehensive_types_tool');
+      ->createInstance('tool:execute', ['tool_id' => 'comprehensive_types_tool']);
     $function_call->setContextValue('name', 'test');
     $function_call->setContextValue('count', 1);
     $function_call->setContextValue('entity', $handle);

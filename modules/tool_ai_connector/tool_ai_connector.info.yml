@@ -1,6 +1,6 @@
 name: 'Tool - AI Connector'
 type: module
-description: '(Experimental) Provides tools as function calls for the AI module.'
+description: '(Experimental) Provides discovery, planning, and execution function calls for Tool API plugins.'
 package: Tools
 core_version_requirement: ^10.5 || ^11
 dependencies:

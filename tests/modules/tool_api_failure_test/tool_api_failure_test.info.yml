@@ -1,0 +1,7 @@
+name: 'Tool API Failure Test'
+type: module
+description: 'Provides Tool plugins that exercise Tool API failure paths.'
+package: Testing
+core_version_requirement: ^10.5 || ^11
+dependencies:
+  - tool:tool

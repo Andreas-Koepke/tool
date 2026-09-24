@@ -47,7 +47,7 @@ argument to fix, never a system failure, so a consumer that classifies its own
 failures by exception type should catch this interface and treat it the same way it
 treats other invalid-argument errors, rather than letting it fall into a generic
 `catch (\Exception $e)` and get misclassified as unfixable (#3582993). See
-`ToolPluginBase::execute()` in `tool_ai_connector` for the reference implementation.
+`ToolApi::execute()` (the `tool.api` service) for the reference implementation.
 
 ## When you need this
 

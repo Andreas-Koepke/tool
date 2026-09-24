@@ -17,7 +17,7 @@ final class SchemaToolsPropertyConverter {
    * Property names are escaped at every level because the AI module rejects
    * non-alphanumeric property names outright. The AI module unescapes
    * top-level argument names when values come back; nested keys are
-   * unescaped by ToolPluginBase before values reach the Tool plugin.
+   * unescaped by the Tool API before values reach the Tool plugin.
    *
    * @param string $name
    *   The schema property name.

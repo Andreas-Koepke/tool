@@ -91,7 +91,7 @@ final class ExecuteTimeHandleWriteBackTest extends KernelTestBase {
     // Execute a tool that mutates the entity's title and returns the entity
     // as an output. Crucially, do NOT call getStructuredOutput() or
     // getReadableOutput() — the write-back must not depend on rendering.
-    $function_call = $this->functionCallManager->createInstance('tool:comprehensive_types_tool');
+    $function_call = $this->functionCallManager->createInstance('tool:execute', ['tool_id' => 'comprehensive_types_tool']);
     $function_call->setContextValue('name', 'test');
     $function_call->setContextValue('count', 1);
     $function_call->setContextValue('entity', $handle);
@@ -117,7 +117,7 @@ final class ExecuteTimeHandleWriteBackTest extends KernelTestBase {
     $node->save();
     $handle = $this->handleStore->store($node);
 
-    $first = $this->functionCallManager->createInstance('tool:comprehensive_types_tool');
+    $first = $this->functionCallManager->createInstance('tool:execute', ['tool_id' => 'comprehensive_types_tool']);
     $first->setContextValue('name', 'first');
     $first->setContextValue('count', 1);
     $first->setContextValue('entity', $handle);
@@ -126,7 +126,7 @@ final class ExecuteTimeHandleWriteBackTest extends KernelTestBase {
     // Second call, same handle, no output rendering in between — as when an
     // LLM emits both calls in a single response and the runner executes the
     // batch before collecting outputs.
-    $second = $this->functionCallManager->createInstance('tool:comprehensive_types_tool');
+    $second = $this->functionCallManager->createInstance('tool:execute', ['tool_id' => 'comprehensive_types_tool']);
     $second->setContextValue('name', 'second');
     $second->setContextValue('count', 2);
     $second->setContextValue('entity', $handle);

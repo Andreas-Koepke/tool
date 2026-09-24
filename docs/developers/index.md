@@ -26,11 +26,13 @@ the tool manager.
 | `tool.handle_store` | Stores and resolves opaque handles for values. |
 | `tool.entity_handle_transformer` | Swaps entities for handles and back. |
 | `tool.definition_serializer` | Serializes tool definitions. |
+| `tool.api` | Discovers, plans, and executes tools for an invoker, with structured responses. Reused by the AI connector and available to MCP bridges and other callers. |
 
 ## The tool lifecycle
 
 1. A caller asks `plugin.manager.tool` for a tool instance, optionally passing an
-   invoker identifier.
+   invoker identifier or an `Invoker` object that also declares capabilities such
+   as `EntitiesAsHandles`.
 2. The caller sets input values. Each `setInputValue()` dispatches a
    `ToolInputTransformEvent`, so subscribers can transform the value for the invoker
    before it is stored.
@@ -43,3 +45,8 @@ the tool manager.
 The invoker is the key idea: the same tool produces raw values for a deterministic
 caller and transformed, handle backed values for an AI or remote caller, without the
 tool's own code branching on the caller.
+
+Callers that want the whole lifecycle in one step, with validation, the access
+check, and a structured success or failure response, use the `tool.api` service
+instead of driving the plugin manager directly. See
+[AI function calling](../usage/ai-function-calling.md#using-the-tool-api-from-php).

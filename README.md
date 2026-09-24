@@ -16,6 +16,13 @@ tools come from other modules.
 - **Tool - AI Connector** (`tool_ai_connector`): exposes tools to the AI module as
   function calls. Experimental.
 
+## Agent skills
+
+The module ships two [Agent Skills](https://agentskills.io/specification) under
+`.agents/skills/`: `use-drupal-tools` teaches an agent to find, inspect, and run
+tools with the Drush commands, and `create-tool-plugins` walks it through
+scaffolding a new plugin. See [`docs/usage/agent-skills.md`](docs/usage/agent-skills.md).
+
 ## Requirements
 
 - Drupal 10.5 or 11.

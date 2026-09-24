@@ -31,6 +31,7 @@ nav:
       - Tool Explorer: usage/tool-explorer.md
       - Drush commands: usage/drush.md
       - AI function calling: usage/ai-function-calling.md
+      - Agent skills: usage/agent-skills.md
   - For Developers:
       - Overview: developers/index.md
       - Creating a tool: developers/creating-a-tool.md

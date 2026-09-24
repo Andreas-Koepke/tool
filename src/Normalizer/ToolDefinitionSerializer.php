@@ -145,6 +145,47 @@ class ToolDefinitionSerializer {
   }
 
   /**
+   * Builds a complete JSON Schema object for a tool's outputs.
+   *
+   * The twin of normalizeInputSchema(): the schema a consumer publishes for
+   * the values a successful execution returns, keyed by output name. Every
+   * consumer that wrapped normalizeOutputDefinitions() itself had to repeat
+   * the same three decisions, so they live here once: the object wrapper,
+   * "required" from each definition, and an empty "properties" that encodes
+   * as {} rather than [].
+   *
+   * Unlike the input schema this one leaves additionalProperties open.
+   * ToolBase::execute() only copies declared outputs into the outputs bag,
+   * but getFormattedResult() deliberately passes undeclared result values
+   * through, so a serialized result may carry members beyond the declared
+   * properties and the schema must not close them out.
+   *
+   * @param \Drupal\tool\Tool\ToolInterface $tool
+   *   The tool instance.
+   * @param string $format
+   *   The normalization format. Defaults to 'json_schema'.
+   *
+   * @return array
+   *   A JSON Schema object with 'type', 'properties', and optionally
+   *   'required'.
+   */
+  public function normalizeOutputSchema(ToolInterface $tool, string $format = 'json_schema'): array {
+    $schema = [
+      'type' => 'object',
+      'properties' => $this->normalizeOutputDefinitions($tool, $format) ?: new \ArrayObject(),
+    ];
+
+    foreach ($tool->getOutputDefinitions() as $name => $definition) {
+      if ($definition->isRequired()) {
+        $schema['required'] ??= [];
+        $schema['required'][] = $name;
+      }
+    }
+
+    return $schema;
+  }
+
+  /**
    * Normalizes a single output definition for a tool.
    *
    * @param \Drupal\tool\Tool\ToolInterface $tool

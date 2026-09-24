@@ -25,6 +25,7 @@ use Drupal\tool\TypedData\MapInputDefinition;
 use Drupal\tool\TypedData\MapOutputDefinition;
 use Drupal\tool\TypedData\OutputDefinition;
 use Drupal\tool\TypedData\OutputDefinitionInterface;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Tests the typed-data parentage of the definition families.
@@ -179,7 +180,7 @@ class DefinitionParentageTest extends UnitTestCase {
   }
 
   /**
-   * The list setter accepts family definitions and rejects everything else.
+   * The list setter accepts input definitions and rejects everything else.
    */
   public function testListItemBoundary(): void {
     $list = new ListInputDefinition('L', 'D');
@@ -198,6 +199,119 @@ class DefinitionParentageTest extends UnitTestCase {
   public function testListItemRejectsCoreContextDefinition(): void {
     $this->expectException(\TypeError::class);
     (new ListInputDefinition('L', 'D'))->setItemDefinition(new ContextDefinition('string', 'S'));
+  }
+
+  /**
+   * The list setter rejects output definitions.
+   *
+   * They are data definitions, so the parameter type lets them through. An
+   * accepted one would be ignored: getItemDefinition() falls back to an
+   * untyped input item for anything that is not an input definition.
+   */
+  #[DataProvider('outputDefinitionProvider')]
+  public function testListItemRejectsOutputDefinition(DataDefinitionInterface $definition): void {
+    $list = new ListInputDefinition('L', 'D');
+    $this->expectException(\InvalidArgumentException::class);
+    $this->expectExceptionMessage('The item definition must be an instance of InputDefinitionInterface.');
+    $list->setItemDefinition($definition);
+  }
+
+  /**
+   * The list constructor rejects an output item by its parameter type.
+   */
+  public function testListConstructorRejectsOutputItem(): void {
+    $this->expectException(\TypeError::class);
+    new ListInputDefinition('L', 'D', item_definition: new OutputDefinition('string', 'O', 'O.'));
+  }
+
+  /**
+   * The map setters accept input definitions and reject everything else.
+   */
+  public function testMapPropertyBoundary(): void {
+    $map = new MapInputDefinition('L', 'D', property_definitions: [
+      'a' => new InputDefinition('string', 'A', 'A.'),
+    ]);
+    $map->setPropertyDefinitions(['b' => new InputDefinition('integer', 'B', 'B.')]);
+    $map->setPropertyDefinition('c', new InputDefinition('boolean', 'C', 'C.'));
+    $this->assertSame(['b', 'c'], array_keys($map->getPropertyDefinitions()));
+    // Passing no definition still removes the property.
+    $map->setPropertyDefinition('b');
+    $this->assertSame(['c'], array_keys($map->getPropertyDefinitions()));
+    $this->expectException(\InvalidArgumentException::class);
+    $map->setPropertyDefinitions(['d' => DataDefinition::create('string')]);
+  }
+
+  /**
+   * The map setter rejects core context definitions.
+   *
+   * The setter takes an array, so its own check rejects them rather than a
+   * parameter type.
+   */
+  public function testMapPropertyRejectsCoreContextDefinition(): void {
+    $this->expectException(\InvalidArgumentException::class);
+    (new MapInputDefinition('L', 'D'))->setPropertyDefinitions([
+      'a' => new ContextDefinition('string', 'S'),
+    ]);
+  }
+
+  /**
+   * The single-property setter rejects core context definitions.
+   *
+   * Its parameter type enforces the boundary, as the list setter's does.
+   */
+  public function testMapSinglePropertyRejectsCoreContextDefinition(): void {
+    $this->expectException(\TypeError::class);
+    (new MapInputDefinition('L', 'D'))->setPropertyDefinition('a', new ContextDefinition('string', 'S'));
+  }
+
+  /**
+   * The map constructor rejects output definitions as properties.
+   */
+  #[DataProvider('outputDefinitionProvider')]
+  public function testMapConstructorRejectsOutputProperty(DataDefinitionInterface $definition): void {
+    $this->expectException(\InvalidArgumentException::class);
+    $this->expectExceptionMessage('Property definitions must be instances of InputDefinitionInterface.');
+    new MapInputDefinition('L', 'D', property_definitions: ['a' => $definition]);
+  }
+
+  /**
+   * The map setter rejects output definitions.
+   *
+   * An accepted one would be ignored: input validation skips map properties
+   * that are not input definitions.
+   */
+  #[DataProvider('outputDefinitionProvider')]
+  public function testMapPropertyRejectsOutputDefinition(DataDefinitionInterface $definition): void {
+    $map = new MapInputDefinition('L', 'D');
+    $this->expectException(\InvalidArgumentException::class);
+    $this->expectExceptionMessage('Property definitions must be instances of InputDefinitionInterface.');
+    $map->setPropertyDefinitions([
+      'a' => new InputDefinition('string', 'A', 'A.'),
+      'b' => $definition,
+    ]);
+  }
+
+  /**
+   * The single-property setter enforces the same boundary as the full set.
+   */
+  #[DataProvider('outputDefinitionProvider')]
+  public function testMapSinglePropertyRejectsOutputDefinition(DataDefinitionInterface $definition): void {
+    $map = new MapInputDefinition('L', 'D');
+    $this->expectException(\InvalidArgumentException::class);
+    $this->expectExceptionMessage('Property definitions must be instances of InputDefinitionInterface.');
+    $map->setPropertyDefinition('a', $definition);
+  }
+
+  /**
+   * Provides one definition of each output class.
+   */
+  public static function outputDefinitionProvider(): array {
+    return [
+      'scalar' => [new OutputDefinition('string', 'O', 'O.')],
+      'map' => [new MapOutputDefinition('O', 'O.')],
+      'list' => [new ListOutputDefinition('O', 'O.')],
+      'entity' => [new EntityOutputDefinition('node', 'O', 'O.')],
+    ];
   }
 
 }

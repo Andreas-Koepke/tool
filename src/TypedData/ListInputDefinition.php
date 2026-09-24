@@ -4,6 +4,7 @@ namespace Drupal\tool\TypedData;
 
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\TypedData\DataDefinition;
+use Drupal\Core\TypedData\DataDefinitionInterface;
 
 /**
  * Defines a list input definition.
@@ -107,6 +108,18 @@ class ListInputDefinition extends ListDefinitionBase implements InputDefinitionI
     );
     $list->convertedFromMultiple = TRUE;
     return $list;
+  }
+
+  /**
+   * {@inheritdoc}
+   *
+   * Enforces the input boundary before the shared check in the base runs.
+   */
+  public function setItemDefinition(DataDefinitionInterface $item_definition): static {
+    if (!$item_definition instanceof InputDefinitionInterface) {
+      throw new \InvalidArgumentException('The item definition must be an instance of InputDefinitionInterface.');
+    }
+    return parent::setItemDefinition($item_definition);
   }
 
   /**

@@ -78,6 +78,23 @@ abstract class MapDefinitionBase extends MapDataDefinition {
   }
 
   /**
+   * {@inheritdoc}
+   *
+   * Routes through setPropertyDefinitions(), so a single property passes the
+   * same checks as a full set, including each family's boundary.
+   */
+  public function setPropertyDefinition($name, ?DataDefinitionInterface $definition = NULL): static {
+    $property_definitions = $this->getPropertyDefinitions();
+    if (isset($definition)) {
+      $property_definitions[$name] = $definition;
+    }
+    else {
+      unset($property_definitions[$name]);
+    }
+    return $this->setPropertyDefinitions($property_definitions);
+  }
+
+  /**
    * Gets the property definitions.
    *
    * @return array<string, \Drupal\tool\TypedData\InputDefinitionInterface|\Drupal\tool\TypedData\OutputDefinitionInterface>

@@ -128,6 +128,17 @@ class OutputDefinitionCreateTest extends UnitTestCase {
   }
 
   /**
+   * Tests the single-property setter enforces the same boundary.
+   *
+   * @covers \Drupal\tool\TypedData\MapDefinitionBase::setPropertyDefinition
+   */
+  public function testMapPropertySetterRejectsInputProperty(): void {
+    $this->expectException(\InvalidArgumentException::class);
+    $this->expectExceptionMessage('Property definitions must be instances of OutputDefinitionInterface.');
+    (new MapOutputDefinition('Report', 'A report.'))->setPropertyDefinition('summary', new InputDefinition('string', 'Summary', 'S.'));
+  }
+
+  /**
    * Tests the list setter enforces the same boundary as its constructor.
    *
    * @covers \Drupal\tool\TypedData\ListOutputDefinition::setItemDefinition

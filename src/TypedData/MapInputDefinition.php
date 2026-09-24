@@ -53,4 +53,18 @@ class MapInputDefinition extends MapDefinitionBase implements InputDefinitionInt
     );
   }
 
+  /**
+   * {@inheritdoc}
+   *
+   * Enforces the input boundary before the shared checks in the base run.
+   */
+  public function setPropertyDefinitions(array $property_definitions): static {
+    foreach ($property_definitions as $property_definition) {
+      if (!$property_definition instanceof InputDefinitionInterface) {
+        throw new \InvalidArgumentException('Property definitions must be instances of InputDefinitionInterface.');
+      }
+    }
+    return parent::setPropertyDefinitions($property_definitions);
+  }
+
 }

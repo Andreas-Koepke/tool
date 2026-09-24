@@ -201,8 +201,34 @@ abstract class ToolBase extends PluginBase implements ToolInterface, ContainerFa
           }
         }
       }
+      $this->failOnOutputViolations();
     }
     return $this;
+  }
+
+  /**
+   * Replaces a successful result with a failure when the outputs are invalid.
+   *
+   * The output definitions are the tool's contract with its caller. A
+   * required output that was never set, or a value that fails its
+   * definition, is a bug in the tool, not something the caller can fix by
+   * changing its arguments, so the failure is categorized as Runtime and
+   * the detail is logged against the tool.
+   */
+  private function failOnOutputViolations(): void {
+    $violations = $this->validateOutputs();
+    if ($violations->count() === 0) {
+      return;
+    }
+    $this->logger->error('Tool @tool returned invalid outputs: @violations', [
+      '@tool' => $this->getPluginId(),
+      '@violations' => (string) $violations,
+    ]);
+    $this->result = ExecutableResult::failure(
+      new TranslatableMarkup('Tool execution failed: @violations', ['@violations' => (string) $violations]),
+      NULL,
+      FailureCategory::Runtime,
+    );
   }
 
   /**

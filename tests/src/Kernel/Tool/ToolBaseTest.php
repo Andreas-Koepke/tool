@@ -204,6 +204,102 @@ class ToolBaseTest extends KernelTestBase {
   }
 
   /**
+   * Tests a success that omits a required output becomes a Runtime failure.
+   *
+   * The output definitions are the tool's contract with its caller. A tool
+   * that declares an output as required and does not set it has a bug, and
+   * the caller cannot fix it by changing the arguments, so the failure is
+   * Runtime rather than Input.
+   *
+   * @covers ::execute
+   */
+  public function testExecutionWithMissingRequiredOutput(): void {
+    $tool = $this->toolManager->createInstance('required_output_tool');
+    $tool->setInputValue('mode', 'omit');
+    $tool->execute();
+
+    $result = $tool->getResult();
+    $this->assertFalse($result->isSuccess());
+    $this->assertStringContainsString('The answer output is required but was not provided.', (string) $result->getMessage());
+    $this->assertSame(FailureCategory::Runtime, $result->getFailureCategory());
+  }
+
+  /**
+   * Tests a required output set to NULL counts as not provided.
+   *
+   * @covers ::execute
+   */
+  public function testExecutionWithNullRequiredOutput(): void {
+    $tool = $this->toolManager->createInstance('required_output_tool');
+    $tool->setInputValue('mode', 'null');
+    $tool->execute();
+
+    $result = $tool->getResult();
+    $this->assertFalse($result->isSuccess());
+    $this->assertStringContainsString('The answer output is required but was not provided.', (string) $result->getMessage());
+    $this->assertSame(FailureCategory::Runtime, $result->getFailureCategory());
+  }
+
+  /**
+   * Tests a success whose output fails its definition becomes a failure.
+   *
+   * @covers ::execute
+   */
+  public function testExecutionWithInvalidOutput(): void {
+    $tool = $this->toolManager->createInstance('required_output_tool');
+    $tool->setInputValue('mode', 'invalid');
+    $tool->execute();
+
+    $result = $tool->getResult();
+    $this->assertFalse($result->isSuccess());
+    $this->assertStringContainsString('Tool execution failed:', (string) $result->getMessage());
+    $this->assertSame(FailureCategory::Runtime, $result->getFailureCategory());
+  }
+
+  /**
+   * Tests an error thrown by output validation becomes a Runtime failure.
+   *
+   * The exception message can carry internal detail, so the result names
+   * only the exception class.
+   *
+   * @covers ::execute
+   */
+  public function testExecutionWithThrowingOutputValidation(): void {
+    $tool = $this->toolManager->createInstance('required_output_tool');
+    $tool->setInputValue('mode', 'url_object');
+    $tool->execute();
+
+    $result = $tool->getResult();
+    $this->assertFalse($result->isSuccess());
+    $this->assertStringContainsString('Output link: The Link output is invalid: TypeError.', (string) $result->getMessage());
+    $this->assertStringNotContainsString('parse_url', (string) $result->getMessage());
+    $this->assertSame(FailureCategory::Runtime, $result->getFailureCategory());
+  }
+
+  /**
+   * Tests a success that sets its required output stays a success.
+   *
+   * ExtraOutputTool covers the other side: an optional output a tool never
+   * sets does not fail the execution.
+   *
+   * @covers ::execute
+   */
+  public function testExecutionWithCompleteOutputs(): void {
+    $tool = $this->toolManager->createInstance('required_output_tool');
+    $tool->setInputValue('mode', 'complete');
+    $tool->execute();
+
+    $this->assertTrue($tool->getResult()->isSuccess());
+    $this->assertSame('forty-two', $tool->getOutputValue('answer'));
+
+    $tool = $this->toolManager->createInstance('extra_output_tool');
+    $tool->execute();
+
+    $this->assertTrue($tool->getResult()->isSuccess());
+    $this->assertNull($tool->getOutputValue('optional_note'));
+  }
+
+  /**
    * Tests access is denied when a required input is missing.
    *
    * @covers ::access

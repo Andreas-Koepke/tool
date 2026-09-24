@@ -136,6 +136,9 @@ class AdvertisedSchemaAcceptanceTest extends KernelTestBase {
       'entity_list_input_output_tool' => [
         'entities' => [$this->node],
       ],
+      'entity_output_tool' => [
+        'entity' => $this->node,
+      ],
       // The bundle input refines to the entity type's bundles once
       // entity_type arrives; the pre-refinement schema cannot know them.
       'refining_tool' => [

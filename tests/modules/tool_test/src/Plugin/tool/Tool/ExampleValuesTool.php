@@ -13,6 +13,7 @@ use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
 use Drupal\tool\Tool\ToolOperation;
 use Drupal\tool\TypedData\InputDefinition;
+use Drupal\tool\TypedData\ListInputDefinition;
 use Drupal\tool\TypedData\OutputDefinition;
 
 /**
@@ -41,13 +42,19 @@ use Drupal\tool\TypedData\OutputDefinition;
       constraints: ['Range' => ['min' => 0, 'max' => 100]],
       examples: [0, 50, 100],
     ),
-    'aliases' => new InputDefinition(
-      data_type: 'string',
+    // Examples describe a single value, so a list declares them on its
+    // item. The item carries no label or description, as the item of the
+    // former multiple input did (#3583049).
+    'aliases' => new ListInputDefinition(
       label: new TranslatableMarkup('Aliases'),
       description: new TranslatableMarkup('Alias values.'),
       required: FALSE,
-      multiple: TRUE,
-      examples: ['alpha', 'beta'],
+      item_definition: new InputDefinition(
+        data_type: 'string',
+        label: '',
+        description: '',
+        examples: ['alpha', 'beta'],
+      ),
     ),
   ],
   output_definitions: [

@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\tool\Kernel\Tool;
 
+use Drupal\Core\Plugin\Context\EntityContextDefinition;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
 use Drupal\tool\FailureCategory;
 use Drupal\tool\Tool\ToolInterface;
+use Drupal\tool\TypedData\ListOutputDefinition;
+use Drupal\tool\TypedData\OutputDefinition;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
@@ -123,6 +126,35 @@ final class OutputValidationTest extends KernelTestBase {
    * A bad item in a multiple entity output is reported with its position.
    */
   public function testNonEntityListItemIsNamed(): void {
+    $tool = $this->execute('entity_output_tool', [
+      'entity' => $this->invalidNode,
+      'mode' => 'mixed_list',
+    ]);
+
+    $result = $tool->getResult();
+    $this->assertFalse($result->isSuccess());
+    $this->assertStringContainsString('Output entities: (item 1) The Entities output must be an entity.', (string) $result->getMessage());
+  }
+
+  /**
+   * A bad item in a list converted from a multiple output names the output.
+   *
+   * A multiple core output converts to a list whose item carries no label
+   * (#3583049), so the message names the list instead, as it named the
+   * multiple output.
+   */
+  public function testNonEntityConvertedListItemIsNamed(): void {
+    $entities = OutputDefinition::fromContextDefinition(new EntityContextDefinition(
+      data_type: 'node',
+      label: 'Entities',
+      required: FALSE,
+      multiple: TRUE,
+      description: 'The node that was passed in, as a list.',
+    ), 'entities');
+    $this->assertInstanceOf(ListOutputDefinition::class, $entities);
+    $this->assertSame('', (string) $entities->getItemDefinition()->getLabel());
+    $this->container->get('plugin.manager.tool')->getDefinition('entity_output_tool')->addOutputDefinition('entities', $entities);
+
     $tool = $this->execute('entity_output_tool', [
       'entity' => $this->invalidNode,
       'mode' => 'mixed_list',

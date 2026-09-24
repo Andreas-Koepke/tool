@@ -188,8 +188,10 @@ trait TypedOutputsTrait {
       return $violations;
     }
     if ($definition instanceof ListOutputDefinition && is_array($value)) {
+      $item_definition = $this->getItemDefinitionForViolations($definition);
+      assert($item_definition instanceof OutputDefinitionInterface);
       foreach ($value as $delta => $item) {
-        $this->addItemViolations($violations, $this->validateOutputValue($definition->getItemDefinition(), $item), $delta);
+        $this->addItemViolations($violations, $this->validateOutputValue($item_definition, $item), $delta);
       }
       return $violations;
     }

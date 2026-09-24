@@ -36,6 +36,11 @@ interface ToolContextDefinitionInterface {
    * value and constraints (replaced, so removals apply). Runtime data
    * definitions and schema generation both derive from this result.
    *
+   * An adapted list, which crosses as core's multiple, maps back the way a
+   * multiple definition was read: Count binds the list and every other
+   * constraint its item. With the multiple flag cleared, the result is a
+   * single value of the item's definition.
+   *
    * @return \Drupal\Core\TypedData\DataDefinitionInterface
    *   The tool definition the adapter currently describes.
    *

@@ -140,12 +140,19 @@ use Drupal\tool\TypedData\OutputDefinition;
       required: FALSE,
       constraints: ['AllowedValues' => ['choices' => [1, 2, 3]]],
     ),
-    'multi_string' => new InputDefinition(
-      data_type: 'string',
+    // The multi_* inputs and deep_variants are declared as the lists that
+    // multiple: TRUE converts to (#3583049): each item is required and
+    // carries no label or description, so the snapshots of the former
+    // multiple inputs hold.
+    'multi_string' => new ListInputDefinition(
       label: new TranslatableMarkup('Multi string'),
       description: new TranslatableMarkup('A multiple string input.'),
       required: FALSE,
-      multiple: TRUE,
+      item_definition: new InputDefinition(
+        data_type: 'string',
+        label: '',
+        description: '',
+      ),
     ),
     'integer_list' => new ListInputDefinition(
       label: new TranslatableMarkup('Integer list'),
@@ -157,13 +164,16 @@ use Drupal\tool\TypedData\OutputDefinition;
         description: new TranslatableMarkup('An integer item.'),
       ),
     ),
-    'multi_datetime' => new InputDefinition(
-      data_type: 'datetime_iso8601',
+    'multi_datetime' => new ListInputDefinition(
       label: new TranslatableMarkup('Multi datetime'),
       description: new TranslatableMarkup('A multiple date and time input.'),
       required: FALSE,
-      multiple: TRUE,
-      constraints: ['DateTime' => []],
+      item_definition: new InputDefinition(
+        data_type: 'datetime_iso8601',
+        label: '',
+        description: '',
+        constraints: ['DateTime' => []],
+      ),
     ),
     'free_map' => new MapInputDefinition(
       label: new TranslatableMarkup('Free map'),
@@ -194,25 +204,28 @@ use Drupal\tool\TypedData\OutputDefinition;
         ),
       ],
     ),
-    'multi_map' => new MapInputDefinition(
+    'multi_map' => new ListInputDefinition(
       label: new TranslatableMarkup('Multi map'),
       description: new TranslatableMarkup('A multiple map input.'),
       required: FALSE,
-      multiple: TRUE,
-      property_definitions: [
-        'sku' => new InputDefinition(
-          data_type: 'string',
-          label: new TranslatableMarkup('SKU'),
-          description: new TranslatableMarkup('A stock keeping unit.'),
-          required: FALSE,
-        ),
-        'quantity' => new InputDefinition(
-          data_type: 'integer',
-          label: new TranslatableMarkup('Quantity'),
-          description: new TranslatableMarkup('A quantity.'),
-          required: FALSE,
-        ),
-      ],
+      item_definition: new MapInputDefinition(
+        label: '',
+        description: '',
+        property_definitions: [
+          'sku' => new InputDefinition(
+            data_type: 'string',
+            label: new TranslatableMarkup('SKU'),
+            description: new TranslatableMarkup('A stock keeping unit.'),
+            required: FALSE,
+          ),
+          'quantity' => new InputDefinition(
+            data_type: 'integer',
+            label: new TranslatableMarkup('Quantity'),
+            description: new TranslatableMarkup('A quantity.'),
+            required: FALSE,
+          ),
+        ],
+      ),
     ),
     // Count describes the list, so the list is declared explicitly via
     // ListInputDefinition; the item definition carries the item's shape.
@@ -297,29 +310,32 @@ use Drupal\tool\TypedData\OutputDefinition;
         ),
       ],
     ),
-    'deep_variants' => new MapInputDefinition(
+    'deep_variants' => new ListInputDefinition(
       label: new TranslatableMarkup('Deep variants'),
       description: new TranslatableMarkup('A multiple map whose items hold a list.'),
       required: FALSE,
-      multiple: TRUE,
-      property_definitions: [
-        'name' => new InputDefinition(
-          data_type: 'string',
-          label: new TranslatableMarkup('Name'),
-          description: new TranslatableMarkup('A string property.'),
-          required: FALSE,
-        ),
-        'sizes' => new ListInputDefinition(
-          label: new TranslatableMarkup('Sizes'),
-          description: new TranslatableMarkup('A list of integers inside each item.'),
-          required: FALSE,
-          item_definition: new InputDefinition(
-            data_type: 'integer',
-            label: new TranslatableMarkup('Size'),
-            description: new TranslatableMarkup('An integer size.'),
+      item_definition: new MapInputDefinition(
+        label: '',
+        description: '',
+        property_definitions: [
+          'name' => new InputDefinition(
+            data_type: 'string',
+            label: new TranslatableMarkup('Name'),
+            description: new TranslatableMarkup('A string property.'),
+            required: FALSE,
           ),
-        ),
-      ],
+          'sizes' => new ListInputDefinition(
+            label: new TranslatableMarkup('Sizes'),
+            description: new TranslatableMarkup('A list of integers inside each item.'),
+            required: FALSE,
+            item_definition: new InputDefinition(
+              data_type: 'integer',
+              label: new TranslatableMarkup('Size'),
+              description: new TranslatableMarkup('An integer size.'),
+            ),
+          ),
+        ],
+      ),
     ),
     'any_value' => new InputDefinition(
       data_type: 'any',

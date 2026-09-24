@@ -158,7 +158,7 @@ class InputExamplesEmissionTest extends KernelTestBase {
     $this->assertSame(['field_tags', 'field_summary'], $properties['field_name']['examples']);
     $this->assertSame([0, 50, 100], $properties['weight']['examples']);
 
-    // A multiple input carries its examples on the single-value item schema;
+    // A list input carries its examples on the single-value item schema;
     // the array level stays clean.
     $this->assertSame(['alpha', 'beta'], $properties['aliases']['items']['examples']);
     $this->assertArrayNotHasKey('examples', $properties['aliases']);

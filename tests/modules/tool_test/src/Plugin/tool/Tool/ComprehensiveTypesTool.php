@@ -89,13 +89,20 @@ use Drupal\tool\TypedData\OutputDefinition;
         'LessThanOrEqual' => ['value' => 100],
       ],
     ),
-    'labels' => new InputDefinition(
-      data_type: 'string',
+    // Count describes the list, so the list is declared explicitly via
+    // ListInputDefinition (#3583049). The item carries no label or
+    // description, as the item of the former multiple input did, so the
+    // advertised schema is unchanged.
+    'labels' => new ListInputDefinition(
       label: new TranslatableMarkup('Labels'),
       description: new TranslatableMarkup('A count-constrained multiple string input.'),
       required: FALSE,
-      multiple: TRUE,
       constraints: ['Count' => ['min' => 1, 'max' => 5]],
+      item_definition: new InputDefinition(
+        data_type: 'string',
+        label: '',
+        description: '',
+      ),
     ),
     'attributes' => new MapInputDefinition(
       label: new TranslatableMarkup('Attributes'),
@@ -164,13 +171,17 @@ use Drupal\tool\TypedData\OutputDefinition;
       label: new TranslatableMarkup('Entity'),
       description: new TranslatableMarkup('A single entity input.'),
     ),
-    // Multiple entities (isMultiple=TRUE on entity definition).
-    'multiple_entities' => new EntityInputDefinition(
-      data_type: 'node',
+    // Multiple entities, declared as the list a multiple entity input
+    // converts to (#3583049): the unlabeled item keeps its schema unchanged.
+    'multiple_entities' => new ListInputDefinition(
       label: new TranslatableMarkup('Multiple entities'),
       description: new TranslatableMarkup('Multiple entity inputs.'),
       required: FALSE,
-      multiple: TRUE,
+      item_definition: new EntityInputDefinition(
+        data_type: 'node',
+        label: '',
+        description: '',
+      ),
     ),
     // List of entities (ListInputDefinition with entity items).
     'entity_list' => new ListInputDefinition(

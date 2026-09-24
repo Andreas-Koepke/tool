@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\tool\Kernel\Handle;
 
+use Drupal\Core\Plugin\Context\EntityContextDefinition;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
@@ -14,6 +15,8 @@ use Drupal\tool\Handle\UnexpectedHandleValueException;
 use Drupal\tool\TypedData\EntityInputDefinition;
 use Drupal\tool\TypedData\EntityOutputDefinition;
 use Drupal\tool\TypedData\InputDefinition;
+use Drupal\tool\TypedData\ListInputDefinition;
+use Drupal\tool\TypedData\ListOutputDefinition;
 use Drupal\tool\TypedData\OutputDefinition;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
@@ -354,6 +357,47 @@ class EntityHandleTransformerTest extends KernelTestBase {
     $this->assertEquals('Loaded entity', (string) $result->getLabel());
     $this->assertSame('The loaded node. (returns a handle for use in subsequent tool calls)', (string) $result->getDescription());
     $this->assertTrue($result->isRequired());
+  }
+
+  /**
+   * Tests a list of bare entity items carries the handle note itself.
+   *
+   * A multiple entity definition was described as an array stating its
+   * label and the handle note, with plain string items. It now converts to
+   * a list whose item carries no label or description (#3583049), and the
+   * list is described the same way. A list whose item describes itself
+   * leaves the note to the item.
+   *
+   * @covers ::transformInputDefinition
+   * @covers ::transformOutputDefinition
+   */
+  public function testBareEntityListCarriesHandleNote(): void {
+    $input = ListInputDefinition::fromMultiple(new EntityInputDefinition('node', 'Nodes', 'Some nodes.', FALSE, TRUE));
+    $result = $this->transformer->transformInputDefinition($input);
+    $this->assertInstanceOf(ListInputDefinition::class, $result);
+    $this->assertSame('Nodes', (string) $result->getLabel());
+    $this->assertSame('Some nodes. (pass a handle from a previous tool call)', (string) $result->getDescription());
+    $this->assertFalse($result->isRequired());
+    $item = $result->getItemDefinition();
+    $this->assertSame('string', $item->getDataType());
+    $this->assertSame('', (string) $item->getLabel());
+    $this->assertSame('', (string) $item->getDescription());
+    $this->assertTrue($item->isRequired());
+    $this->assertSame('entity:node', $input->getItemDefinition()->getDataType(), 'The original list is untouched.');
+
+    $output = OutputDefinition::fromContextDefinition(new EntityContextDefinition('node', 'Nodes', multiple: TRUE, description: 'Some nodes.'), 'nodes');
+    $this->assertInstanceOf(ListOutputDefinition::class, $output);
+    $result = $this->transformer->transformOutputDefinition($output);
+    $this->assertInstanceOf(ListOutputDefinition::class, $result);
+    $this->assertSame('Some nodes. (returns a handle for use in subsequent tool calls)', (string) $result->getDescription());
+    $item = $result->getItemDefinition();
+    $this->assertSame('string', $item->getDataType());
+    $this->assertSame('', (string) $item->getLabel());
+    $this->assertSame('', (string) $item->getDescription());
+
+    $described = new ListInputDefinition('Nodes', 'Some nodes.', item_definition: new EntityInputDefinition('node', 'Node', 'A node.'));
+    $this->assertNull($this->transformer->transformInputDefinition($described));
+    $this->assertNull($this->transformer->transformInputDefinition(new ListInputDefinition('Names', 'Some names.', item_definition: new InputDefinition('string', '', ''))));
   }
 
   /**

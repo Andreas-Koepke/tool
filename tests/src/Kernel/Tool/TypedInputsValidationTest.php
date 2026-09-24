@@ -12,6 +12,7 @@ use Drupal\tool\Tool\ToolManager;
 use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\TypedData\ListInputDefinition;
 use Drupal\tool\TypedData\MapInputDefinition;
+use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
@@ -108,11 +109,16 @@ class TypedInputsValidationTest extends KernelTestBase {
   }
 
   /**
-   * Tests validateInputs() propagates unexpected context exceptions.
+   * Tests setInput() reads the context value at set time.
    *
-   * @covers ::validateInputs
+   * Typed-data storage keeps values, not context objects (#3583018), so a
+   * context whose value cannot be resolved fails when it is set rather
+   * than later during validation.
+   *
+   * @covers ::setInput
    */
-  public function testValidateInputsPropagatesUnexpectedContextException(): void {
+  #[IgnoreDeprecations]
+  public function testSetInputResolvesContextValueAtSetTime(): void {
     $context = $this->createMock(ContextInterface::class);
     $context->method('hasContextValue')->willReturn(TRUE);
     $context->method('getContextValue')->willThrowException(
@@ -120,11 +126,10 @@ class TypedInputsValidationTest extends KernelTestBase {
     );
 
     $tool = $this->toolManager->createInstance('numeric_input_tool');
-    $tool->setInput('number', $context);
 
     $this->expectException(ContextException::class);
     $this->expectExceptionMessage('Synthetic context resolution failure.');
-    $tool->validateInputs();
+    $tool->setInput('number', $context);
   }
 
   /**

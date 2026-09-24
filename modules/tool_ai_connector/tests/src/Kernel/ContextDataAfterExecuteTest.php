@@ -102,4 +102,26 @@ final class ContextDataAfterExecuteTest extends KernelTestBase {
     $this->assertSame($node->id(), $entity->id());
   }
 
+  /**
+   * Tests an explicit NULL mirrors as the tool resolves it.
+   *
+   * The mirrored context must carry the tool's value resolution: an
+   * optional multiple input explicitly set to NULL resolves to NULL, not
+   * to the empty array a typed-data reconstruction would produce.
+   */
+  public function testExplicitNullMirrorsAsValueless(): void {
+    $node = Node::create(['type' => 'article', 'title' => 'Null mirror']);
+    $node->save();
+    $handle = $this->handleStore->store($node);
+
+    $function_call = $this->functionCallManager->createInstance('tool:comprehensive_types_tool');
+    $function_call->setContextValue('name', 'test');
+    $function_call->setContextValue('count', 7);
+    $function_call->setContextValue('entity', $handle);
+    $function_call->setContextValue('labels', NULL);
+    $function_call->execute();
+
+    $this->assertNull($function_call->getContextValue('labels'));
+  }
+
 }

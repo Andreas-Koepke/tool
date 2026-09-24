@@ -7,6 +7,7 @@ namespace Drupal\tool\Event;
 use Drupal\Component\EventDispatcher\Event;
 use Drupal\Core\Plugin\Context\ContextDefinitionInterface;
 use Drupal\tool\Tool\Invoker;
+use Drupal\tool\TypedData\InputDefinitionInterface;
 
 /**
  * Event dispatched during normalization of a tool input definition.
@@ -27,8 +28,9 @@ final class ToolInputDefinitionNormalizeEvent extends Event {
    *
    * @param string $name
    *   The name/key of this definition within its parent context.
-   * @param \Drupal\Core\Plugin\Context\ContextDefinitionInterface $definition
-   *   The definition being normalized.
+   * @param \Drupal\tool\TypedData\InputDefinitionInterface|\Drupal\Core\Plugin\Context\ContextDefinitionInterface $definition
+   *   The definition being normalized. Core context definitions arrive
+   *   from the ai module's override path (#3583018).
    * @param string $toolId
    *   The tool plugin ID.
    * @param \Drupal\tool\Tool\Invoker|null $invoker
@@ -36,7 +38,7 @@ final class ToolInputDefinitionNormalizeEvent extends Event {
    */
   public function __construct(
     protected readonly string $name,
-    protected ContextDefinitionInterface $definition,
+    protected InputDefinitionInterface|ContextDefinitionInterface $definition,
     protected readonly string $toolId,
     protected readonly ?Invoker $invoker = NULL,
   ) {
@@ -55,10 +57,10 @@ final class ToolInputDefinitionNormalizeEvent extends Event {
   /**
    * Gets the definition being normalized.
    *
-   * @return \Drupal\Core\Plugin\Context\ContextDefinitionInterface
+   * @return \Drupal\tool\TypedData\InputDefinitionInterface|\Drupal\Core\Plugin\Context\ContextDefinitionInterface
    *   The current definition (possibly transformed by a prior subscriber).
    */
-  public function getDefinition(): ContextDefinitionInterface {
+  public function getDefinition(): InputDefinitionInterface|ContextDefinitionInterface {
     return $this->definition;
   }
 
@@ -68,12 +70,12 @@ final class ToolInputDefinitionNormalizeEvent extends Event {
    * Subscribers can use this to replace the definition with a version
    * appropriate for the invoker's schema representation.
    *
-   * @param \Drupal\Core\Plugin\Context\ContextDefinitionInterface $definition
+   * @param \Drupal\tool\TypedData\InputDefinitionInterface|\Drupal\Core\Plugin\Context\ContextDefinitionInterface $definition
    *   The new definition.
    *
    * @return $this
    */
-  public function setDefinition(ContextDefinitionInterface $definition): static {
+  public function setDefinition(InputDefinitionInterface|ContextDefinitionInterface $definition): static {
     $this->definition = $definition;
     return $this;
   }

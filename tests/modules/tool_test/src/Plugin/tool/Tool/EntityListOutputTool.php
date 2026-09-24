@@ -15,6 +15,7 @@ use Drupal\tool\Tool\ToolBase;
 use Drupal\tool\Tool\ToolOperation;
 use Drupal\tool\TypedData\EntityOutputDefinition;
 use Drupal\tool\TypedData\InputDefinition;
+use Drupal\tool\TypedData\ListOutputDefinition;
 
 /**
  * A test tool that outputs a list of entities (multiple).
@@ -36,12 +37,17 @@ use Drupal\tool\TypedData\InputDefinition;
     ),
   ],
   output_definitions: [
-    'entities' => new EntityOutputDefinition(
-      data_type: 'entity:node',
+    // Declared as the list a multiple entity output converts to (#3583049):
+    // the unlabeled item keeps its schema unchanged.
+    'entities' => new ListOutputDefinition(
       label: new TranslatableMarkup('Entities'),
       description: new TranslatableMarkup('The loaded node entities.'),
       required: FALSE,
-      multiple: TRUE,
+      item_definition: new EntityOutputDefinition(
+        data_type: 'entity:node',
+        label: '',
+        description: '',
+      ),
     ),
   ],
 )]

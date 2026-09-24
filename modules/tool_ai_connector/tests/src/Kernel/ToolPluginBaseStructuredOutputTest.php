@@ -498,8 +498,9 @@ final class ToolPluginBaseStructuredOutputTest extends KernelTestBase {
   /**
    * Tests batch hint for a tool that outputs a list of entities.
    *
-   * When an output definition is a multiple entity type, the subscriber
-   * should produce a single summarized hint containing all handles and their
+   * When an output definition is a list of entities, declared as the list a
+   * multiple entity output converts to (#3583049), the subscriber should
+   * produce a single summarized hint containing all handles and their
    * metadata, rather than one hint per entity.
    */
   public function testEntityListOutputProducesBatchHint(): void {
@@ -617,9 +618,10 @@ final class ToolPluginBaseStructuredOutputTest extends KernelTestBase {
   /**
    * Tests the list output definition path produces a batch hint.
    *
-   * This exercises the isEntityListDefinition() path that checks for
-   * a list output definition with entity item definitions, as opposed to the
-   * isMultiple() path tested by testEntityListOutputProducesBatchHint().
+   * This exercises the isEntityListDefinition() path that checks for a list
+   * output definition with entity item definitions, here with an item that
+   * describes itself; testEntityListOutputProducesBatchHint() covers a list
+   * whose item is bare, as the item of a converted multiple output is.
    */
   public function testListOutputDefinitionProducesBatchHint(): void {
     $node1 = Node::create([

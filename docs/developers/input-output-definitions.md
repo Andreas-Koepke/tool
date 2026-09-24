@@ -15,7 +15,7 @@ core's `DataDefinition`). Its constructor takes:
 | `label` | required | Human readable label. |
 | `description` | required | What the input is for. |
 | `required` | `TRUE` | Whether the input must be provided. |
-| `multiple` | `FALSE` | Whether the input accepts a list of values. |
+| `multiple` | `FALSE` | Deprecated: declare a `ListInputDefinition` instead (see below). |
 | `default_value` | `NULL` | Default when none is provided. |
 | `constraints` | `[]` | Typed Data validation constraints. |
 | `locked` | `FALSE` | Whether the value is fixed and not user editable. |
@@ -25,6 +25,17 @@ For structured and list inputs the module provides specialized definitions:
 - `MapInputDefinition` for an object with named properties.
 - `ListInputDefinition` for a repeated value.
 - `EntityInputDefinition` for an entity reference.
+
+A list is declared with `ListInputDefinition`: its own constraints, such as
+`Count`, bind the list, and its item definition carries the constraints of each
+item. Declaring an input with `multiple: TRUE` still loads, with a deprecation
+notice: the plugin definition converts it to the list it means, and a map does
+the same for a property declared that way. `Count` moves to the list and every
+other constraint stays on the item, so the advertised schema does not change,
+apart from a default value, which is no longer advertised on each item.
+`multiple` is removed before rc1
+([#3583049](https://git.drupalcode.org/project/tool/-/work_items/3583049)).
+Convert your declarations now.
 
 ### Example values
 
@@ -44,8 +55,9 @@ and description alone. Declare them in the `#[Tool]` attribute:
 ```
 
 `setExamples()` sets them on an already built definition. Examples always
-describe a single value: on a `multiple: TRUE` input they are emitted on the
-item schema (`items.examples`) and the array level stays clean.
+describe a single value: a list input declares them on its item definition, they
+are emitted on the item schema (`items.examples`) and the array level stays
+clean.
 
 Examples are annotations, not validation constraints: they are emitted verbatim
 and never validated or stripped at runtime. They are authored against the
@@ -58,13 +70,16 @@ replacement definition sheds them automatically.
 
 Outputs are declared with `OutputDefinition`. It mirrors `InputDefinition`: the
 constructor takes the same arguments in the same order, minus `locked`, and
-`description` is required.
+`description` is required. `multiple` is deprecated here as well: an output or
+map property declared with `multiple: TRUE` converts to a `ListOutputDefinition`
+with the same deprecation notice, so declare the list instead.
 
 Declaring an output with a core `ContextDefinition` or
 `EntityContextDefinition` - or with an input definition class - still loads,
 with a deprecation notice. The plugin definition converts it to the matching
-`*OutputDefinition` class and synthesizes a description from the label when
-none is set. This acceptance shim is temporary
+`*OutputDefinition` class, a `multiple: TRUE` one to a `ListOutputDefinition` of
+its data type, and synthesizes a description from the label when none is set.
+This acceptance shim is temporary
 ([#3583050](https://git.drupalcode.org/project/tool/-/work_items/3583050)
 removes it before rc1). Convert your declarations now.
 

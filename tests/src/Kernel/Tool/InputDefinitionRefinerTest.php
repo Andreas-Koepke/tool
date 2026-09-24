@@ -6,8 +6,10 @@ namespace Drupal\Tests\tool\Kernel\Tool;
 
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\tool\Tool\ToolManager;
+use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\TypedData\ListInputDefinition;
 use Drupal\tool\TypedData\MapInputDefinition;
+use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
@@ -23,6 +25,7 @@ class InputDefinitionRefinerTest extends KernelTestBase {
    * {@inheritdoc}
    */
   protected static $modules = [
+    'serialization',
     'tool',
     'tool_test',
     'user',
@@ -254,6 +257,85 @@ class InputDefinitionRefinerTest extends KernelTestBase {
 
     $tool->setInputValue('bundle', NULL);
     $this->assertArrayNotHasKey('Choice', $tool->getInputDefinition('field')->getConstraints());
+  }
+
+  /**
+   * Tests a refiner's Choice on a multiple input binds each item.
+   *
+   * EntityList in tool_belt_content refines its multiple 'fields' input the
+   * way this tool refines 'field': Choice lists the fields of an entity type
+   * and bundle. A multiple input is converted to a list when it is declared
+   * (#3583049), so the refiner's Choice lands on the list, where it would
+   * bind the whole value. The refinement moves it to the item, where the
+   * multiple definition put it.
+   *
+   * @covers ::setInputValue
+   * @covers ::splitRefinedMultipleConstraints
+   */
+  #[IgnoreDeprecations]
+  public function testRefinedChoiceBindsItemsOfConvertedMultiple(): void {
+    $this->expectDeprecation("Declaring the 'field' input with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListInputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049");
+    $plugin_definition = $this->toolManager->getDefinition('multi_dependency_refining_tool');
+    $plugin_definition->addInputDefinition('field', new InputDefinition(
+      data_type: 'string',
+      label: 'Fields',
+      description: 'The fields, refined per entity type and bundle.',
+      required: FALSE,
+      multiple: TRUE,
+    ));
+    $tool = $this->toolManager->createInstance('multi_dependency_refining_tool');
+    $tool->setInputValue('entity_type', 'node');
+    $tool->setInputValue('bundle', 'article');
+
+    $this->assertSame('', (string) $tool->validateInputValues(['field' => ['title']]));
+    $violations = $tool->validateInputValues(['field' => ['title', 'uid']]);
+    $this->assertCount(1, $violations);
+    $this->assertSame('Input field: (item 1) The value you selected is not a valid choice.', strip_tags((string) $violations->get(0)->getMessage()));
+
+    $schema = $this->container->get('tool.definition_serializer')->normalizeInputSchema($tool);
+    $this->assertSame(['title', 'body'], $schema['properties']['field']['items']['enum'] ?? NULL);
+
+    $refined = $tool->getInputDefinition('field');
+    $this->assertInstanceOf(ListInputDefinition::class, $refined);
+    $this->assertSame([], $refined->getConstraints());
+    $this->assertSame(['title', 'body'], $refined->getItemDefinition()->getConstraints()['Choice']['choices']);
+    $declared = $plugin_definition->getInputDefinition('field');
+    $this->assertInstanceOf(ListInputDefinition::class, $declared);
+    $this->assertArrayNotHasKey('Choice', $declared->getItemDefinition()->getConstraints(), 'The declared definition is untouched.');
+
+    // Refining again starts from the declared definition, so the Choice
+    // moves once and follows the new values.
+    $tool->setInputValue('bundle', 'page');
+    $refined = $tool->getInputDefinition('field');
+    $this->assertInstanceOf(ListInputDefinition::class, $refined);
+    $this->assertSame([], $refined->getConstraints());
+    $this->assertSame(['title'], $refined->getItemDefinition()->getConstraints()['Choice']['choices']);
+  }
+
+  /**
+   * Tests a refiner's constraint on a declared list stays on the list.
+   *
+   * Only a list converted from a multiple input has its refined constraints
+   * moved to the item: a list declared as a list means its own constraints.
+   *
+   * @covers ::setInputValue
+   * @covers ::splitRefinedMultipleConstraints
+   */
+  public function testRefinedConstraintStaysOnDeclaredList(): void {
+    $this->toolManager->getDefinition('multi_dependency_refining_tool')->addInputDefinition('field', new ListInputDefinition(
+      label: 'Fields',
+      description: 'The fields, refined per entity type and bundle.',
+      required: FALSE,
+      item_definition: new InputDefinition('string', 'Field', 'A field.'),
+    ));
+    $tool = $this->toolManager->createInstance('multi_dependency_refining_tool');
+    $tool->setInputValue('entity_type', 'node');
+    $tool->setInputValue('bundle', 'article');
+
+    $refined = $tool->getInputDefinition('field');
+    $this->assertInstanceOf(ListInputDefinition::class, $refined);
+    $this->assertSame(['title', 'body'], $refined->getConstraints()['Choice']['choices']);
+    $this->assertSame([], $refined->getItemDefinition()->getConstraints());
   }
 
 }

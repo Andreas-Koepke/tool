@@ -13,6 +13,8 @@ use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
 use Drupal\tool\Tool\ToolOperation;
 use Drupal\tool\TypedData\InputDefinition;
+use Drupal\tool\TypedData\ListInputDefinition;
+use Drupal\tool\TypedData\ListOutputDefinition;
 use Drupal\tool\TypedData\MapInputDefinition;
 use Drupal\tool\TypedData\MapOutputDefinition;
 use Drupal\tool\TypedData\OutputDefinition;
@@ -24,7 +26,8 @@ use Drupal\tool\TypedData\OutputDefinition;
  * InputDefinition and OutputDefinition classes rather than the map and
  * list families; value storage and validation must build typed data whose
  * definition class matches the data type regardless (#3583018). The
- * profile map also carries a multiple property.
+ * profile and stats maps also carry a list property, declared as the list
+ * a multiple property converts to (#3583049).
  */
 #[Tool(
   id: 'plain_structure_tool',
@@ -49,12 +52,15 @@ use Drupal\tool\TypedData\OutputDefinition;
       description: new TranslatableMarkup('A map with a multiple property.'),
       required: FALSE,
       property_definitions: [
-        'tags' => new InputDefinition(
-          data_type: 'string',
+        'tags' => new ListInputDefinition(
           label: new TranslatableMarkup('Tags'),
           description: new TranslatableMarkup('A multiple string property.'),
           required: FALSE,
-          multiple: TRUE,
+          item_definition: new InputDefinition(
+            data_type: 'string',
+            label: '',
+            description: '',
+          ),
         ),
       ],
     ),
@@ -77,12 +83,15 @@ use Drupal\tool\TypedData\OutputDefinition;
       description: new TranslatableMarkup('A map with a multiple property.'),
       required: FALSE,
       property_definitions: [
-        'tags' => new OutputDefinition(
-          data_type: 'string',
+        'tags' => new ListOutputDefinition(
           label: new TranslatableMarkup('Tags'),
           description: new TranslatableMarkup('A multiple string property.'),
           required: FALSE,
-          multiple: TRUE,
+          item_definition: new OutputDefinition(
+            data_type: 'string',
+            label: '',
+            description: '',
+          ),
         ),
       ],
     ),

@@ -13,6 +13,8 @@ use Drupal\tool\Exception\InputException;
 use Drupal\tool\TypedData\EffectiveDataDefinition;
 use Drupal\tool\TypedData\InputDefinitionInterface;
 use Drupal\tool\TypedData\InputDefinitionRefinerInterface;
+use Drupal\tool\TypedData\ListDefinitionBase;
+use Drupal\tool\TypedData\ListInputDefinition;
 use Drupal\Core\TypedData\ListDataDefinition;
 use Drupal\Core\TypedData\MapDataDefinition;
 use Symfony\Component\Validator\ConstraintViolation;
@@ -377,6 +379,7 @@ trait TypedInputsTrait {
           // If no violations, refine the target input definition.
           if ($dependencies_resolved && $violations->count() === 0) {
             $refined_definition = $this->refineInputDefinition($target, $original_definition, $simulated_values);
+            $this->splitRefinedMultipleConstraints($plugin_definition->getInputDefinition($target), $refined_definition);
             $this->assertRefinementNarrows($target, $original_definition, $refined_definition);
             $input_definitions[$target] = $refined_definition;
           }
@@ -418,6 +421,45 @@ trait TypedInputsTrait {
   }
 
   /**
+   * Moves the item constraints a refiner put on a converted list to the item.
+   *
+   * A multiple input is converted to a list when it is declared (#3583049),
+   * so a refiner written against the multiple definition, one adding a
+   * Choice constraint for example, now adds it to the list, where it would
+   * bind the whole value instead of each item. The constraints the refiner
+   * added are split the way ListInputDefinition::fromMultiple() splits those
+   * of a multiple definition: Count stays on the list and every other
+   * constraint moves to the item. A list declared as a list is left alone.
+   * Each refinement starts from a copy of the declared definition, which
+   * never holds a refined constraint, so a constraint is moved once.
+   *
+   * @param \Drupal\tool\TypedData\InputDefinitionInterface $declared
+   *   The definition as the plugin declares it.
+   * @param \Drupal\tool\TypedData\InputDefinitionInterface $refined
+   *   The definition the refiner returned, changed in place.
+   *
+   * @internal
+   *   Removed together with multiple in
+   *   https://git.drupalcode.org/project/tool/-/work_items/3583049.
+   */
+  protected function splitRefinedMultipleConstraints(InputDefinitionInterface $declared, InputDefinitionInterface $refined): void {
+    if (!$refined instanceof ListInputDefinition || !$refined->isConvertedFromMultiple()) {
+      return;
+    }
+    $declared_constraints = $declared instanceof ListDataDefinition ? $declared->getConstraints() : [];
+    $added = array_diff_key($refined->getConstraints(), $declared_constraints);
+    if ($added === []) {
+      return;
+    }
+    [$list_constraints, $item_constraints] = ListDefinitionBase::splitMultipleConstraints($added);
+    $refined->setConstraints(array_diff_key($refined->getConstraints(), $added) + $list_constraints);
+    $item = $refined->getItemDefinition();
+    foreach ($item_constraints as $constraint_name => $options) {
+      $item->addConstraint($constraint_name, $options);
+    }
+  }
+
+  /**
    * Asserts that a refined definition only narrows the original.
    *
    * The unrefined definition produces the schema invokers advertise, which
@@ -435,7 +477,8 @@ trait TypedInputsTrait {
    *   The definition the refiner returned.
    *
    * @throws \LogicException
-   *   When the refinement changes the data type or the multiplicity.
+   *   When the refinement changes the data type, the item data type of a
+   *   list or the multiplicity.
    */
   protected function assertRefinementNarrows(string $name, InputDefinitionInterface $original, InputDefinitionInterface $refined): void {
     $original_type = $original->getDataType();
@@ -475,6 +518,22 @@ trait TypedInputsTrait {
         'Refining the %s input must not change its multiplicity: refinement may only narrow what the advertised schema accepts.',
         $name,
       ));
+    }
+
+    // A list narrows item by item: its item type follows the rule above for
+    // a data type. A multiple input becomes a list when it is declared
+    // (#3583049), so this keeps the item check the multiple carve-out gives.
+    if ($original instanceof ListDataDefinition && $refined instanceof ListDataDefinition) {
+      $original_item_type = $original->getItemDefinition()->getDataType();
+      $item_type = $refined->getItemDefinition()->getDataType();
+      if ($original_item_type !== 'any' && $item_type !== 'any' && $item_type !== $original_item_type && !str_starts_with($item_type, $original_item_type . ':')) {
+        throw new \LogicException(sprintf(
+          'Refining the %s input must not change its item data type (%s to %s): refinement may only narrow what the advertised schema accepts.',
+          $name,
+          $original_item_type,
+          $item_type,
+        ));
+      }
     }
   }
 
@@ -559,7 +618,7 @@ trait TypedInputsTrait {
       // items of an ItemList, so list items must be validated here against
       // the list's item definition (#3582982).
       if ($definition instanceof ListDataDefinition && is_array($value)
-        && ($list_item_definition = $definition->getItemDefinition()) instanceof InputDefinitionInterface) {
+        && ($list_item_definition = $this->getItemDefinitionForViolations($definition)) instanceof InputDefinitionInterface) {
         foreach ($value as $delta => $item) {
           $this->addItemViolations($violations, $this->validateInputValue($list_item_definition, $item), $delta);
         }

@@ -14,6 +14,7 @@ use Drupal\tool\Tool\ToolBase;
 use Drupal\tool\Tool\ToolOperation;
 use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\TypedData\ListInputDefinition;
+use Drupal\tool\TypedData\ListOutputDefinition;
 use Drupal\tool\TypedData\MapInputDefinition;
 use Drupal\tool\TypedData\OutputDefinition;
 
@@ -26,11 +27,17 @@ use Drupal\tool\TypedData\OutputDefinition;
   description: new TranslatableMarkup('A test tool with various input types for coercion testing.'),
   operation: ToolOperation::Transform,
   input_definitions: [
-    'tags' => new InputDefinition(
-      data_type: 'string',
+    // The tags and variants inputs are declared as the lists that
+    // multiple: TRUE converts to (#3583049): their unlabeled items keep the
+    // schema of the former multiple inputs.
+    'tags' => new ListInputDefinition(
       label: new TranslatableMarkup('Tags'),
       description: new TranslatableMarkup('A multiple string input.'),
-      multiple: TRUE,
+      item_definition: new InputDefinition(
+        data_type: 'string',
+        label: '',
+        description: '',
+      ),
     ),
     'enabled' => new InputDefinition(
       data_type: 'boolean',
@@ -65,25 +72,28 @@ use Drupal\tool\TypedData\OutputDefinition;
         ),
       ],
     ),
-    'variants' => new MapInputDefinition(
+    'variants' => new ListInputDefinition(
       label: new TranslatableMarkup('Variants'),
       description: new TranslatableMarkup('A multiple map input.'),
       required: FALSE,
-      multiple: TRUE,
-      property_definitions: [
-        'sku' => new InputDefinition(
-          data_type: 'string',
-          label: new TranslatableMarkup('SKU'),
-          description: new TranslatableMarkup('A stock keeping unit.'),
-          required: FALSE,
-        ),
-        'quantity' => new InputDefinition(
-          data_type: 'integer',
-          label: new TranslatableMarkup('Quantity'),
-          description: new TranslatableMarkup('A quantity.'),
-          required: FALSE,
-        ),
-      ],
+      item_definition: new MapInputDefinition(
+        label: '',
+        description: '',
+        property_definitions: [
+          'sku' => new InputDefinition(
+            data_type: 'string',
+            label: new TranslatableMarkup('SKU'),
+            description: new TranslatableMarkup('A stock keeping unit.'),
+            required: FALSE,
+          ),
+          'quantity' => new InputDefinition(
+            data_type: 'integer',
+            label: new TranslatableMarkup('Quantity'),
+            description: new TranslatableMarkup('A quantity.'),
+            required: FALSE,
+          ),
+        ],
+      ),
     ),
     'category' => new InputDefinition(
       data_type: 'string',
@@ -132,22 +142,30 @@ use Drupal\tool\TypedData\OutputDefinition;
     ),
   ],
   output_definitions: [
-    'tags' => new OutputDefinition(
-      data_type: 'string',
+    // The tags and numbers outputs are declared as the lists that
+    // multiple: TRUE converts to (#3583049), like the inputs above.
+    'tags' => new ListOutputDefinition(
       label: new TranslatableMarkup('Tags'),
-      multiple: TRUE,
       description: new TranslatableMarkup('The tags that were received.'),
+      item_definition: new OutputDefinition(
+        data_type: 'string',
+        label: '',
+        description: '',
+      ),
     ),
     'enabled' => new OutputDefinition(
       data_type: 'boolean',
       label: new TranslatableMarkup('Enabled'),
       description: new TranslatableMarkup('The boolean that was received.'),
     ),
-    'numbers' => new OutputDefinition(
-      data_type: 'integer',
+    'numbers' => new ListOutputDefinition(
       label: new TranslatableMarkup('Numbers'),
-      multiple: TRUE,
       description: new TranslatableMarkup('The numbers that were received.'),
+      item_definition: new OutputDefinition(
+        data_type: 'integer',
+        label: '',
+        description: '',
+      ),
     ),
     'settings' => new OutputDefinition(
       data_type: 'any',

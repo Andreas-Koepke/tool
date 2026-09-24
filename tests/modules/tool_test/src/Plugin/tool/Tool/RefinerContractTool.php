@@ -86,11 +86,16 @@ use Drupal\tool\TypedData\MapInputDefinition;
       description: new TranslatableMarkup('Triggers the multiple-map-to-list refinement.'),
       required: FALSE,
     ),
-    'multi_to_list_target' => new MapInputDefinition(
+    // The list targets are declared as the lists that multiple: TRUE
+    // converts to (#3583049), with unlabeled map items.
+    'multi_to_list_target' => new ListInputDefinition(
       label: new TranslatableMarkup('Multi-to-list target'),
       description: new TranslatableMarkup('A multiple map legally refined to a list of maps.'),
       required: FALSE,
-      multiple: TRUE,
+      item_definition: new MapInputDefinition(
+        label: '',
+        description: '',
+      ),
     ),
     'multi_to_list_bad_source' => new InputDefinition(
       data_type: 'string',
@@ -98,11 +103,14 @@ use Drupal\tool\TypedData\MapInputDefinition;
       description: new TranslatableMarkup('Triggers the illegal multiple-map-to-list refinement.'),
       required: FALSE,
     ),
-    'multi_to_list_bad_target' => new MapInputDefinition(
+    'multi_to_list_bad_target' => new ListInputDefinition(
       label: new TranslatableMarkup('Multi-to-list bad target'),
       description: new TranslatableMarkup('A multiple map illegally refined to a list of strings.'),
       required: FALSE,
-      multiple: TRUE,
+      item_definition: new MapInputDefinition(
+        label: '',
+        description: '',
+      ),
     ),
   ],
   input_definition_refiners: [
@@ -146,7 +154,7 @@ final class RefinerContractTool extends ToolBase implements InputDefinitionRefin
         description: new TranslatableMarkup('Legally refined from entity to entity:node.'),
         required: FALSE,
       ),
-      // Legal: multiple map → list of maps (same item type).
+      // Legal: list of maps → list of maps (same item type).
       'multi_to_list_target' => new ListInputDefinition(
         label: new TranslatableMarkup('Multi-to-list target'),
         description: new TranslatableMarkup('Legally refined from multiple map to list of maps.'),
@@ -171,7 +179,7 @@ final class RefinerContractTool extends ToolBase implements InputDefinitionRefin
           ],
         ),
       ),
-      // Illegal: multiple map → list of strings (item type changes).
+      // Illegal: list of maps → list of strings (item type changes).
       'multi_to_list_bad_target' => new ListInputDefinition(
         label: new TranslatableMarkup('Multi-to-list bad target'),
         description: new TranslatableMarkup('Illegally refined from multiple map to list of strings.'),

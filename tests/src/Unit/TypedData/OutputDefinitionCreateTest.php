@@ -151,6 +151,9 @@ class OutputDefinitionCreateTest extends UnitTestCase {
   /**
    * Tests a tool definition converts a bare core output with a deprecation.
    *
+   * A multiple core output becomes a list output of its data type
+   * (#3583049).
+   *
    * @covers \Drupal\tool\Tool\ToolDefinition::__construct
    * @covers \Drupal\tool\TypedData\OutputDefinition::fromContextDefinition
    */
@@ -164,12 +167,70 @@ class OutputDefinitionCreateTest extends UnitTestCase {
       ],
     ]);
     $output = $definition->getOutputDefinition('message');
-    $this->assertInstanceOf(OutputDefinition::class, $output);
-    $this->assertSame('string', $output->getDataType());
+    $this->assertInstanceOf(ListOutputDefinition::class, $output);
+    $this->assertSame('list', $output->getDataType());
     $this->assertSame('Message', (string) $output->getLabel());
     $this->assertSame('The Message output.', (string) $output->getDescription());
     $this->assertFalse($output->isRequired());
-    $this->assertTrue($output->isMultiple());
+    $this->assertFalse($output->isMultiple());
+    $item = $output->getItemDefinition();
+    $this->assertInstanceOf(OutputDefinition::class, $item);
+    $this->assertSame('string', $item->getDataType());
+    $this->assertFalse($item->isMultiple());
+  }
+
+  /**
+   * Tests the bridge converts a multiple definition to a list output.
+   *
+   * Count describes the list and moves to it; every other constraint stays
+   * on the item, which is required and has no label or description of its
+   * own, as the normalizer describes the item of a multiple definition. The
+   * bridge converts the way a tool definition converts a multiple output,
+   * so the list is marked as converted.
+   *
+   * @covers \Drupal\tool\TypedData\OutputDefinition::fromContextDefinition
+   */
+  public function testBridgeConvertsMultipleToList(): void {
+    $core = new ContextDefinition('string', 'Tags', required: FALSE, multiple: TRUE, description: 'The tags.', default_value: ['north'], constraints: [
+      'Count' => ['max' => 3],
+      'Length' => ['min' => 3],
+    ]);
+    $output = OutputDefinition::fromContextDefinition($core, 'tags');
+    $this->assertInstanceOf(ListOutputDefinition::class, $output);
+    $this->assertTrue($output->isConvertedFromMultiple());
+    $this->assertFalse($output->isMultiple());
+    $this->assertSame('Tags', (string) $output->getLabel());
+    $this->assertSame('The tags.', (string) $output->getDescription());
+    $this->assertFalse($output->isRequired());
+    $this->assertSame(['north'], $output->getDefaultValue());
+    $this->assertSame(['Count' => ['max' => 3]], $output->getConstraints());
+
+    $item = $output->getItemDefinition();
+    $this->assertInstanceOf(OutputDefinition::class, $item);
+    $this->assertSame('string', $item->getDataType());
+    $this->assertSame(['Length' => ['min' => 3]], $item->getConstraints());
+    $this->assertTrue($item->isRequired());
+    $this->assertFalse($item->isMultiple());
+    $this->assertNull($item->getDefaultValue());
+    $this->assertSame('', (string) $item->getLabel());
+    $this->assertSame('', (string) $item->getDescription());
+
+    // The item keeps the class of the data type it describes.
+    $entities = OutputDefinition::fromContextDefinition(new EntityContextDefinition('node', 'Nodes', multiple: TRUE), 'nodes');
+    $this->assertInstanceOf(ListOutputDefinition::class, $entities);
+    $this->assertInstanceOf(EntityOutputDefinition::class, $entities->getItemDefinition());
+    $this->assertSame('entity:node', $entities->getItemDefinition()->getDataType());
+
+    // A multiple map definition declared where an output belongs keeps its
+    // properties on the item.
+    $maps = new MapInputDefinition('Variants', 'V.', multiple: TRUE, property_definitions: [
+      'sku' => new InputDefinition('string', 'SKU', 'S.'),
+    ]);
+    $output = OutputDefinition::fromContextDefinition($maps, 'variants');
+    $this->assertInstanceOf(ListOutputDefinition::class, $output);
+    $item = $output->getItemDefinition();
+    $this->assertInstanceOf(MapOutputDefinition::class, $item);
+    $this->assertInstanceOf(OutputDefinition::class, $item->getPropertyDefinition('sku'));
   }
 
   /**

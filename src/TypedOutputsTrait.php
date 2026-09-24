@@ -2,10 +2,15 @@
 
 namespace Drupal\tool;
 
+use Drupal\Component\Plugin\Exception\ContextException;
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Plugin\Context\Context;
+use Drupal\Core\Plugin\Context\ContextDefinitionInterface;
 use Drupal\Core\Plugin\Context\ContextInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\Core\TypedData\TypedDataInterface;
+use Drupal\Core\TypedData\TypedDataTrait;
+use Drupal\tool\TypedData\EffectiveDataDefinition;
 use Drupal\tool\TypedData\ListOutputDefinition;
 use Drupal\tool\TypedData\MapOutputDefinition;
 use Drupal\tool\TypedData\OutputDefinitionInterface;
@@ -17,12 +22,19 @@ use Symfony\Component\Validator\ConstraintViolationList;
  */
 trait TypedOutputsTrait {
 
+  use TypedDataTrait;
   use ValueViolationsTrait;
 
   /**
-   * The context objects representing the output of this plugin.
+   * The typed data objects holding the set output values.
    *
-   * @var \Drupal\Core\Plugin\Context\ContextInterface[]
+   * Only outputs that were explicitly set have an entry. A NULL entry
+   * marks an output explicitly set to NULL: it has no typed data - map and
+   * list typed data would read a stored NULL back as an empty array - and
+   * reads resolve through the definition default, the way a value-less
+   * core Context resolved before #3583018.
+   *
+   * @var array<string, \Drupal\Core\TypedData\TypedDataInterface|null>
    */
   protected array $outputs = [];
 
@@ -30,8 +42,10 @@ trait TypedOutputsTrait {
    * {@inheritdoc}
    */
   public function setOutputValue(string $name, mixed $value): static {
-    $context = Context::createFromContext($this->getOutput($name), $value);
-    $this->outputs[$name] = $context;
+    $definition = $this->getOutputDefinition($name);
+    $this->outputs[$name] = $value === NULL
+      ? NULL
+      : $this->getTypedDataManager()->create(EffectiveDataDefinition::createFrom($definition), $value);
     return $this;
   }
 
@@ -39,34 +53,55 @@ trait TypedOutputsTrait {
    * {@inheritdoc}
    */
   public function getOutputs(): array {
-    // Make sure all context objects are initialized.
-    foreach ($this->getOutputDefinitions() as $name => $definition) {
-      $this->getOutput($name);
+    // phpcs:ignore Drupal.Semantics.FunctionTriggerError.TriggerErrorSeeUrlFormat -- This project's issues are GitLab work items; drupal.org issue URLs 404.
+    @trigger_error('Drupal\tool\TypedOutputsInterface::getOutputs() is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Use getOutputValues() or getOutputData() instead. See https://git.drupalcode.org/project/tool/-/work_items/3583019', E_USER_DEPRECATED);
+    $outputs = [];
+    foreach (array_keys($this->getOutputDefinitions()) as $name) {
+      $outputs[$name] = $this->mintOutputContext($name);
     }
-    return $this->outputs;
+    return $outputs;
   }
 
   /**
    * {@inheritdoc}
    */
   public function getOutput(string $name): ContextInterface {
-    // Check for a valid context value.
-    if (!isset($this->outputs[$name])) {
-      $this->outputs[$name] = new Context($this->getOutputDefinition($name));
-    }
-    return $this->outputs[$name];
+    // phpcs:ignore Drupal.Semantics.FunctionTriggerError.TriggerErrorSeeUrlFormat -- This project's issues are GitLab work items; drupal.org issue URLs 404.
+    @trigger_error('Drupal\tool\TypedOutputsInterface::getOutput() is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Use getOutputData() or getOutputValue() instead. See https://git.drupalcode.org/project/tool/-/work_items/3583019', E_USER_DEPRECATED);
+    return $this->mintOutputContext($name);
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function getOutputData(string $name): TypedDataInterface {
+    $definition = $this->getOutputDefinition($name);
+    $stored = $this->outputs[$name] ?? NULL;
+    $value = $stored instanceof TypedDataInterface
+      ? $this->getTypedDataManager()->getCanonicalRepresentation($stored)
+      : $definition->getDefaultValue();
+    return $this->getTypedDataManager()
+      ->create(EffectiveDataDefinition::createFrom($definition), $value);
   }
 
   /**
    * {@inheritdoc}
    */
   public function getOutputValue(string $name): mixed {
-    // Delegate to getOutput() so unset outputs behave consistently with
-    // getOutputs(): an optional output a tool did not fill in reads as its
-    // default value (usually NULL), while core's Context still throws for a
-    // required output that was never set, and an undeclared name throws from
-    // the definition lookup.
-    return $this->getOutput($name)->getContextValue();
+    $stored = $this->outputs[$name] ?? NULL;
+    if ($stored instanceof TypedDataInterface) {
+      return $this->getTypedDataManager()->getCanonicalRepresentation($stored);
+    }
+    // An output that was never set, or was set to NULL, reads as its
+    // default value, while a required output without one throws - the
+    // same resolution core's Context applied before #3583018. An
+    // undeclared name throws from the definition lookup.
+    $definition = $this->getOutputDefinition($name);
+    $default_value = $definition->getDefaultValue();
+    if (!isset($default_value) && $definition->isRequired()) {
+      throw new ContextException("The '{$definition->getDataType()}' context is required and not present.");
+    }
+    return $default_value;
   }
 
   /**
@@ -102,15 +137,17 @@ trait TypedOutputsTrait {
    * {@inheritdoc}
    *
    * Outputs are checked the same way inputs are: by shape, not by content.
-   * An entity output only has to be an entity; its fields are not
-   * validated, because that would fail a tool for data it merely loaded.
-   * Lists and maps are walked per item and property against the declared
-   * definitions.
+   * An entity output has to be an entity of the declared type; its fields
+   * are not validated, because that would fail a tool for data it merely
+   * loaded. Lists and maps are walked per item and property against the
+   * declared definitions.
    */
   public function validateOutputs(): ConstraintViolationList {
     $violations = new ConstraintViolationList();
     foreach ($this->getOutputDefinitions() as $name => $definition) {
-      if (!isset($this->outputs[$name]) || !$this->outputs[$name]->hasContextValue()) {
+      $stored = $this->outputs[$name] ?? NULL;
+      if ($stored === NULL) {
+        // Never set, or explicitly set to NULL: value-less either way.
         if ($definition->isRequired()) {
           $violations->add(new ConstraintViolation(
             new TranslatableMarkup('The @name output is required but was not provided.', ['@name' => $name]),
@@ -123,7 +160,8 @@ trait TypedOutputsTrait {
         }
         continue;
       }
-      foreach ($this->validateOutputValue($definition, $this->outputs[$name]->getContextValue()) as $violation) {
+      $value = $this->getTypedDataManager()->getCanonicalRepresentation($stored);
+      foreach ($this->validateOutputValue($definition, $value) as $violation) {
         $violations->add(new ConstraintViolation(
           new TranslatableMarkup('Output @name: @message', ['@name' => $name, '@message' => $violation->getMessage()]),
           $violation->getMessageTemplate(),
@@ -143,8 +181,10 @@ trait TypedOutputsTrait {
    * Mirrors TypedInputsTrait::validateInputValue(): optional NULL values
    * pass, multiple values and list items are checked one by one with their
    * position named, map properties are checked against their own
-   * definitions, entity values only have to be entities, and everything
-   * else goes through core's typed data validation.
+   * definitions, entity values are checked against the definition-level
+   * constraints of the effective definition - which carry the declared
+   * entity type and bundle - without validating their fields, and
+   * everything else goes through core's typed data validation.
    *
    * @param \Drupal\tool\TypedData\OutputDefinitionInterface $definition
    *   The output definition.
@@ -199,10 +239,10 @@ trait TypedOutputsTrait {
     }
     try {
       $this->resetTypedDataPrototypes($definition);
-      $context = new Context($definition, $value);
-      $data_type = $context->getContextData()->getDataDefinition()->getDataType();
+      $typed_data = $this->getTypedDataManager()->create(EffectiveDataDefinition::createFrom($definition), $value);
+      $data_type = $typed_data->getDataDefinition()->getDataType();
       if ($data_type === 'entity' || str_starts_with($data_type, 'entity:')) {
-        if (!$context->getContextData()->getValue() instanceof EntityInterface) {
+        if (!$typed_data->getValue() instanceof EntityInterface) {
           $violations->add(new ConstraintViolation(
             new TranslatableMarkup('The @label output must be an entity.', ['@label' => $definition->getLabel()]),
             '',
@@ -212,9 +252,15 @@ trait TypedOutputsTrait {
             NULL
           ));
         }
+        else {
+          // Definition-level constraints only: the effective definition's
+          // dynamic EntityType and Bundle constraints check the declared
+          // type without recursing into field validation.
+          $violations->addAll($this->getTypedDataManager()->getValidator()->validate($typed_data, $typed_data->getConstraints()));
+        }
       }
       else {
-        $violations->addAll($context->validate());
+        $violations->addAll($typed_data->validate());
       }
     }
     catch (\Throwable $e) {
@@ -231,6 +277,29 @@ trait TypedOutputsTrait {
       ));
     }
     return $violations;
+  }
+
+  /**
+   * Builds a core context carrying an output's stored value.
+   *
+   * Serves the deprecated context accessors during the #3583018 window;
+   * leaves with them in #3583019.
+   *
+   * @param string $name
+   *   The output name.
+   *
+   * @return \Drupal\Core\Plugin\Context\ContextInterface
+   *   A context minted on demand; not stored, so mutating it does not
+   *   change the output value.
+   */
+  private function mintOutputContext(string $name): ContextInterface {
+    $definition = $this->getOutputDefinition($name);
+    assert($definition instanceof ContextDefinitionInterface);
+    $stored = $this->outputs[$name] ?? NULL;
+    $value = $stored instanceof TypedDataInterface
+      ? $this->getTypedDataManager()->getCanonicalRepresentation($stored)
+      : NULL;
+    return new Context($definition, $value);
   }
 
 }

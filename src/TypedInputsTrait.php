@@ -2,13 +2,17 @@
 
 namespace Drupal\tool;
 
+use Drupal\Component\Plugin\Exception\ContextException;
 use Drupal\Core\DependencyInjection\DependencySerializationTrait;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Plugin\Context\Context;
+use Drupal\Core\Plugin\Context\ContextDefinitionInterface;
 use Drupal\Core\Plugin\Context\ContextInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\Core\TypedData\TypedDataInterface;
 use Drupal\Core\TypedData\TypedDataTrait;
 use Drupal\tool\Exception\InputException;
+use Drupal\tool\TypedData\EffectiveDataDefinition;
 use Drupal\tool\TypedData\InputDefinitionInterface;
 use Drupal\tool\TypedData\InputDefinitionRefinerInterface;
 use Drupal\Core\TypedData\ListDataDefinition;
@@ -43,7 +47,13 @@ trait TypedInputsTrait {
   /**
    * The storage for input and configuration values.
    *
-   * @var array<string, array<string, \Drupal\Core\Plugin\Context\ContextInterface>>
+   * Values are held as typed data; only explicitly set names have an
+   * entry. A NULL entry marks a name explicitly set to NULL: it has no
+   * typed data - map and list typed data would read a stored NULL back as
+   * an empty array - and reads resolve through the definition default,
+   * the way a value-less core Context resolved before #3583018.
+   *
+   * @var array<string, array<string, \Drupal\Core\TypedData\TypedDataInterface|null>>
    */
   protected array $storage = [];
 
@@ -120,9 +130,15 @@ trait TypedInputsTrait {
     if ($definition->isLocked()) {
       $value = $this->prepareExecutableValue($name, $definition, $definition->getDefaultValue(), self::INPUT_SOURCE_LOCKED);
     }
-    // Next, check if an input value has been set.
-    elseif (isset($this->storage[self::STORAGE_INPUT][$name])) {
-      $value = $this->prepareExecutableValue($name, $definition, $this->storage[self::STORAGE_INPUT][$name]->getContextValue(), self::INPUT_SOURCE_INPUT);
+    // Next, check if an input value has been set. An explicit NULL keeps
+    // the input as the executable source but resolves through the
+    // definition default, as a value-less core Context did.
+    elseif (array_key_exists($name, $this->storage[self::STORAGE_INPUT] ?? [])) {
+      $stored = $this->storage[self::STORAGE_INPUT][$name];
+      $value = $stored instanceof TypedDataInterface
+        ? $this->getTypedDataManager()->getCanonicalRepresentation($stored)
+        : $this->resolveDefaultValue($definition);
+      $value = $this->prepareExecutableValue($name, $definition, $value, self::INPUT_SOURCE_INPUT);
     }
     // Next, check if a configuration value has been set.
     elseif ($this->hasConfigurationValue($name)) {
@@ -182,7 +198,9 @@ trait TypedInputsTrait {
     foreach ($input_definitions as $name => $definition) {
       if (isset($old_input_definitions[$name]) && $old_input_definitions[$name] !== $definition && $this->hasInputValue($name)) {
         $value = $this->getInputValue($name);
-        $this->setInput($name, new Context($definition, $value));
+        $this->storage[self::STORAGE_INPUT][$name] = $value === NULL
+          ? NULL
+          : $this->getTypedDataManager()->create(EffectiveDataDefinition::createFrom($definition), $value);
       }
     }
     return $this;
@@ -232,37 +250,98 @@ trait TypedInputsTrait {
    * {@inheritdoc}
    */
   public function getInputs(): array {
-    // Make sure all input objects are initialized.
-    foreach ($this->getInputDefinitions() as $name => $definition) {
-      $this->getInput($name);
+    @trigger_error('Drupal\tool\TypedInputsInterface::getInputs() is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Use getInputValues() or getInputData() instead. See https://git.drupalcode.org/project/tool/-/work_items/3583019', E_USER_DEPRECATED);
+    $inputs = [];
+    foreach (array_keys($this->getInputDefinitions()) as $name) {
+      $inputs[$name] = $this->mintInputContext($name);
     }
-    return $this->storage[self::STORAGE_INPUT] ?? [];
+    return $inputs;
   }
 
   /**
    * {@inheritdoc}
    */
   public function getInput(string $name): ContextInterface {
-    // Check for a valid input value.
-    if (!isset($this->storage[self::STORAGE_INPUT][$name])) {
-      $this->storage[self::STORAGE_INPUT][$name] = new Context($this->getInputDefinition($name));
-    }
-    return $this->storage[self::STORAGE_INPUT][$name];
+    @trigger_error('Drupal\tool\TypedInputsInterface::getInput() is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Use getInputData() or getInputValue() instead. See https://git.drupalcode.org/project/tool/-/work_items/3583019', E_USER_DEPRECATED);
+    return $this->mintInputContext($name);
   }
 
   /**
    * {@inheritdoc}
    */
   public function setInput(string $name, ContextInterface $input): static {
-    $this->storage[self::STORAGE_INPUT][$name] = $input;
+    @trigger_error('Drupal\tool\TypedInputsInterface::setInput() is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Use setInputValue() instead. See https://git.drupalcode.org/project/tool/-/work_items/3583019', E_USER_DEPRECATED);
+    $definition = $this->getInputDefinition($name);
+    $value = $input->hasContextValue() ? $input->getContextValue() : NULL;
+    // Mirrors setInputValue(): a value-less context stores the NULL marker.
+    $this->storage[self::STORAGE_INPUT][$name] = $value === NULL
+      ? NULL
+      : $this->getTypedDataManager()->create(EffectiveDataDefinition::createFrom($definition), $value);
     return $this;
   }
 
   /**
    * {@inheritdoc}
    */
+  public function getInputData(string $name): TypedDataInterface {
+    $definition = $this->getInputDefinition($name);
+    $stored = $this->storage[self::STORAGE_INPUT][$name] ?? NULL;
+    $value = $stored instanceof TypedDataInterface
+      ? $this->getTypedDataManager()->getCanonicalRepresentation($stored)
+      : $definition->getDefaultValue();
+    return $this->getTypedDataManager()
+      ->create(EffectiveDataDefinition::createFrom($definition), $value);
+  }
+
+  /**
+   * Resolves the value of an input without a stored value.
+   *
+   * @param \Drupal\tool\TypedData\InputDefinitionInterface $definition
+   *   The input definition.
+   *
+   * @return mixed
+   *   The definition's default value.
+   *
+   * @throws \Drupal\Component\Plugin\Exception\ContextException
+   *   When the definition is required and has no default value - the same
+   *   resolution core's Context applied to a value-less context.
+   */
+  private function resolveDefaultValue(InputDefinitionInterface $definition): mixed {
+    $default_value = $definition->getDefaultValue();
+    if (!isset($default_value) && $definition->isRequired()) {
+      throw new ContextException("The '{$definition->getDataType()}' context is required and not present.");
+    }
+    return $default_value;
+  }
+
+  /**
+   * Builds a core context carrying an input's stored value.
+   *
+   * Serves the deprecated context accessors during the #3583018 window;
+   * leaves with them in #3583019.
+   *
+   * @param string $name
+   *   The input name.
+   *
+   * @return \Drupal\Core\Plugin\Context\ContextInterface
+   *   A context minted on demand; not stored, so mutating it does not
+   *   change the input value.
+   */
+  private function mintInputContext(string $name): ContextInterface {
+    $definition = $this->getInputDefinition($name);
+    assert($definition instanceof ContextDefinitionInterface);
+    $stored = $this->storage[self::STORAGE_INPUT][$name] ?? NULL;
+    $value = $stored instanceof TypedDataInterface
+      ? $this->getTypedDataManager()->getCanonicalRepresentation($stored)
+      : NULL;
+    return new Context($definition, $value);
+  }
+
+  /**
+   * {@inheritdoc}
+   */
   public function hasInputValue(string $name): bool {
-    return isset($this->storage[self::STORAGE_INPUT][$name]);
+    return array_key_exists($name, $this->storage[self::STORAGE_INPUT] ?? []);
   }
 
   /**
@@ -271,7 +350,14 @@ trait TypedInputsTrait {
   public function getInputValues(): array {
     $values = [];
     foreach ($this->getInputDefinitions() as $name => $definition) {
-      $values[$name] = isset($this->storage[self::STORAGE_INPUT][$name]) ? $this->storage[self::STORAGE_INPUT][$name]->getContextValue() : NULL;
+      if (!array_key_exists($name, $this->storage[self::STORAGE_INPUT] ?? [])) {
+        $values[$name] = NULL;
+        continue;
+      }
+      $stored = $this->storage[self::STORAGE_INPUT][$name];
+      $values[$name] = $stored instanceof TypedDataInterface
+        ? $this->getTypedDataManager()->getCanonicalRepresentation($stored)
+        : $this->resolveDefaultValue($definition);
     }
     return $values;
   }
@@ -280,7 +366,15 @@ trait TypedInputsTrait {
    * {@inheritdoc}
    */
   public function getInputValue(string $name): mixed {
-    return $this->getInput($name)->getContextValue();
+    $stored = $this->storage[self::STORAGE_INPUT][$name] ?? NULL;
+    if ($stored instanceof TypedDataInterface) {
+      return $this->getTypedDataManager()->getCanonicalRepresentation($stored);
+    }
+    // An input that was never set, or was set to NULL, reads as its default
+    // value, while a required input without one throws - the same
+    // resolution core's Context applied before #3583018. An undeclared
+    // name throws from the definition lookup.
+    return $this->resolveDefaultValue($this->getInputDefinition($name));
   }
 
   /**
@@ -300,7 +394,14 @@ trait TypedInputsTrait {
       throw new InputException((string) new TranslatableMarkup('The @name input must not contain NULL items.', ['@name' => $name]));
     }
     try {
-      $this->setInput($name, Context::createFromContext($this->getInput($name), $value));
+      // A NULL value stores a marker rather than typed data holding NULL:
+      // core Context never stored a NULL either (it produced a value-less
+      // context), and map or list typed data would read a stored NULL back
+      // as an empty array. Reads then resolve through the definition
+      // default, exactly as they did for a value-less context.
+      $this->storage[self::STORAGE_INPUT][$name] = $value === NULL
+        ? NULL
+        : $this->getTypedDataManager()->create(EffectiveDataDefinition::createFrom($definition), $value);
     }
     catch (\InvalidArgumentException $e) {
       // Typed data rejects structurally un-storable values (e.g. a string
@@ -442,26 +543,15 @@ trait TypedInputsTrait {
   public function validateInputs(): ConstraintViolationListInterface {
     $values = [];
     foreach ($this->getInputDefinitions(TRUE) as $name => $definition) {
-      $context = NULL;
-      if (!$definition->isLocked()) {
-        if ($this->hasInputValue($name)) {
-          $context = $this->getInput($name);
-        }
-        elseif ($this->hasConfigurationValue($name)) {
-          $configuration = $this->getConfigurationValue($name, TRUE);
-          if ($configuration instanceof ContextInterface) {
-            $context = $configuration;
-          }
-        }
-      }
-
-      // Core Context::getContextValue() throws before validation for an empty
-      // required context with no default. Detect only that state here so
-      // unrelated resolution exceptions continue to propagate.
-      if ($definition->isRequired()
-        && $definition->getDefaultValue() === NULL
-        && $context instanceof ContextInterface
-        && !$context->hasContextValue()) {
+      // An input or configuration value explicitly set to NULL resolves
+      // through the definition default, which throws for a required
+      // definition without one. Report that state as a violation instead,
+      // the way the value-less core Context guard did before #3583018.
+      $explicit_null = !$definition->isLocked()
+        && (array_key_exists($name, $this->storage[self::STORAGE_INPUT] ?? [])
+          ? $this->storage[self::STORAGE_INPUT][$name] === NULL
+          : ($this->hasConfigurationValue($name) && $this->storage[self::STORAGE_CONFIGURATION][$name] === NULL));
+      if ($explicit_null && $definition->isRequired() && $definition->getDefaultValue() === NULL) {
         $values[$name] = NULL;
       }
       else {
@@ -563,10 +653,13 @@ trait TypedInputsTrait {
       else {
         try {
           $this->resetTypedDataPrototypes($definition);
-          $context = new Context($definition, $value);
-          $context_data_type = $context->getContextData()->getDataDefinition()->getDataType();
-          if ($context_data_type === 'entity' || str_starts_with($context_data_type, 'entity:')) {
-            if (!$context->getContextData()->getValue() instanceof ContentEntityInterface) {
+          $typed_data = $this->getTypedDataManager()->create(EffectiveDataDefinition::createFrom($definition), $value);
+          // The effective definition wraps a multiple definition in a list,
+          // so a multivalue entity input reads as 'list' here and takes the
+          // typed-data branch, as it did when core Context held the value.
+          $data_type = $typed_data->getDataDefinition()->getDataType();
+          if ($data_type === 'entity' || str_starts_with($data_type, 'entity:')) {
+            if (!$typed_data->getValue() instanceof ContentEntityInterface) {
               $violations->add(new ConstraintViolation(
                 new TranslatableMarkup('The @label input must be an entity.', ['@label' => $definition->getLabel()]),
                 '',
@@ -578,7 +671,7 @@ trait TypedInputsTrait {
             }
           }
           else {
-            $violations->addAll($context->validate());
+            $violations->addAll($typed_data->validate());
           }
         }
         catch (\Exception $e) {
@@ -610,8 +703,8 @@ trait TypedInputsTrait {
    * @param string $name
    *   The name of the configuration value.
    * @param bool $return_typed_data
-   *   TRUE to return the stored Context wrapper, FALSE (default) to return
-   *   the plain value.
+   *   TRUE to return the stored typed data, FALSE (default) to return the
+   *   plain value.
    *
    * @return mixed
    *   The configuration value, or NULL if not set.
@@ -620,9 +713,13 @@ trait TypedInputsTrait {
     if (!$this->hasConfigurationValue($name)) {
       return NULL;
     }
-    return $return_typed_data
-      ? $this->storage[self::STORAGE_CONFIGURATION][$name]
-      : $this->storage[self::STORAGE_CONFIGURATION][$name]->getContextValue();
+    $stored = $this->storage[self::STORAGE_CONFIGURATION][$name];
+    if ($return_typed_data) {
+      return $stored;
+    }
+    return $stored instanceof TypedDataInterface
+      ? $this->getTypedDataManager()->getCanonicalRepresentation($stored)
+      : $this->resolveDefaultValue($this->getInputDefinition($name));
   }
 
   /**
@@ -652,11 +749,12 @@ trait TypedInputsTrait {
         }
       }
     }
-    if ($this->hasConfigurationValue($name)) {
-      $this->storage[self::STORAGE_CONFIGURATION][$name] = Context::createFromContext($this->storage[self::STORAGE_CONFIGURATION][$name], $value);
-    }
-    elseif ($this->hasInputDefinition($name)) {
-      $this->storage[self::STORAGE_CONFIGURATION][$name] = new Context($this->getInputDefinition($name), $value);
+    if ($this->hasInputDefinition($name)) {
+      // A NULL value stores the marker, the same resolution
+      // setInputValue() applies: reads fall back to the definition default.
+      $this->storage[self::STORAGE_CONFIGURATION][$name] = $value === NULL
+        ? NULL
+        : $this->getTypedDataManager()->create(EffectiveDataDefinition::createFrom($this->getInputDefinition($name)), $value);
     }
     // @todo Check what to do if definition doesn't exist.
     return $this;
@@ -672,7 +770,7 @@ trait TypedInputsTrait {
    *   TRUE if the configuration value exists, FALSE otherwise.
    */
   public function hasConfigurationValue(string $name): bool {
-    return isset($this->storage[self::STORAGE_CONFIGURATION][$name]);
+    return array_key_exists($name, $this->storage[self::STORAGE_CONFIGURATION] ?? []);
   }
 
 }

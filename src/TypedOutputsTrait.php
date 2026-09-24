@@ -214,9 +214,17 @@ trait TypedOutputsTrait {
     }
     try {
       $this->resetTypedDataPrototypes($definition);
-      $typed_data = $this->getTypedDataManager()->create(EffectiveDataDefinition::createFrom($definition), $value);
+      $effective_definition = EffectiveDataDefinition::createFrom($definition);
+      $typed_data = $this->getTypedDataManager()->create($effective_definition, $value);
       $data_type = $typed_data->getDataDefinition()->getDataType();
-      if ($data_type === 'entity' || str_starts_with($data_type, 'entity:')) {
+      // Every NULL reaches this point, and only for a required definition:
+      // a map property or a list item, since validateOutputs() reports a
+      // top-level NULL as not provided. A list or map carries no NotNull, so
+      // that an empty one stays valid; reject its NULL here.
+      if ($value === NULL && EffectiveDataDefinition::isCollection($effective_definition)) {
+        $violations->addAll($this->validateCollectionNotNull($typed_data));
+      }
+      elseif ($data_type === 'entity' || str_starts_with($data_type, 'entity:')) {
         if (!$typed_data->getValue() instanceof EntityInterface) {
           $violations->add(new ConstraintViolation(
             new TranslatableMarkup('The @label output must be an entity.', ['@label' => $definition->getLabel()]),

@@ -4,8 +4,12 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\tool\Kernel\TypedData;
 
-use Drupal\Core\Plugin\Context\Context;
+use Drupal\Core\TypedData\TypedDataManagerInterface;
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\tool\FailureCategory;
+use Drupal\tool\Tool\ToolDefinition;
+use Drupal\tool\Tool\ToolInterface;
+use Drupal\tool\TypedData\EffectiveDataDefinition;
 use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\TypedData\InputDefinitionInterface;
 use Drupal\tool\TypedData\ListInputDefinition;
@@ -18,12 +22,18 @@ use Drupal\tool\TypedInputsInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use Symfony\Component\Validator\ConstraintViolationListInterface;
 
 /**
  * Tests that "required" means present, not non-empty, for lists and maps.
  *
  * The published JSON Schema lists a required list as a plain array, which
- * allows [], so validation must allow it too.
+ * allows [], so validation must allow it too. Required still rejects NULL,
+ * and a minimum size comes only from a declared Count constraint.
+ *
+ * Definitions are added to the plugin definition or the instance inside
+ * each test rather than declared on a fixture, so the discovery-wide schema
+ * acceptance matrix never feeds them samples.
  */
 #[Group('tool')]
 #[RunTestsInSeparateProcesses]
@@ -36,10 +46,20 @@ final class RequiredEmptyCollectionTest extends KernelTestBase {
 
   /**
    * An empty required list or map output is valid.
+   *
+   * Checked on the tool, where ToolBase::execute() validates outputs, and on
+   * the effective definition alone, which is what typed data built from it
+   * elsewhere validates against.
    */
   #[DataProvider('emptyOutputs')]
   public function testEmptyRequiredOutputIsValid(OutputDefinitionInterface $definition, array $value): void {
-    $this->assertCount(0, (new Context($definition, $value))->validate());
+    $tool = $this->createPlainStructureTool('subject', $definition);
+    $tool->setOutputValue('subject', $value);
+    $violations = $tool->validateOutputs();
+    $this->assertCount(0, $violations, (string) $violations);
+
+    $violations = $this->typedDataManager()->create(EffectiveDataDefinition::createFrom($definition), $value)->validate();
+    $this->assertCount(0, $violations, (string) $violations);
   }
 
   /**
@@ -55,11 +75,19 @@ final class RequiredEmptyCollectionTest extends KernelTestBase {
       [],
     ];
     yield 'map output without properties' => [new MapOutputDefinition('Settings', 'The settings.', TRUE), []];
+    yield 'map declared on the plain output class' => [new OutputDefinition('map', 'Settings', 'The settings.'), []];
+    yield 'list declared on the plain output class' => [new OutputDefinition('list', 'Rows', 'The rows.'), []];
     yield 'required list property of a map' => [
       new MapOutputDefinition('Document', 'A document.', TRUE, FALSE, NULL, [], [
         'problems' => new OutputDefinition('string', 'Problems', 'What the check found.', TRUE, TRUE),
       ]),
       ['problems' => []],
+    ];
+    yield 'required map property of a map' => [
+      new MapOutputDefinition('Document', 'A document.', TRUE, FALSE, NULL, [], [
+        'settings' => new OutputDefinition('map', 'Settings', 'The settings.'),
+      ]),
+      ['settings' => []],
     ];
   }
 
@@ -67,9 +95,90 @@ final class RequiredEmptyCollectionTest extends KernelTestBase {
    * A required scalar output still rejects NULL.
    */
   public function testNullRequiredScalarOutputIsInvalid(): void {
-    $violations = (new Context(new OutputDefinition('string', 'Title', 'The title.'), NULL))->validate();
+    $definition = EffectiveDataDefinition::createFrom(new OutputDefinition('string', 'Title', 'The title.'));
+    $violations = $this->typedDataManager()->create($definition, NULL)->validate();
     $this->assertCount(1, $violations);
     $this->assertSame('This value should not be null.', (string) $violations[0]->getMessage());
+  }
+
+  /**
+   * A required list or map output set to NULL is not provided.
+   */
+  #[DataProvider('requiredCollectionOutputs')]
+  public function testNullRequiredOutputIsNotProvided(OutputDefinitionInterface $definition): void {
+    $tool = $this->createPlainStructureTool('subject', $definition);
+    $tool->setOutputValue('subject', NULL);
+    $this->assertMessages(['The subject output is required but was not provided.'], $tool->validateOutputs());
+  }
+
+  /**
+   * Required list and map outputs.
+   *
+   * @return iterable<string, array{\Drupal\tool\TypedData\OutputDefinitionInterface}>
+   *   The definition.
+   */
+  public static function requiredCollectionOutputs(): iterable {
+    yield 'multiple output' => [new OutputDefinition('string', 'Tags', 'The tags.', TRUE, TRUE)];
+    yield 'list output' => [new ListOutputDefinition('Tags', 'The tags.', TRUE, FALSE, NULL, [], new OutputDefinition('string', 'Tag', 'A tag.'))];
+    yield 'map output without properties' => [new MapOutputDefinition('Settings', 'The settings.', TRUE)];
+    yield 'map declared on the plain output class' => [new OutputDefinition('map', 'Settings', 'The settings.')];
+  }
+
+  /**
+   * A NULL nested in a required list or map output is rejected.
+   *
+   * The message is the one NotNull reported before, with the position named.
+   *
+   * @param \Drupal\tool\TypedData\OutputDefinitionInterface $definition
+   *   The output definition.
+   * @param array<mixed> $value
+   *   The value holding a NULL where a list or map is required.
+   * @param string $message
+   *   The expected violation message.
+   */
+  #[DataProvider('nestedNullOutputs')]
+  public function testNestedNullRequiredOutputIsInvalid(OutputDefinitionInterface $definition, array $value, string $message): void {
+    $tool = $this->createPlainStructureTool('subject', $definition);
+    $tool->setOutputValue('subject', $value);
+    $this->assertMessages([$message], $tool->validateOutputs());
+  }
+
+  /**
+   * Outputs holding a NULL where a required list or map belongs.
+   *
+   * A NULL item of a multiple map output is not listed: typed-data storage
+   * reads it back as an empty map before validation runs.
+   *
+   * @return iterable<string, array{\Drupal\tool\TypedData\OutputDefinitionInterface, array<mixed>, string}>
+   *   The definition, the value and the expected message.
+   */
+  public static function nestedNullOutputs(): iterable {
+    yield 'map property' => [
+      new MapOutputDefinition('Document', 'A document.', TRUE, FALSE, NULL, [], [
+        'settings' => new OutputDefinition('map', 'Settings', 'The settings.'),
+      ]),
+      ['settings' => NULL],
+      'Output subject: (property settings) This value should not be null.',
+    ];
+    yield 'multiple property' => [
+      new MapOutputDefinition('Document', 'A document.', TRUE, FALSE, NULL, [], [
+        'problems' => new OutputDefinition('string', 'Problems', 'What the check found.', TRUE, TRUE),
+      ]),
+      ['problems' => NULL],
+      'Output subject: (property problems) This value should not be null.',
+    ];
+    yield 'list property' => [
+      new MapOutputDefinition('Document', 'A document.', TRUE, FALSE, NULL, [], [
+        'rows' => new ListOutputDefinition('Rows', 'The rows.', TRUE, FALSE, NULL, [], new OutputDefinition('string', 'Row', 'A row.')),
+      ]),
+      ['rows' => NULL],
+      'Output subject: (property rows) This value should not be null.',
+    ];
+    yield 'list item' => [
+      new ListOutputDefinition('Rows', 'The rows.', TRUE, FALSE, NULL, [], new MapOutputDefinition('Row', 'A row.', TRUE)),
+      [NULL],
+      'Output subject: (item 0) This value should not be null.',
+    ];
   }
 
   /**
@@ -80,11 +189,13 @@ final class RequiredEmptyCollectionTest extends KernelTestBase {
     $tool = $this->container->get('plugin.manager.tool')->createInstance('comprehensive_types_tool');
     $this->assertInstanceOf(TypedInputsInterface::class, $tool);
 
-    $this->assertCount(0, $tool->validateInputValue($definition, []), 'An empty value is present.');
+    $violations = $tool->validateInputValue($definition, []);
+    $this->assertCount(0, $violations, 'An empty value is present. ' . $violations);
 
-    $violations = $tool->validateInputValue($definition, NULL);
-    $this->assertCount(1, $violations, 'NULL is missing.');
-    $this->assertSame('This value should not be null.', (string) $violations[0]->getMessage());
+    $this->assertMessages(['This value should not be null.'], $tool->validateInputValue($definition, NULL));
+
+    $violations = $this->typedDataManager()->create(EffectiveDataDefinition::createFrom($definition), [])->validate();
+    $this->assertCount(0, $violations, (string) $violations);
   }
 
   /**
@@ -97,15 +208,208 @@ final class RequiredEmptyCollectionTest extends KernelTestBase {
     yield 'multiple input' => [new InputDefinition('string', 'Tags', 'The tags.', TRUE, TRUE)];
     yield 'list input' => [new ListInputDefinition('Tags', 'The tags.', TRUE, FALSE, NULL, [], new InputDefinition('string', 'Tag', 'A tag.'))];
     yield 'map input without properties' => [new MapInputDefinition('Settings', 'The settings.', TRUE)];
+    yield 'map declared on the plain input class' => [new InputDefinition('map', 'Settings', 'The settings.')];
+    yield 'list declared on the plain input class' => [new InputDefinition('list', 'Rows', 'The rows.')];
+  }
+
+  /**
+   * A NULL nested in a required list or map input is rejected.
+   *
+   * @param \Drupal\tool\TypedData\InputDefinitionInterface $definition
+   *   The input definition.
+   * @param array<mixed> $value
+   *   The value holding a NULL where a list or map is required.
+   * @param string $message
+   *   The expected violation message.
+   */
+  #[DataProvider('nestedNullInputs')]
+  public function testNestedNullRequiredInputIsInvalid(InputDefinitionInterface $definition, array $value, string $message): void {
+    $tool = $this->container->get('plugin.manager.tool')->createInstance('comprehensive_types_tool');
+    $this->assertInstanceOf(TypedInputsInterface::class, $tool);
+    $this->assertMessages([$message], $tool->validateInputValue($definition, $value));
+  }
+
+  /**
+   * Inputs holding a NULL where a required list or map belongs.
+   *
+   * @return iterable<string, array{\Drupal\tool\TypedData\InputDefinitionInterface, array<mixed>, string}>
+   *   The definition, the value and the expected message.
+   */
+  public static function nestedNullInputs(): iterable {
+    yield 'map property' => [
+      new MapInputDefinition('Document', 'A document.', TRUE, FALSE, NULL, [], [
+        'settings' => new InputDefinition('map', 'Settings', 'The settings.'),
+      ]),
+      ['settings' => NULL],
+      '(property settings) This value should not be null.',
+    ];
+    yield 'list property' => [
+      new MapInputDefinition('Document', 'A document.', TRUE, FALSE, NULL, [], [
+        'rows' => new ListInputDefinition('Rows', 'The rows.', TRUE, FALSE, NULL, [], new InputDefinition('string', 'Row', 'A row.')),
+      ]),
+      ['rows' => NULL],
+      '(property rows) This value should not be null.',
+    ];
+    yield 'list item' => [
+      new ListInputDefinition('Rows', 'The rows.', TRUE, FALSE, NULL, [], new MapInputDefinition('Row', 'A row.', TRUE)),
+      [NULL],
+      '(item 0) This value should not be null.',
+    ];
+    yield 'multiple item' => [
+      new InputDefinition('map', 'Rows', 'The rows.', TRUE, TRUE),
+      [NULL],
+      '(item 0) This value should not be null.',
+    ];
+  }
+
+  /**
+   * A required list or map input set to NULL fails validateInputs().
+   *
+   * Inputs have no value-less marker check of their own: the NULL reaches
+   * the value walker, which rejects it.
+   */
+  public function testNullRequiredInputFailsValidateInputs(): void {
+    $tool = $this->container->get('plugin.manager.tool')->createInstance('plain_structure_tool');
+    $this->assertInstanceOf(TypedInputsInterface::class, $tool);
+    $tool->setInputDefinitions($tool->getInputDefinitions(TRUE) + [
+      'settings' => new InputDefinition('map', 'Settings', 'The settings.'),
+    ]);
+
+    $this->assertMessages(['Input settings: This value should not be null.'], $tool->validateInputs(), 'A required input never set.');
+
+    $tool->setInputValue('settings', NULL);
+    $this->assertMessages(['Input settings: This value should not be null.'], $tool->validateInputs(), 'A required input set to NULL.');
+
+    $tool->setInputValue('settings', []);
+    $violations = $tool->validateInputs();
+    $this->assertCount(0, $violations, (string) $violations);
+  }
+
+  /**
+   * A declared Count constraint still sets a minimum size.
+   */
+  public function testCountSetsTheMinimum(): void {
+    $tool = $this->container->get('plugin.manager.tool')->createInstance('comprehensive_types_tool');
+    $this->assertInstanceOf(TypedInputsInterface::class, $tool);
+    $definition = new ListInputDefinition('Tags', 'The tags.', TRUE, FALSE, NULL, ['Count' => ['min' => 1]], new InputDefinition('string', 'Tag', 'A tag.'));
+
+    $this->assertCount(1, $tool->validateInputValue($definition, []));
+    $this->assertCount(0, $tool->validateInputValue($definition, ['a']));
+  }
+
+  /**
+   * An empty required list or map output lets execute() succeed.
+   *
+   * The plain structure tool returns its options input as the summary output
+   * and its rows input as the items output.
+   */
+  #[DataProvider('executedOutputs')]
+  public function testExecuteWithEmptyRequiredOutput(string $output, string $input, OutputDefinitionInterface $definition): void {
+    $tool = $this->createPlainStructureTool($output, $definition);
+    $tool->setInputValue($input, []);
+    $tool->execute();
+
+    $result = $tool->getResult();
+    $this->assertTrue($result->isSuccess(), (string) $result->getMessage());
+    $this->assertSame([], $tool->getOutputValue($output));
+  }
+
+  /**
+   * A NULL required list or map output fails execute().
+   */
+  #[DataProvider('executedOutputs')]
+  public function testExecuteWithNullRequiredOutput(string $output, string $input, OutputDefinitionInterface $definition): void {
+    $tool = $this->createPlainStructureTool($output, $definition);
+    $tool->setInputValue($input, NULL);
+    $tool->execute();
+
+    $result = $tool->getResult();
+    $this->assertFalse($result->isSuccess());
+    $this->assertStringContainsString("The $output output is required but was not provided.", (string) $result->getMessage());
+    $this->assertSame(FailureCategory::Runtime, $result->getFailureCategory());
+  }
+
+  /**
+   * Required list and map outputs of the plain structure tool.
+   *
+   * @return iterable<string, array{string, string, \Drupal\tool\TypedData\OutputDefinitionInterface}>
+   *   The output name, the input it echoes and the output definition.
+   */
+  public static function executedOutputs(): iterable {
+    yield 'map declared on the plain output class' => [
+      'summary',
+      'options',
+      new OutputDefinition('map', 'Summary', 'The summary.'),
+    ];
+    yield 'map output without properties' => [
+      'summary',
+      'options',
+      new MapOutputDefinition('Summary', 'The summary.', TRUE),
+    ];
+    yield 'list declared on the plain output class' => [
+      'items',
+      'rows',
+      new OutputDefinition('list', 'Items', 'The items.'),
+    ];
   }
 
   /**
    * The published schema does not change: no minItems appears.
    */
   public function testSchemaIsUnchanged(): void {
-    $schema = $this->container->get('serializer')->normalize(new OutputDefinition('string', 'Tags', 'The tags.', TRUE, TRUE), 'json_schema');
+    $serializer = $this->container->get('serializer');
+    $schema = $serializer->normalize(new OutputDefinition('string', 'Tags', 'The tags.', TRUE, TRUE), 'json_schema');
     $this->assertSame('array', $schema['type']);
     $this->assertArrayNotHasKey('minItems', $schema);
+
+    $schema = $serializer->normalize(new MapOutputDefinition('Settings', 'The settings.', TRUE), 'json_schema');
+    $this->assertSame('object', $schema['type']);
+    $this->assertArrayNotHasKey('minProperties', $schema);
+  }
+
+  /**
+   * Creates the plain structure tool with an output added or replaced.
+   *
+   * The tool's own outputs are all optional, so every violation reported
+   * belongs to the given output.
+   *
+   * @param string $output
+   *   The output name.
+   * @param \Drupal\tool\TypedData\OutputDefinitionInterface $definition
+   *   The output definition.
+   */
+  private function createPlainStructureTool(string $output, OutputDefinitionInterface $definition): ToolInterface {
+    $tool = $this->container->get('plugin.manager.tool')->createInstance('plain_structure_tool');
+    $this->assertInstanceOf(ToolInterface::class, $tool);
+    $plugin_definition = $tool->getPluginDefinition();
+    $this->assertInstanceOf(ToolDefinition::class, $plugin_definition);
+    $plugin_definition->addOutputDefinition($output, $definition);
+    return $tool;
+  }
+
+  /**
+   * Asserts a violation list holds exactly the given messages.
+   *
+   * @param string[] $expected
+   *   The expected messages, in order.
+   * @param \Symfony\Component\Validator\ConstraintViolationListInterface $violations
+   *   The violations.
+   * @param string $message
+   *   The assertion message.
+   */
+  private function assertMessages(array $expected, ConstraintViolationListInterface $violations, string $message = ''): void {
+    $actual = [];
+    foreach ($violations as $violation) {
+      $actual[] = (string) $violation->getMessage();
+    }
+    $this->assertSame($expected, $actual, $message);
+  }
+
+  /**
+   * Gets the typed data manager.
+   */
+  private function typedDataManager(): TypedDataManagerInterface {
+    return $this->container->get('typed_data_manager');
   }
 
 }

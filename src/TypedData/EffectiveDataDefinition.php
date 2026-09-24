@@ -32,6 +32,9 @@ use Drupal\Core\TypedData\MapDataDefinition;
  * with list items validated against the declared item definition by
  * TypedInputsTrait::validateInputValue() instead.
  *
+ * A list or map is the one exception to copying the required flag across:
+ * see isCollection().
+ *
  * @internal
  *   Value-storage plumbing for TypedInputsTrait, TypedOutputsTrait and
  *   ContextDefinitionNormalizer; not a public API.
@@ -74,9 +77,11 @@ final class EffectiveDataDefinition {
     // The manager is typed as returning the interface, which has no
     // setters; every core definition class is a DataDefinition.
     assert($effective instanceof DataDefinition);
+    // A required list or map is not marked required here, so typed data
+    // adds no NotNull to it; see isCollection().
     $effective->setLabel($definition->getLabel())
       ->setDescription($definition->getDescription())
-      ->setRequired($definition->isRequired());
+      ->setRequired($definition->isRequired() && !self::isCollection($effective));
     $effective->setConstraints($effective->getConstraints() + $definition->getConstraints());
 
     if ($is_multiple) {
@@ -96,6 +101,33 @@ final class EffectiveDataDefinition {
       self::copyPropertyDefinitions($definition, $effective);
     }
     return $effective;
+  }
+
+  /**
+   * Determines whether an effective definition describes a list or a map.
+   *
+   * For a list or map, "required" means present, not non-empty: the
+   * published JSON Schema allows [] and {} for a required list or map, and
+   * the advertised minimum comes only from a Count constraint the author
+   * declares (#3583040). Typed data disagrees. Each getConstraints() call adds
+   * NotNull through TypedDataManager::getDefaultConstraints() whenever
+   * isRequired() is TRUE, and core's NotNullConstraintValidator reads an
+   * empty list or map as NULL. So createFrom() does not mark the rebuilt
+   * definition of a list or map required - the only way to keep NotNull
+   * off it - and the value walkers reject NULL for a required one
+   * themselves.
+   *
+   * @param \Drupal\Core\TypedData\DataDefinitionInterface $effective
+   *   A definition built by createFrom().
+   *
+   * @return bool
+   *   TRUE for a list definition, including the list wrapping a multiple
+   *   definition, and for a map definition.
+   *
+   * @see \Drupal\tool\ValueViolationsTrait::validateCollectionNotNull()
+   */
+  public static function isCollection(DataDefinitionInterface $effective): bool {
+    return $effective instanceof ListDataDefinitionInterface || $effective instanceof MapDataDefinition;
   }
 
   /**

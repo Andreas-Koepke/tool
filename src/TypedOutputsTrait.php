@@ -53,7 +53,6 @@ trait TypedOutputsTrait {
    * {@inheritdoc}
    */
   public function getOutputs(): array {
-    // phpcs:ignore Drupal.Semantics.FunctionTriggerError.TriggerErrorSeeUrlFormat -- This project's issues are GitLab work items; drupal.org issue URLs 404.
     @trigger_error('Drupal\tool\TypedOutputsInterface::getOutputs() is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Use getOutputValues() or getOutputData() instead. See https://git.drupalcode.org/project/tool/-/work_items/3583019', E_USER_DEPRECATED);
     $outputs = [];
     foreach (array_keys($this->getOutputDefinitions()) as $name) {
@@ -66,7 +65,6 @@ trait TypedOutputsTrait {
    * {@inheritdoc}
    */
   public function getOutput(string $name): ContextInterface {
-    // phpcs:ignore Drupal.Semantics.FunctionTriggerError.TriggerErrorSeeUrlFormat -- This project's issues are GitLab work items; drupal.org issue URLs 404.
     @trigger_error('Drupal\tool\TypedOutputsInterface::getOutput() is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Use getOutputData() or getOutputValue() instead. See https://git.drupalcode.org/project/tool/-/work_items/3583019', E_USER_DEPRECATED);
     return $this->mintOutputContext($name);
   }
@@ -181,10 +179,10 @@ trait TypedOutputsTrait {
    * Mirrors TypedInputsTrait::validateInputValue(): optional NULL values
    * pass, multiple values and list items are checked one by one with their
    * position named, map properties are checked against their own
-   * definitions, entity values are checked against the definition-level
-   * constraints of the effective definition - which carry the declared
-   * entity type and bundle - without validating their fields, and
-   * everything else goes through core's typed data validation.
+   * definitions, entity values are checked against the effective
+   * definition's EntityType and Bundle constraints only - not their
+   * fields, not the entity type's own constraints - and everything
+   * else goes through core's typed data validation.
    *
    * @param \Drupal\tool\TypedData\OutputDefinitionInterface $definition
    *   The output definition.
@@ -253,10 +251,22 @@ trait TypedOutputsTrait {
           ));
         }
         else {
-          // Definition-level constraints only: the effective definition's
-          // dynamic EntityType and Bundle constraints check the declared
-          // type without recursing into field validation.
-          $violations->addAll($this->getTypedDataManager()->getValidator()->validate($typed_data, $typed_data->getConstraints()));
+          // Only the declared-type checks run: the effective definition's
+          // dynamic EntityType and Bundle constraints. The entity type's own
+          // constraints (EntityChanged, for example) and field validation
+          // stay off.
+          $constraint_manager = $this->getTypedDataManager()->getValidationConstraintManager();
+          $declared_type_constraints = array_intersect_key(
+            $typed_data->getDataDefinition()->getConstraints(),
+            array_flip(['EntityType', 'Bundle'])
+          );
+          $constraints = [];
+          foreach ($declared_type_constraints as $constraint_name => $constraint_options) {
+            $constraints[] = $constraint_manager->create($constraint_name, $constraint_options);
+          }
+          if ($constraints) {
+            $violations->addAll($this->getTypedDataManager()->getValidator()->validate($typed_data, $constraints));
+          }
         }
       }
       else {

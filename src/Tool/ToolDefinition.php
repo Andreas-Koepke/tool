@@ -111,8 +111,7 @@ class ToolDefinition extends PluginDefinition implements DerivablePluginDefiniti
     if (isset($definition['output_definitions'])) {
       foreach ($definition['output_definitions'] as $name => $output_definition) {
         if ($output_definition instanceof ContextDefinitionInterface && !$output_definition instanceof OutputDefinitionInterface) {
-          // phpcs:ignore Drupal.Semantics.FunctionTriggerError.TriggerErrorSeeUrlFormat -- This project's issues are GitLab work items; drupal.org issue URLs 404.
-          @trigger_error(sprintf("Declaring the '%s' output with %s is deprecated in tool:1.0.0-beta9 and is removed from tool:1.0.0-rc1. Use an OutputDefinitionInterface class instead. See https://git.drupalcode.org/project/tool/-/work_items/3583019", $name, $output_definition::class), E_USER_DEPRECATED);
+          @trigger_error(sprintf("Declaring the '%s' output with %s is deprecated in tool:1.0.0-beta9 and is removed from tool:1.0.0-rc1. Use an OutputDefinitionInterface class instead. See https://git.drupalcode.org/project/tool/-/work_items/3583050", $name, $output_definition::class), E_USER_DEPRECATED);
           $output_definition = OutputDefinition::fromContextDefinition($output_definition, $name);
         }
         $this->addOutputDefinition($name, $output_definition);

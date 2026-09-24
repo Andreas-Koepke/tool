@@ -158,7 +158,7 @@ class OutputDefinitionCreateTest extends UnitTestCase {
    */
   #[IgnoreDeprecations]
   public function testToolDefinitionBridgesCoreOutput(): void {
-    $this->expectDeprecation("Declaring the 'message' output with Drupal\\Core\\Plugin\\Context\\ContextDefinition is deprecated in tool:1.0.0-beta9 and is removed from tool:1.0.0-rc1. Use an OutputDefinitionInterface class instead. See https://git.drupalcode.org/project/tool/-/work_items/3583019");
+    $this->expectDeprecation("Declaring the 'message' output with Drupal\\Core\\Plugin\\Context\\ContextDefinition is deprecated in tool:1.0.0-beta9 and is removed from tool:1.0.0-rc1. Use an OutputDefinitionInterface class instead. See https://git.drupalcode.org/project/tool/-/work_items/3583050");
     $definition = new ToolDefinition([
       'id' => 'test',
       'output_definitions' => [

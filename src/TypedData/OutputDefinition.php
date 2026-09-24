@@ -87,8 +87,8 @@ class OutputDefinition extends DataDefinition implements OutputDefinitionInterfa
    *   The output definition.
    *
    * @internal
-   *   Removed together with the ContextDefinitionInterface parentage in
-   *   https://git.drupalcode.org/project/tool/-/work_items/3583019.
+   *   Removed together with the #3583015 acceptance shim in
+   *   https://git.drupalcode.org/project/tool/-/work_items/3583050.
    */
   public static function fromContextDefinition(ContextDefinitionInterface $definition, string $name): OutputDefinitionInterface {
     if ($definition instanceof OutputDefinitionInterface) {

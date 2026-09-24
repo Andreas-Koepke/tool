@@ -314,7 +314,8 @@ class TypedDataStorageTest extends KernelTestBase {
    *
    * The rebuilt effective definition keeps core EntityDataDefinition's
    * dynamic EntityType constraint, which the families' author-only
-   * getConstraints() does not report.
+   * getConstraints() does not report. Only the declared-type checks run, so
+   * the mismatch is the one violation reported.
    *
    * @covers \Drupal\tool\TypedOutputsTrait::validateOutputs
    */
@@ -331,16 +332,55 @@ class TypedDataStorageTest extends KernelTestBase {
       FALSE,
     ));
 
+    // The fixture's own required output is set, so only the subject is
+    // left to report.
+    $tool->setOutputValue('doubled', 2);
     $tool->setOutputValue('subject', User::create(['name' => 'wrong-type']));
     $violations = $tool->validateOutputs();
-    // Validating the wrong entity also runs that entity's own constraints;
-    // the type mismatch must be among the reported violations.
-    $this->assertGreaterThan(0, $violations->count());
+    // Only the declared-type checks run, so the type mismatch is the one
+    // violation reported.
+    $this->assertCount(1, $violations);
     $messages = [];
     foreach ($violations as $violation) {
       $messages[] = (string) $violation->getMessage();
     }
     $this->assertStringContainsString('entity_test', implode(' ', $messages));
+  }
+
+  /**
+   * Tests entity outputs skip the entity type's own constraints.
+   *
+   * The user entity type carries the EntityChanged constraint, which
+   * rejects an entity object older than what storage holds. Output
+   * validation only runs the declared-type checks, so a stale but
+   * otherwise valid entity passes.
+   *
+   * @covers \Drupal\tool\TypedOutputsTrait::validateOutputs
+   */
+  public function testEntityOutputSkipsEntityLevelConstraints(): void {
+    $this->installEntitySchema('user');
+    $tool = $this->toolManager->createInstance('numeric_input_tool');
+    $definition = $tool->getPluginDefinition();
+    $this->assertInstanceOf(ToolDefinition::class, $definition);
+    $definition->addOutputDefinition('subject', new EntityOutputDefinition(
+      'entity:user',
+      new TranslatableMarkup('Subject'),
+      new TranslatableMarkup('The subject user.'),
+      FALSE,
+    ));
+
+    $account = User::create(['name' => 'stale']);
+    $account->save();
+    $stale = clone $account;
+    $account->setChangedTime($account->getChangedTime() + 10);
+    $account->save();
+
+    // The fixture's own required output is set, so only the subject is
+    // left to report.
+    $tool->setOutputValue('doubled', 2);
+    $tool->setOutputValue('subject', $stale);
+    $violations = $tool->validateOutputs();
+    $this->assertCount(0, $violations, (string) $violations);
   }
 
 }

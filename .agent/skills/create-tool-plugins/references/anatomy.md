@@ -146,8 +146,9 @@ description; `description` is required, and there is no `locked`). The same
 specialized subclasses exist as for inputs: `MapOutputDefinition` (properties
 must be output definitions), `ListOutputDefinition`, `EntityOutputDefinition`.
 Do not declare outputs with core `ContextDefinition` classes — that is
-deprecated and removed in
-[#3583019](https://git.drupalcode.org/project/tool/-/work_items/3583019).
+deprecated, and
+[#3583050](https://git.drupalcode.org/project/tool/-/work_items/3583050)
+removes it before rc1.
 
 ## How a Tool runs (mental model)
 

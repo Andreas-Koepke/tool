@@ -9,7 +9,6 @@ namespace Drupal\tool\TypedData;
  *   \Drupal\tool\TypedData\MapInputDefinition or
  *   \Drupal\tool\TypedData\MapOutputDefinition instead.
  *
- * @phpcs:ignore Drupal.Commenting.Deprecated.DeprecatedWrongSeeUrlFormat -- This project's issues are GitLab work items; drupal.org issue URLs 404.
  * @see https://git.drupalcode.org/project/tool/-/work_items/3583019
  */
 class MapContextDefinition extends MapDefinitionBase {
@@ -37,7 +36,6 @@ class MapContextDefinition extends MapDefinitionBase {
    */
   // @phpstan-ignore constructor.unusedParameter
   public function __construct($data_type = 'map', $label = NULL, $required = TRUE, $multiple = FALSE, $description = NULL, $default_value = NULL, array $constraints = [], array $property_definitions = []) {
-    // phpcs:ignore Drupal.Semantics.FunctionTriggerError.TriggerErrorSeeUrlFormat -- This project's issues are GitLab work items; drupal.org issue URLs 404.
     @trigger_error('\Drupal\tool\TypedData\MapContextDefinition is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Use \Drupal\tool\TypedData\MapInputDefinition or \Drupal\tool\TypedData\MapOutputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583019', E_USER_DEPRECATED);
     parent::__construct(['type' => 'map']);
     $this->initializeBridge($label, $description, $required, $multiple, $default_value, $constraints);

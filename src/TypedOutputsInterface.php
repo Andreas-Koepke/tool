@@ -70,7 +70,11 @@ interface TypedOutputsInterface {
    *   for example) is the shared instance, so mutations to it remain
    *   visible through the tool. A resolved NULL reads back as the data
    *   type's empty shape (an empty array for maps and lists); getOutputValue()
-   *   is the value-level truth.
+   *   is the value-level truth. A list-definition value comes back with
+   *   untyped items - the effective rebuild keeps core's default item
+   *   definition, while a multiple definition's items keep their data
+   *   type - and validateOutputs() checks each item declared as an
+   *   output definition.
    */
   public function getOutputData(string $name): TypedDataInterface;
 

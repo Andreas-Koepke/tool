@@ -11,7 +11,6 @@ use Drupal\Core\Plugin\Context\ContextDefinitionInterface;
  *   \Drupal\tool\TypedData\ListInputDefinition or
  *   \Drupal\tool\TypedData\ListOutputDefinition instead.
  *
- * @phpcs:ignore Drupal.Commenting.Deprecated.DeprecatedWrongSeeUrlFormat -- This project's issues are GitLab work items; drupal.org issue URLs 404.
  * @see https://git.drupalcode.org/project/tool/-/work_items/3583019
  */
 class ListContextDefinition extends ListDefinitionBase {
@@ -39,7 +38,6 @@ class ListContextDefinition extends ListDefinitionBase {
    */
   // @phpstan-ignore constructor.unusedParameter
   public function __construct($data_type = 'list', $label = NULL, $required = TRUE, $multiple = FALSE, $description = NULL, $default_value = NULL, array $constraints = [], ?ContextDefinitionInterface $item_definition = NULL) {
-    // phpcs:ignore Drupal.Semantics.FunctionTriggerError.TriggerErrorSeeUrlFormat -- This project's issues are GitLab work items; drupal.org issue URLs 404.
     @trigger_error('\Drupal\tool\TypedData\ListContextDefinition is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Use \Drupal\tool\TypedData\ListInputDefinition or \Drupal\tool\TypedData\ListOutputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583019', E_USER_DEPRECATED);
     parent::__construct(['type' => 'list']);
     // @phpstan-ignore assign.propertyType

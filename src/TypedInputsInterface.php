@@ -221,7 +221,11 @@ interface TypedInputsInterface extends ConfigurableInterface {
    *   for example) is the shared instance, so mutations to it remain
    *   visible through the tool. A resolved NULL reads back as the data
    *   type's empty shape (an empty array for maps and lists); getInputValue()
-   *   is the value-level truth.
+   *   is the value-level truth. A list-definition value comes back with
+   *   untyped items - the effective rebuild keeps core's default item
+   *   definition, while a multiple definition's items keep their data
+   *   type - and validateInputs() checks each item declared as an
+   *   input definition.
    */
   public function getInputData(string $name): TypedDataInterface;
 

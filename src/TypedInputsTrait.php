@@ -539,20 +539,6 @@ trait TypedInputsTrait {
     if (!$definition->isRequired() && $value === NULL) {
       return $violations;
     }
-    // A required list or map accepts an empty value but not NULL. Typed data
-    // no longer rejects NULL for them; see
-    // ContextDefinitionBridgeTrait::getDataDefinition().
-    if ($value === NULL && ($definition->isMultiple() || $definition instanceof ListDataDefinition || $definition instanceof MapDataDefinition)) {
-      $violations->add(new ConstraintViolation(
-        new TranslatableMarkup('This value should not be null.'),
-        '',
-        [],
-        NULL,
-        '',
-        NULL
-      ));
-      return $violations;
-    }
     if ($definition->isMultiple() && is_array($value)) {
       $item_definition = clone $definition;
       $item_definition->setMultiple(FALSE);
@@ -608,12 +594,19 @@ trait TypedInputsTrait {
       else {
         try {
           $this->resetTypedDataPrototypes($definition);
-          $typed_data = $this->getTypedDataManager()->create(EffectiveDataDefinition::createFrom($definition), $value);
+          $effective_definition = EffectiveDataDefinition::createFrom($definition);
+          $typed_data = $this->getTypedDataManager()->create($effective_definition, $value);
           // The effective definition wraps a multiple definition in a list,
           // so a multivalue entity input reads as 'list' here and takes the
           // typed-data branch, as it did when core Context held the value.
           $data_type = $typed_data->getDataDefinition()->getDataType();
-          if ($data_type === 'entity' || str_starts_with($data_type, 'entity:')) {
+          // Every NULL reaches this branch, and only for a required
+          // definition. A list or map carries no NotNull, so that an empty
+          // one stays valid; reject its NULL here.
+          if ($value === NULL && EffectiveDataDefinition::isCollection($effective_definition)) {
+            $violations->addAll($this->validateCollectionNotNull($typed_data));
+          }
+          elseif ($data_type === 'entity' || str_starts_with($data_type, 'entity:')) {
             if (!$typed_data->getValue() instanceof ContentEntityInterface) {
               $violations->add(new ConstraintViolation(
                 new TranslatableMarkup('The @label input must be an entity.', ['@label' => $definition->getLabel()]),
@@ -651,8 +644,8 @@ trait TypedInputsTrait {
    * Validates a list input against the constraints its author declared.
    *
    * Only the declared constraints run, not the typed-data defaults: the
-   * NotNull default reads an empty list as missing, which the advertised
-   * JSON Schema does not (#3583040).
+   * effective definition carries none for collections since #3583040, and
+   * a declared Count is what bounds the list.
    *
    * @param \Drupal\Core\TypedData\ListDataDefinition&\Drupal\tool\TypedData\InputDefinitionInterface $definition
    *   The list input definition.

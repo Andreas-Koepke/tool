@@ -135,3 +135,7 @@ this, pass `input_definition_refiners` to the `#[Tool]` attribute and implement
 method receives the input being refined and the current values, and returns the
 refined definition. The attribute enforces the interface: declaring refiners on a
 class that does not implement it throws at definition build time.
+
+To replace the definition of a list input, return a `ListInputDefinition`. A
+refined definition declaring `multiple: TRUE` still converts to the list it means,
+with a deprecation notice, the same way a declaration does.

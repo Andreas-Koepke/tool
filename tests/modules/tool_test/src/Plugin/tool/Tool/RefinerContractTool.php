@@ -25,6 +25,7 @@ use Drupal\tool\TypedData\MapInputDefinition;
  * Each refined target demonstrates one branch of the contract: changing the
  * data type or the multiplicity is forbidden, while refining 'any' to a
  * concrete type and narrowing an entity type to a sub-type are permitted.
+ * A multiple definition returned for a list converts to a list first.
  */
 #[Tool(
   id: 'refiner_contract_tool',
@@ -112,6 +113,22 @@ use Drupal\tool\TypedData\MapInputDefinition;
         description: '',
       ),
     ),
+    'list_to_multiple_source' => new InputDefinition(
+      data_type: 'string',
+      label: new TranslatableMarkup('List-to-multiple source'),
+      description: new TranslatableMarkup('Triggers the list-to-multiple refinement.'),
+      required: FALSE,
+    ),
+    'list_to_multiple_target' => new ListInputDefinition(
+      label: new TranslatableMarkup('List-to-multiple target'),
+      description: new TranslatableMarkup('A list of field names refined with a new multiple definition.'),
+      required: FALSE,
+      item_definition: new InputDefinition(
+        data_type: 'string',
+        label: '',
+        description: '',
+      ),
+    ),
   ],
   input_definition_refiners: [
     'type_target' => ['type_source'],
@@ -120,6 +137,7 @@ use Drupal\tool\TypedData\MapInputDefinition;
     'entity_target' => ['entity_source'],
     'multi_to_list_target' => ['multi_to_list_source'],
     'multi_to_list_bad_target' => ['multi_to_list_bad_source'],
+    'list_to_multiple_target' => ['list_to_multiple_source'],
   ],
 )]
 final class RefinerContractTool extends ToolBase implements InputDefinitionRefinerInterface {
@@ -190,6 +208,17 @@ final class RefinerContractTool extends ToolBase implements InputDefinitionRefin
           description: new TranslatableMarkup('A string item — incompatible with map.'),
           required: FALSE,
         ),
+      ),
+      // Legal, with a deprecation: a refiner written for multiple: TRUE
+      // builds a new definition declaring it. It converts to the list it
+      // means (#3583049), which narrows the declared list.
+      'list_to_multiple_target' => new InputDefinition(
+        data_type: 'string',
+        label: $definition->getLabel(),
+        description: $definition->getDescription(),
+        required: FALSE,
+        multiple: TRUE,
+        constraints: ['Choice' => ['choices' => ['title', 'body']]],
       ),
       default => $definition,
     };

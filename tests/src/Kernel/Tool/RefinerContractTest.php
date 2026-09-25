@@ -6,6 +6,7 @@ namespace Drupal\Tests\tool\Kernel\Tool;
 
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\tool\Tool\ToolManager;
+use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
@@ -58,11 +59,17 @@ class RefinerContractTest extends KernelTestBase {
 
   /**
    * Tests that a refinement changing the multiplicity throws.
+   *
+   * A multiple definition a refiner returns converts to the list it means,
+   * with a deprecation (#3583049), so refining a single input to one changes
+   * its data type.
    */
+  #[IgnoreDeprecations]
   public function testMultiplicityChangingRefinementThrows(): void {
+    $this->expectDeprecation("Refining the 'multiple_target' input to a definition with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Return a ListInputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049");
     $tool = $this->toolManager->createInstance('refiner_contract_tool');
     $this->expectException(\LogicException::class);
-    $this->expectExceptionMessage('Refining the multiple_target input must not change its multiplicity');
+    $this->expectExceptionMessage('Refining the multiple_target input must not change its data type (string to list)');
     $tool->setInputValue('multiple_source', 'anything');
   }
 

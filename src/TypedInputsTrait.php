@@ -381,6 +381,16 @@ trait TypedInputsTrait {
           if ($dependencies_resolved && $violations->count() === 0) {
             $refined_definition = $this->refineInputDefinition($target, $original_definition, $simulated_values);
             $this->splitRefinedMultipleConstraints($plugin_definition->getInputDefinition($target), $refined_definition);
+            // A refiner written against a multiple input may build a new
+            // definition declaring multiple: TRUE. Before the narrowing check
+            // compares it to the declared list, convert it the way
+            // addInputDefinition() converts a declaration. This runs after the
+            // split above, which is meant for a list the refiner changed in
+            // place and would move the constraints of this list a second time.
+            if ($refined_definition->isMultiple() && !$refined_definition instanceof ListDataDefinition) {
+              @trigger_error(sprintf("Refining the '%s' input to a definition with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Return a ListInputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049", $target), E_USER_DEPRECATED);
+              $refined_definition = ListInputDefinition::fromMultiple($refined_definition);
+            }
             $this->assertRefinementNarrows($target, $original_definition, $refined_definition);
             $input_definitions[$target] = $refined_definition;
           }

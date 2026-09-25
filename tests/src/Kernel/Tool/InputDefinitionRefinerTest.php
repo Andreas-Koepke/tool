@@ -313,6 +313,50 @@ class InputDefinitionRefinerTest extends KernelTestBase {
   }
 
   /**
+   * Tests a refiner's new multiple definition converts to a list.
+   *
+   * A refiner written against the multiple definition may build its own
+   * definition with multiple: TRUE and a Choice, as the create-tool-plugins
+   * skill taught. The declared input is the list multiple: TRUE converts to
+   * (#3583049), so the refined definition is converted the same way, with a
+   * deprecation, before the narrowing check, and its Choice binds each item.
+   *
+   * @covers ::setInputValue
+   */
+  public function testRefinedMultipleDefinitionConvertsToList(): void {
+    $tool = $this->toolManager->createInstance('refiner_contract_tool');
+    // Capture the deprecation to pin that it fires once. Class loading can
+    // report deprecations of its own here, so only this one is kept.
+    $deprecations = [];
+    set_error_handler(static function (int $level, string $message) use (&$deprecations): bool {
+      if (str_starts_with($message, 'Refining ')) {
+        $deprecations[] = $message;
+      }
+      return TRUE;
+    }, E_USER_DEPRECATED);
+    try {
+      $tool->setInputValue('list_to_multiple_source', 'anything');
+    }
+    finally {
+      restore_error_handler();
+    }
+    $this->assertSame(["Refining the 'list_to_multiple_target' input to a definition with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Return a ListInputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049"], $deprecations);
+
+    $refined = $tool->getInputDefinition('list_to_multiple_target');
+    $this->assertInstanceOf(ListInputDefinition::class, $refined);
+    $this->assertSame([], $refined->getConstraints());
+    $this->assertSame(['title', 'body'], $refined->getItemDefinition()->getConstraints()['Choice']['choices']);
+
+    $this->assertSame('', (string) $tool->validateInputValues(['list_to_multiple_target' => ['title']]));
+    $violations = $tool->validateInputValues(['list_to_multiple_target' => ['title', 'uid']]);
+    $this->assertCount(1, $violations);
+    $this->assertSame('Input list_to_multiple_target: (item 1) The value you selected is not a valid choice.', strip_tags((string) $violations->get(0)->getMessage()));
+
+    $schema = $this->container->get('tool.definition_serializer')->normalizeInputSchema($tool);
+    $this->assertSame(['title', 'body'], $schema['properties']['list_to_multiple_target']['items']['enum'] ?? NULL);
+  }
+
+  /**
    * Tests a refiner's constraint on a declared list stays on the list.
    *
    * Only a list converted from a multiple input has its refined constraints

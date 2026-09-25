@@ -140,6 +140,34 @@ class ToolRunCommandTest extends DrushCommandTestBase {
   }
 
   /**
+   * Tests that outputs are sent the way their advertised schema describes.
+   *
+   * The command reads the formatted result, not the PHP values, so a
+   * timestamp goes out as a date-time string, a decimal as a string, and an
+   * empty map as an object.
+   */
+  public function testRunToolSendsFormattedOutputs(): void {
+    $input = new ArrayInput([]);
+    $output = new BufferedOutput();
+    $command = $this->createCommand($input, $output);
+
+    $command->runTool('timestamp_output_tool', ['input' => [], 'json' => TRUE, 'uid' => 1]);
+    $decoded = json_decode($output->fetch(), TRUE);
+    $timestamp = version_compare(\Drupal::VERSION, '11.1', '>=') ? '2026-08-01T17:55:07+00:00' : 1785606907;
+    $this->assertSame($timestamp, $decoded['outputs']['occurred_at']);
+    $this->assertSame('19.99', $decoded['outputs']['amount']);
+    $this->assertSame('2026-08-01T12:35:07+00:00', $decoded['outputs']['scheduled_for']);
+
+    $command->runTool('empty_map_output_tool', ['input' => [], 'json' => TRUE, 'uid' => 1]);
+    $this->assertStringContainsString('"outputs":{"settings":{},"entries":[{}],"options":{}}', $output->fetch());
+
+    $command->runTool('empty_map_output_tool', ['input' => [], 'json' => FALSE, 'uid' => 1]);
+    $content = $output->fetch();
+    $this->assertStringContainsString('settings: {}', $content);
+    $this->assertStringContainsString('entries: [{}]', $content);
+  }
+
+  /**
    * Tests running a nonexistent tool.
    */
   public function testRunToolNotFound(): void {

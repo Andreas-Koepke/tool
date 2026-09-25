@@ -49,6 +49,12 @@ interface TypedOutputsInterface {
   /**
    * Gets the value of a specific output context.
    *
+   * This is the PHP value the tool set, for the tool itself and its tests.
+   * Anything that leaves the process, such as an MCP response or Drush
+   * output, reads the formatted result instead: its transform events swap
+   * entities for handles and spell timestamps, decimals, dates, and
+   * empty maps the way the advertised schema describes them.
+   *
    * @param string $name
    *   The name of the output context.
    *
@@ -59,11 +65,16 @@ interface TypedOutputsInterface {
    * @throws \Drupal\Component\Plugin\Exception\ContextException
    *   If the output is not declared by the tool, or is required but was
    *   never set.
+   *
+   * @see \Drupal\tool\Tool\ToolInterface::getFormattedResult()
    */
   public function getOutputValue(string $name): mixed;
 
   /**
    * Gets all output values.
+   *
+   * These are the PHP values the tool set. Invokers send the formatted
+   * result, not this.
    *
    * @return array<string, mixed>
    *   An array of output values keyed by their names. Optional outputs the
@@ -71,6 +82,8 @@ interface TypedOutputsInterface {
    *
    * @throws \Drupal\Component\Plugin\Exception\ContextException
    *   If a required output was never set.
+   *
+   * @see \Drupal\tool\Tool\ToolInterface::getFormattedResult()
    */
   public function getOutputValues(): array;
 

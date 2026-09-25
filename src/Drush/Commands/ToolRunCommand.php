@@ -211,11 +211,10 @@ final class ToolRunCommand extends DrushCommands {
     // Get result.
     $success = $tool->getResultStatus();
     $message = (string) $tool->getResultMessage();
-    // Outputs are only populated on success. A failed tool leaves its declared
-    // output contexts unset, and getOutputValues() throws a ContextException on
-    // those, which would mask the failure message. Mirror the MCP bridge, which
-    // reads outputs only when the result is successful.
-    $outputs = $success ? $tool->getOutputValues() : [];
+    // The formatted result is what leaves the process: timestamps, decimals,
+    // dates, and empty maps spelled the way the advertised schema describes
+    // them. A failed tool carries no output values.
+    $outputs = $tool->getFormattedResult()->getContextValues();
 
     if ($options['json']) {
       $result = [
@@ -350,7 +349,11 @@ final class ToolRunCommand extends DrushCommands {
   private function serializeOutputs(array $outputs): array {
     $result = [];
     foreach ($outputs as $name => $value) {
-      if (is_object($value)) {
+      // An empty map, which Json::encode() writes as {}.
+      if ($value instanceof \ArrayObject) {
+        $result[$name] = $value;
+      }
+      elseif (is_object($value)) {
         if (method_exists($value, 'toArray')) {
           $result[$name] = $value->toArray();
         }

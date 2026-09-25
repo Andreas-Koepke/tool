@@ -187,7 +187,8 @@ trait ToolOutputTrait {
     if (is_bool($value)) {
       return $value ? 'true' : 'false';
     }
-    if (is_array($value)) {
+    // An \ArrayObject is an empty map, which Json::encode() writes as {}.
+    if (is_array($value) || $value instanceof \ArrayObject) {
       return Json::encode($value);
     }
     if (is_object($value)) {

@@ -70,9 +70,9 @@ final class RequiredEmptyListTest extends KernelTestBase {
    *   The definition and its empty value.
    */
   public static function emptyOutputs(): iterable {
-    yield 'multiple output' => [new OutputDefinition('string', 'Tags', 'The tags.', TRUE, TRUE), []];
+    yield 'multiple output, converted' => [ListOutputDefinition::fromMultiple(new OutputDefinition('string', 'Tags', 'The tags.', TRUE, TRUE)), []];
     yield 'list output' => [
-      new ListOutputDefinition('Tags', 'The tags.', TRUE, FALSE, NULL, [], new OutputDefinition('string', 'Tag', 'A tag.')),
+      new ListOutputDefinition(label: 'Tags', description: 'The tags.', required: TRUE, item_definition: new OutputDefinition('string', 'Tag', 'A tag.')),
       [],
     ];
     yield 'list declared on the plain output class' => [new OutputDefinition('list', 'Rows', 'The rows.'), []];
@@ -111,8 +111,8 @@ final class RequiredEmptyListTest extends KernelTestBase {
    *   The definition.
    */
   public static function requiredCollectionOutputs(): iterable {
-    yield 'multiple output' => [new OutputDefinition('string', 'Tags', 'The tags.', TRUE, TRUE)];
-    yield 'list output' => [new ListOutputDefinition('Tags', 'The tags.', TRUE, FALSE, NULL, [], new OutputDefinition('string', 'Tag', 'A tag.'))];
+    yield 'multiple output, converted' => [ListOutputDefinition::fromMultiple(new OutputDefinition('string', 'Tags', 'The tags.', TRUE, TRUE))];
+    yield 'list output' => [new ListOutputDefinition(label: 'Tags', description: 'The tags.', required: TRUE, item_definition: new OutputDefinition('string', 'Tag', 'A tag.'))];
     yield 'map output without properties' => [new MapOutputDefinition('Settings', 'The settings.', TRUE)];
     yield 'map declared on the plain output class' => [new OutputDefinition('map', 'Settings', 'The settings.')];
   }
@@ -162,13 +162,13 @@ final class RequiredEmptyListTest extends KernelTestBase {
     ];
     yield 'list property' => [
       new MapOutputDefinition('Document', 'A document.', TRUE, FALSE, NULL, [], [
-        'rows' => new ListOutputDefinition('Rows', 'The rows.', TRUE, FALSE, NULL, [], new OutputDefinition('string', 'Row', 'A row.')),
+        'rows' => new ListOutputDefinition(label: 'Rows', description: 'The rows.', required: TRUE, item_definition: new OutputDefinition('string', 'Row', 'A row.')),
       ]),
       ['rows' => NULL],
       'Output subject: (property rows) This value should not be null.',
     ];
     yield 'list item' => [
-      new ListOutputDefinition('Rows', 'The rows.', TRUE, FALSE, NULL, [], new MapOutputDefinition('Row', 'A row.', TRUE)),
+      new ListOutputDefinition(label: 'Rows', description: 'The rows.', required: TRUE, item_definition: new MapOutputDefinition('Row', 'A row.', TRUE)),
       [NULL],
       'Output subject: (item 0) This value should not be null.',
     ];
@@ -199,7 +199,7 @@ final class RequiredEmptyListTest extends KernelTestBase {
    */
   public static function requiredListInputs(): iterable {
     yield 'multiple input' => [new InputDefinition('string', 'Tags', 'The tags.', TRUE, TRUE)];
-    yield 'list input' => [new ListInputDefinition('Tags', 'The tags.', TRUE, FALSE, NULL, [], new InputDefinition('string', 'Tag', 'A tag.'))];
+    yield 'list input' => [new ListInputDefinition(label: 'Tags', description: 'The tags.', required: TRUE, item_definition: new InputDefinition('string', 'Tag', 'A tag.'))];
     yield 'list declared on the plain input class' => [new InputDefinition('list', 'Rows', 'The rows.')];
   }
 
@@ -236,13 +236,13 @@ final class RequiredEmptyListTest extends KernelTestBase {
     ];
     yield 'list property' => [
       new MapInputDefinition('Document', 'A document.', TRUE, FALSE, NULL, [], [
-        'rows' => new ListInputDefinition('Rows', 'The rows.', TRUE, FALSE, NULL, [], new InputDefinition('string', 'Row', 'A row.')),
+        'rows' => new ListInputDefinition(label: 'Rows', description: 'The rows.', required: TRUE, item_definition: new InputDefinition('string', 'Row', 'A row.')),
       ]),
       ['rows' => NULL],
       '(property rows) This value should not be null.',
     ];
     yield 'list item' => [
-      new ListInputDefinition('Rows', 'The rows.', TRUE, FALSE, NULL, [], new MapInputDefinition('Row', 'A row.', TRUE)),
+      new ListInputDefinition(label: 'Rows', description: 'The rows.', required: TRUE, item_definition: new MapInputDefinition('Row', 'A row.', TRUE)),
       [NULL],
       '(item 0) This value should not be null.',
     ];
@@ -282,7 +282,7 @@ final class RequiredEmptyListTest extends KernelTestBase {
   public function testCountSetsTheMinimum(): void {
     $tool = $this->container->get('plugin.manager.tool')->createInstance('comprehensive_types_tool');
     $this->assertInstanceOf(TypedInputsInterface::class, $tool);
-    $definition = new ListInputDefinition('Tags', 'The tags.', TRUE, FALSE, NULL, ['Count' => ['min' => 1]], new InputDefinition('string', 'Tag', 'A tag.'));
+    $definition = new ListInputDefinition(label: 'Tags', description: 'The tags.', required: TRUE, constraints: ['Count' => ['min' => 1]], item_definition: new InputDefinition('string', 'Tag', 'A tag.'));
 
     $this->assertCount(1, $tool->validateInputValue($definition, []));
     $this->assertCount(0, $tool->validateInputValue($definition, ['a']));
@@ -330,7 +330,7 @@ final class RequiredEmptyListTest extends KernelTestBase {
     yield 'list output' => [
       'items',
       'rows',
-      new ListOutputDefinition('Items', 'The items.', TRUE, FALSE, NULL, [], new OutputDefinition('any', 'Item', 'An item.')),
+      new ListOutputDefinition(label: 'Items', description: 'The items.', required: TRUE, item_definition: new OutputDefinition('any', 'Item', 'An item.')),
     ];
     yield 'list declared on the plain output class' => [
       'items',

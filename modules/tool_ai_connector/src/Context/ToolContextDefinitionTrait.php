@@ -48,7 +48,7 @@ trait ToolContextDefinitionTrait {
    * {@inheritdoc}
    */
   public function toToolDefinition(): DataDefinitionInterface {
-    $list = $this->toolDefinition instanceof ListDataDefinitionInterface && $this->toolDefinition->getItemDefinition() !== NULL
+    $list = $this->toolDefinition instanceof ListDataDefinitionInterface
       ? $this->toolDefinition
       : NULL;
     $wrapped_data_type = $list !== NULL
@@ -112,8 +112,7 @@ trait ToolContextDefinitionTrait {
    *   The constraints, keyed by name.
    */
   protected static function getMultipleConstraints(ListDataDefinitionInterface $list): array {
-    $item_definition = $list->getItemDefinition();
-    $item_constraints = $item_definition !== NULL ? $item_definition->getConstraints() : [];
+    $item_constraints = $list->getItemDefinition()->getConstraints();
     return $item_constraints + array_intersect_key($list->getConstraints(), ['Count' => TRUE]);
   }
 

@@ -73,8 +73,9 @@ class OutputDefinition extends DataDefinition implements OutputDefinitionInterfa
    * Temporary acceptance bridge so tools that still declare outputs with core
    * context classes keep loading while they convert. Map and list children
    * are converted recursively, and a multiple definition becomes a list
-   * output of its data type. A missing description is synthesized from the
-   * label so the LLM-facing schema always carries one.
+   * output of its data type through ListOutputDefinition::fromMultiple(). A
+   * missing description is synthesized from the label so the LLM-facing
+   * schema always carries one.
    *
    * @param \Drupal\Core\Plugin\Context\ContextDefinitionInterface|\Drupal\tool\TypedData\InputDefinitionInterface|\Drupal\tool\TypedData\OutputDefinitionInterface $definition
    *   The definition to convert - a core context definition, or an input
@@ -111,24 +112,14 @@ class OutputDefinition extends DataDefinition implements OutputDefinitionInterfa
         : sprintf('The %s output.', $label);
     }
 
-    // A multiple definition is a list of its data type (#3583049), split
-    // the way ListInputDefinition::fromMultiple() splits a multiple input:
-    // the item is required and carries no label or description, like the
-    // item the normalizer derives from a multiple definition.
+    // A multiple definition is a list of its data type (#3583049): it
+    // converts as a single value first, which resolves the label and
+    // description as above, then to a list the way a multiple output
+    // declared on a tool converts.
     if ($definition->isMultiple()) {
       $single = clone $definition;
       $single->setMultiple(FALSE);
-      $item = static::fromContextDefinition($single, $name);
-      // Every output definition class is a DataDefinition; the interface
-      // has no label, description or constraint setters.
-      assert($item instanceof DataDefinition);
-      [$list_constraints, $item_constraints] = ListDefinitionBase::splitMultipleConstraints($definition->getConstraints());
-      $item->setLabel('')
-        ->setDescription('')
-        ->setConstraints($item_constraints);
-      $item->setRequired(TRUE)
-        ->setDefaultValue(NULL);
-      return new ListOutputDefinition($label, $description, $definition->isRequired(), $definition->getDefaultValue(), $list_constraints, $item);
+      return ListOutputDefinition::fromMultiple(static::fromContextDefinition($single, $name)->setMultiple());
     }
 
     // Match by typed-data parent, not by class, so structured input

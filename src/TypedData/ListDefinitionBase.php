@@ -16,6 +16,17 @@ abstract class ListDefinitionBase extends ListDataDefinition {
   use ToolDataDefinitionTrait;
 
   /**
+   * Whether a fromMultiple() conversion produced this list.
+   *
+   * A plain property, so clones keep it.
+   *
+   * @internal
+   *   Removed together with multiple in
+   *   https://git.drupalcode.org/project/tool/-/work_items/3583049.
+   */
+  protected bool $convertedFromMultiple = FALSE;
+
+  /**
    * Ensures the item definition is not shared by cloned definitions.
    *
    * ListDataDefinition::__clone() clones unconditionally and would fail on a
@@ -62,6 +73,31 @@ abstract class ListDefinitionBase extends ListDataDefinition {
       $list_constraints['NotNull'] = $constraints['NotNull'] ?? [];
     }
     return [$list_constraints, array_diff_key($constraints, ['Count' => TRUE])];
+  }
+
+  /**
+   * Checks whether a fromMultiple() conversion produced this list.
+   *
+   * Both families convert through fromMultiple(), and so does the output
+   * bridge. A refiner written against a multiple input definition adds the
+   * constraints of each item to the list it now receives. The refinement
+   * path moves them to the item of a converted list, and only of a
+   * converted list: a list declared as a list means its own constraints.
+   *
+   * @return bool
+   *   TRUE for a list converted from a multiple definition, or a clone of
+   *   one.
+   *
+   * @see \Drupal\tool\TypedData\ListInputDefinition::fromMultiple()
+   * @see \Drupal\tool\TypedData\ListOutputDefinition::fromMultiple()
+   * @see \Drupal\tool\TypedInputsTrait::splitRefinedMultipleConstraints()
+   *
+   * @internal
+   *   Removed together with multiple in
+   *   https://git.drupalcode.org/project/tool/-/work_items/3583049.
+   */
+  public function isConvertedFromMultiple(): bool {
+    return $this->convertedFromMultiple;
   }
 
   /**

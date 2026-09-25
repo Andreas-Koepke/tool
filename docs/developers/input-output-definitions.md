@@ -29,10 +29,11 @@ For structured and list inputs the module provides specialized definitions:
 A list is declared with `ListInputDefinition`: its own constraints, such as
 `Count`, bind the list, and its item definition carries the constraints of each
 item. Declaring an input with `multiple: TRUE` still loads, with a deprecation
-notice: the plugin definition converts it to the list it means. `Count` moves to
-the list and every other constraint stays on the item, so the advertised schema
-does not change, apart from a default value, which is no longer advertised on
-each item. `multiple` is removed before rc1
+notice: the plugin definition converts it to the list it means, and a map does
+the same for a property declared that way. `Count` moves to the list and every
+other constraint stays on the item, so the advertised schema does not change,
+apart from a default value, which is no longer advertised on each item.
+`multiple` is removed before rc1
 ([#3583049](https://git.drupalcode.org/project/tool/-/work_items/3583049)).
 Convert your declarations now.
 
@@ -69,7 +70,9 @@ replacement definition sheds them automatically.
 
 Outputs are declared with `OutputDefinition`. It mirrors `InputDefinition`: the
 constructor takes the same arguments in the same order, minus `locked`, and
-`description` is required.
+`description` is required. `multiple` is deprecated here as well: an output or
+map property declared with `multiple: TRUE` converts to a `ListOutputDefinition`
+with the same deprecation notice, so declare the list instead.
 
 Declaring an output with a core `ContextDefinition` or
 `EntityContextDefinition` - or with an input definition class - still loads,

@@ -238,13 +238,17 @@ use Drupal\tool\TypedData\OutputDefinition;
       description: new TranslatableMarkup('A single entity output.'),
       required: FALSE,
     ),
-    // Multiple entity output (isMultiple=TRUE).
-    'result_multiple' => new EntityOutputDefinition(
-      data_type: 'entity:node',
+    // Multiple entities, declared as the list a multiple entity output
+    // converts to (#3583049): the unlabeled item keeps its schema unchanged.
+    'result_multiple' => new ListOutputDefinition(
       label: new TranslatableMarkup('Result multiple'),
       description: new TranslatableMarkup('Multiple entity outputs.'),
       required: FALSE,
-      multiple: TRUE,
+      item_definition: new EntityOutputDefinition(
+        data_type: 'entity:node',
+        label: '',
+        description: '',
+      ),
     ),
     // List of entities output (ListOutputDefinition).
     'result_list' => new ListOutputDefinition(

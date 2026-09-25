@@ -15,6 +15,7 @@ use Drupal\tool\Tool\ToolOperation;
 use Drupal\tool\TypedData\EntityInputDefinition;
 use Drupal\tool\TypedData\EntityOutputDefinition;
 use Drupal\tool\TypedData\InputDefinition;
+use Drupal\tool\TypedData\ListOutputDefinition;
 use Drupal\user\Entity\Role;
 
 /**
@@ -52,12 +53,17 @@ use Drupal\user\Entity\Role;
       label: new TranslatableMarkup('Entity'),
       description: new TranslatableMarkup('The node that was passed in.'),
     ),
-    'entities' => new EntityOutputDefinition(
-      data_type: 'entity:node',
+    // Declared as the list a multiple entity output converts to (#3583049):
+    // the unlabeled item keeps its schema unchanged.
+    'entities' => new ListOutputDefinition(
       label: new TranslatableMarkup('Entities'),
       description: new TranslatableMarkup('The node that was passed in, as a list.'),
       required: FALSE,
-      multiple: TRUE,
+      item_definition: new EntityOutputDefinition(
+        data_type: 'entity:node',
+        label: '',
+        description: '',
+      ),
     ),
     'role' => new EntityOutputDefinition(
       data_type: 'entity:user_role',

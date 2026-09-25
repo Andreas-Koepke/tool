@@ -195,9 +195,10 @@ class TypedDataStorageTest extends KernelTestBase {
   }
 
   /**
-   * Tests map children that are multiple definitions.
+   * Tests map children that are list definitions.
    *
-   * A multiple property must stay addressable through the map's effective
+   * A list property, declared as the list a multiple property converts to
+   * (#3583049), must stay addressable through the map's effective
    * definition.
    *
    * @covers ::validateInputs

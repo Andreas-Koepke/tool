@@ -28,8 +28,8 @@ use Drupal\tool\TypedData\OutputDefinition;
   description: new TranslatableMarkup('A test tool with scalar values in nested structures.'),
   operation: ToolOperation::Transform,
   input_definitions: [
-    // Declared as the list a multiple input converts to (#3583049); the
-    // outputs keep a multiple definition.
+    // Declared as the list a multiple input converts to (#3583049), like the
+    // multiple_numbers output below.
     'multiple_numbers' => new ListInputDefinition(
       label: new TranslatableMarkup('Multiple numbers'),
       description: new TranslatableMarkup('Integer values using a multiple definition.'),
@@ -77,12 +77,16 @@ use Drupal\tool\TypedData\OutputDefinition;
     ),
   ],
   output_definitions: [
-    'multiple_numbers' => new OutputDefinition(
-      data_type: 'integer',
+    // Declared as the list a multiple output converts to (#3583049).
+    'multiple_numbers' => new ListOutputDefinition(
       label: new TranslatableMarkup('Multiple numbers'),
-      required: TRUE,
-      multiple: TRUE,
       description: new TranslatableMarkup('Integer values using a multiple definition.'),
+      required: TRUE,
+      item_definition: new OutputDefinition(
+        data_type: 'integer',
+        label: '',
+        description: '',
+      ),
     ),
     'number_list' => new ListOutputDefinition(
       label: new TranslatableMarkup('Number list'),

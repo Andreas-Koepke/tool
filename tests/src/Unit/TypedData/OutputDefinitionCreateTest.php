@@ -184,7 +184,9 @@ class OutputDefinitionCreateTest extends UnitTestCase {
    *
    * Count describes the list and moves to it; every other constraint stays
    * on the item, which is required and has no label or description of its
-   * own, as the normalizer describes the item of a multiple definition.
+   * own, as the normalizer describes the item of a multiple definition. The
+   * bridge converts the way a tool definition converts a multiple output,
+   * so the list is marked as converted.
    *
    * @covers \Drupal\tool\TypedData\OutputDefinition::fromContextDefinition
    */
@@ -195,6 +197,8 @@ class OutputDefinitionCreateTest extends UnitTestCase {
     ]);
     $output = OutputDefinition::fromContextDefinition($core, 'tags');
     $this->assertInstanceOf(ListOutputDefinition::class, $output);
+    $this->assertTrue($output->isConvertedFromMultiple());
+    $this->assertFalse($output->isMultiple());
     $this->assertSame('Tags', (string) $output->getLabel());
     $this->assertSame('The tags.', (string) $output->getDescription());
     $this->assertFalse($output->isRequired());

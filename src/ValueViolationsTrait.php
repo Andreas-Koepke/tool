@@ -6,6 +6,7 @@ use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\TypedData\DataDefinitionInterface;
 use Drupal\Core\TypedData\ListDataDefinition;
 use Drupal\Core\TypedData\MapDataDefinition;
+use Drupal\Core\TypedData\TypedDataInterface;
 use Symfony\Component\Validator\ConstraintViolation;
 use Symfony\Component\Validator\ConstraintViolationList;
 use Symfony\Component\Validator\ConstraintViolationListInterface;
@@ -53,6 +54,28 @@ trait ValueViolationsTrait {
         $violation->getCause()
       ));
     }
+  }
+
+  /**
+   * Rejects NULL for a required list.
+   *
+   * EffectiveDataDefinition does not mark a list required, so typed data
+   * adds no NotNull to it and an empty list stays valid (#3583040). Required
+   * still rejects NULL: this runs core's NotNull constraint on the value
+   * explicitly, so the violation is the one typed data reported before.
+   *
+   * @param \Drupal\Core\TypedData\TypedDataInterface $typed_data
+   *   The list typed data holding the NULL value of a required definition.
+   *
+   * @return \Symfony\Component\Validator\ConstraintViolationListInterface
+   *   The NotNull violation.
+   *
+   * @see \Drupal\tool\TypedData\EffectiveDataDefinition
+   */
+  protected function validateListNotNull(TypedDataInterface $typed_data): ConstraintViolationListInterface {
+    $typed_data_manager = $this->getTypedDataManager();
+    $not_null = $typed_data_manager->getValidationConstraintManager()->create('NotNull', []);
+    return $typed_data_manager->getValidator()->validate($typed_data, [$not_null]);
   }
 
   /**

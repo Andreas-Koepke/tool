@@ -14,6 +14,7 @@ use Drupal\tool\TypedData\EffectiveDataDefinition;
 use Drupal\tool\TypedData\InputDefinitionInterface;
 use Drupal\tool\TypedData\InputDefinitionRefinerInterface;
 use Drupal\Core\TypedData\ListDataDefinition;
+use Drupal\Core\TypedData\ListDataDefinitionInterface;
 use Drupal\Core\TypedData\MapDataDefinition;
 use Symfony\Component\Validator\ConstraintViolation;
 use Symfony\Component\Validator\ConstraintViolationList;
@@ -599,12 +600,19 @@ trait TypedInputsTrait {
       else {
         try {
           $this->resetTypedDataPrototypes($definition);
-          $typed_data = $this->getTypedDataManager()->create(EffectiveDataDefinition::createFrom($definition), $value);
+          $effective_definition = EffectiveDataDefinition::createFrom($definition);
+          $typed_data = $this->getTypedDataManager()->create($effective_definition, $value);
           // The effective definition wraps a multiple definition in a list,
           // so a multivalue entity input reads as 'list' here and takes the
           // typed-data branch, as it did when core Context held the value.
           $data_type = $typed_data->getDataDefinition()->getDataType();
-          if ($data_type === 'entity' || str_starts_with($data_type, 'entity:')) {
+          // Every NULL reaches this branch, and only for a required
+          // definition. A list carries no NotNull, so that an empty one
+          // stays valid; reject its NULL here.
+          if ($value === NULL && $effective_definition instanceof ListDataDefinitionInterface) {
+            $violations->addAll($this->validateListNotNull($typed_data));
+          }
+          elseif ($data_type === 'entity' || str_starts_with($data_type, 'entity:')) {
             // Content and config entities both satisfy an entity input: core
             // derives "entity:TYPE" for every entity type.
             if (!$typed_data->getValue() instanceof EntityInterface) {
@@ -666,9 +674,9 @@ trait TypedInputsTrait {
    * Validates a list or map input against the constraints its author declared.
    *
    * Only the declared constraints run, not the typed-data defaults: the
-   * NotNull default reads an empty list as missing, which the advertised
-   * JSON Schema does not (#3583040). They bind the value as a whole - Count
-   * on a map counts its properties.
+   * effective definition carries none for collections since #3583040, and
+   * a declared Count is what bounds the value as a whole - on a map it
+   * counts the properties.
    *
    * @param \Drupal\tool\TypedData\InputDefinitionInterface $definition
    *   The list or map input definition.

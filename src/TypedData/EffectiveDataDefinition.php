@@ -32,6 +32,21 @@ use Drupal\Core\TypedData\MapDataDefinition;
  * with list items validated against the declared item definition by
  * TypedInputsTrait::validateInputValue() instead.
  *
+ * A list is the one exception to copying the required flag across. For a
+ * list, "required" means present, not non-empty: the published JSON Schema
+ * allows [] for a required list, and the advertised minimum comes only from
+ * a Count constraint the author declares (#3583040). Typed data disagrees.
+ * Each getConstraints() call adds NotNull through
+ * TypedDataManager::getDefaultConstraints() whenever isRequired() is TRUE,
+ * and core's NotNullConstraintValidator reads an empty list as NULL. So the
+ * rebuilt list is not marked required - the only way to keep NotNull off
+ * it - and the value walkers reject NULL for a required list themselves.
+ *
+ * A map keeps the required flag. It is an object with named properties,
+ * not a sequence, and its NotNull is what rejects [] for a map with
+ * required properties: core skips the properties of an empty map
+ * (https://www.drupal.org/project/drupal/issues/3256536).
+ *
  * @internal
  *   Value-storage plumbing for TypedInputsTrait, TypedOutputsTrait and
  *   ContextDefinitionNormalizer; not a public API.
@@ -74,9 +89,11 @@ final class EffectiveDataDefinition {
     // The manager is typed as returning the interface, which has no
     // setters; every core definition class is a DataDefinition.
     assert($effective instanceof DataDefinition);
+    // A required list is not marked required here, so typed data adds no
+    // NotNull to it; see the class documentation.
     $effective->setLabel($definition->getLabel())
       ->setDescription($definition->getDescription())
-      ->setRequired($definition->isRequired());
+      ->setRequired($definition->isRequired() && !$effective instanceof ListDataDefinitionInterface);
     $effective->setConstraints($effective->getConstraints() + $definition->getConstraints());
 
     if ($is_multiple) {

@@ -9,6 +9,8 @@ use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\TypedData\DataDefinition;
 use Drupal\Core\TypedData\TypedDataInterface;
 use Drupal\Core\TypedData\TypedDataTrait;
+use Drupal\Core\TypedData\Validation\ContextualValidatorInterface;
+use Drupal\Core\TypedData\Validation\RecursiveValidator;
 use Drupal\tool\Exception\InputException;
 use Drupal\tool\TypedData\EffectiveDataDefinition;
 use Drupal\tool\TypedData\InputDefinitionInterface;
@@ -21,6 +23,7 @@ use Drupal\Core\TypedData\MapDataDefinition;
 use Symfony\Component\Validator\ConstraintViolation;
 use Symfony\Component\Validator\ConstraintViolationList;
 use Symfony\Component\Validator\ConstraintViolationListInterface;
+use Symfony\Component\Validator\Exception\UnexpectedTypeException;
 
 /**
  * Provides typed inputs functionality for plugins.
@@ -637,9 +640,10 @@ trait TypedInputsTrait {
       }
       // Maps with declared properties are validated property-by-property
       // rather than delegating to core's $context->validate(). This avoids
-      // core's recursive typed-data traversal which: (a) instantiates absent
-      // properties with NULL causing entity constraint validators to fatal,
-      // and (b) validates entity completeness when we only need type-checks.
+      // core's recursive typed-data traversal, which validates entity
+      // completeness when we only need type-checks. (The declared-constraints
+      // run below may instantiate absent properties a constraint names; each
+      // constraint gets fresh data so nothing leaks between them.)
       // Each property recurses through validateInputValue() which already
       // handles NULL+optional, entity type-checks, lists, and nested maps.
       // (#3583004)
@@ -664,7 +668,8 @@ trait TypedInputsTrait {
             $this->addItemViolations($violations, $this->validateInputValue($property_definition, $value[$property_name]), $property_name, 'property');
           }
         }
-        $violations->addAll($this->validateDeclaredConstraints($definition, $value));
+        $members_rejected = $violations->count() > 0;
+        $violations->addAll($this->validateDeclaredConstraints($definition, $value, $members_rejected));
       }
       else {
         try {
@@ -742,25 +747,57 @@ trait TypedInputsTrait {
   /**
    * Validates a list or map input against the constraints its author declared.
    *
-   * Only the declared constraints run, not the typed-data defaults: the
-   * effective definition carries none for collections since #3583040, and
-   * a declared Count is what bounds the value as a whole - on a map it
-   * counts the properties.
+   * Only the declared constraints run, not the typed-data defaults of the
+   * definition the value is built from - a required list must accept []
+   * (#3583040) - and a declared Count is what bounds the value as a whole:
+   * on a map it counts the properties.
+   *
+   * The walks in ::validateInputValue() have already validated each item or
+   * property against its own definition, but core's validator, given
+   * constraints for the root, still descends into every member and runs
+   * the member's own constraints - for a map, a second report of each
+   * property fault, and full validation of an entity property's fields.
+   * Each constraint is therefore validated as a non-root call, the way
+   * core's ComplexData validates the properties it names: only the given
+   * constraint runs, and a member is visited only when that constraint
+   * reads it.
+   *
+   * A map is built from its effective definition, so a constraint reading
+   * its structure - ComplexData naming a declared property - finds the
+   * property with its declared type. A list keeps the untyped items of its
+   * bare data type: no list constraint reads the items.
    *
    * @param \Drupal\tool\TypedData\InputDefinitionInterface $definition
    *   The list or map input definition.
    * @param array $value
    *   The list or map value.
+   * @param bool $members_rejected
+   *   Whether the walk already reported any violation on the map value. A
+   *   constraint reading a property value that does not fit the property's
+   *   type - a string for a nested map, an array for a string - throws
+   *   instead of reporting a violation. While the walk has rejected the
+   *   value, every such exception is dropped, related to the rejected
+   *   property or not: the walk's violation already rejects the value, and
+   *   the remaining constraints still run one by one. Once the walk passes
+   *   the value, they propagate, as the fault then lies in the declaration.
    *
    * @return \Symfony\Component\Validator\ConstraintViolationListInterface
    *   The violations of the constraints declared on the list or map itself;
    *   its items or properties are validated against their own definitions
    *   separately.
+   *
+   * @throws \Exception
+   *   When a constraint declaration is invalid: an unknown name, options the
+   *   constraint rejects, or a constraint that cannot apply to what it
+   *   reads, such as ComplexData naming a property the map does not
+   *   declare. The mistake is the tool author's, so it fails loudly instead
+   *   of being reported to a caller that cannot fix it (#3583048).
    */
-  protected function validateDeclaredConstraints(InputDefinitionInterface $definition, array $value): ConstraintViolationListInterface {
+  protected function validateDeclaredConstraints(InputDefinitionInterface $definition, array $value, bool $members_rejected = FALSE): ConstraintViolationListInterface {
+    $violations = new ConstraintViolationList();
     $declared_constraints = $definition->getConstraints();
     if ($declared_constraints === []) {
-      return new ConstraintViolationList();
+      return $violations;
     }
     $typed_data_manager = $this->getTypedDataManager();
     $constraint_manager = $typed_data_manager->getValidationConstraintManager();
@@ -768,14 +805,34 @@ trait TypedInputsTrait {
     foreach ($declared_constraints as $name => $options) {
       $constraints[] = $constraint_manager->create($name, $options);
     }
-    // Earlier lists of 'any' items would poison the item prototype (#3616328).
+    $data_definition = $definition instanceof MapDataDefinition
+      ? EffectiveDataDefinition::createFrom($definition)
+      : $typed_data_manager->createDataDefinition($definition->getDataType());
+    // A member a constraint reads is created from the prototype cache, where
+    // a same-named member of other data may sit (#3616328).
     $this->resetTypedDataPrototypes($definition);
-    // Core's validator descends into the members of a list or map, so the
-    // value is wrapped by its bare data type: a list keeps untyped items and
-    // a map carries no properties, and a member that already failed against
-    // its own definition is not reported a second time.
-    $data = $typed_data_manager->create($typed_data_manager->createDataDefinition($definition->getDataType()), $value);
-    return $typed_data_manager->getValidator()->validate($data, $constraints);
+    $validator = $typed_data_manager->getValidator();
+    assert($validator instanceof RecursiveValidator);
+    foreach ($constraints as $constraint) {
+      // Each constraint gets its own data: reading a property the value
+      // lacks adds it to the map's value, which a later Count would count.
+      // A non-root call appends the data's name to the violation path and
+      // fails on the NULL name of root data, so the root is named with the
+      // empty string.
+      $data = $typed_data_manager->create($data_definition, $value, '');
+      $contextual_validator = $validator->startContext($data);
+      assert($contextual_validator instanceof ContextualValidatorInterface);
+      try {
+        $contextual_validator->validate($data, $constraint, NULL, FALSE);
+      }
+      catch (\InvalidArgumentException | UnexpectedTypeException $e) {
+        if (!$members_rejected) {
+          throw $e;
+        }
+      }
+      $violations->addAll($contextual_validator->getViolations());
+    }
+    return $violations;
   }
 
   /**

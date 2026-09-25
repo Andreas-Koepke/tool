@@ -297,6 +297,51 @@ class PrototypeCacheWorkaroundTest extends KernelTestBase {
   }
 
   /**
+   * Tests map constraints read the declared property, not a cached one.
+   *
+   * A constraint declared on a map reads the properties it names, which
+   * core creates through the prototype cache. An earlier map caching a
+   * same-named property of another type must not stand in for the declared
+   * one: a nested map read as a string cannot hold its own ComplexData
+   * (core #3616328).
+   *
+   * @covers ::validateInputValue
+   * @covers ::validateDeclaredConstraints
+   */
+  public function testMapConstraintsNotPollutedByPropertyPrototype(): void {
+    // Cache "map::settings" as a StringData prototype.
+    $this->pollutePrototypeCache('settings', DataDefinition::create('string'), 'plain');
+
+    // Validate a map whose nested settings map is constrained.
+    $tool = $this->toolManager->createInstance('no_requirements_tool');
+    $definition = new MapInputDefinition(
+      label: 'Display',
+      description: 'A map with constrained nested settings.',
+      required: FALSE,
+      constraints: ['ComplexData' => ['settings' => ['ComplexData' => ['mode' => ['Length' => ['min' => 3]]]]]],
+      property_definitions: [
+        'settings' => new MapInputDefinition(
+          label: 'Settings',
+          description: 'A nested map.',
+          required: FALSE,
+          property_definitions: [
+            'mode' => new InputDefinition(
+              data_type: 'string',
+              label: 'Mode',
+              description: 'A mode name.',
+              required: FALSE,
+            ),
+          ],
+        ),
+      ],
+    );
+
+    $violations = $tool->validateInputValue($definition, ['settings' => ['mode' => 'x']]);
+    $this->assertCount(1, $violations, (string) $violations);
+    $this->assertSame('settings.mode', $violations->get(0)->getPropertyPath());
+  }
+
+  /**
    * Tests same-named map output properties do not cross-contaminate.
    *
    * Stored output values validate through core typed data, whose map

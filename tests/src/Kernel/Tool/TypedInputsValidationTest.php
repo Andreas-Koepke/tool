@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\tool\Kernel\Tool;
 
+use Drupal\Component\Plugin\Exception\PluginNotFoundException;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\tool\Tool\ToolDefinition;
 use Drupal\tool\Tool\ToolInterface;
@@ -12,9 +13,11 @@ use Drupal\tool\TypedData\EntityInputDefinition;
 use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\TypedData\ListInputDefinition;
 use Drupal\tool\TypedData\MapInputDefinition;
+use Drupal\user\Entity\User;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use Symfony\Component\Validator\Exception\MissingOptionsException;
 
 /**
  * Tests validation for typed tool inputs.
@@ -340,6 +343,132 @@ class TypedInputsValidationTest extends KernelTestBase {
   }
 
   /**
+   * Tests a structure-reading constraint on a map input through the tool.
+   *
+   * ComplexData names a property the map declares, so validateInputs()
+   * reports its Length violation once, on that property, rather than
+   * throwing because the property is unknown (#3583060).
+   *
+   * @covers ::validateInputs
+   * @covers ::validateDeclaredConstraints
+   */
+  public function testStructureReadingMapConstraintThroughValidateInputs(): void {
+    $tool = $this->getTool();
+    $tool->setInputDefinitions([
+      'product' => new MapInputDefinition(
+        label: 'Product',
+        description: 'A product with a stock keeping unit.',
+        constraints: ['ComplexData' => ['sku' => ['Length' => ['min' => 3]]]],
+        property_definitions: [
+          'sku' => new InputDefinition(
+            data_type: 'string',
+            label: 'SKU',
+            description: 'The stock keeping unit.',
+          ),
+        ],
+      ),
+    ]);
+
+    $tool->setInputValue('product', ['sku' => 'x']);
+    $violations = $tool->validateInputs();
+    $this->assertCount(1, $violations);
+    $this->assertSame('sku', $violations->get(0)->getPropertyPath());
+    $this->assertSame(
+      'Input product: This value is too short. It should have 3 characters or more.',
+      strip_tags((string) $violations->get(0)->getMessage()),
+    );
+
+    $tool->setInputValue('product', ['sku' => 'abcd']);
+    $this->assertCount(0, $tool->validateInputs());
+  }
+
+  /**
+   * Provides values for a map declaring a structure-reading constraint.
+   *
+   * @return \Generator
+   *   Cases of [map constraints, map value, expected violations as pairs of
+   *   property path and plain text message].
+   */
+  public static function structureReadingMapConstraintProvider(): \Generator {
+    $sku_length = ['ComplexData' => ['sku' => ['Length' => ['min' => 3]]]];
+    yield 'property too short' => [
+      $sku_length,
+      ['sku' => 'x'],
+      [['sku', 'This value is too short. It should have 3 characters or more.']],
+    ];
+    yield 'valid property' => [$sku_length, ['sku' => 'abcd'], []];
+    yield 'property with constraints of its own' => [
+      ['ComplexData' => ['code' => ['Regex' => ['pattern' => '/^[a-z]+$/']]]],
+      ['code' => 'X'],
+      [
+        ['', '(property code) This value is too short. It should have 3 characters or more.'],
+        ['code', 'This value is not valid.'],
+      ],
+    ];
+    yield 'property of the wrong type' => [
+      $sku_length,
+      ['sku' => ['x']],
+      [['', '(property sku) This value should be of the correct primitive type.']],
+    ];
+    yield 'nested map that is not an array' => [
+      ['ComplexData' => ['settings' => ['NotNull' => []]]],
+      ['settings' => 'text'],
+      [
+        [
+          '',
+          '(property settings) The Settings input is invalid: Invalid values given. Values must be represented as an associative array.',
+        ],
+      ],
+    ];
+    yield 'count after a property of the wrong type' => [
+      $sku_length + ['Count' => ['min' => 2]],
+      ['sku' => ['x']],
+      [
+        ['', '(property sku) This value should be of the correct primitive type.'],
+        ['', 'This collection should contain 2 elements or more.'],
+      ],
+    ];
+    yield 'count after reading an absent property' => [
+      ['ComplexData' => ['code' => ['NotNull' => []]], 'Count' => ['max' => 1]],
+      ['sku' => 'abcd'],
+      [['code', 'This value should not be null.']],
+    ];
+  }
+
+  /**
+   * Tests a map's structure-reading constraints run against its properties.
+   *
+   * ComplexData reaches the properties the map declares, and each fault is
+   * reported once: the constraints a property declares for itself run in the
+   * property walk only, and a property value the walk already rejected does
+   * not make the map's own constraints throw (#3583060).
+   *
+   * @param array $constraints
+   *   The constraints declared on the map.
+   * @param array $value
+   *   The map value.
+   * @param array $expected
+   *   The expected violations as pairs of property path and plain text
+   *   message.
+   *
+   * @covers ::validateInputValue
+   * @covers ::validateDeclaredConstraints
+   * @dataProvider structureReadingMapConstraintProvider
+   */
+  #[DataProvider('structureReadingMapConstraintProvider')]
+  public function testValidatesStructureReadingMapConstraints(array $constraints, array $value, array $expected): void {
+    $violations = $this->getTool()->validateInputValue(
+      $this->getStructuredMapDefinition($constraints),
+      $value,
+    );
+
+    $this->assertSame($expected, array_map(
+      static fn($violation) => [$violation->getPropertyPath(), strip_tags((string) $violation->getMessage())],
+      iterator_to_array($violations),
+    ));
+  }
+
+  /**
    * Tests an item violation of a converted multiple input names the input.
    *
    * The item of the list a multiple input converts to carries no label
@@ -412,6 +541,88 @@ class TypedInputsValidationTest extends KernelTestBase {
       $messages($this->getTool()->validateInputValue($map_definition, ['codes' => ['north', 'x']])),
     );
     $this->assertCount(0, $this->getTool()->validateInputValue($map_definition, ['codes' => ['north', 'south']]));
+  }
+
+  /**
+   * Provides map constraints declared in a way that cannot be validated.
+   *
+   * @return \Generator
+   *   Cases of [map constraints, map value, expected exception class].
+   */
+  public static function invalidMapConstraintProvider(): \Generator {
+    yield 'unknown constraint name' => [
+      ['NoSuchConstraint' => []],
+      ['sku' => 'abcd'],
+      PluginNotFoundException::class,
+    ];
+    yield 'unknown constraint name with a rejected property' => [
+      ['NoSuchConstraint' => []],
+      ['sku' => ['x']],
+      PluginNotFoundException::class,
+    ];
+    yield 'count without options' => [
+      ['Count' => []],
+      ['sku' => 'abcd'],
+      MissingOptionsException::class,
+    ];
+    yield 'complex data naming an undeclared property' => [
+      ['ComplexData' => ['color' => ['NotNull' => []]]],
+      ['sku' => 'abcd'],
+      \InvalidArgumentException::class,
+    ];
+  }
+
+  /**
+   * Tests an invalid map constraint declaration throws.
+   *
+   * The mistake is the tool author's, so it fails loudly in development
+   * rather than being reported to a caller that cannot fix the definition.
+   *
+   * @param array $constraints
+   *   The constraints declared on the map.
+   * @param array $value
+   *   The map value.
+   * @param class-string<\Throwable> $exception
+   *   The expected exception class.
+   *
+   * @covers ::validateDeclaredConstraints
+   * @dataProvider invalidMapConstraintProvider
+   */
+  #[DataProvider('invalidMapConstraintProvider')]
+  public function testInvalidMapConstraintThrows(array $constraints, array $value, string $exception): void {
+    $this->expectException($exception);
+    $this->getTool()->validateInputValue(
+      $this->getStructuredMapDefinition($constraints),
+      $value,
+    );
+  }
+
+  /**
+   * Tests a map's declared constraints do not validate an entity property.
+   *
+   * An entity input is checked for its type, not validated as a whole. A
+   * constraint declared on the map reaches the entity property without
+   * descending into its fields, so an unsaved account with no name or email
+   * passes.
+   *
+   * @covers ::validateDeclaredConstraints
+   */
+  public function testDeclaredMapConstraintsSkipEntityValidation(): void {
+    $definition = new MapInputDefinition(
+      label: 'Assignment',
+      description: 'A map holding an account.',
+      constraints: ['ComplexData' => ['account' => ['NotNull' => []]]],
+      property_definitions: [
+        'account' => new EntityInputDefinition(
+          data_type: 'entity:user',
+          label: 'Account',
+          description: 'A user account.',
+        ),
+      ],
+    );
+
+    $violations = $this->getTool()->validateInputValue($definition, ['account' => User::create()]);
+    $this->assertCount(0, $violations, (string) $violations);
   }
 
   /**
@@ -500,6 +711,48 @@ class TypedInputsValidationTest extends KernelTestBase {
           description: 'A length-constrained string property.',
           required: FALSE,
           constraints: ['Length' => ['min' => 3]],
+        ),
+      ],
+    );
+  }
+
+  /**
+   * Gets a map definition with plain, constrained and nested properties.
+   *
+   * @param array $constraints
+   *   The constraints declared on the map itself.
+   */
+  protected function getStructuredMapDefinition(array $constraints): MapInputDefinition {
+    return new MapInputDefinition(
+      label: 'Product',
+      description: 'A product with typed properties.',
+      constraints: $constraints,
+      property_definitions: [
+        'sku' => new InputDefinition(
+          data_type: 'string',
+          label: 'SKU',
+          description: 'The stock keeping unit.',
+          required: FALSE,
+        ),
+        'code' => new InputDefinition(
+          data_type: 'string',
+          label: 'Code',
+          description: 'A length-constrained code.',
+          required: FALSE,
+          constraints: ['Length' => ['min' => 3]],
+        ),
+        'settings' => new MapInputDefinition(
+          label: 'Settings',
+          description: 'A nested map.',
+          required: FALSE,
+          property_definitions: [
+            'mode' => new InputDefinition(
+              data_type: 'string',
+              label: 'Mode',
+              description: 'A mode name.',
+              required: FALSE,
+            ),
+          ],
         ),
       ],
     );

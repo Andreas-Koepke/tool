@@ -368,6 +368,53 @@ class TypedInputsValidationTest extends KernelTestBase {
   }
 
   /**
+   * Tests a multiple map property validates as the list it is converted to.
+   *
+   * A map converts a property declared with multiple: TRUE to a list with a
+   * deprecation (#3583049). The list branch then checks the Count the
+   * property declared, which a multiple property left unchecked, and each
+   * item keeps its Length.
+   *
+   * @covers ::validateInputValue
+   */
+  #[IgnoreDeprecations]
+  public function testValidatesConvertedMultipleProperty(): void {
+    $this->expectDeprecation("Declaring the 'codes' property with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListInputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049");
+    $map_definition = new MapInputDefinition(
+      label: 'Settings',
+      description: 'A map holding a multiple property.',
+      property_definitions: [
+        'codes' => new InputDefinition(
+          data_type: 'string',
+          label: 'Codes',
+          description: 'A count-constrained multiple string property.',
+          multiple: TRUE,
+          constraints: ['Count' => ['min' => 1, 'max' => 2], 'Length' => ['min' => 3]],
+        ),
+      ],
+    );
+    $this->assertInstanceOf(ListInputDefinition::class, $map_definition->getPropertyDefinition('codes'));
+
+    $messages = static fn ($violations): array => array_map(
+      static fn($violation) => strip_tags((string) $violation->getMessage()),
+      iterator_to_array($violations),
+    );
+    $this->assertSame(
+      ['(property codes) This collection should contain 2 elements or less.'],
+      $messages($this->getTool()->validateInputValue($map_definition, ['codes' => ['north', 'south', 'east']])),
+    );
+    $this->assertSame(
+      ['(property codes) This collection should contain 1 element or more.'],
+      $messages($this->getTool()->validateInputValue($map_definition, ['codes' => []])),
+    );
+    $this->assertSame(
+      ['(property codes) (item 1) This value is too short. It should have 3 characters or more.'],
+      $messages($this->getTool()->validateInputValue($map_definition, ['codes' => ['north', 'x']])),
+    );
+    $this->assertCount(0, $this->getTool()->validateInputValue($map_definition, ['codes' => ['north', 'south']]));
+  }
+
+  /**
    * Tests items of a list nested inside a map are validated.
    *
    * Typed-data validation covers scalar map properties, but a list-typed

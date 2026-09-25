@@ -487,9 +487,12 @@ class ToolComplexEventTransformTest extends KernelTestBase {
     $this->assertInstanceOf(ListInputDefinition::class, $innerListInputDefinition);
     $this->assertSame('integer', $innerListInputDefinition->getItemDefinition()->getDataType());
 
+    // The multiple_numbers output is declared as the list that a multiple
+    // output converts to (#3583049).
     $multipleOutputDefinition = $tool->getOutputDefinition('multiple_numbers');
-    $this->assertSame('integer', $multipleOutputDefinition->getDataType());
-    $this->assertTrue($multipleOutputDefinition->isMultiple());
+    $this->assertInstanceOf(ListOutputDefinition::class, $multipleOutputDefinition);
+    $this->assertFalse($multipleOutputDefinition->isMultiple());
+    $this->assertSame('integer', $multipleOutputDefinition->getItemDefinition()->getDataType());
 
     $listOutputDefinition = $tool->getOutputDefinition('number_list');
     $this->assertInstanceOf(ListOutputDefinition::class, $listOutputDefinition);

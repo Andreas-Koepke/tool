@@ -272,6 +272,12 @@ class EntityHandleTransformer {
    * item describes itself leaves the note to the item, which the normalizer
    * transforms on its own.
    *
+   * The shape heuristic is deliberate: a list declared by hand in the shape
+   * of a conversion, with an unlabeled bare entity item, must render exactly
+   * like a converted one, because consumers that converted early, such as
+   * tool_belt and the MCP bridge fixture, rely on it, and
+   * isConvertedFromMultiple() cannot mark a list declared by hand.
+   *
    * @param \Drupal\Core\TypedData\ListDataDefinition $definition
    *   The list definition.
    *

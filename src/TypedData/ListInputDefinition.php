@@ -12,17 +12,6 @@ class ListInputDefinition extends ListDefinitionBase implements InputDefinitionI
   use InputDefinitionTrait;
 
   /**
-   * Whether fromMultiple() produced this list.
-   *
-   * A plain property, so clones keep it.
-   *
-   * @internal
-   *   Removed together with multiple in
-   *   https://git.drupalcode.org/project/tool/-/work_items/3583049.
-   */
-  protected bool $convertedFromMultiple = FALSE;
-
-  /**
    * Constructs a new list input definition object.
    *
    * @param string|\Drupal\Core\StringTranslation\TranslatableMarkup $label
@@ -118,28 +107,6 @@ class ListInputDefinition extends ListDefinitionBase implements InputDefinitionI
     );
     $list->convertedFromMultiple = TRUE;
     return $list;
-  }
-
-  /**
-   * Checks whether fromMultiple() produced this list.
-   *
-   * A refiner written against a multiple definition adds the constraints of
-   * each item to the list it now receives. The refinement path moves them to
-   * the item of a converted list, and only of a converted list: a list
-   * declared as a list means its own constraints.
-   *
-   * @return bool
-   *   TRUE for a list converted from a multiple definition, or a clone of
-   *   one.
-   *
-   * @see \Drupal\tool\TypedInputsTrait::splitRefinedMultipleConstraints()
-   *
-   * @internal
-   *   Removed together with multiple in
-   *   https://git.drupalcode.org/project/tool/-/work_items/3583049.
-   */
-  public function isConvertedFromMultiple(): bool {
-    return $this->convertedFromMultiple;
   }
 
   /**

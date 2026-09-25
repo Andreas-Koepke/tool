@@ -14,6 +14,7 @@ use Drupal\tool\Tool\ToolBase;
 use Drupal\tool\Tool\ToolOperation;
 use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\TypedData\ListInputDefinition;
+use Drupal\tool\TypedData\ListOutputDefinition;
 use Drupal\tool\TypedData\MapInputDefinition;
 use Drupal\tool\TypedData\OutputDefinition;
 
@@ -141,22 +142,30 @@ use Drupal\tool\TypedData\OutputDefinition;
     ),
   ],
   output_definitions: [
-    'tags' => new OutputDefinition(
-      data_type: 'string',
+    // The tags and numbers outputs are declared as the lists that
+    // multiple: TRUE converts to (#3583049), like the inputs above.
+    'tags' => new ListOutputDefinition(
       label: new TranslatableMarkup('Tags'),
-      multiple: TRUE,
       description: new TranslatableMarkup('The tags that were received.'),
+      item_definition: new OutputDefinition(
+        data_type: 'string',
+        label: '',
+        description: '',
+      ),
     ),
     'enabled' => new OutputDefinition(
       data_type: 'boolean',
       label: new TranslatableMarkup('Enabled'),
       description: new TranslatableMarkup('The boolean that was received.'),
     ),
-    'numbers' => new OutputDefinition(
-      data_type: 'integer',
+    'numbers' => new ListOutputDefinition(
       label: new TranslatableMarkup('Numbers'),
-      multiple: TRUE,
       description: new TranslatableMarkup('The numbers that were received.'),
+      item_definition: new OutputDefinition(
+        data_type: 'integer',
+        label: '',
+        description: '',
+      ),
     ),
     'settings' => new OutputDefinition(
       data_type: 'any',

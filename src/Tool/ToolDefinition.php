@@ -9,6 +9,7 @@ use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\TypedData\ListDataDefinition;
 use Drupal\tool\TypedData\InputDefinitionInterface;
 use Drupal\tool\TypedData\ListInputDefinition;
+use Drupal\tool\TypedData\ListOutputDefinition;
 use Drupal\tool\TypedData\OutputDefinition;
 use Drupal\tool\TypedData\OutputDefinitionInterface;
 use Drupal\Component\Plugin\Exception\ContextException;
@@ -242,8 +243,15 @@ class ToolDefinition extends PluginDefinition implements DerivablePluginDefiniti
 
   /**
    * {@inheritdoc}
+   *
+   * A definition declared with multiple: TRUE is converted to the list it
+   * means, with a deprecation (#3583049).
    */
   public function addOutputDefinition(string $name, OutputDefinitionInterface $definition): static {
+    if ($definition->isMultiple() && !$definition instanceof ListDataDefinition) {
+      @trigger_error(sprintf("Declaring the '%s' output with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListOutputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049", $name), E_USER_DEPRECATED);
+      $definition = ListOutputDefinition::fromMultiple($definition);
+    }
     $this->outputDefinitions[$name] = $definition;
     return $this;
   }

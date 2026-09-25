@@ -9,6 +9,7 @@ use Drupal\Core\Plugin\Context\EntityContextDefinition;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\tool\Tool\Invoker;
 use Drupal\tool\Tool\InvokerCapability;
+use Drupal\tool\Tool\ToolDefinition;
 use Drupal\tool\Tool\ToolDefinitionNormalizeDirection;
 use Drupal\tool\TypedData\EntityInputDefinition;
 use Drupal\tool\TypedData\EntityOutputDefinition;
@@ -17,9 +18,11 @@ use Drupal\tool\TypedData\InputDefinitionInterface;
 use Drupal\tool\TypedData\ListInputDefinition;
 use Drupal\tool\TypedData\ListOutputDefinition;
 use Drupal\tool\TypedData\MapInputDefinition;
+use Drupal\tool\TypedData\MapOutputDefinition;
 use Drupal\tool\TypedData\OutputDefinition;
 use Drupal\tool\TypedData\OutputDefinitionInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
@@ -147,6 +150,129 @@ class MultipleListSchemaTest extends KernelTestBase {
     $this->assertSame(['alpha'], $expected['items']['default']);
     unset($expected['items']['default']);
     $this->assertSameSchema($expected, $this->normalize($list));
+  }
+
+  /**
+   * Provides the multiple output declarations to compare.
+   *
+   * Definitions are built in multipleOutput(): the provider data must cross
+   * the process isolation boundary.
+   *
+   * @return \Generator
+   *   Cases of [declaration name].
+   */
+  public static function multipleOutputProvider(): \Generator {
+    yield 'required scalar' => ['required_scalar'];
+    yield 'count and item constraints' => ['count_and_item_constraints'];
+    yield 'examples' => ['examples'];
+    yield 'optional but not nullable' => ['not_nullable'];
+    yield 'entity' => ['entity'];
+    yield 'map' => ['map'];
+  }
+
+  /**
+   * Builds a multiple output declaration.
+   *
+   * @param string $name
+   *   The declaration name from the provider.
+   *
+   * @return \Drupal\tool\TypedData\OutputDefinitionInterface
+   *   The multiple output definition.
+   */
+  protected function multipleOutput(string $name): OutputDefinitionInterface {
+    return match ($name) {
+      'required_scalar' => new OutputDefinition('string', 'Tags', 'Some tags.', multiple: TRUE),
+      'count_and_item_constraints' => new OutputDefinition('string', 'Tags', 'Some tags.', required: FALSE, multiple: TRUE, constraints: [
+        'Count' => ['min' => 2, 'max' => 4],
+        'Length' => ['min' => 3],
+      ]),
+      'examples' => new OutputDefinition('string', 'Aliases', 'Some aliases.', required: FALSE, multiple: TRUE, examples: [
+        'alpha',
+        'beta',
+      ]),
+      'not_nullable' => new OutputDefinition('integer', 'Sizes', 'Some sizes.', required: FALSE, multiple: TRUE, constraints: [
+        'NotNull' => [],
+        'Range' => ['min' => 1],
+      ]),
+      'entity' => new EntityOutputDefinition('node', 'Nodes', 'Some nodes.', required: FALSE, multiple: TRUE),
+      'map' => new MapOutputDefinition('Variants', 'Some variants.', required: FALSE, multiple: TRUE, property_definitions: [
+        'sku' => new OutputDefinition('string', 'SKU', 'A stock keeping unit.', required: FALSE),
+      ]),
+    };
+  }
+
+  /**
+   * Tests a native multiple output keeps its schema once converted.
+   *
+   * A tool definition converts an output declared with multiple: TRUE to a
+   * list with a deprecation, as it converts a multiple input.
+   *
+   * @param string $name
+   *   The declaration name.
+   *
+   * @dataProvider multipleOutputProvider
+   */
+  #[DataProvider('multipleOutputProvider')]
+  #[IgnoreDeprecations]
+  public function testNativeOutputSchemaUnchanged(string $name): void {
+    $this->expectDeprecation("Declaring the 'result' output with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListOutputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049");
+    $multiple = $this->multipleOutput($name);
+    $list = (new ToolDefinition(['id' => 'converted_tool']))
+      ->addOutputDefinition('result', $multiple)
+      ->getOutputDefinition('result');
+    $this->assertInstanceOf(ListOutputDefinition::class, $list);
+    $this->assertTrue($multiple->isMultiple());
+    $this->assertSameSchema($this->normalize($multiple), $this->normalize($list));
+  }
+
+  /**
+   * Provides the map families to declare a multiple property on.
+   *
+   * @return \Generator
+   *   Cases of [family].
+   */
+  public static function mapPropertyProvider(): \Generator {
+    yield 'input map' => ['input'];
+    yield 'output map' => ['output'];
+  }
+
+  /**
+   * Tests a multiple map property keeps its schema once converted.
+   *
+   * A map converts a property declared with multiple: TRUE to a list with a
+   * deprecation. The property advertises the schema the multiple property
+   * advertised, and the map the schema of a map declaring the list in the
+   * shape of the conversion by hand.
+   *
+   * @param string $family
+   *   The map family: 'input' or 'output'.
+   *
+   * @dataProvider mapPropertyProvider
+   */
+  #[DataProvider('mapPropertyProvider')]
+  #[IgnoreDeprecations]
+  public function testMapPropertySchemaUnchanged(string $family): void {
+    $input = $family === 'input';
+    $this->expectDeprecation(sprintf("Declaring the 'tags' property with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a %s instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049", $input ? 'ListInputDefinition' : 'ListOutputDefinition'));
+    $constraints = ['Count' => ['max' => 3], 'Length' => ['min' => 3]];
+    $multiple = $input
+      ? new InputDefinition('string', 'Tags', 'Some tags.', required: FALSE, multiple: TRUE, constraints: $constraints)
+      : new OutputDefinition('string', 'Tags', 'Some tags.', required: FALSE, multiple: TRUE, constraints: $constraints);
+    $map = $input
+      ? new MapInputDefinition('Profile', 'A profile.', required: FALSE, property_definitions: ['tags' => $multiple])
+      : new MapOutputDefinition('Stats', 'Some stats.', required: FALSE, property_definitions: ['tags' => $multiple]);
+    $this->assertInstanceOf($input ? ListInputDefinition::class : ListOutputDefinition::class, $map->getPropertyDefinition('tags'));
+    $schema = $this->normalize($map);
+    $this->assertSameSchema($this->normalize($multiple), $schema['properties']['tags']);
+
+    $by_hand = $input
+      ? new MapInputDefinition('Profile', 'A profile.', required: FALSE, property_definitions: [
+        'tags' => new ListInputDefinition('Tags', 'Some tags.', required: FALSE, constraints: ['Count' => ['max' => 3]], item_definition: new InputDefinition('string', '', '', constraints: ['Length' => ['min' => 3]])),
+      ])
+      : new MapOutputDefinition('Stats', 'Some stats.', required: FALSE, property_definitions: [
+        'tags' => new ListOutputDefinition('Tags', 'Some tags.', required: FALSE, constraints: ['Count' => ['max' => 3]], item_definition: new OutputDefinition('string', '', '', constraints: ['Length' => ['min' => 3]])),
+      ]);
+    $this->assertSameSchema($this->normalize($by_hand), $schema);
   }
 
   /**

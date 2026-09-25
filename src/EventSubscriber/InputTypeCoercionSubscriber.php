@@ -38,6 +38,8 @@ use Symfony\Component\Validator\Constraints\Choice;
  */
 final class InputTypeCoercionSubscriber implements EventSubscriberInterface {
 
+  use DecimalStringTrait;
+
   /**
    * Data types for which an empty string cannot be a meaningful value.
    */
@@ -435,27 +437,6 @@ final class InputTypeCoercionSubscriber implements EventSubscriberInterface {
       }
     }
     return NULL;
-  }
-
-  /**
-   * Formats a float as a fixed-point decimal string.
-   *
-   * Rounds to 14 decimal places (PHP's default string precision) and trims
-   * insignificant trailing zeros, emitting the canonical human-scale form
-   * ("0.3", not "0.30000000000000004") without exponent notation.
-   *
-   * @param float $value
-   *   The float value.
-   *
-   * @return string
-   *   The fixed-point decimal string.
-   */
-  private function formatDecimalString(float $value): string {
-    $formatted = \number_format($value, 14, '.', '');
-    if (\str_contains($formatted, '.')) {
-      $formatted = \rtrim(\rtrim($formatted, '0'), '.');
-    }
-    return $formatted === '' || $formatted === '-' ? '0' : $formatted;
   }
 
   /**

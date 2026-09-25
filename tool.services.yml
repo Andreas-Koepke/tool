@@ -44,6 +44,11 @@ services:
     tags:
       - { name: event_subscriber }
 
+  tool.output_type_coercion_subscriber:
+    class: Drupal\tool\EventSubscriber\OutputTypeCoercionSubscriber
+    tags:
+      - { name: event_subscriber }
+
   tool.normalizer.map_data_definition:
     class: Drupal\tool\Normalizer\MapDefinitionNormalizer
     tags:

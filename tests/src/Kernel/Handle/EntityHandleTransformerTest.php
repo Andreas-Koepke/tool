@@ -360,43 +360,44 @@ class EntityHandleTransformerTest extends KernelTestBase {
   }
 
   /**
-   * Tests a list of bare entity items carries the handle note itself.
+   * Tests the item of an entity list carries the handle note.
    *
-   * A multiple entity definition was described as an array stating its
-   * label and the handle note, with plain string items. It now converts to
-   * a list whose item carries no label or description (#3583049), and the
-   * list is described the same way. A list whose item describes itself
-   * leaves the note to the item.
+   * The transform is local to the definition, so a list is left alone and
+   * the normalizer transforms its item on its own. An item without a label
+   * or description, like the item of a list converted from a multiple
+   * definition (#3583049), becomes a handle string described by the handle
+   * note alone, with no label. An item that describes itself keeps its label
+   * and gets the note appended, as a top-level entity does.
    *
    * @covers ::transformInputDefinition
    * @covers ::transformOutputDefinition
    */
-  public function testBareEntityListCarriesHandleNote(): void {
+  public function testEntityListItemCarriesHandleNote(): void {
     $input = ListInputDefinition::fromMultiple(new EntityInputDefinition('node', 'Nodes', 'Some nodes.', FALSE, TRUE));
-    $result = $this->transformer->transformInputDefinition($input);
-    $this->assertInstanceOf(ListInputDefinition::class, $result);
-    $this->assertSame('Nodes', (string) $result->getLabel());
-    $this->assertSame('Some nodes. (pass a handle from a previous tool call)', (string) $result->getDescription());
-    $this->assertFalse($result->isRequired());
-    $item = $result->getItemDefinition();
+    $this->assertNull($this->transformer->transformInputDefinition($input));
+    $item = $this->transformer->transformInputDefinition($input->getItemDefinition());
+    $this->assertInstanceOf(InputDefinition::class, $item);
     $this->assertSame('string', $item->getDataType());
     $this->assertSame('', (string) $item->getLabel());
-    $this->assertSame('', (string) $item->getDescription());
+    $this->assertSame('(pass a handle from a previous tool call)', (string) $item->getDescription());
     $this->assertTrue($item->isRequired());
-    $this->assertSame('entity:node', $input->getItemDefinition()->getDataType(), 'The original list is untouched.');
+    $this->assertSame('entity:node', $input->getItemDefinition()->getDataType(), 'The original item is untouched.');
 
     $output = OutputDefinition::fromContextDefinition(new EntityContextDefinition('node', 'Nodes', multiple: TRUE, description: 'Some nodes.'), 'nodes');
     $this->assertInstanceOf(ListOutputDefinition::class, $output);
-    $result = $this->transformer->transformOutputDefinition($output);
-    $this->assertInstanceOf(ListOutputDefinition::class, $result);
-    $this->assertSame('Some nodes. (returns a handle for use in subsequent tool calls)', (string) $result->getDescription());
-    $item = $result->getItemDefinition();
+    $this->assertNull($this->transformer->transformOutputDefinition($output));
+    $item = $this->transformer->transformOutputDefinition($output->getItemDefinition());
+    $this->assertInstanceOf(OutputDefinition::class, $item);
     $this->assertSame('string', $item->getDataType());
     $this->assertSame('', (string) $item->getLabel());
-    $this->assertSame('', (string) $item->getDescription());
+    $this->assertSame('(returns a handle for use in subsequent tool calls)', (string) $item->getDescription());
 
     $described = new ListInputDefinition('Nodes', 'Some nodes.', item_definition: new EntityInputDefinition('node', 'Node', 'A node.'));
     $this->assertNull($this->transformer->transformInputDefinition($described));
+    $item = $this->transformer->transformInputDefinition($described->getItemDefinition());
+    $this->assertInstanceOf(InputDefinition::class, $item);
+    $this->assertSame('Node', (string) $item->getLabel());
+    $this->assertSame('A node. (pass a handle from a previous tool call)', (string) $item->getDescription());
     $this->assertNull($this->transformer->transformInputDefinition(new ListInputDefinition('Names', 'Some names.', item_definition: new InputDefinition('string', '', ''))));
   }
 

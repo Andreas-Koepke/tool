@@ -8,12 +8,8 @@ use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Plugin\Context\ContextDefinitionInterface;
 use Drupal\Core\TypedData\DataDefinitionInterface;
-use Drupal\Core\StringTranslation\TranslatableMarkup;
-use Drupal\Core\TypedData\ListDataDefinition;
 use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\TypedData\InputDefinitionInterface;
-use Drupal\tool\TypedData\ListInputDefinition;
-use Drupal\tool\TypedData\ListOutputDefinition;
 use Drupal\tool\TypedData\OutputDefinition;
 use Drupal\tool\TypedData\OutputDefinitionInterface;
 
@@ -162,9 +158,10 @@ class EntityHandleTransformer {
    * Transforms an entity input definition to a string for schema.
    *
    * If the definition is a content entity type, returns a string
-   * InputDefinition describing it as a handle. A list of bare content entity
-   * items becomes a list of bare string items, the list describing them as
-   * handles (see hasBareEntityItem()). Otherwise, returns NULL.
+   * InputDefinition describing it as a handle. Otherwise, returns NULL. The
+   * transform is local to the definition: the normalizer dispatches the item
+   * of a list and each property of a map on their own, so an entity becomes
+   * a handle wherever it sits, and a definition without a label keeps none.
    *
    * @param \Drupal\tool\TypedData\InputDefinitionInterface $definition
    *   The input definition.
@@ -173,15 +170,6 @@ class EntityHandleTransformer {
    *   The transformed definition, or NULL if not a content entity type.
    */
   public function transformInputDefinition(InputDefinitionInterface $definition): ?InputDefinitionInterface {
-    if ($definition instanceof ListInputDefinition) {
-      if (!$this->hasBareEntityItem($definition)) {
-        return NULL;
-      }
-      $list = clone $definition;
-      $list->setDescription($this->appendHandleNote($definition, 'pass a handle from a previous tool call'));
-      $list->setItemDefinition(new InputDefinition('string', '', '', TRUE));
-      return $list;
-    }
     if (!$this->isContentEntityDefinition($definition)) {
       return NULL;
     }
@@ -190,7 +178,7 @@ class EntityHandleTransformer {
 
     return new InputDefinition(
       'string',
-      $definition->getLabel() ?: new TranslatableMarkup('Entity'),
+      $definition->getLabel() ?? '',
       // Passed as a plain string: wrapping in a TranslatableMarkup '@'
       // placeholder would HTML-escape it (apostrophes become &#039; in
       // LLM-facing schemas), and the fragments are already translated.
@@ -203,10 +191,9 @@ class EntityHandleTransformer {
   /**
    * Transforms an entity output definition to a string for schema.
    *
-   * If the definition is a content entity type, returns a string context
-   * definition describing it as a handle. A list of bare content entity
-   * items becomes a list of bare string items, the list describing them as
-   * handles (see hasBareEntityItem()). Otherwise, returns NULL.
+   * If the definition is a content entity type, returns a string output
+   * definition describing it as a handle. Otherwise, returns NULL. Like
+   * transformInputDefinition(), the transform is local to the definition.
    *
    * @param \Drupal\tool\TypedData\OutputDefinitionInterface $definition
    *   The output definition.
@@ -215,15 +202,6 @@ class EntityHandleTransformer {
    *   The transformed definition, or NULL if not a content entity type.
    */
   public function transformOutputDefinition(OutputDefinitionInterface $definition): ?OutputDefinitionInterface {
-    if ($definition instanceof ListOutputDefinition) {
-      if (!$this->hasBareEntityItem($definition)) {
-        return NULL;
-      }
-      $list = clone $definition;
-      $list->setDescription($this->appendHandleNote($definition, 'returns a handle for use in subsequent tool calls'));
-      $list->setItemDefinition(new OutputDefinition('string', '', '', TRUE));
-      return $list;
-    }
     if (!$this->isContentEntityDefinition($definition)) {
       return NULL;
     }
@@ -232,7 +210,7 @@ class EntityHandleTransformer {
 
     return new OutputDefinition(
       'string',
-      $definition->getLabel() ?: new TranslatableMarkup('Entity handle'),
+      $definition->getLabel() ?? '',
       // Passed as a plain string: wrapping in a TranslatableMarkup '@'
       // placeholder would HTML-escape it (apostrophes become &#039; in
       // LLM-facing schemas), and the fragments are already translated.
@@ -259,37 +237,6 @@ class EntityHandleTransformer {
   private function appendHandleNote(DataDefinitionInterface|ContextDefinitionInterface $definition, string $note): string {
     $description = (string) $definition->getDescription();
     return ($description === '' ? '' : $description . ' ') . '(' . $note . ')';
-  }
-
-  /**
-   * Determines whether a list holds bare content entity items.
-   *
-   * A bare item carries no label or description of its own, like the item
-   * of a list converted from a multiple definition (#3583049). Its schema
-   * has nothing to attach the handle note to, so the list carries it, the
-   * way a multiple entity definition was described: the array states the
-   * label and the handle note, and its items are plain strings. A list whose
-   * item describes itself leaves the note to the item, which the normalizer
-   * transforms on its own.
-   *
-   * The shape heuristic is deliberate: a list declared by hand in the shape
-   * of a conversion, with an unlabeled bare entity item, must render exactly
-   * like a converted one, because consumers that converted early, such as
-   * tool_belt and the MCP bridge fixture, rely on it, and
-   * isConvertedFromMultiple() cannot mark a list declared by hand.
-   *
-   * @param \Drupal\Core\TypedData\ListDataDefinition $definition
-   *   The list definition.
-   *
-   * @return bool
-   *   TRUE if the list's item is a bare content entity definition.
-   */
-  private function hasBareEntityItem(ListDataDefinition $definition): bool {
-    $item = $definition->getItemDefinition();
-    return $item !== NULL
-      && (string) $item->getLabel() === ''
-      && (string) $item->getDescription() === ''
-      && $this->isContentEntityDefinition($item);
   }
 
   /**

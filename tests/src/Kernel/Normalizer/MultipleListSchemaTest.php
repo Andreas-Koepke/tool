@@ -300,14 +300,17 @@ class MultipleListSchemaTest extends KernelTestBase {
   }
 
   /**
-   * Tests a multiple entity definition keeps its handle schema.
+   * Tests a converted entity list moves the handle note to its item.
    *
    * For an invoker taking entities as handles, a multiple entity definition
    * was described as an array stating the label and the handle note, with
-   * plain string items. The list it converts to, whose item carries no label
-   * or description, must be described the same way.
+   * plain string items. The handle transform is local to each definition,
+   * so the list it converts to states only its label and description, and
+   * its entity item becomes a handle string described by the note alone,
+   * without a title. The note still appears once in the schema; moving it
+   * is the one deliberate difference between the two schemas.
    */
-  public function testEntityHandleSchemaUnchanged(): void {
+  public function testEntityHandleNoteMovesToItem(): void {
     $invoker = new Invoker('tool_test', InvokerCapability::EntitiesAsHandles);
     $context = [
       'tool_id' => 'converted_tool',
@@ -319,7 +322,12 @@ class MultipleListSchemaTest extends KernelTestBase {
     $expected = $this->normalize($multiple, $context);
     $this->assertSame('Nodes: Some nodes. (pass a handle from a previous tool call)', $expected['description']);
     $this->assertSame(['type' => 'string'], $expected['items']);
-    $this->assertSameSchema($expected, $this->normalize(ListInputDefinition::fromMultiple($multiple), $context));
+    $schema = $this->normalize(ListInputDefinition::fromMultiple($multiple), $context);
+    $this->assertSame('Nodes: Some nodes.', $schema['description']);
+    $this->assertSameSchema(['type' => 'string', 'description' => '(pass a handle from a previous tool call)'], $schema['items']);
+    $expected['description'] = 'Nodes: Some nodes.';
+    $expected['items']['description'] = '(pass a handle from a previous tool call)';
+    $this->assertSameSchema($expected, $schema);
 
     $context['tool_direction'] = ToolDefinitionNormalizeDirection::Output;
     $multiple = new EntityOutputDefinition('node', 'Nodes', 'Some nodes.', required: FALSE, multiple: TRUE);
@@ -328,7 +336,12 @@ class MultipleListSchemaTest extends KernelTestBase {
     $this->assertSame(['type' => 'string'], $expected['items']);
     $list = OutputDefinition::fromContextDefinition(new EntityContextDefinition('node', 'Nodes', required: FALSE, multiple: TRUE, description: 'Some nodes.'), 'nodes');
     $this->assertInstanceOf(ListOutputDefinition::class, $list);
-    $this->assertSameSchema($expected, $this->normalize($list, $context));
+    $schema = $this->normalize($list, $context);
+    $this->assertSame('Nodes: Some nodes.', $schema['description']);
+    $this->assertSameSchema(['type' => 'string', 'description' => '(returns a handle for use in subsequent tool calls)'], $schema['items']);
+    $expected['description'] = 'Nodes: Some nodes.';
+    $expected['items']['description'] = '(returns a handle for use in subsequent tool calls)';
+    $this->assertSameSchema($expected, $schema);
   }
 
   /**

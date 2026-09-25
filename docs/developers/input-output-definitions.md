@@ -32,7 +32,9 @@ item. Declaring an input with `multiple: TRUE` still loads, with a deprecation
 notice: the plugin definition converts it to the list it means, and a map does
 the same for a property declared that way. `Count` moves to the list and every
 other constraint stays on the item, so the advertised schema does not change,
-apart from a default value, which is no longer advertised on each item.
+apart from two things: a default value is no longer advertised on each item,
+and for an invoker taking entities as handles, the handle note of an entity list
+moves from the array description to the item.
 `multiple` is removed before rc1
 ([#3583049](https://git.drupalcode.org/project/tool/-/work_items/3583049)).
 Convert your declarations now.

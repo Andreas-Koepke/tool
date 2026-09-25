@@ -244,6 +244,60 @@ class TypedInputsValidationTest extends KernelTestBase {
   }
 
   /**
+   * Provides values for a map declaring constraints on itself and its members.
+   *
+   * @return \Generator
+   *   Cases of [map value, expected violation messages as plain text].
+   */
+  public static function mapConstraintProvider(): \Generator {
+    yield 'too few properties' => [
+      ['primary' => 'abcd'],
+      ['This collection should contain 2 elements or more.'],
+    ];
+    yield 'property too short' => [
+      ['secondary' => 'x'],
+      [
+        '(property secondary) This value is too short. It should have 3 characters or more.',
+        'This collection should contain 2 elements or more.',
+      ],
+    ];
+    yield 'empty map' => [
+      [],
+      ['This collection should contain 2 elements or more.'],
+    ];
+  }
+
+  /**
+   * Tests the constraints declared on a MapInputDefinition are validated.
+   *
+   * The map's own constraints, such as Count, bind the map as a whole -
+   * Count counts its properties - while each property's constraints bind
+   * that property. Each failure is reported once: property violations must
+   * not repeat at the map level.
+   *
+   * @param array $value
+   *   The map value.
+   * @param string[] $expected
+   *   The expected violation messages as plain text.
+   *
+   * @covers ::validateInputValue
+   * @dataProvider mapConstraintProvider
+   */
+  #[DataProvider('mapConstraintProvider')]
+  public function testValidatesMapDefinitionConstraints(array $value, array $expected): void {
+    $violations = $this->getTool()->validateInputValue(
+      $this->getConstrainedMapDefinition(),
+      $value,
+    );
+
+    $this->assertCount(count($expected), $violations);
+    $this->assertSame($expected, array_map(
+      static fn($violation) => strip_tags((string) $violation->getMessage()),
+      iterator_to_array($violations),
+    ));
+  }
+
+  /**
    * Tests items of a list nested inside a map are validated.
    *
    * Typed-data validation covers scalar map properties, but a list-typed
@@ -304,6 +358,33 @@ class TypedInputsValidationTest extends KernelTestBase {
         description: 'A length-constrained string item.',
         constraints: ['Length' => ['min' => 3]],
       ),
+    );
+  }
+
+  /**
+   * Gets a map definition declaring constraints on the map and its members.
+   */
+  protected function getConstrainedMapDefinition(): MapInputDefinition {
+    return new MapInputDefinition(
+      label: 'Codes',
+      description: 'A count-constrained map of strings.',
+      constraints: ['Count' => ['min' => 2]],
+      property_definitions: [
+        'primary' => new InputDefinition(
+          data_type: 'string',
+          label: 'Primary',
+          description: 'A length-constrained string property.',
+          required: FALSE,
+          constraints: ['Length' => ['min' => 3]],
+        ),
+        'secondary' => new InputDefinition(
+          data_type: 'string',
+          label: 'Secondary',
+          description: 'A length-constrained string property.',
+          required: FALSE,
+          constraints: ['Length' => ['min' => 3]],
+        ),
+      ],
     );
   }
 

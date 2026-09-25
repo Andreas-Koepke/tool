@@ -4,8 +4,9 @@ namespace Drupal\tool;
 
 use Drupal\Component\Plugin\Exception\ContextException;
 use Drupal\Core\DependencyInjection\DependencySerializationTrait;
-use Drupal\Core\Entity\ContentEntityInterface;
+use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\Core\TypedData\DataDefinition;
 use Drupal\Core\TypedData\TypedDataInterface;
 use Drupal\Core\TypedData\TypedDataTrait;
 use Drupal\tool\Exception\InputException;
@@ -546,6 +547,9 @@ trait TypedInputsTrait {
       // — it either holds a value or should not exist. Without this, the
       // NULL+optional early-return above would skip NULL items silently.
       $item_definition->setRequired(TRUE);
+      // Count binds the list, never an item (#3583049).
+      assert($item_definition instanceof DataDefinition);
+      $item_definition->setConstraints(array_diff_key($item_definition->getConstraints(), ['Count' => TRUE]));
       foreach ($value as $delta => $item) {
         $this->addItemViolations($violations, $this->validateInputValue($item_definition, $item), $delta);
       }
@@ -559,7 +563,7 @@ trait TypedInputsTrait {
         foreach ($value as $delta => $item) {
           $this->addItemViolations($violations, $this->validateInputValue($list_item_definition, $item), $delta);
         }
-        $violations->addAll($this->validateListConstraints($definition, $value));
+        $violations->addAll($this->validateDeclaredConstraints($definition, $value));
       }
       // Maps with declared properties are validated property-by-property
       // rather than delegating to core's $context->validate(). This avoids
@@ -590,6 +594,7 @@ trait TypedInputsTrait {
             $this->addItemViolations($violations, $this->validateInputValue($property_definition, $value[$property_name]), $property_name, 'property');
           }
         }
+        $violations->addAll($this->validateDeclaredConstraints($definition, $value));
       }
       else {
         try {
@@ -600,7 +605,9 @@ trait TypedInputsTrait {
           // typed-data branch, as it did when core Context held the value.
           $data_type = $typed_data->getDataDefinition()->getDataType();
           if ($data_type === 'entity' || str_starts_with($data_type, 'entity:')) {
-            if (!$typed_data->getValue() instanceof ContentEntityInterface) {
+            // Content and config entities both satisfy an entity input: core
+            // derives "entity:TYPE" for every entity type.
+            if (!$typed_data->getValue() instanceof EntityInterface) {
               $violations->add(new ConstraintViolation(
                 new TranslatableMarkup('The @label input must be an entity.', ['@label' => $definition->getLabel()]),
                 '',
@@ -609,6 +616,28 @@ trait TypedInputsTrait {
                 '',
                 NULL
               ));
+            }
+            else {
+              // The declared-type checks - the effective definition's
+              // dynamic EntityType and Bundle constraints - run together
+              // with the author's constraints, read from the declared
+              // definition, which reports them without the typed-data
+              // defaults. The entity type's own constraints (EntityChanged,
+              // for example) and field validation stay off. On a name clash
+              // the type check wins, as it does in the effective
+              // definition's own merge.
+              $constraint_manager = $this->getTypedDataManager()->getValidationConstraintManager();
+              $entity_constraints = array_intersect_key(
+                $typed_data->getDataDefinition()->getConstraints(),
+                array_flip(['EntityType', 'Bundle'])
+              ) + $definition->getConstraints();
+              $constraints = [];
+              foreach ($entity_constraints as $constraint_name => $constraint_options) {
+                $constraints[] = $constraint_manager->create($constraint_name, $constraint_options);
+              }
+              if ($constraints) {
+                $violations->addAll($this->getTypedDataManager()->getValidator()->validate($typed_data, $constraints));
+              }
             }
           }
           else {
@@ -634,22 +663,24 @@ trait TypedInputsTrait {
   }
 
   /**
-   * Validates a list input against the constraints its author declared.
+   * Validates a list or map input against the constraints its author declared.
    *
    * Only the declared constraints run, not the typed-data defaults: the
    * NotNull default reads an empty list as missing, which the advertised
-   * JSON Schema does not (#3583040).
+   * JSON Schema does not (#3583040). They bind the value as a whole - Count
+   * on a map counts its properties.
    *
-   * @param \Drupal\Core\TypedData\ListDataDefinition&\Drupal\tool\TypedData\InputDefinitionInterface $definition
-   *   The list input definition.
+   * @param \Drupal\tool\TypedData\InputDefinitionInterface $definition
+   *   The list or map input definition.
    * @param array $value
-   *   The list value.
+   *   The list or map value.
    *
    * @return \Symfony\Component\Validator\ConstraintViolationListInterface
-   *   The violations of the constraints declared on the list itself; its
-   *   items are validated against the item definition separately.
+   *   The violations of the constraints declared on the list or map itself;
+   *   its items or properties are validated against their own definitions
+   *   separately.
    */
-  protected function validateListConstraints(ListDataDefinition&InputDefinitionInterface $definition, array $value): ConstraintViolationListInterface {
+  protected function validateDeclaredConstraints(InputDefinitionInterface $definition, array $value): ConstraintViolationListInterface {
     $declared_constraints = $definition->getConstraints();
     if ($declared_constraints === []) {
       return new ConstraintViolationList();
@@ -662,8 +693,12 @@ trait TypedInputsTrait {
     }
     // Earlier lists of 'any' items would poison the item prototype (#3616328).
     $this->resetTypedDataPrototypes($definition);
-    $list = $typed_data_manager->create(EffectiveDataDefinition::createFrom($definition), $value);
-    return $typed_data_manager->getValidator()->validate($list, $constraints);
+    // Core's validator descends into the members of a list or map, so the
+    // value is wrapped by its bare data type: a list keeps untyped items and
+    // a map carries no properties, and a member that already failed against
+    // its own definition is not reported a second time.
+    $data = $typed_data_manager->create($typed_data_manager->createDataDefinition($definition->getDataType()), $value);
+    return $typed_data_manager->getValidator()->validate($data, $constraints);
   }
 
   /**

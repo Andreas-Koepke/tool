@@ -141,7 +141,7 @@ final class RecursiveToolValueTransformSubscriber implements EventSubscriberInte
     if ($definition instanceof MapDataDefinition) {
       foreach ($definition->getPropertyDefinitions() as $property_name => $property_definition) {
         if (array_key_exists($property_name, $value)) {
-          $value[$property_name] = $this->dispatchInputValue($tool, $property_name, $property_definition, $value[$property_name], $invoker);
+          $value[$property_name] = $this->dispatchInputValue($tool, (string) $property_name, $property_definition, $value[$property_name], $invoker);
         }
       }
     }
@@ -220,7 +220,7 @@ final class RecursiveToolValueTransformSubscriber implements EventSubscriberInte
     if ($definition instanceof MapOutputDefinition) {
       foreach ($definition->getPropertyDefinitions() as $property_name => $property_definition) {
         if (array_key_exists($property_name, $value)) {
-          $value[$property_name] = $this->dispatchOutputValue($parent_event, $property_name, $property_definition, $value[$property_name]);
+          $value[$property_name] = $this->dispatchOutputValue($parent_event, (string) $property_name, $property_definition, $value[$property_name]);
         }
       }
     }

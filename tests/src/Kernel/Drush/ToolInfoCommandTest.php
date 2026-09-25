@@ -297,6 +297,8 @@ class ToolInfoCommandTest extends DrushCommandTestBase {
     // A raw pipe in a cell would split the enum across columns.
     $this->assertStringContainsString('| enum_string | string | No | No | No | alpha\|beta\|gamma |', $content);
     $this->assertStringNotContainsString('| alpha|beta|gamma |', $content);
+    // Count on a map is advertised as property bounds.
+    $this->assertStringContainsString('| bounded_map | map | No | No | No | minProperties 1, maxProperties 2 |', $content);
     $this->assertStringContainsString('|   └ title | string | Yes |', $content);
     $this->assertStringContainsString('|   └ flags | boolean | No | Yes |', $content);
   }

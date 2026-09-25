@@ -195,7 +195,8 @@ trait SchemaSampleGeneratorTrait {
    *
    * Optional properties are omitted: their per-shape coverage belongs to
    * the coercion matrix, and some (entity references) need invoker-specific
-   * values this generator cannot produce.
+   * values this generator cannot produce. A minProperties bound is met by
+   * adding optional properties in declared order.
    *
    * @param array $schema
    *   The schema fragment.
@@ -222,6 +223,15 @@ trait SchemaSampleGeneratorTrait {
           $path . '.' . $property_name,
         );
       }
+    }
+    foreach ($properties as $property_name => $property_schema) {
+      if (count($value) >= ($schema['minProperties'] ?? 0)) {
+        break;
+      }
+      $value[$property_name] ??= $this->sampleFromSchema(
+        (array) $property_schema,
+        $path . '.' . $property_name,
+      );
     }
     return $value;
   }

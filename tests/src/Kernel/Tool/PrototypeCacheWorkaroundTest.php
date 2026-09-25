@@ -265,7 +265,7 @@ class PrototypeCacheWorkaroundTest extends KernelTestBase {
    * validation must not read a polluted item prototype (core #3616328).
    *
    * @covers ::validateInputValue
-   * @covers ::validateListConstraints
+   * @covers ::validateDeclaredConstraints
    */
   public function testListConstraintsNotPollutedByItemPrototype(): void {
     $typed_data_manager = \Drupal::typedDataManager();

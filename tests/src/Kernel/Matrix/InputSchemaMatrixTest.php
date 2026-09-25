@@ -114,6 +114,7 @@ class InputSchemaMatrixTest extends KernelTestBase {
     yield 'typed map lists properties and required names' => ['typed_map'];
     yield 'multiple map emits array of objects' => ['multi_map'];
     yield 'count bound on a list definition emits maxItems' => ['bounded_maps'];
+    yield 'count bound on a map definition emits property bounds' => ['bounded_map'];
     yield 'nested map nests object and array schemas' => ['nested_map'];
     yield 'multiple map items may nest lists' => ['deep_variants'];
     yield 'any emits an untyped schema on the core path' => ['any_value'];
@@ -319,6 +320,27 @@ class InputSchemaMatrixTest extends KernelTestBase {
         ],
         'maxItems' => 1,
         'title' => 'Bounded maps',
+      ],
+      'bounded_map' => [
+        'type' => ['object', 'null'],
+        'properties' => [
+          'sku' => static::nullableScalar('string') + [
+            'description' => 'SKU: A stock keeping unit.',
+            'title' => 'SKU',
+          ],
+          'quantity' => static::nullableScalar('integer') + [
+            'description' => 'Quantity: A quantity.',
+            'title' => 'Quantity',
+          ],
+          'note' => static::nullableScalar('string') + [
+            'description' => 'Note: A free text note.',
+            'title' => 'Note',
+          ],
+        ],
+        'minProperties' => 1,
+        'maxProperties' => 2,
+        'description' => 'Bounded map: A count-bounded map of optional properties.',
+        'title' => 'Bounded map',
       ],
       'nested_map' => [
         'type' => ['object', 'null'],

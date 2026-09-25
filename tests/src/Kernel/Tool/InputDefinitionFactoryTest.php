@@ -8,9 +8,16 @@ use Drupal\Core\TypedData\DataDefinition;
 use Drupal\Core\TypedData\ListDataDefinition;
 use Drupal\Core\TypedData\MapDataDefinition;
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\tool\Event\ToolInputTransformEvent;
+use Drupal\tool\Event\ToolOutputTransformEvent;
+use Drupal\tool\Tool\Invoker;
+use Drupal\tool\Tool\InvokerCapability;
+use Drupal\tool\Tool\ToolDefinitionNormalizeDirection;
 use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\TypedData\ListInputDefinition;
 use Drupal\tool\TypedData\MapInputDefinition;
+use Drupal\tool\TypedData\MapOutputDefinition;
+use Drupal\tool\TypedData\OutputDefinition;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
@@ -29,6 +36,8 @@ class InputDefinitionFactoryTest extends KernelTestBase {
    * {@inheritdoc}
    */
   protected static $modules = [
+    'serialization',
+    'system',
     'tool',
     'tool_test',
     'user',
@@ -51,6 +60,58 @@ class InputDefinitionFactoryTest extends KernelTestBase {
     $this->assertSame('string', $properties['title']->getDataType());
     $this->assertSame('integer', $properties['limit']->getDataType());
     $this->assertInstanceOf(ListInputDefinition::class, $properties['tags']);
+  }
+
+  /**
+   * Tests a mapping with numeric keys, which PHP stores as integers.
+   *
+   * @covers ::fromConfigSchema
+   */
+  public function testFromConfigSchemaNumericKeys(): void {
+    $definition = InputDefinition::fromConfigSchema([
+      'type' => 'system.site',
+      'label' => 'Site',
+    ]);
+
+    $this->assertInstanceOf(MapInputDefinition::class, $definition);
+    $page = $definition->getPropertyDefinitions()['page'];
+    $this->assertInstanceOf(MapInputDefinition::class, $page);
+    $this->assertSame([403, 404, 'front'], array_keys($page->getPropertyDefinitions()));
+  }
+
+  /**
+   * Tests numeric keys survive the transform and normalize paths.
+   *
+   * The names reach string-typed parameters under strict_types, so each
+   * path must pass them as strings.
+   */
+  public function testNumericKeysAreUsable(): void {
+    $definition = InputDefinition::fromConfigSchema([
+      'type' => 'system.site',
+      'label' => 'Site',
+    ]);
+    $tool = $this->container->get('plugin.manager.tool')->createInstance('no_requirements_tool');
+    $dispatcher = $this->container->get('event_dispatcher');
+    $value = ['page' => [403 => '/denied', 404 => '/missing', 'front' => '/node']];
+
+    $event = new ToolInputTransformEvent('site', $value, $tool, NULL, $definition);
+    $dispatcher->dispatch($event);
+    $this->assertSame($value, $event->getValue());
+
+    $schema = $this->container->get('serializer')->normalize($definition, 'json_schema', [
+      'tool_invoker' => new Invoker('test', InvokerCapability::EntitiesAsHandles),
+      'tool_id' => 'no_requirements_tool',
+      'tool_definition_name' => 'site',
+      'tool_direction' => ToolDefinitionNormalizeDirection::Input,
+    ]);
+    $this->assertSame([403, 404, 'front'], array_keys($schema['properties']['page']['properties']));
+
+    $output = new MapOutputDefinition('Pages', 'Error pages.', property_definitions: [
+      403 => new OutputDefinition('string', 'Denied', 'The 403 page.'),
+    ]);
+    $output_event = new ToolOutputTransformEvent('pages', [403 => '/denied'], $tool, NULL, $output);
+    $dispatcher->dispatch($output_event);
+    $this->assertSame([403 => '/denied'], $output_event->getValue());
   }
 
   /**

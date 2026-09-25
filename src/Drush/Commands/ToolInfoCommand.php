@@ -426,7 +426,19 @@ final class ToolInfoCommand extends DrushCommands {
     if (array_key_exists('const', $schema)) {
       $parts[] = 'const ' . Json::encode($schema['const']);
     }
-    foreach (['format', 'pattern', 'minimum', 'maximum', 'minLength', 'maxLength', 'minItems', 'maxItems'] as $keyword) {
+    $keywords = [
+      'format',
+      'pattern',
+      'minimum',
+      'maximum',
+      'minLength',
+      'maxLength',
+      'minItems',
+      'maxItems',
+      'minProperties',
+      'maxProperties',
+    ];
+    foreach ($keywords as $keyword) {
       if (isset($schema[$keyword]) && is_scalar($schema[$keyword])) {
         $parts[] = $keyword . ' ' . $schema[$keyword];
       }

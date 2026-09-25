@@ -104,16 +104,7 @@ class AdvertisedSchemaAcceptanceTest extends KernelTestBase {
    *   Reasons keyed by tool ID, then input name.
    */
   protected function skippedInputs(): array {
-    return [
-      'comprehensive_types_tool' => [
-        // @todo Remove once list-level constraints stop being applied to
-        // items. The Count constraint is copied onto each cloned item
-        // definition, so Symfony's Count validator receives a string item
-        // and rejects it — every possible value for this input fails
-        // validation, including the schema-valid ["sample"].
-        'labels' => 'Count constraint is applied per item',
-      ],
-    ];
+    return [];
   }
 
   /**

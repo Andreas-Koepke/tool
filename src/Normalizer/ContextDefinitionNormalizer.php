@@ -183,7 +183,7 @@ class ContextDefinitionNormalizer extends ComplexDataNormalizer {
       $schema = ['type' => 'object'];
       foreach ($object->getPropertyDefinitions() as $property_name => $property) {
         $child_context = $context;
-        $child_context['tool_definition_name'] = $property_name;
+        $child_context['tool_definition_name'] = (string) $property_name;
         $property_schema = $this->serializer->normalize($property, 'json_schema', $child_context);
         if (empty($property_schema['description']) && $description = $this->getDescription($property)) {
           $property_schema['description'] = (string) $description;
@@ -191,12 +191,15 @@ class ContextDefinitionNormalizer extends ComplexDataNormalizer {
         $schema['properties'][$property_name] = $property_schema;
         if ($property->isRequired()) {
           $schema['required'] ??= [];
-          $schema['required'][] = $property_name;
+          $schema['required'][] = (string) $property_name;
         }
       }
       // Without properties, an empty PHP array would encode as [] rather
       // than the {} JSON Schema expects for object members.
       $schema['properties'] ??= new \ArrayObject();
+      if ($constraints = $object->getConstraints()) {
+        $schema = $this->applyMapConstraintSchema($constraints, $schema);
+      }
     }
     elseif ($schema = $this->serializer->normalize($this->getTypedData($this->getDataDefinition($object)), 'json_schema', $context)) {
       // Both the legacy path and core's normalizers describe decimals with
@@ -531,6 +534,34 @@ class ContextDefinitionNormalizer extends ComplexDataNormalizer {
       }
       if (is_int($max)) {
         $schema['maxItems'] = $max;
+      }
+    }
+    return $schema;
+  }
+
+  /**
+   * Maps validation constraints of a map onto an object JSON Schema.
+   *
+   * @param array $constraints
+   *   The constraints of the definition, keyed by constraint name.
+   * @param array $schema
+   *   The object JSON Schema built so far.
+   *
+   * @return array
+   *   The JSON Schema with constraint-derived keywords applied.
+   */
+  protected function applyMapConstraintSchema(array $constraints, array $schema): array {
+    if (isset($constraints['Count'])) {
+      // Count on a map counts its properties. An `exactly` count is
+      // expressed by identical min and max bounds.
+      $exactly = $this->getConstraintOption($constraints['Count'], 'exactly');
+      $min = $this->getConstraintOption($constraints['Count'], 'min') ?? $exactly;
+      $max = $this->getConstraintOption($constraints['Count'], 'max') ?? $exactly;
+      if (is_int($min)) {
+        $schema['minProperties'] = $min;
+      }
+      if (is_int($max)) {
+        $schema['maxProperties'] = $max;
       }
     }
     return $schema;

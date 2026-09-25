@@ -44,7 +44,7 @@ class MapDefinitionNormalizer extends ComplexDataNormalizer {
         $schema['properties'][$name] = $property_schema;
         if ($property_definition->isRequired()) {
           $schema['required'] ??= [];
-          $schema['required'][] = $name;
+          $schema['required'][] = (string) $name;
         }
       }
     }

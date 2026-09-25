@@ -153,13 +153,14 @@ trait TypedOutputsTrait {
   /**
    * Validates one output value against its definition by shape.
    *
-   * Mirrors TypedInputsTrait::validateInputValue(): optional NULL values
-   * pass, multiple values and list items are checked one by one with their
-   * position named, map properties are checked against their own
-   * definitions, entity values are checked against the effective
-   * definition's EntityType and Bundle constraints only - not their
-   * fields, not the entity type's own constraints - and everything
-   * else goes through core's typed data validation.
+   * Mirrors TypedInputsTrait::validateInputValue(), except that the author
+   * constraints on entities and the declared constraints on lists and maps
+   * do not run here: optional NULL values pass, multiple values and list
+   * items are checked one by one with their position named, map properties
+   * are checked against their own definitions, entity values are checked
+   * against the effective definition's EntityType and Bundle constraints
+   * only - not their fields, not the entity type's own constraints - and
+   * everything else goes through core's typed data validation.
    *
    * @param \Drupal\tool\TypedData\OutputDefinitionInterface $definition
    *   The output definition.

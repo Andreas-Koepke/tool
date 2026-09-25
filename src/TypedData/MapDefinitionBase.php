@@ -47,7 +47,9 @@ abstract class MapDefinitionBase extends MapDataDefinition {
    */
   public function setPropertyDefinitions(array $property_definitions): static {
     foreach ($property_definitions as $name => $property_definition) {
-      if (!is_string($name)) {
+      // PHP turns a numeric key such as the "403" in system.site's page
+      // mapping into an integer, so integer keys are names too.
+      if (!is_string($name) && !is_int($name)) {
         throw new \InvalidArgumentException('Value definition names must be strings.');
       }
       if (!$property_definition instanceof InputDefinitionInterface && !$property_definition instanceof OutputDefinitionInterface) {

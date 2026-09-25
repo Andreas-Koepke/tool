@@ -240,6 +240,33 @@ use Drupal\tool\TypedData\OutputDefinition;
         ],
       ),
     ),
+    // Count on a map counts its properties.
+    'bounded_map' => new MapInputDefinition(
+      label: new TranslatableMarkup('Bounded map'),
+      description: new TranslatableMarkup('A count-bounded map of optional properties.'),
+      required: FALSE,
+      constraints: ['Count' => ['min' => 1, 'max' => 2]],
+      property_definitions: [
+        'sku' => new InputDefinition(
+          data_type: 'string',
+          label: new TranslatableMarkup('SKU'),
+          description: new TranslatableMarkup('A stock keeping unit.'),
+          required: FALSE,
+        ),
+        'quantity' => new InputDefinition(
+          data_type: 'integer',
+          label: new TranslatableMarkup('Quantity'),
+          description: new TranslatableMarkup('A quantity.'),
+          required: FALSE,
+        ),
+        'note' => new InputDefinition(
+          data_type: 'string',
+          label: new TranslatableMarkup('Note'),
+          description: new TranslatableMarkup('A free text note.'),
+          required: FALSE,
+        ),
+      ],
+    ),
     'nested_map' => new MapInputDefinition(
       label: new TranslatableMarkup('Nested map'),
       description: new TranslatableMarkup('A map holding a map and a list.'),

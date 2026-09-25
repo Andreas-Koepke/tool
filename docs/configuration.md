@@ -5,15 +5,19 @@ so there is nothing to configure for the base module beyond permissions.
 
 ## Permissions
 
-The module defines one permission:
+The module defines two permissions:
 
 | Permission | Machine name | Grants |
 |---|---|---|
-| Administer tool | `administer tool` | Access to the Tool Explorer UI and its execute forms. |
+| Administer tools | `administer tool` | Browsing tool definitions and executing tools through the Tool Explorer. |
+| View tool information | `view tool information` | Browsing tool definitions in the Tool Explorer, without the execute forms. |
 
-Grant `administer tool` only to trusted roles. A tool that runs behind the Explorer
-executes with the permissions of the acting user, but the Explorer itself is an
-administrative surface that lists every tool on the site.
+Both permissions are marked restricted. Grant `administer tool` only to trusted
+roles: a tool that runs behind the Explorer executes with the permissions of the
+acting user, and each tool's own access check still applies, but the Explorer is
+an administrative surface that lists every tool on the site. `view tool
+information` grants the read-only half - browsing definitions and schemas - for
+roles that audit tools without running them.
 
 !!! warning
     Executing a tool can read data, write data, or trigger processes depending on

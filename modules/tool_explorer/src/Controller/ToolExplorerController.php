@@ -88,18 +88,21 @@ class ToolExplorerController extends ControllerBase {
 
     $rows = [];
     foreach ($definitions as $plugin_id => $definition) {
+      $links = [
+        'view' => [
+          'title' => $this->t('View'),
+          'url' => Url::fromRoute('tool_explorer.view', ['plugin_id' => $plugin_id]),
+        ],
+      ];
+      if ($this->currentUser()->hasPermission('administer tool')) {
+        $links['execute'] = [
+          'title' => $this->t('Execute'),
+          'url' => Url::fromRoute('tool_explorer.execute', ['plugin_id' => $plugin_id]),
+        ];
+      }
       $operations = [
         '#type' => 'dropbutton',
-        '#links' => [
-          'view' => [
-            'title' => $this->t('View'),
-            'url' => Url::fromRoute('tool_explorer.view', ['plugin_id' => $plugin_id]),
-          ],
-          'execute' => [
-            'title' => $this->t('Execute'),
-            'url' => Url::fromRoute('tool_explorer.execute', ['plugin_id' => $plugin_id]),
-          ],
-        ],
+        '#links' => $links,
       ];
 
       $icon = $this->buildIcon($definition);
@@ -128,6 +131,7 @@ class ToolExplorerController extends ControllerBase {
       '#empty' => $this->t('No tools available.'),
       '#cache' => [
         'tags' => ['tool_list'],
+        'contexts' => ['user.permissions'],
       ],
     ];
 

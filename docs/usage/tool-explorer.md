@@ -10,14 +10,16 @@ Enable it with:
 drush en tool_explorer
 ```
 
-Access requires the `administer tool` permission. The UI lives at
+Browsing requires the `view tool information` or `administer tool` permission,
+and the Execute operation requires `administer tool`. The UI lives at
 **Configuration > Development > Tool Explorer**
 (`/admin/config/tool/explorer`).
 
 ## Tool list
 
 The landing page lists every registered tool with its label, plugin ID, description,
-and the module that provides it. Each row has View and Execute operations.
+and the module that provides it. Each row has a View operation, and an Execute
+operation for users with `administer tool`.
 
 ![The Tool Explorer list, showing registered tools with their ID, description, and provider.](../images/tool-explorer-list.png)
 
@@ -39,7 +41,8 @@ The View page shows the full definition of a single tool:
 
 The Execute page renders a form built from the tool's input definitions, with
 required fields marked and descriptions shown as help text. Submit the form to run
-the tool as the current user.
+the tool as the current user. The tool's own access check still applies: a tool
+that denies the current user reports the denial instead of running.
 
 ![The Execute form for the Greeting Tool, with a required Name field and an optional Greeting field.](../images/tool-explorer-execute.png)
 

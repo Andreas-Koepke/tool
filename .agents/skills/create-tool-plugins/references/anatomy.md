@@ -119,7 +119,6 @@ new InputDefinition(
   label: new TranslatableMarkup('...'),
   description: new TranslatableMarkup('...'),
   required: TRUE,             // default TRUE
-  multiple: FALSE,            // TRUE → array of values
   default_value: NULL,
   constraints: [              // see references/constraints.md
     'Choice' => ['choices' => ['ASC', 'DESC']],
@@ -134,6 +133,29 @@ Specialized subclasses (same package):
   (nested `InputDefinition`s).
 - `ListInputDefinition` — list input; takes an `item_definition`.
 - `EntityInputDefinition` — entity input; `data_type` like `'entity:node'`.
+
+An input that takes an array of values is a `ListInputDefinition`. Its own
+constraints, such as `Count`, bind the list; the constraints of each value go on
+its `item_definition`:
+
+```php
+new ListInputDefinition(
+  label: new TranslatableMarkup('Tags'),
+  description: new TranslatableMarkup('...'),
+  required: FALSE,
+  constraints: ['Count' => ['max' => 10]],       // binds the list
+  item_definition: new InputDefinition(
+    data_type: 'string',
+    label: '',
+    description: '',
+    constraints: ['Length' => ['max' => 64]],    // binds each value
+  ),
+);
+```
+
+Do not declare `multiple: TRUE` on an input: it is deprecated, converts to a
+list with a deprecation notice, and is removed before rc1
+([#3583049](https://git.drupalcode.org/project/tool/-/work_items/3583049)).
 
 For a tool that acts on an entity, use `EntityInputDefinition` (or `data_type:
 'entity:<type>'`): the caller supplies the entity and `doExecute()` receives the

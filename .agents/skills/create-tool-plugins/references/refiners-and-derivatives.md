@@ -27,8 +27,8 @@ value. Classic case: `bundle` is only valid relative to a chosen
    The refiner for `'input'` runs once all listed dependencies have validated
    values. **If you declare `input_definition_refiners` but don't implement the
    interface, the attribute throws `\InvalidArgumentException` at discovery.**
-3. Implement `refineInputDefinition()`: mutate and return the definition for the
-   named input, using the already-provided `$values`.
+3. Implement `refineInputDefinition()`: mutate or replace the definition for the
+   named input, using the already-provided `$values`, and return it.
 
 ```php
 #[Tool(
@@ -37,7 +37,11 @@ value. Classic case: `bundle` is only valid relative to a chosen
   input_definitions: [
     'entity_type_id' => new InputDefinition(data_type: 'string', /* ... */),
     'bundle' => new InputDefinition(data_type: 'string', required: FALSE, /* ... */),
-    'fields' => new InputDefinition(data_type: 'string', required: FALSE, multiple: TRUE, /* ... */),
+    'fields' => new ListInputDefinition(
+      required: FALSE,
+      item_definition: new InputDefinition(data_type: 'string', label: '', description: ''),
+      /* ... */
+    ),
   ],
   input_definition_refiners: [
     'bundle' => ['entity_type_id'],
@@ -59,7 +63,19 @@ final class EntityList extends ToolBase implements InputDefinitionRefinerInterfa
       case 'fields':
         ['entity_type_id' => $type, 'bundle' => $bundle] = $values;
         $fields = $this->entityFieldManager->getFieldDefinitions($type, $bundle);
-        $definition->addConstraint('Choice', ['choices' => array_keys($fields)]);
+        // Replace the list with a fully-specific one. The Choice goes on the
+        // item definition, where it binds each field name.
+        $definition = new ListInputDefinition(
+          label: $definition->getLabel(),
+          description: $definition->getDescription(),
+          required: $definition->isRequired(),
+          item_definition: new InputDefinition(
+            data_type: 'string',
+            label: '',
+            description: '',
+            constraints: ['Choice' => ['choices' => array_keys($fields)]],
+          ),
+        );
         break;
     }
     return $definition;
@@ -72,6 +88,12 @@ replace it with a fully-specific definition object (e.g. swap in a settings
 schema once the field type is known). Both are valid; the live `tool_belt`
 examples (`EntityList`, `FieldAdd`, `EntityStub`, `FieldSetValue`,
 `EntityBundleAdd`) do both.
+
+A list input keeps its shape either way. Replace it with a `ListInputDefinition`,
+never with a definition declaring `multiple: TRUE`: that is deprecated and only
+converts back to a list with a deprecation notice. To narrow a list in place,
+add the constraint to its item definition (`getItemDefinition()`); a constraint
+on the list itself binds the whole value, not each item.
 
 ---
 

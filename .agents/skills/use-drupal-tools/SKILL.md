@@ -67,8 +67,9 @@ The JSON carries:
   `maximum`, `format`, `pattern`, `const`, `examples`, nested `properties` for
   a map, and `items` for a list. When `enum` is present, those are the only
   valid values. When `examples` is present, copy its shape.
-- `inputs`: one entry per input with `type`, `required`, `multiple`, and
-  `locked`. Use it to spot locked inputs, which the schema also lists.
+- `inputs`: one entry per input with `type`, `required`, and `locked`. Use it
+  to spot locked inputs, which the schema also lists. A list input reports
+  `type: list`; do not rely on its `multiple` flag, which stays false.
 - `output_schema` and `outputs`: what a successful run returns.
 - `operation`, `destructive`, `requirements`: as in the listing.
 
@@ -77,7 +78,8 @@ Rules that follow from the contract:
 - Pass every `required` input. Nothing fills them in for you.
 - Skip `locked` inputs. They always take the default from the definition;
   passing one fails with `The <name> input is locked and cannot be changed.`
-- `multiple: true` takes a JSON list.
+- A `type: list` input takes a JSON list. Build each element from the
+  schema's `items`.
 - `destructive: true` means the change is hard to undo. Confirm intent first.
 
 When a string input is an entity id or a machine name and the schema gives no

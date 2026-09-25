@@ -111,7 +111,8 @@ Nail down, with the user when unclear:
 - id — a single token or `prefix:name`, where `prefix` is a stable namespace
   (often a module family, as in `tool_belt:*`); see `references/anatomy.md`.
 - label, description, operation, destructive flag.
-- **Inputs**: name, `data_type`, required?, multiple?, default, constraints.
+- **Inputs**: name, `data_type` (a list is a `ListInputDefinition`), required?,
+  default, constraints.
 - **Outputs**: what the tool returns for chaining.
 - Whether any input's valid values depend on another input (→ refiner) and
   whether the shape generalizes to a deriver.

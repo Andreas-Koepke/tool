@@ -225,9 +225,9 @@ final class ToolInfoCommand extends DrushCommands {
     $data = $this->buildToolSummary($tool_id, $definition, $requirements);
 
     $inputDefinitions = $definition->getInputDefinitions(TRUE);
-    $data['inputs'] = [];
+    $inputs = [];
     foreach ($inputDefinitions as $name => $inputDef) {
-      $data['inputs'][$name] = [
+      $inputs[$name] = [
         'type' => $inputDef->getDataType(),
         'label' => (string) $inputDef->getLabel(),
         'description' => (string) $inputDef->getDescription(),
@@ -238,9 +238,9 @@ final class ToolInfoCommand extends DrushCommands {
     }
 
     $outputDefinitions = $definition->getOutputDefinitions();
-    $data['outputs'] = [];
+    $outputs = [];
     foreach ($outputDefinitions as $name => $outputDef) {
-      $data['outputs'][$name] = [
+      $outputs[$name] = [
         'type' => $outputDef->getDataType(),
         'label' => (string) $outputDef->getLabel(),
         'description' => (string) $outputDef->getDescription(),
@@ -249,9 +249,16 @@ final class ToolInfoCommand extends DrushCommands {
       ];
     }
 
+    // Both are maps keyed by name. An empty PHP array would encode as [],
+    // while Json::encode() writes an empty \ArrayObject as {}.
+    $data['inputs'] = $inputs ?: new \ArrayObject();
+    $data['outputs'] = $outputs ?: new \ArrayObject();
+
     if ($schemas !== NULL) {
       $data['input_schema'] = $schemas['input'];
-      $data['output_schema'] = $schemas['output'];
+      // The output schemas are keyed by name too, so they need the same
+      // treatment as the outputs map.
+      $data['output_schema'] = $schemas['output'] ?: new \ArrayObject();
     }
 
     $this->output()->writeln(Json::encode($data));

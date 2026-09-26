@@ -64,6 +64,13 @@ class ToolInfoCommandTest extends DrushCommandTestBase {
     $this->assertStringContainsString('read', $content);
     $this->assertStringContainsString('No input definitions.', $content);
     $this->assertStringContainsString('No output definitions.', $content);
+
+    // JSON keeps inputs and outputs as maps when there are none.
+    $command->toolInfo('no_requirements_tool', ['format' => 'json']);
+    $content = $output->fetch();
+    $this->assertStringContainsString('"inputs":{}', $content);
+    $this->assertStringContainsString('"outputs":{}', $content);
+    $this->assertStringContainsString('"output_schema":{}', $content);
   }
 
   /**

@@ -190,6 +190,11 @@ final class ToolRunCommand extends DrushCommands {
       $message = $reason
         ? "Access denied for tool '$tool_id': $reason"
         : "Access denied for tool '$tool_id'.";
+      // Without --uid the command runs as anonymous, which the caller may not
+      // know. An explicit --uid=0 is a deliberate choice and needs no hint.
+      if (($options['uid'] ?? NULL) === NULL) {
+        $message .= ' Ran as anonymous (uid 0); pass --uid=<id> to run as a user.';
+      }
       $this->writeError($message, $options['json'], RunErrorType::AccessDenied);
       return self::EXIT_FAILURE;
     }

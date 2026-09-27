@@ -282,6 +282,31 @@ class ToolRunCommandTest extends DrushCommandTestBase {
   }
 
   /**
+   * Tests that a denial says it ran as anonymous only when --uid was omitted.
+   *
+   * An explicit --uid=0 and a denial for a real account keep the plain
+   * message.
+   */
+  public function testRunToolAccessDeniedAnonymousHint(): void {
+    $hint = 'Ran as anonymous (uid 0); pass --uid=<id> to run as a user.';
+    $input = new ArrayInput([]);
+    $output = new BufferedOutput();
+    $command = $this->createCommand($input, $output);
+
+    $command->runTool('permission_gated_tool', ['input' => [], 'json' => TRUE, 'uid' => NULL]);
+    $decoded = json_decode($output->fetch(), TRUE);
+    $this->assertSame("Access denied for tool 'permission_gated_tool': The 'administer users' permission is required. $hint", $decoded['error']);
+    $this->assertSame('access_denied', $decoded['error_type']);
+
+    $command->runTool('permission_gated_tool', ['input' => [], 'json' => TRUE, 'uid' => FALSE]);
+    $decoded = json_decode($output->fetch(), TRUE);
+    $this->assertSame("Access denied for tool 'permission_gated_tool': The 'administer users' permission is required.", $decoded['error']);
+
+    $command->runTool('access_denied_tool', ['input' => [], 'json' => FALSE, 'uid' => 1]);
+    $this->assertStringNotContainsString($hint, $output->fetch());
+  }
+
+  /**
    * Tests that a denial reports the reason the tool gives.
    */
   public function testRunToolAccessDeniedReason(): void {

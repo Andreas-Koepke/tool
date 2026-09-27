@@ -254,6 +254,12 @@ abstract class ToolBase extends PluginBase implements ToolInterface, ContainerFa
       $values = $this->getExecutableValues();
     }
     catch (\InvalidArgumentException) {
+      // Fail closed on invalid input rather than letting the exception reach a
+      // caller that expects an access result (#3582961). The reason stays
+      // generic because the violations are TranslatableMarkup with render
+      // placeholders in them; ::validateInputs() is where a caller gets the
+      // detail. Not cacheable because ::setInputValue() can turn this into
+      // a grant.
       $access = AccessResult::forbidden('Tool input validation failed.')
         ->setCacheMaxAge(0);
       return $return_as_object ? $access : FALSE;
@@ -263,15 +269,21 @@ abstract class ToolBase extends PluginBase implements ToolInterface, ContainerFa
   }
 
   /**
-   * Checks access for the tool.
+   * Checks whether an account may run this tool with the given values.
    *
-   * This method is used to determine if the current user has access to execute
-   * the tool with the provided values. By default, it returns forbidden access.
+   * Carries the tool's own access rule, and is where every tool opts in:
+   * the method is abstract, so a tool is only executable once its author
+   * implements it and grants access explicitly.
+   *
+   * ::access() calls this after it has resolved and validated the inputs, so
+   * the values are valid by the time this runs and the account is already
+   * resolved. An implementation is free to ignore the values and answer on
+   * the account alone.
    *
    * @param array $values
-   *   The values to check access against.
+   *   The resolved and validated executable values, keyed by input name.
    * @param \Drupal\Core\Session\AccountInterface $account
-   *   The account to check access for. Defaults to current user.
+   *   The account to check access for, already resolved by ::access().
    * @param bool $return_as_object
    *   Whether to return the result as an AccessResult object or a boolean.
    *

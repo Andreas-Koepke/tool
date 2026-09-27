@@ -30,6 +30,28 @@ runtime calls `access()` against the acting account. `checkAccess()` is abstract
 so there is no default: a tool is only executable if its author implements the
 method and explicitly grants access.
 
+`access()` answers "may this account run this tool with the values currently set
+on it", so it resolves and validates the inputs before it consults
+`checkAccess()`. Invalid input, or a required input that is not set, is denied
+with the generic reason `Tool input validation failed.`; the violations are not
+carried into the access reason.
+
+A denial therefore has two meanings that the result alone does not separate: the
+account may not do this, or the arguments are wrong and can be corrected. Call
+`validateInputs()` before `access()` and report its violations, otherwise an
+argument problem is reported to the user, or to a model, as a permission
+problem:
+
+```php
+$violations = $tool->validateInputs();
+if ($violations->count() > 0) {
+  // Correctable: tell the caller what to fix.
+}
+elseif (!$tool->access($account)) {
+  // Not correctable: the account may not run this tool.
+}
+```
+
 The Drush [`tool:run`](usage/drush.md) command runs as anonymous by default,
 including when you pass `--uid=0`. For a tool that requires permissions, pass
 `--uid` with the ID of an enabled account that has those permissions. The tool's

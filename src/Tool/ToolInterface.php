@@ -180,7 +180,33 @@ interface ToolInterface extends ExecutableResultInterface, TypedInputsInterface,
   public function checkRequirements(): void;
 
   /**
-   * Checks access for the tool.
+   * Checks whether an account may run this tool with its current input values.
+   *
+   * This is the execution-time gate. It answers one question: may this
+   * account run this invocation, with the values currently set on the tool.
+   * The answer depends on those values, so it can change after
+   * ::setInputValue() is called.
+   *
+   * It is deliberately not an answer to "may this account use this tool at
+   * all, before any values exist". A form deciding whether to build, a
+   * picker listing tools, or a catalog filtering them are asking that
+   * second question, and Tool API has no method for it yet: calling this one
+   * before the required inputs are set returns the validation denial
+   * described below, not an access verdict.
+   *
+   * The inputs are resolved and validated before the tool's own access
+   * logic runs. When validation fails, access is denied with a generic
+   * reason and the violations are dropped (#3582961).
+   *
+   * That means a denial from this method has two possible meanings, and
+   * callers cannot tell them apart from the result alone: the account may
+   * not do this, or the arguments are wrong and could be corrected. Call
+   * ::validateInputs() first to separate the two. A caller that skips it
+   * reports an argument problem to the user, or to a model, as a permission
+   * problem.
+   *
+   * ::checkRequirements() is not consulted here; it is a configuration-time
+   * signal, not a runtime gate.
    *
    * @param \Drupal\Core\Session\AccountInterface|null $account
    *   The account to check access for. If NULL, current user should be used.
@@ -188,7 +214,12 @@ interface ToolInterface extends ExecutableResultInterface, TypedInputsInterface,
    *   Whether to return the access result as an object.
    *
    * @return bool|\Drupal\Core\Access\AccessResultInterface
-   *   The Result.
+   *   TRUE, or an allowed access result, when the account may run the tool
+   *   with the values currently set. FALSE, or a result that is not allowed,
+   *   when it may not, or when those values fail validation.
+   *
+   * @see \Drupal\tool\TypedInputsInterface::validateInputs()
+   * @see \Drupal\tool\TypedInputsInterface::getExecutableValues()
    */
   public function access(?AccountInterface $account = NULL, bool $return_as_object = FALSE): bool|AccessResultInterface;
 

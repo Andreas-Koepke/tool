@@ -131,7 +131,11 @@ state and whether it is idempotent, which callers use to decide how to treat it.
   have to wrap everything in try/catch.
 - **`checkAccess(array $values, AccountInterface $account, bool $return_as_object): bool|AccessResultInterface`**
   decides access. It is abstract, so every tool must implement it and access is
-  always an explicit opt in.
+  always an explicit opt in. `access()` calls it after resolving and validating
+  the inputs, so `$values` is already valid and `$account` already resolved. It
+  is fine to ignore `$values` and answer on the account alone; see
+  [Access control](../configuration.md#access-control) for what `access()`
+  guarantees and what callers have to do before calling it.
 
 You can also override **`checkRequirements(): void`** to assert static prerequisites,
 such as an API key being configured. Throw a

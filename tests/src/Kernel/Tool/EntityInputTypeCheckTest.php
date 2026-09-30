@@ -18,6 +18,8 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests that an entity input checks its declared type and constraints.
+ *
+ * @group tool
  */
 #[Group('tool')]
 #[RunTestsInSeparateProcesses]

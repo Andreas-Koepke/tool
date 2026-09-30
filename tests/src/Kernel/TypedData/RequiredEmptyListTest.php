@@ -36,6 +36,8 @@ use Symfony\Component\Validator\ConstraintViolationListInterface;
  * Definitions are added to the plugin definition or the instance inside
  * each test rather than declared on a fixture, so the discovery-wide schema
  * acceptance matrix never feeds them samples.
+ *
+ * @group tool
  */
 #[Group('tool')]
 #[RunTestsInSeparateProcesses]

@@ -19,6 +19,8 @@ use Symfony\Component\Filesystem\Filesystem;
  * Drives the generator through a Drupal Code Generator application built from
  * the kernel container (the same way Drush wires it at runtime) and asserts on
  * the files it writes: the plugin plus the unit and kernel test stubs.
+ *
+ * @group tool
  */
 #[CoversClass(ToolGenerator::class)]
 #[Group('tool')]

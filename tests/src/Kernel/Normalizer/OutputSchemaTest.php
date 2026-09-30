@@ -12,6 +12,8 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests the complete output schema a tool publishes.
+ *
+ * @group tool
  */
 #[Group('tool')]
 #[RunTestsInSeparateProcesses]

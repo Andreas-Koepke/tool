@@ -36,7 +36,8 @@ drush tool:list --unmet=only
 
 The `json` format prints one document: a list with one summary per tool, or
 `[]` when nothing matches. Each summary carries the same fields as
-`tool:info --format=json` minus the input and output definitions and schemas:
+`tool:info --format=json` minus the permission and the input and output
+definitions and schemas:
 
 ```json
 [
@@ -84,8 +85,8 @@ drush tool:search "email" --unmet=hide
 
 ## tool:info
 
-Show the full definition of one tool: its operation, flags, requirement status,
-and input and output definitions.
+Show the full definition of one tool: its operation, flags, declared permission,
+requirement status, and input and output definitions.
 
 ```bash
 drush tool:info send_email
@@ -98,12 +99,16 @@ Options:
 - `--format`: `table` (default), `markdown`, or `json`.
 
 The `json` format is useful for feeding a tool definition into other tooling.
-It carries the tool's JSON Schema as `input_schema` and `output_schema`, and its
+It carries the tool's JSON Schema as `input_schema` and `output_schema`, its
+declared permission as `permission` (`null` when it declares none), and its
 requirement status as `requirements`:
 
 ```json
 "requirements": {"met": false, "message": "Test API key is not configured."}
 ```
+
+The `table` and `markdown` formats also warn when a declared permission name
+matches no defined permission; the JSON output carries the raw string only.
 
 `tool:info` exits `0` whether or not the requirements are met. It describes the
 tool; `requirements.met` is the signal for scripts.

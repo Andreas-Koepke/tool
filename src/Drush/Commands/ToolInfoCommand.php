@@ -11,6 +11,7 @@ use Drupal\tool\Drush\RequirementStatus;
 use Drupal\tool\Normalizer\ToolDefinitionSerializer;
 use Drupal\tool\Tool\ToolDefinition;
 use Drupal\tool\Tool\ToolManager;
+use Drupal\user\PermissionHandlerInterface;
 use Drush\Attributes\Argument;
 use Drush\Attributes\Command;
 use Drush\Attributes\Option;
@@ -36,12 +37,16 @@ final class ToolInfoCommand extends DrushCommands {
    *   The tool plugin manager.
    * @param \Drupal\tool\Normalizer\ToolDefinitionSerializer $definitionSerializer
    *   The tool definition serializer.
+   * @param \Drupal\user\PermissionHandlerInterface $permissionHandler
+   *   The permission handler.
    */
   public function __construct(
     #[Autowire(service: 'plugin.manager.tool')]
     private readonly ToolManager $toolManager,
     #[Autowire(service: 'tool.definition_serializer')]
     private readonly ToolDefinitionSerializer $definitionSerializer,
+    #[Autowire(service: 'user.permissions')]
+    private readonly PermissionHandlerInterface $permissionHandler,
   ) {
     parent::__construct();
   }
@@ -95,6 +100,10 @@ final class ToolInfoCommand extends DrushCommands {
     $this->io()->writeln('<comment>Description:</comment> ' . (string) $definition->getDescription());
     $this->io()->writeln('<comment>Operation:</comment> ' . (string) $definition->getOperation()->getLabel() . ' (' . (string) $definition->getOperation()->value . ')');
     $this->io()->writeln('<comment>Destructive:</comment> ' . ($definition->isDestructive() ? 'Yes' : 'No'));
+    $this->io()->writeln('<comment>Permission:</comment> ' . ($definition->getPermission() ?? 'None'));
+    foreach ($this->unknownPermissions($definition) as $name) {
+      $this->io()->writeln("<error>Warning:</error> '$name' matches no defined permission.");
+    }
     $this->io()->writeln('<comment>Provider:</comment> ' . ($definition->getProvider() ?? 'Unknown'));
     $this->io()->writeln('<comment>Requirements:</comment> ' . $requirements->label());
     $this->io()->writeln('');
@@ -128,6 +137,10 @@ final class ToolInfoCommand extends DrushCommands {
     $output->writeln('**Description:** ' . (string) $definition->getDescription());
     $output->writeln('**Operation:** ' . (string) $definition->getOperation()->getLabel() . ' (' . $definition->getOperation()->value . ')');
     $output->writeln('**Destructive:** ' . ($definition->isDestructive() ? 'Yes' : 'No'));
+    $output->writeln('**Permission:** ' . ($definition->getPermission() ?? 'None'));
+    foreach ($this->unknownPermissions($definition) as $name) {
+      $output->writeln("**Warning:** '$name' matches no defined permission.");
+    }
     $output->writeln('**Provider:** ' . ($definition->getProvider() ?? 'Unknown'));
     $output->writeln('**Requirements:** ' . $requirements->label());
     $output->writeln('');
@@ -209,6 +222,27 @@ final class ToolInfoCommand extends DrushCommands {
   }
 
   /**
+   * Lists the declared permission names that match no defined permission.
+   *
+   * @param \Drupal\tool\Tool\ToolDefinition $definition
+   *   The tool definition.
+   *
+   * @return list<string>
+   *   The unknown names, in declaration order.
+   */
+  private function unknownPermissions(ToolDefinition $definition): array {
+    $permission = $definition->getPermission();
+    if ($permission === NULL) {
+      return [];
+    }
+    // Display only; ToolManager::checkPermission() holds the real parse,
+    // and discovery rejects a string mixing the two operators.
+    $names = str_contains($permission, ',') ? explode(',', $permission) : explode('+', $permission);
+    $names = array_map('trim', $names);
+    return array_values(array_diff($names, array_keys($this->permissionHandler->getPermissions())));
+  }
+
+  /**
    * Output tool info as JSON format.
    *
    * @param string $tool_id
@@ -223,6 +257,7 @@ final class ToolInfoCommand extends DrushCommands {
    */
   private function outputInfoAsJson(string $tool_id, ToolDefinition $definition, RequirementStatus $requirements, ?array $schemas): void {
     $data = $this->buildToolSummary($tool_id, $definition, $requirements);
+    $data['permission'] = $definition->getPermission();
 
     $inputDefinitions = $definition->getInputDefinitions(TRUE);
     $inputs = [];

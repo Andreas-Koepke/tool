@@ -41,7 +41,7 @@ class ToolInfoCommandTest extends DrushCommandTestBase {
    *   The command instance.
    */
   protected function createCommand(ArrayInput $input, BufferedOutput $output): ToolInfoCommand {
-    $command = new ToolInfoCommand($this->toolManager, $this->container->get('tool.definition_serializer'));
+    $command = new ToolInfoCommand($this->toolManager, $this->container->get('tool.definition_serializer'), $this->container->get('user.permissions'));
     $this->configureCommand($command, $input, $output);
     return $command;
   }
@@ -159,6 +159,63 @@ class ToolInfoCommandTest extends DrushCommandTestBase {
     $this->assertFalse($data['requirements']['met']);
     $this->assertArrayNotHasKey('input_schema', $data);
     $this->assertArrayNotHasKey('output_schema', $data);
+  }
+
+  /**
+   * Tests that every format shows the permission a tool declares.
+   *
+   * A misspelled permission denies every account except user 1 and accounts
+   * with an administrator role, which pass every permission check, so it goes
+   * unnoticed on a site tested as an administrator. The declaration has to be
+   * visible.
+   */
+  public function testToolInfoShowsDeclaredPermission(): void {
+    $input = new ArrayInput([]);
+    $output = new BufferedOutput();
+    $command = $this->createCommand($input, $output);
+
+    $command->toolInfo('declared_permission_tool');
+    $this->assertStringContainsString('Permission: operate test tools,audit test tools', $output->fetch());
+
+    $command->toolInfo('declared_permission_tool', ['format' => 'markdown']);
+    $this->assertStringContainsString('**Permission:** operate test tools,audit test tools', $output->fetch());
+
+    $command->toolInfo('declared_permission_tool', ['format' => 'json']);
+    $this->assertSame('operate test tools,audit test tools', Json::decode($output->fetch())['permission']);
+
+    // A tool that declares none says so in every format.
+    $command->toolInfo('no_requirements_tool');
+    $this->assertStringContainsString('Permission: None', $output->fetch());
+
+    $command->toolInfo('no_requirements_tool', ['format' => 'markdown']);
+    $this->assertStringContainsString('**Permission:** None', $output->fetch());
+
+    $command->toolInfo('no_requirements_tool', ['format' => 'json']);
+    $data = Json::decode($output->fetch());
+    $this->assertArrayHasKey('permission', $data);
+    $this->assertNull($data['permission']);
+  }
+
+  /**
+   * Tests that the table and markdown flag a name no permission matches.
+   */
+  public function testToolInfoFlagsUnknownPermission(): void {
+    $input = new ArrayInput([]);
+    $output = new BufferedOutput();
+    $command = $this->createCommand($input, $output);
+
+    $command->toolInfo('derived_permission_tool:misspelled');
+    $this->assertStringContainsString("Warning: 'operate test tool' matches no defined permission.", $output->fetch());
+
+    $command->toolInfo('derived_permission_tool:misspelled', ['format' => 'markdown']);
+    $this->assertStringContainsString("**Warning:** 'operate test tool' matches no defined permission.", $output->fetch());
+
+    // Names that match defined permissions are not flagged.
+    $command->toolInfo('declared_permission_tool');
+    $this->assertStringNotContainsString('matches no defined permission', $output->fetch());
+
+    $command->toolInfo('declared_permission_tool', ['format' => 'markdown']);
+    $this->assertStringNotContainsString('matches no defined permission', $output->fetch());
   }
 
   /**

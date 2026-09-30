@@ -56,6 +56,15 @@ class ToolDefinition extends PluginDefinition implements DerivablePluginDefiniti
   protected array $forms = [];
 
   /**
+   * The permission an account must hold to run the tool, if any.
+   *
+   * A string in the syntax of a route's _permission requirement.
+   *
+   * @var string|null
+   */
+  protected ?string $permission = NULL;
+
+  /**
    * Whether the tool is destructive and requires confirmation.
    *
    * @var bool
@@ -395,6 +404,32 @@ class ToolDefinition extends PluginDefinition implements DerivablePluginDefiniti
    */
   public function removeForm(string $name): static {
     unset($this->forms[$name]);
+    return $this;
+  }
+
+  /**
+   * Gets the permission an account must hold to run this tool.
+   *
+   * @return string|null
+   *   The permission, in the syntax of a route's _permission requirement, or
+   *   NULL when the tool declares no permission gate.
+   */
+  public function getPermission(): ?string {
+    return $this->permission === '' ? NULL : $this->permission;
+  }
+
+  /**
+   * Sets the permission an account must hold to run this tool.
+   *
+   * @param string|null $permission
+   *   The permission, in the syntax of a route's _permission requirement, or
+   *   NULL to declare no permission gate. An empty string means no permission
+   *   gate and is stored as NULL.
+   *
+   * @return $this
+   */
+  public function setPermission(?string $permission): static {
+    $this->permission = $permission === '' ? NULL : $permission;
     return $this;
   }
 

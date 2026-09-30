@@ -54,6 +54,16 @@ class DefinitionCacheSerializationTest extends KernelTestBase {
     // objects (memory cache) and would hide serialization failures.
     $round_tripped = unserialize(serialize($fresh['schema_matrix_tool'])); // phpcs:ignore DrupalPractice.FunctionCalls.InsecureUnserialize -- Round-tripping a value this test itself just serialized.
     $this->assertDefinitionIntact($round_tripped);
+
+    // The declared permission crosses both boundaries unchanged.
+    $permission_definitions = [
+      $cache_item->data['declared_permission_tool'],
+      unserialize(serialize($fresh['declared_permission_tool'])), // phpcs:ignore DrupalPractice.FunctionCalls.InsecureUnserialize -- Round-tripping a value this test itself just serialized.
+    ];
+    foreach ($permission_definitions as $definition) {
+      $this->assertInstanceOf(ToolDefinition::class, $definition);
+      $this->assertSame('operate test tools,audit test tools', $definition->getPermission());
+    }
   }
 
   /**

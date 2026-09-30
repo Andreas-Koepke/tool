@@ -199,6 +199,7 @@ class ToolListCommandTest extends DrushCommandTestBase {
     ], $byId['no_requirements_tool']);
     $this->assertSame(['met' => FALSE, 'message' => 'Test API key is not configured.'], $byId['unmet_requirements_tool']['requirements']);
     $this->assertArrayNotHasKey('input_schema', $byId['no_requirements_tool']);
+    $this->assertArrayNotHasKey('permission', $byId['declared_permission_tool']);
   }
 
   /**

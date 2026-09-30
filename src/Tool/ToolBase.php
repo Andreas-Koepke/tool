@@ -250,6 +250,12 @@ abstract class ToolBase extends PluginBase implements ToolInterface, ContainerFa
    */
   public function access(?AccountInterface $account = NULL, bool $return_as_object = FALSE): bool|AccessResultInterface {
     $account = $account ?? $this->currentUser;
+    /** @var \Drupal\tool\Tool\ToolDefinition $definition */
+    $definition = $this->getPluginDefinition();
+    $permission_access = ToolManager::checkPermission($definition, $account);
+    if (!$permission_access->isAllowed()) {
+      return $return_as_object ? $permission_access : FALSE;
+    }
     try {
       $values = $this->getExecutableValues();
     }
@@ -265,18 +271,28 @@ abstract class ToolBase extends PluginBase implements ToolInterface, ContainerFa
       return $return_as_object ? $access : FALSE;
     }
 
-    return $this->checkAccess($values, $account, $return_as_object);
+    $check = $this->checkAccess($values, $account, TRUE);
+    // A bare bool carries no cacheability metadata, so it must not be cached.
+    $result = $permission_access->andIf(is_bool($check) ? AccessResult::allowedIf($check)->setCacheMaxAge(0) : $check);
+    return $return_as_object ? $result : $result->isAllowed();
   }
 
   /**
    * Checks whether an account may run this tool with the given values.
    *
-   * Carries the tool's own access rule, and is where every tool opts in:
-   * the method is abstract, so a tool is only executable once its author
-   * implements it and grants access explicitly.
+   * By default, allows access when the tool declares a permission: a
+   * permission-only tool needs no override. A tool with no declared
+   * permission must override this method, or ::access() itself, to grant
+   * access; discovery rejects a definition with no access rule at all. An
+   * override decides on its own authority - ::access() has already
+   * required the declared permission before calling this, so there is no
+   * need to call the parent or to check that permission again; whatever an
+   * override returns is combined with the permission result through
+   * andIf().
    *
-   * ::access() calls this after it has resolved and validated the inputs, so
-   * the values are valid by the time this runs and the account is already
+   * ::access() calls this only once the account satisfies the permission the
+   * tool declares and the inputs have been resolved and validated, so the
+   * values are valid by the time this runs and the account is already
    * resolved. An implementation is free to ignore the values and answer on
    * the account alone.
    *
@@ -290,7 +306,14 @@ abstract class ToolBase extends PluginBase implements ToolInterface, ContainerFa
    * @return bool|\Drupal\Core\Access\AccessResultInterface
    *   Returns an AccessResult object or a boolean indicating access status.
    */
-  abstract protected function checkAccess(array $values, AccountInterface $account, bool $return_as_object = FALSE): bool|AccessResultInterface;
+  protected function checkAccess(array $values, AccountInterface $account, bool $return_as_object = FALSE): bool|AccessResultInterface {
+    /** @var \Drupal\tool\Tool\ToolDefinition $definition */
+    $definition = $this->getPluginDefinition();
+    // ::access() has already required the declared permission; without a
+    // declared permission this default has nothing to grant on.
+    $access = AccessResult::allowedIf($definition->getPermission() !== NULL);
+    return $return_as_object ? $access : $access->isAllowed();
+  }
 
   /**
    * {@inheritdoc}

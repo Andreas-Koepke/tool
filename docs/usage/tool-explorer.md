@@ -27,7 +27,8 @@ operation for users with `administer tool`.
 
 The View page shows the full definition of a single tool:
 
-- **Tool Information**: plugin ID, label, description, and implementing class.
+- **Tool Information**: plugin ID, label, description, implementing class, and
+  declared permission.
 - **Input Definitions**: each input's name, label, data type, whether it is required,
   and its description.
 - **Output Definitions**: each output's name, label, data type, and description.

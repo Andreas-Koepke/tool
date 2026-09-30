@@ -190,13 +190,24 @@ interface ToolInterface extends ExecutableResultInterface, TypedInputsInterface,
    * It is deliberately not an answer to "may this account use this tool at
    * all, before any values exist". A form deciding whether to build, a
    * picker listing tools, or a catalog filtering them are asking that
-   * second question, and Tool API has no method for it yet: calling this one
+   * second question. \Drupal\tool\Tool\ToolManager::checkPermission()
+   * answers it from the permission the tool declares, without instantiating
+   * the tool; the tool's own access logic can still deny at execution time.
+   * For an account that satisfies that permission, calling this method
    * before the required inputs are set returns the validation denial
    * described below, not an access verdict.
    *
-   * The inputs are resolved and validated before the tool's own access
-   * logic runs. When validation fails, access is denied with a generic
-   * reason and the violations are dropped (#3582961).
+   * The checks run in this order, and the first one that does not allow
+   * access decides the result: the permission the tool declares, then input
+   * resolution and validation, then the tool's own access logic. When
+   * validation fails, access is denied with a generic reason and the
+   * violations are dropped (#3582961).
+   *
+   * ToolBase's default checkAccess() checks the declared permission and
+   * returns neutral when there is none, so a tool must declare a permission
+   * or override checkAccess() to grant access. An override can impose
+   * additional restrictions: it must itself allow access, and satisfying the
+   * declared permission alone is not enough.
    *
    * That means a denial from this method has two possible meanings, and
    * callers cannot tell them apart from the result alone: the account may
@@ -204,6 +215,11 @@ interface ToolInterface extends ExecutableResultInterface, TypedInputsInterface,
    * ::validateInputs() first to separate the two. A caller that skips it
    * reports an argument problem to the user, or to a model, as a permission
    * problem.
+   *
+   * \Drupal\tool\Tool\ToolBase implements this order. A subclass that
+   * overrides this method bypasses the declared permission unless it calls
+   * parent::access(), or checks the permission itself through
+   * \Drupal\tool\Tool\ToolManager::checkPermission().
    *
    * ::checkRequirements() is not consulted here; it is a configuration-time
    * signal, not a runtime gate.
@@ -218,6 +234,7 @@ interface ToolInterface extends ExecutableResultInterface, TypedInputsInterface,
    *   with the values currently set. FALSE, or a result that is not allowed,
    *   when it may not, or when those values fail validation.
    *
+   * @see \Drupal\tool\Tool\ToolManager::checkPermission()
    * @see \Drupal\tool\TypedInputsInterface::validateInputs()
    * @see \Drupal\tool\TypedInputsInterface::getExecutableValues()
    */

@@ -179,6 +179,10 @@ class ToolExplorerController extends ControllerBase {
           ['data' => $this->t('Class'), 'header' => TRUE],
           $definition->getClass(),
         ],
+        [
+          ['data' => $this->t('Permission'), 'header' => TRUE],
+          $definition->getPermission() ?? $this->t('None'),
+        ],
       ],
     ];
     // @todo Add future support for nested definitions here.

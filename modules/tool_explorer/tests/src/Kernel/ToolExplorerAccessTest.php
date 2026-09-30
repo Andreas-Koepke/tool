@@ -135,6 +135,14 @@ class ToolExplorerAccessTest extends KernelTestBase {
   }
 
   /**
+   * Tests that the View page shows the permission a tool declares.
+   */
+  public function testViewShowsDeclaredPermission(): void {
+    $this->assertSame('operate test tools,audit test tools', $this->viewToolInformation('declared_permission_tool')['Permission']);
+    $this->assertSame('None', $this->viewToolInformation('greeting_tool')['Permission']);
+  }
+
+  /**
    * Asserts which Explorer routes an account can access.
    *
    * @param \Drupal\Core\Session\AccountInterface $account
@@ -180,6 +188,24 @@ class ToolExplorerAccessTest extends KernelTestBase {
     // Each row has exactly one set of operations links.
     $this->assertCount(count($build['tools_table']['#rows']), $row_links);
     return [$build, $row_links];
+  }
+
+  /**
+   * Builds the Tool Information table of a tool's View page.
+   *
+   * @param string $plugin_id
+   *   The tool plugin ID.
+   *
+   * @return string[]
+   *   The values in the table, keyed by their header.
+   */
+  protected function viewToolInformation(string $plugin_id): array {
+    $build = ToolExplorerController::create($this->container)->viewTool($plugin_id);
+    $information = [];
+    foreach ($build['tool_details']['info']['#rows'] as [$header, $value]) {
+      $information[(string) $header['data']] = (string) $value;
+    }
+    return $information;
   }
 
 }

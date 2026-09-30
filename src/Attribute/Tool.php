@@ -51,6 +51,17 @@ final class Tool extends Plugin {
    *   consumers resolve it through the icon pack manager where available
    *   (Drupal 11.1+) and must treat an unresolvable reference as no icon.
    *   Derivers may set the "icon" definition property per derivative.
+   * @param string|null $permission
+   *   (optional) The permission an account must hold to run the tool, in the
+   *   syntax of a route's _permission requirement: names joined with "," are
+   *   all required, and of names joined with "+" any one is enough. The two
+   *   operators cannot be combined in one string: a part still holding a "+"
+   *   after the split on "," names a permission that does not exist, which
+   *   denies every ordinary account. A tool using ToolBase's default
+   *   checkAccess() needs only this declaration to define its access rule;
+   *   overrides can impose additional restrictions. NULL or an empty string
+   *   means no declared permission, so the tool must override checkAccess()
+   *   to grant access. Input validation still applies in either case.
    */
   public function __construct(
     public readonly string $id,
@@ -64,6 +75,7 @@ final class Tool extends Plugin {
     public readonly ?string $deriver = NULL,
     public readonly ?array $forms = [],
     public readonly ?string $icon = NULL,
+    public readonly ?string $permission = NULL,
   ) {}
 
   /**

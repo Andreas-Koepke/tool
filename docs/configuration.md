@@ -25,10 +25,14 @@ roles that audit tools without running them.
 
 ## Access control
 
-Each tool decides its own access in a `checkAccess()` method. When a tool runs, the
-runtime calls `access()` against the acting account. `checkAccess()` is abstract,
-so there is no default: a tool is only executable if its author implements the
-method and explicitly grants access.
+Each tool defines access by declaring a permission, overriding `checkAccess()`,
+or both. When a tool runs, the runtime calls `access()` against the acting account.
+The default `checkAccess()` allows access after the declared permission check and
+input validation pass. A tool that declares no permission must override
+`checkAccess()`, or `access()` itself, to grant access - a definition with no
+access rule at all is rejected when tools are discovered - and an override
+never needs to re-check the declared permission, which is required before it
+runs.
 
 `access()` answers "may this account run this tool with the values currently set
 on it", so it resolves and validates the inputs before it consults
@@ -57,6 +61,40 @@ including when you pass `--uid=0`. For a tool that requires permissions, pass
 `--uid` with the ID of an enabled account that has those permissions. The tool's
 access checks and execution use that account. Pass `--uid=1` only when you
 deliberately want superuser execution.
+
+### Declared permissions
+
+A tool can also declare a permission in its `#[Tool]` attribute. The string uses
+the syntax of a route's `_permission` requirement: a single permission name, the
+form an entity type's `admin_permission` takes, or several names joined with `,`
+when all of them are required, or with `+` when any one of them is enough.
+Spaces around each name are trimmed. The two operators cannot be combined in one
+string. `access()` checks the declared permission first, before it validates the
+inputs or consults `checkAccess()`.
+
+```php
+permission: 'administer users',
+```
+
+A tool whose access rule is fully expressed by the declaration can use the default
+`checkAccess()` without an override. An override adds another requirement: both
+the declared permission and the custom check must allow access. A neutral or
+forbidden result from the custom check denies execution even when the permission
+is satisfied. A permission that depends on runtime values, such as the entity
+type specific `administer node fields`, stays in `checkAccess()`.
+
+A name that matches no defined permission denies every
+account except user 1 and accounts with an administrator role, which pass every
+permission check. Check a new declaration with
+[`drush tool:info`](usage/drush.md), which prints it and flags any name that
+matches no defined permission.
+
+Because the permission is part of the definition,
+`ToolManager::checkPermission()` checks it against a definition from
+`getDefinitions()` without instantiating the tool, so a catalog or picker can
+filter tools for an account before any input values exist. A tool with no declared
+permission passes this filter for every caller, but still needs a `checkAccess()`
+override to grant access at execution time.
 
 ## Config schema for tool inputs
 

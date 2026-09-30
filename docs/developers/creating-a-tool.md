@@ -83,6 +83,7 @@ final class GreetingTool extends ToolBase {
 | `deriver` | no | A deriver class, to produce many tools from one definition. |
 | `forms` | no | Form class overrides keyed by operation. Defaults are provided for `configure` and `execute`. |
 | `icon` | no | An icon representing the tool, as a core Icon API full icon ID (`pack_id:icon_id`). See below. |
+| `permission` | no | A permission the account must hold, in the syntax of a route's `_permission` requirement. Sufficient for a permission-only tool; a `checkAccess()` override can add restrictions. See [Declared permissions](../configuration.md#declared-permissions). |
 
 ### Tool icons
 
@@ -120,7 +121,7 @@ state and whether it is idempotent, which callers use to decide how to treat it.
 
 ## Implementing the tool
 
-`ToolBase` requires two methods:
+`ToolBase` requires `doExecute()` and an access rule:
 
 - **`doExecute(array $values): ExecutableResult`** runs the tool. It receives the
   input values keyed by input name and returns a result. Use
@@ -129,13 +130,17 @@ state and whether it is idempotent, which callers use to decide how to treat it.
   name and must match your declared `output_definitions`. The base class catches
   exceptions from `doExecute()` and turns them into a failure result, so you do not
   have to wrap everything in try/catch.
-- **`checkAccess(array $values, AccountInterface $account, bool $return_as_object): bool|AccessResultInterface`**
-  decides access. It is abstract, so every tool must implement it and access is
-  always an explicit opt in. `access()` calls it after resolving and validating
-  the inputs, so `$values` is already valid and `$account` already resolved. It
-  is fine to ignore `$values` and answer on the account alone; see
-  [Access control](../configuration.md#access-control) for what `access()`
-  guarantees and what callers have to do before calling it.
+- **Access** can be defined with `permission` in the attribute, an override of
+  **`checkAccess(array $values, AccountInterface $account, bool $return_as_object): bool|AccessResultInterface`**,
+  or both. A permission-only tool can omit `checkAccess()`: the default allows
+  access after the declared permission and input validation pass. An override
+  decides on its own authority - the declared permission has already been
+  required before it runs, so it never needs to call the parent or re-check
+  it - and its result is combined with the permission check: both must allow.
+  Overriding `access()` itself also counts as an access rule, for a tool
+  that replaces the whole gate. A tool with no declared permission and
+  neither override is rejected at discovery. The greeting example above
+  uses an override to explicitly allow every account.
 
 You can also override **`checkRequirements(): void`** to assert static prerequisites,
 such as an API key being configured. Throw a

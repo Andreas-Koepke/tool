@@ -68,8 +68,8 @@ final class {{ class }} extends ToolBase {
    * {@inheritdoc}
    */
   protected function checkAccess(array $values, AccountInterface $account, bool $return_as_object = FALSE): bool|AccessResultInterface {
-    // @todo Access for this tool has not been determined. Replace this with the
-    //   correct permission or entity access check, then remove the exception.
+    // @todo Declare a permission in the Tool attribute and remove this override,
+    //   or implement the custom access check and remove the exception.
     throw new \LogicException(sprintf(
       'Access control for %s has not been defined. Define checkAccess() before using this tool.',
       static::class,

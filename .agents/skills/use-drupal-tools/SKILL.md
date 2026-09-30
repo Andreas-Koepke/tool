@@ -72,6 +72,10 @@ The JSON carries:
   `type: list`; do not rely on its `multiple` flag, which stays false.
 - `output_schema` and `outputs`: what a successful run returns.
 - `operation`, `destructive`, `requirements`: as in the listing.
+- `permission`: the permission the tool declares, or `null`. Run as an account
+  that holds it: `,` joins permissions that are all required, `+` ones of which
+  any is enough. The two cannot be combined in one string. Holding it is not
+  always sufficient; the tool can still deny.
 
 Rules that follow from the contract:
 

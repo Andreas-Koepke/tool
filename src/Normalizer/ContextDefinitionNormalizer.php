@@ -72,7 +72,7 @@ class ContextDefinitionNormalizer extends ComplexDataNormalizer {
     if ($format === 'json_schema') {
       return $this->getNormalizationSchema($object, $context);
     }
-    return $this->doNormalize($object, $format, $context);
+    return parent::normalize($object, $format, $context);
   }
 
   /**

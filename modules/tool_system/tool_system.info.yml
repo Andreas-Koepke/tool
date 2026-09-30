@@ -1,0 +1,7 @@
+name: 'Tool - System'
+type: module
+description: 'Provides system tools for Tool API.'
+package: Tools
+core_version_requirement: ^10.3 || ^11
+dependencies:
+  - tool:tool

@@ -237,6 +237,22 @@ class RicherSchemaEmissionTest extends KernelTestBase {
   }
 
   /**
+   * Tests that NotBlank on a list emits minItems and suppresses null.
+   *
+   * Required alone advertises nothing: an empty list is a value, and the
+   * minimum comes only from an explicit NotBlank or Count (#3583069).
+   */
+  public function testNotBlankListEmitsMinItemsWithoutNull(): void {
+    $this->assertEquals([
+      'type' => 'array',
+      'items' => ['type' => 'string'],
+      'minItems' => 1,
+      'description' => 'Keywords: A not-blank list of strings.',
+      'title' => 'Keywords',
+    ], $this->normalized['keywords']);
+  }
+
+  /**
    * Tests that EntityBundleExists enumerates the entity type's bundles.
    */
   public function testEntityBundleExistsEmitsEnum(): void {

@@ -58,15 +58,17 @@ trait ValueViolationsTrait {
   }
 
   /**
-   * Rejects NULL for a required list.
+   * Rejects NULL for a required list, or a required map output.
    *
-   * EffectiveDataDefinition does not mark a list required, so typed data
-   * adds no NotNull to it and an empty list stays valid (#3583040). Required
-   * still rejects NULL: this runs core's NotNull constraint on the value
-   * explicitly, so the violation is the one typed data reported before.
+   * EffectiveDataDefinition does not mark a list or a map output required,
+   * so typed data adds no NotNull to it and an empty one stays valid
+   * (#3583040, #3583069). Required still rejects NULL: this runs core's
+   * NotNull constraint on the value explicitly, so the violation is the one
+   * typed data reported before.
    *
    * @param \Drupal\Core\TypedData\TypedDataInterface $typed_data
-   *   The list typed data holding the NULL value of a required definition.
+   *   The list or map typed data holding the NULL value of a required
+   *   definition.
    *
    * @return \Symfony\Component\Validator\ConstraintViolationListInterface
    *   The NotNull violation.

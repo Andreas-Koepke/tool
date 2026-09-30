@@ -39,6 +39,39 @@ moves from the array description to the item.
 ([#3583049](https://git.drupalcode.org/project/tool/-/work_items/3583049)).
 Convert your declarations now.
 
+### Required, empty, and NotBlank
+
+`required` means the value is present and not NULL. It says nothing about
+size: an empty list (`[]`) and an empty map (`{}`) are values, and a required
+list or map input accepts them, matching the JSON Schema the tool advertises,
+where `required` only names the keys a caller must send. The same rule holds
+for outputs: a required map output may return `{}`, and "zero results" is
+still a result.
+
+When an input must not be empty, declare that:
+
+- `NotBlank` for "must not be empty", on a string, list, or map. It is
+  advertised as `minLength: 1`, `minItems: 1`, or `minProperties: 1`.
+- `Count` for exact bounds on a list's items or a map's properties,
+  advertised as `minItems`/`maxItems` or `minProperties`/`maxProperties`.
+
+```php
+'nodes' => new ListInputDefinition(
+  label: new TranslatableMarkup('Nodes'),
+  description: new TranslatableMarkup('The nodes to export.'),
+  constraints: ['NotBlank' => []],
+  item_definition: new EntityInputDefinition('entity:node', ...),
+),
+```
+
+Think about the empty value especially where it would replace stored data: a
+tool that writes the settings a caller sends should either declare `NotBlank`
+or treat an empty value as "nothing to do", so a caller's `{}` cannot wipe a
+configuration by accident. A multiple declaration's constraints bind each
+item, as they always did, and imply nothing for the list itself: to require
+a non-empty list, declare `NotBlank` or `Count` on the list
+([#3583069](https://git.drupalcode.org/project/tool/-/work_items/3583069)).
+
 ### Example values
 
 An input definition can carry illustrative example values, emitted as the JSON

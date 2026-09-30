@@ -73,6 +73,10 @@ final class MultiDependencyRefiningTool extends ToolBase implements InputDefinit
       $definition->addConstraint('Choice', [
         'choices' => self::fieldsFor($values['entity_type'], $values['bundle']),
       ]);
+      // A refiner written against the multiple era also declared NotBlank;
+      // on a converted list it binds each item, and nothing is implied for
+      // the list (#3583069).
+      $definition->addConstraint('NotBlank', []);
     }
     return $definition;
   }

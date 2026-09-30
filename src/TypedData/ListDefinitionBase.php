@@ -42,10 +42,11 @@ abstract class ListDefinitionBase extends ListDataDefinition {
    * Splits the constraints of a multiple definition between list and item.
    *
    * A multiple definition means a list of its data type. Count describes the
-   * list and moves to it; every other constraint stays on the item. The
-   * normalizer also reads NotNull, and NotBlank without allowNull, off a
-   * multiple definition to advertise the array itself as not nullable, so
-   * the list gets NotNull in that case and its schema does not change.
+   * list and moves to it; every other constraint stays on the item, and
+   * nothing is implied for the list: a multiple's constraints always bound
+   * its items, a required list is present and not NULL, and may be empty,
+   * and "must not be empty" is a NotBlank or Count the author declares on
+   * the list itself (#3583069).
    *
    * @param array<string, mixed> $constraints
    *   The constraints of the multiple definition, keyed by name.
@@ -60,19 +61,10 @@ abstract class ListDefinitionBase extends ListDataDefinition {
    *   through it, so it moves there rather than going away.
    */
   public static function splitMultipleConstraints(array $constraints): array {
-    $list_constraints = array_intersect_key($constraints, ['Count' => TRUE]);
-    $not_nullable = array_key_exists('NotNull', $constraints);
-    if (!$not_nullable && array_key_exists('NotBlank', $constraints)) {
-      $options = $constraints['NotBlank'];
-      $allow_null = is_array($options)
-        ? !empty($options['allowNull'])
-        : is_object($options) && property_exists($options, 'allowNull') && $options->allowNull;
-      $not_nullable = !$allow_null;
-    }
-    if ($not_nullable) {
-      $list_constraints['NotNull'] = $constraints['NotNull'] ?? [];
-    }
-    return [$list_constraints, array_diff_key($constraints, ['Count' => TRUE])];
+    return [
+      array_intersect_key($constraints, ['Count' => TRUE]),
+      array_diff_key($constraints, ['Count' => TRUE]),
+    ];
   }
 
   /**

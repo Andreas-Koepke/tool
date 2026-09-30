@@ -16,6 +16,7 @@ use Drupal\tool\Event\ToolOutputDefinitionNormalizeEvent;
 use Drupal\tool\Tool\ToolDefinitionNormalizeDirection;
 use Drupal\tool\TypedData\EffectiveDataDefinition;
 use Drupal\tool\TypedData\InputDefinitionInterface;
+use Drupal\tool\TypedData\ListDefinitionBase;
 use Drupal\Core\TypedData\ListDataDefinition;
 use Drupal\Core\TypedData\MapDataDefinition;
 use Drupal\tool\TypedData\OutputDefinitionInterface;
@@ -167,6 +168,13 @@ class ContextDefinitionNormalizer extends ComplexDataNormalizer {
         $item_definition->setLabel('');
         $item_definition->setDescription('');
         $schema['items'] = $this->serializer->normalize($item_definition, 'json_schema', $context);
+        // A multiple's constraints bind its items; the list-level share is
+        // what fromMultiple() would give the converted list, so both spell
+        // the same schema.
+        [$constraints] = ListDefinitionBase::splitMultipleConstraints($object->getConstraints());
+        if ($constraints) {
+          $schema = $this->applyListConstraintSchema($constraints, $schema);
+        }
       }
       elseif ($object instanceof ListDataDefinition) {
         $schema['description'] = $this->getDescription($object);
@@ -174,7 +182,7 @@ class ContextDefinitionNormalizer extends ComplexDataNormalizer {
           $schema['items'] = $this->serializer->normalize($object->getItemDefinition(), 'json_schema', $context);
         }
       }
-      if ($constraints = $object->getConstraints()) {
+      if (!$object->isMultiple() && ($constraints = $object->getConstraints())) {
         $schema = $this->applyListConstraintSchema($constraints, $schema);
       }
     }
@@ -282,8 +290,12 @@ class ContextDefinitionNormalizer extends ComplexDataNormalizer {
       // An optional input may usually also be null, but NotNull (and
       // NotBlank without allowNull, which also rejects null) means the input
       // may be omitted yet must not be null — advertising null would invite
-      // guaranteed validation failures.
-      $constraints = $object->getConstraints();
+      // guaranteed validation failures. A multiple's constraints bind its
+      // items, so only its list-level share may speak for the array
+      // (#3583069).
+      $constraints = $object->isMultiple()
+        ? ListDefinitionBase::splitMultipleConstraints($object->getConstraints())[0]
+        : $object->getConstraints();
       $not_nullable = array_key_exists('NotNull', $constraints)
         || (array_key_exists('NotBlank', $constraints) && !$this->getConstraintOption($constraints['NotBlank'], 'allowNull'));
       if ($not_nullable) {
@@ -536,6 +548,11 @@ class ContextDefinitionNormalizer extends ComplexDataNormalizer {
         $schema['maxItems'] = $max;
       }
     }
+    // NotBlank on a list rejects [], with or without allowNull, which only
+    // exempts NULL (#3583069).
+    if (array_key_exists('NotBlank', $constraints)) {
+      $schema['minItems'] ??= 1;
+    }
     return $schema;
   }
 
@@ -563,6 +580,11 @@ class ContextDefinitionNormalizer extends ComplexDataNormalizer {
       if (is_int($max)) {
         $schema['maxProperties'] = $max;
       }
+    }
+    // NotBlank on a map rejects [], with or without allowNull, which only
+    // exempts NULL (#3583069).
+    if (array_key_exists('NotBlank', $constraints)) {
+      $schema['minProperties'] ??= 1;
     }
     return $schema;
   }

@@ -22,8 +22,9 @@ use Drupal\tool\TypedData\OutputDefinition;
  * An empty PHP array encodes as [] where the advertised schema says object.
  * The single map covers the top level; the list covers a map nested in a
  * list, which only the recursive dispatch reaches. The plain map covers a map
- * declared on the plain output class. The maps are optional because a
- * required map rejects an empty value.
+ * declared on the plain output class. The required outputs repeat these for
+ * a schema without a null branch, and the document covers maps nested in the
+ * declared properties of a map.
  */
 #[Tool(
   id: 'empty_map_output_tool',
@@ -51,6 +52,43 @@ use Drupal\tool\TypedData\OutputDefinition;
       description: new TranslatableMarkup('A map declared on the plain output class.'),
       required: FALSE,
     ),
+    'required_settings' => new MapOutputDefinition(
+      label: new TranslatableMarkup('Required settings'),
+      description: new TranslatableMarkup('A required free-form map with nothing in it.'),
+      required: TRUE,
+    ),
+    'required_options' => new OutputDefinition(
+      data_type: 'map',
+      label: new TranslatableMarkup('Required options'),
+      description: new TranslatableMarkup('A required map declared on the plain output class.'),
+    ),
+    'document' => new MapOutputDefinition(
+      label: new TranslatableMarkup('Document'),
+      description: new TranslatableMarkup('A map whose declared properties are empty maps.'),
+      required: TRUE,
+      property_definitions: [
+        'settings' => new MapOutputDefinition(
+          label: new TranslatableMarkup('Settings'),
+          description: new TranslatableMarkup('A required free-form map.'),
+          required: TRUE,
+        ),
+        'options' => new OutputDefinition(
+          data_type: 'map',
+          label: new TranslatableMarkup('Options'),
+          description: new TranslatableMarkup('A required map declared on the plain output class.'),
+        ),
+        'entries' => new ListOutputDefinition(
+          label: new TranslatableMarkup('Entries'),
+          description: new TranslatableMarkup('A list of required free-form maps.'),
+          required: TRUE,
+          item_definition: new MapOutputDefinition(
+            label: new TranslatableMarkup('Entry'),
+            description: new TranslatableMarkup('A free-form map.'),
+            required: TRUE,
+          ),
+        ),
+      ],
+    ),
   ],
 )]
 final class EmptyMapOutputTool extends ToolBase {
@@ -65,6 +103,13 @@ final class EmptyMapOutputTool extends ToolBase {
         'settings' => [],
         'entries' => [[]],
         'options' => [],
+        'required_settings' => [],
+        'required_options' => [],
+        'document' => [
+          'settings' => [],
+          'options' => [],
+          'entries' => [[]],
+        ],
       ],
     );
   }

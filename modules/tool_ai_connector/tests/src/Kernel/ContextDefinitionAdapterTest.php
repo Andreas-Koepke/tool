@@ -147,8 +147,8 @@ final class ContextDefinitionAdapterTest extends KernelTestBase {
     $this->assertArrayNotHasKey('Choice', $list->getItemDefinition()->getConstraints(), 'The wrapped list is untouched.');
     $this->assertInstanceOf(ListDataDefinitionInterface::class, $override->getDataDefinition(), 'The runtime definition is the list.');
 
-    // A NotBlank added to a clone also makes the list not nullable, as
-    // fromMultiple() does with a NotBlank declared on the multiple input.
+    // A NotBlank added to a clone binds each item, exactly as a NotBlank
+    // declared on the multiple input does; the list itself gains nothing.
     $override = clone $adapted;
     $override->addConstraint('NotBlank', []);
     $converted = $override->toToolDefinition();
@@ -160,13 +160,13 @@ final class ContextDefinitionAdapterTest extends KernelTestBase {
       multiple: TRUE,
       constraints: ['Count' => ['max' => 3], 'Length' => ['min' => 2], 'NotBlank' => []],
     ));
-    $this->assertSame(['Count' => ['max' => 3], 'NotNull' => []], $not_blank->getConstraints());
+    $this->assertSame(['Count' => ['max' => 3]], $not_blank->getConstraints());
     $this->assertInstanceOf(ListInputDefinition::class, $converted);
     $this->assertSame($not_blank->getConstraints(), $converted->getConstraints());
     $this->assertSame($not_blank->getItemDefinition()->getConstraints(), $converted->getItemDefinition()->getConstraints());
 
-    // That list round-trips unchanged, and removing the NotBlank again
-    // takes the NotNull it implied off the list.
+    // That list round-trips unchanged, and removing the NotBlank strips
+    // it from the item; the list never carried one.
     $override = ToolContextDefinition::fromToolDefinition($not_blank);
     $converted = $override->toToolDefinition();
     $this->assertInstanceOf(ListInputDefinition::class, $converted);
@@ -248,6 +248,37 @@ final class ContextDefinitionAdapterTest extends KernelTestBase {
     $this->assertInstanceOf(ListInputDefinition::class, $converted);
     $this->assertSame([], $converted->getConstraints());
     $this->assertSame([], $converted->getItemDefinition()->getConstraints());
+  }
+
+  /**
+   * Tests an author-declared list NotBlank survives an override withdrawal.
+   *
+   * Only Count is ever presented for the list, so removing the item's
+   * NotBlank withdraws nothing from the list, and the author's own
+   * declaration stays, options intact (#3583069).
+   */
+  public function testDeclaredListNotBlankSurvivesOverride(): void {
+    $list = new ListInputDefinition(
+      label: new TranslatableMarkup('Tags'),
+      description: new TranslatableMarkup('Some tags.'),
+      required: FALSE,
+      constraints: ['NotBlank' => ['message' => 'Pick at least one tag.']],
+      item_definition: new InputDefinition(
+        data_type: 'string',
+        label: new TranslatableMarkup('Tag'),
+        description: new TranslatableMarkup('A tag.'),
+        constraints: ['NotBlank' => []],
+      ),
+    );
+    $override = clone ToolContextDefinition::fromToolDefinition($list);
+    // Removing the item's NotBlank withdraws nothing from the list: only
+    // Count is ever presented for it, and the list-level NotBlank is the
+    // author's own declaration.
+    $override->setConstraints(array_diff_key($override->getConstraints(), ['NotBlank' => TRUE]));
+    $converted = $override->toToolDefinition();
+    $this->assertInstanceOf(ListInputDefinition::class, $converted);
+    $this->assertSame(['NotBlank' => ['message' => 'Pick at least one tag.']], $converted->getConstraints());
+    $this->assertArrayNotHasKey('NotBlank', $converted->getItemDefinition()->getConstraints());
   }
 
   /**

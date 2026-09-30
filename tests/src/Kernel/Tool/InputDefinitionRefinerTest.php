@@ -297,8 +297,19 @@ class InputDefinitionRefinerTest extends KernelTestBase {
 
     $refined = $tool->getInputDefinition('field');
     $this->assertInstanceOf(ListInputDefinition::class, $refined);
+    // The refiner's constraints bind each item; nothing is implied for the
+    // list, so [] stays a value and no minItems is published (#3583069).
     $this->assertSame([], $refined->getConstraints());
     $this->assertSame(['title', 'body'], $refined->getItemDefinition()->getConstraints()['Choice']['choices']);
+    $this->assertArrayHasKey('NotBlank', $refined->getItemDefinition()->getConstraints());
+    $this->assertCount(0, $tool->validateInputValues(['field' => []]));
+    $violations = $tool->validateInputValues(['field' => ['title', '']]);
+    $messages = [];
+    foreach ($violations as $violation) {
+      $messages[] = strip_tags((string) $violation->getMessage());
+    }
+    $this->assertContains('Input field: (item 1) This value should not be blank.', $messages);
+    $this->assertArrayNotHasKey('minItems', (array) $schema['properties']['field']);
     $declared = $plugin_definition->getInputDefinition('field');
     $this->assertInstanceOf(ListInputDefinition::class, $declared);
     $this->assertArrayNotHasKey('Choice', $declared->getItemDefinition()->getConstraints(), 'The declared definition is untouched.');
@@ -310,6 +321,43 @@ class InputDefinitionRefinerTest extends KernelTestBase {
     $this->assertInstanceOf(ListInputDefinition::class, $refined);
     $this->assertSame([], $refined->getConstraints());
     $this->assertSame(['title'], $refined->getItemDefinition()->getConstraints()['Choice']['choices']);
+  }
+
+  /**
+   * Tests a refiner's NotBlank reaches the items of a NotNull-era multiple.
+   *
+   * The converted list of a multiple declared with NotNull carries no
+   * list-level constraint, so a refiner's NotBlank is an addition and binds
+   * each item (#3583069).
+   *
+   * @covers ::setInputValue
+   * @covers ::splitRefinedMultipleConstraints
+   */
+  public function testRefinerNotBlankBindsItemsOfNotNullMultiple(): void {
+    $this->toolManager->getDefinition('multi_dependency_refining_tool')->addInputDefinition('field', ListInputDefinition::fromMultiple(new InputDefinition(
+      data_type: 'string',
+      label: 'Fields',
+      description: 'The fields, refined per entity type and bundle.',
+      required: FALSE,
+      multiple: TRUE,
+      constraints: ['NotNull' => []],
+    )));
+    $tool = $this->toolManager->createInstance('multi_dependency_refining_tool');
+    $tool->setInputValue('entity_type', 'node');
+    $tool->setInputValue('bundle', 'article');
+
+    $refined = $tool->getInputDefinition('field');
+    $this->assertInstanceOf(ListInputDefinition::class, $refined);
+    $this->assertSame([], $refined->getConstraints());
+    $item_constraints = $refined->getItemDefinition()->getConstraints();
+    $this->assertArrayHasKey('NotNull', $item_constraints);
+    $this->assertArrayHasKey('NotBlank', $item_constraints);
+
+    $messages = [];
+    foreach ($tool->validateInputValues(['field' => ['title', '']]) as $violation) {
+      $messages[] = strip_tags((string) $violation->getMessage());
+    }
+    $this->assertContains('Input field: (item 1) This value should not be blank.', $messages);
   }
 
   /**
@@ -379,6 +427,9 @@ class InputDefinitionRefinerTest extends KernelTestBase {
     $refined = $tool->getInputDefinition('field');
     $this->assertInstanceOf(ListInputDefinition::class, $refined);
     $this->assertSame(['title', 'body'], $refined->getConstraints()['Choice']['choices']);
+    // On a declared list the refiner's constraints stay on the list: the
+    // NotBlank binds the list itself and nothing moves to the item.
+    $this->assertArrayHasKey('NotBlank', $refined->getConstraints());
     $this->assertSame([], $refined->getItemDefinition()->getConstraints());
   }
 

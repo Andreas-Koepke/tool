@@ -42,10 +42,15 @@ use Drupal\Core\TypedData\MapDataDefinition;
  * rebuilt list is not marked required - the only way to keep NotNull off
  * it - and the value walkers reject NULL for a required list themselves.
  *
- * A map keeps the required flag. It is an object with named properties,
- * not a sequence, and its NotNull is what rejects [] for a map with
- * required properties: core skips the properties of an empty map
- * (https://www.drupal.org/project/drupal/issues/3256536).
+ * A map is not marked required either, in both directions, for the same
+ * reason: required means present and not NULL, and an empty map is still a
+ * value (#3583069). NotNull reads an empty map, and a map whose values are
+ * all NULL, as NULL. The value walkers reject NULL for a required map
+ * themselves, and check the declared properties of a map before typed data
+ * sees the value, so a map missing a required property still fails there:
+ * core skips the properties of an empty map
+ * (https://www.drupal.org/project/drupal/issues/3256536). "Must not be
+ * empty" is an explicit NotBlank or Count the author declares.
  *
  * @internal
  *   Value-storage plumbing for TypedInputsTrait, TypedOutputsTrait and
@@ -89,11 +94,13 @@ final class EffectiveDataDefinition {
     // The manager is typed as returning the interface, which has no
     // setters; every core definition class is a DataDefinition.
     assert($effective instanceof DataDefinition);
-    // A required list is not marked required here, so typed data adds no
-    // NotNull to it; see the class documentation.
+    // A required list or map is not marked required here, so typed data
+    // adds no NotNull to it; see the class documentation.
+    $may_be_empty = $effective instanceof ListDataDefinitionInterface
+      || $effective instanceof MapDataDefinition;
     $effective->setLabel($definition->getLabel())
       ->setDescription($definition->getDescription())
-      ->setRequired($definition->isRequired() && !$effective instanceof ListDataDefinitionInterface);
+      ->setRequired($definition->isRequired() && !$may_be_empty);
     $effective->setConstraints($effective->getConstraints() + $definition->getConstraints());
 
     if ($is_multiple) {

@@ -461,7 +461,15 @@ trait TypedInputsTrait {
       return;
     }
     $declared_constraints = $declared instanceof ListDataDefinition ? $declared->getConstraints() : [];
-    $added = array_diff_key($refined->getConstraints(), $declared_constraints);
+    // Compared by options too, strictly: a refiner may change the options
+    // of a constraint the declared definition already carries, such as a
+    // Count with new bounds, and a key-only comparison would drop the
+    // change.
+    $added = array_filter(
+      $refined->getConstraints(),
+      static fn ($options, string $name): bool => !array_key_exists($name, $declared_constraints) || $declared_constraints[$name] !== $options,
+      ARRAY_FILTER_USE_BOTH,
+    );
     if ($added === []) {
       return;
     }
@@ -681,9 +689,9 @@ trait TypedInputsTrait {
           // typed-data branch, as it did when core Context held the value.
           $data_type = $typed_data->getDataDefinition()->getDataType();
           // Every NULL reaches this branch, and only for a required
-          // definition. A list carries no NotNull, so that an empty one
-          // stays valid; reject its NULL here.
-          if ($value === NULL && $effective_definition instanceof ListDataDefinitionInterface) {
+          // definition. A list or map carries no NotNull, so that an empty
+          // one stays valid; reject its NULL here.
+          if ($value === NULL && ($effective_definition instanceof ListDataDefinitionInterface || $effective_definition instanceof MapDataDefinition)) {
             $violations->addAll($this->validateListNotNull($typed_data));
           }
           elseif ($data_type === 'entity' || str_starts_with($data_type, 'entity:')) {

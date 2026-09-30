@@ -121,13 +121,13 @@ trait ToolContextDefinitionTrait {
    *
    * Count goes to the list and every other constraint of the adapter to the
    * item, replaced so that removals apply. Only a constraint the adapter
-   * added or changed is placed the way a multiple definition placed it, so
-   * its NotNull, or NotBlank without allowNull, also makes the list not
-   * nullable. A constraint passed through unchanged implies nothing for the
-   * list: the item of a list declared as a list may carry NotBlank while
-   * the list itself may be null. What the presented constraints implied for
-   * the list leaves it once the adapter removed or changed them. The other
-   * constraints of the list, and everything else of the item, are kept.
+   * added or changed is placed the way a multiple definition placed it.
+   * Nothing but Count is ever implied for the list: a multiple's
+   * constraints bound its items, so a list-level NotBlank is only ever the
+   * author's, and never the adapter's to remove (#3583069). What the
+   * presented constraints implied for the list - its Count - leaves it
+   * once the adapter removed or changed them. The other constraints of the
+   * list, and everything else of the item, are kept.
    *
    * @param \Drupal\Core\TypedData\ListDataDefinitionInterface $list
    *   The wrapped list definition.

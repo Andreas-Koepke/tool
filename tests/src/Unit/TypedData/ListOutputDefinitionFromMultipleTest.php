@@ -72,21 +72,25 @@ class ListOutputDefinitionFromMultipleTest extends UnitTestCase {
   }
 
   /**
-   * Tests a declaration that may not be null keeps the list from being null.
+   * Tests a not-nullable declaration implies nothing for the list.
+   *
+   * A multiple's constraints bind its items; the list carries only a
+   * declared Count. A required list may be empty, and "must not be empty"
+   * is a NotBlank or Count declared on the list itself (#3583069).
    *
    * @covers ::fromMultiple
    * @covers \Drupal\tool\TypedData\ListDefinitionBase::splitMultipleConstraints
    */
-  public function testKeepsListNotNullable(): void {
+  public function testImpliesNothingForTheList(): void {
     $list = ListOutputDefinition::fromMultiple(new OutputDefinition('integer', 'Sizes', 'S.', required: FALSE, multiple: TRUE, constraints: [
       'NotNull' => [],
       'Range' => ['min' => 1],
     ]));
-    $this->assertSame(['NotNull' => []], $list->getConstraints());
+    $this->assertSame([], $list->getConstraints());
     $this->assertSame(['NotNull' => [], 'Range' => ['min' => 1]], $list->getItemDefinition()->getConstraints());
 
     $list = ListOutputDefinition::fromMultiple(new OutputDefinition('string', 'Names', 'N.', required: FALSE, multiple: TRUE, constraints: ['NotBlank' => []]));
-    $this->assertSame(['NotNull' => []], $list->getConstraints());
+    $this->assertSame([], $list->getConstraints());
     $this->assertSame(['NotBlank' => []], $list->getItemDefinition()->getConstraints());
 
     $list = ListOutputDefinition::fromMultiple(new OutputDefinition('string', 'Names', 'N.', required: FALSE, multiple: TRUE, constraints: ['NotBlank' => ['allowNull' => TRUE]]));

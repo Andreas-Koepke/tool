@@ -27,10 +27,11 @@ use Symfony\Component\Validator\ConstraintViolationListInterface;
 /**
  * Tests that "required" means present, not non-empty, for lists.
  *
- * The published JSON Schema lists a required list as a plain array, which
- * allows [], so validation must allow it too. Required still rejects NULL,
- * and a minimum size comes only from a declared Count constraint. A map is
- * an object, not a sequence, and a required one still rejects [].
+ * The published JSON Schema lists a required list as a plain array and a
+ * required map as a plain object, which allow [] and {}, so validation must
+ * allow them too, in both directions (#3583040, #3583069). Required still
+ * rejects NULL. "Must not be empty" is an explicit NotBlank or Count the
+ * author declares, published as minItems or minProperties.
  *
  * Definitions are added to the plugin definition or the instance inside
  * each test rather than declared on a fixture, so the discovery-wide schema
@@ -43,7 +44,17 @@ final class RequiredEmptyListTest extends KernelTestBase {
   /**
    * {@inheritdoc}
    */
-  protected static $modules = ['system', 'user', 'serialization', 'tool', 'tool_test'];
+  protected static $modules = [
+    'system',
+    'user',
+    'serialization',
+    'tool',
+    'tool_test',
+    // The NotBlank case on a list of entities declares entity:node items.
+    'node',
+    'field',
+    'text',
+  ];
 
   /**
    * An empty required list output is valid.
@@ -64,7 +75,7 @@ final class RequiredEmptyListTest extends KernelTestBase {
   }
 
   /**
-   * Required list outputs holding an empty value.
+   * Required list and map outputs holding an empty value.
    *
    * @return iterable<string, array{\Drupal\tool\TypedData\OutputDefinitionInterface, array<mixed>}>
    *   The definition and its empty value.
@@ -84,6 +95,32 @@ final class RequiredEmptyListTest extends KernelTestBase {
         'problems' => new OutputDefinition('string', 'Problems', 'What the check found.', TRUE, TRUE),
       ]),
       ['problems' => []],
+    ];
+    yield 'map output without properties' => [new MapOutputDefinition('Settings', 'The settings.', TRUE), []];
+    yield 'map declared on the plain output class' => [new OutputDefinition('map', 'Settings', 'The settings.'), []];
+    yield 'map output whose values are all NULL' => [
+      new MapOutputDefinition('Settings', 'The settings.', TRUE),
+      ['theme' => NULL],
+    ];
+    yield 'map output with optional properties' => [
+      new MapOutputDefinition('Settings', 'The settings.', TRUE, FALSE, NULL, [], [
+        'name' => new OutputDefinition('string', 'Name', 'The name.', FALSE),
+      ]),
+      [],
+    ];
+    yield 'required map property of a map' => [
+      new MapOutputDefinition('Document', 'A document.', TRUE, FALSE, NULL, [], [
+        'settings' => new OutputDefinition('map', 'Settings', 'The settings.'),
+      ]),
+      ['settings' => []],
+    ];
+    yield 'multiple map output, converted' => [
+      ListOutputDefinition::fromMultiple(new OutputDefinition('map', 'Rows', 'The rows.', TRUE, TRUE)),
+      [[]],
+    ];
+    yield 'list of maps' => [
+      new ListOutputDefinition(label: 'Rows', description: 'The rows.', required: TRUE, item_definition: new MapOutputDefinition('Row', 'A row.', TRUE)),
+      [[]],
     ];
   }
 
@@ -144,9 +181,6 @@ final class RequiredEmptyListTest extends KernelTestBase {
   /**
    * Outputs holding a NULL where a required list or map belongs.
    *
-   * A NULL item of a multiple map output is not listed: typed-data storage
-   * reads it back as an empty map before validation runs.
-   *
    * @return iterable<string, array{\Drupal\tool\TypedData\OutputDefinitionInterface, array<mixed>, string}>
    *   The definition, the value and the expected message.
    */
@@ -171,6 +205,11 @@ final class RequiredEmptyListTest extends KernelTestBase {
       ]),
       ['rows' => NULL],
       'Output subject: (property rows) This value should not be null.',
+    ];
+    yield 'multiple map item' => [
+      new OutputDefinition('map', 'Rows', 'The rows.', TRUE, TRUE),
+      [NULL],
+      'Output subject: (item 0) This value should not be null.',
     ];
     yield 'list item' => [
       new ListOutputDefinition(label: 'Rows', description: 'The rows.', required: TRUE, item_definition: new MapOutputDefinition('Row', 'A row.', TRUE)),
@@ -206,6 +245,11 @@ final class RequiredEmptyListTest extends KernelTestBase {
     yield 'multiple input' => [new InputDefinition('string', 'Tags', 'The tags.', TRUE, TRUE)];
     yield 'list input' => [new ListInputDefinition(label: 'Tags', description: 'The tags.', required: TRUE, item_definition: new InputDefinition('string', 'Tag', 'A tag.'))];
     yield 'list declared on the plain input class' => [new InputDefinition('list', 'Rows', 'The rows.')];
+    // A multiple's NotNull binds its items; the converted list accepts []
+    // as every list does (#3583069).
+    yield 'converted multiple declaring NotNull' => [
+      ListInputDefinition::fromMultiple(new InputDefinition('string', 'Tags', 'The tags.', TRUE, TRUE, NULL, ['NotNull' => []])),
+    ];
   }
 
   /**
@@ -294,7 +338,7 @@ final class RequiredEmptyListTest extends KernelTestBase {
   }
 
   /**
-   * An empty required list output lets execute() succeed.
+   * An empty required list or map output lets execute() succeed.
    *
    * The plain structure tool returns its options input as the summary output
    * and its rows input as the items output.
@@ -311,7 +355,7 @@ final class RequiredEmptyListTest extends KernelTestBase {
   }
 
   /**
-   * A NULL required list output fails execute().
+   * A NULL required list or map output fails execute().
    */
   #[DataProvider('executedOutputs')]
   public function testExecuteWithNullRequiredOutput(string $output, string $input, OutputDefinitionInterface $definition): void {
@@ -326,7 +370,7 @@ final class RequiredEmptyListTest extends KernelTestBase {
   }
 
   /**
-   * Required list outputs of the plain structure tool.
+   * Required list and map outputs of the plain structure tool.
    *
    * @return iterable<string, array{string, string, \Drupal\tool\TypedData\OutputDefinitionInterface}>
    *   The output name, the input it echoes and the output definition.
@@ -342,41 +386,174 @@ final class RequiredEmptyListTest extends KernelTestBase {
       'rows',
       new OutputDefinition('list', 'Items', 'The items.'),
     ];
+    yield 'map output' => [
+      'summary',
+      'options',
+      new MapOutputDefinition('Summary', 'The summary.', TRUE),
+    ];
+    yield 'map declared on the plain output class' => [
+      'summary',
+      'options',
+      new OutputDefinition('map', 'Summary', 'The summary.'),
+    ];
   }
 
   /**
-   * An empty required map is invalid.
+   * An empty map output missing a required property fails execute().
    *
-   * A map is an object, not a sequence, so it keeps the NotNull its required
-   * flag adds. That NotNull is also what rejects [] for a map with a
-   * required property: core does not validate the properties of an empty
-   * map (https://www.drupal.org/project/drupal/issues/3256536).
+   * Core skips the properties of an empty map
+   * (https://www.drupal.org/project/drupal/issues/3256536); the output walker
+   * checks them before typed data sees the value.
    */
-  #[DataProvider('requiredMaps')]
-  public function testEmptyRequiredMapIsInvalid(InputDefinitionInterface|OutputDefinitionInterface $definition): void {
-    $violations = $this->typedDataManager()->create(EffectiveDataDefinition::createFrom($definition), [])->validate();
-    $this->assertMessages(['This value should not be null.'], $violations);
+  public function testExecuteWithEmptyMapMissingRequiredProperty(): void {
+    $tool = $this->createPlainStructureTool('summary', new MapOutputDefinition('Summary', 'The summary.', TRUE, FALSE, NULL, [], [
+      'name' => new OutputDefinition('string', 'Name', 'The name.'),
+    ]));
+    $tool->setInputValue('options', []);
+    $tool->execute();
+
+    $result = $tool->getResult();
+    $this->assertFalse($result->isSuccess());
+    $this->assertStringContainsString('Output summary: The Name property is required.', (string) $result->getMessage());
+    $this->assertSame(FailureCategory::Runtime, $result->getFailureCategory());
   }
 
   /**
-   * Required maps, with and without declared properties.
+   * An empty required map input is valid; NULL is not.
    *
-   * @return iterable<string, array{\Drupal\tool\TypedData\InputDefinitionInterface|\Drupal\tool\TypedData\OutputDefinitionInterface}>
+   * The same rule as lists and as map outputs (#3583069): required means
+   * present and not NULL, and {} is a value.
+   */
+  #[DataProvider('requiredMapInputs')]
+  public function testRequiredMapInput(InputDefinitionInterface $definition): void {
+    $tool = $this->container->get('plugin.manager.tool')->createInstance('comprehensive_types_tool');
+    $this->assertInstanceOf(TypedInputsInterface::class, $tool);
+
+    $violations = $tool->validateInputValue($definition, []);
+    $this->assertCount(0, $violations, 'An empty value is present. ' . $violations);
+
+    $this->assertMessages(['This value should not be null.'], $tool->validateInputValue($definition, NULL));
+
+    $violations = $this->typedDataManager()->create(EffectiveDataDefinition::createFrom($definition), [])->validate();
+    $this->assertCount(0, $violations, (string) $violations);
+  }
+
+  /**
+   * Required map inputs whose empty value is valid.
+   *
+   * @return iterable<string, array{\Drupal\tool\TypedData\InputDefinitionInterface}>
    *   The definition.
    */
-  public static function requiredMaps(): iterable {
-    yield 'map input with a required property' => [
-      new MapInputDefinition('Settings', 'The settings.', TRUE, FALSE, NULL, [], [
-        'name' => new InputDefinition('string', 'Name', 'The name.'),
-      ]),
-    ];
-    yield 'map output with a required property' => [
-      new MapOutputDefinition('Settings', 'The settings.', TRUE, FALSE, NULL, [], [
-        'name' => new OutputDefinition('string', 'Name', 'The name.'),
-      ]),
-    ];
+  public static function requiredMapInputs(): iterable {
     yield 'map input without properties' => [new MapInputDefinition('Settings', 'The settings.', TRUE)];
-    yield 'map declared on the plain output class' => [new OutputDefinition('map', 'Settings', 'The settings.')];
+    yield 'map declared on the plain input class' => [new InputDefinition('map', 'Settings', 'The settings.')];
+    yield 'map input with optional properties' => [
+      new MapInputDefinition('Settings', 'The settings.', TRUE, FALSE, NULL, [], [
+        'name' => new InputDefinition('string', 'Name', 'The name.', FALSE),
+      ]),
+    ];
+  }
+
+  /**
+   * An empty map input missing a required property still fails.
+   *
+   * Core skips the properties of an empty map
+   * (https://www.drupal.org/project/drupal/issues/3256536); the input walker
+   * checks them before typed data sees the value.
+   */
+  public function testEmptyMapInputMissingRequiredPropertyIsInvalid(): void {
+    $tool = $this->container->get('plugin.manager.tool')->createInstance('comprehensive_types_tool');
+    $this->assertInstanceOf(TypedInputsInterface::class, $tool);
+    $definition = new MapInputDefinition('Settings', 'The settings.', TRUE, FALSE, NULL, [], [
+      'name' => new InputDefinition('string', 'Name', 'The name.'),
+    ]);
+    $this->assertMessages(['The Name property is required.'], $tool->validateInputValue($definition, []));
+  }
+
+  /**
+   * A declared NotBlank still rejects an empty value, and is published.
+   *
+   * "Must not be empty" is the author's explicit constraint under the
+   * required-means-present rule. On a list it validates against the
+   * canonical representation, so a list of entities unwraps to [] and is
+   * rejected; the schema says minItems or minProperties (#3583069).
+   *
+   * @param \Drupal\tool\TypedData\InputDefinitionInterface $definition
+   *   The input definition.
+   * @param string $keyword
+   *   The schema keyword the constraint publishes.
+   */
+  #[DataProvider('notBlankInputs')]
+  public function testNotBlankRejectsEmpty(InputDefinitionInterface $definition, string $keyword): void {
+    $tool = $this->container->get('plugin.manager.tool')->createInstance('comprehensive_types_tool');
+    $this->assertInstanceOf(TypedInputsInterface::class, $tool);
+    $this->assertMessages(['This value should not be blank.'], $tool->validateInputValue($definition, []));
+
+    $schema = $this->container->get('serializer')->normalize($definition, 'json_schema');
+    $this->assertSame(1, $schema[$keyword] ?? NULL, json_encode($schema));
+  }
+
+  /**
+   * Inputs declaring NotBlank.
+   *
+   * @return iterable<string, array{\Drupal\tool\TypedData\InputDefinitionInterface, string}>
+   *   The definition and the published keyword.
+   */
+  public static function notBlankInputs(): iterable {
+    yield 'list of entities' => [
+      new ListInputDefinition(label: 'Nodes', description: 'The nodes to export.', required: TRUE, constraints: ['NotBlank' => []], item_definition: new InputDefinition('entity:node', 'Node', 'A node.')),
+      'minItems',
+    ];
+    yield 'list of strings' => [
+      new ListInputDefinition(label: 'Tags', description: 'The tags.', required: TRUE, constraints: ['NotBlank' => []], item_definition: new InputDefinition('string', 'Tag', 'A tag.')),
+      'minItems',
+    ];
+    yield 'free-form map' => [
+      new MapInputDefinition('Settings', 'The settings.', TRUE, FALSE, NULL, ['NotBlank' => []]),
+      'minProperties',
+    ];
+    yield 'map with declared properties' => [
+      new MapInputDefinition('Settings', 'The settings.', TRUE, FALSE, NULL, ['NotBlank' => []], [
+        'name' => new InputDefinition('string', 'Name', 'The name.', FALSE),
+      ]),
+      'minProperties',
+    ];
+  }
+
+  /**
+   * A Count minimum wins over the NotBlank floor; bounds publish together.
+   *
+   * The appliers set the NotBlank floor with `??=`, so an explicit Count
+   * minimum must not be overwritten, and a Count without a minimum still
+   * gets the floor (#3583069).
+   */
+  public function testNotBlankAndCountPublishTheirBounds(): void {
+    $serializer = $this->container->get('serializer');
+    $schema = $serializer->normalize(new ListInputDefinition(
+      label: 'Tags',
+      description: 'The tags.',
+      required: TRUE,
+      constraints: ['NotBlank' => [], 'Count' => ['min' => 2, 'max' => 5]],
+      item_definition: new InputDefinition('string', 'Tag', 'A tag.'),
+    ), 'json_schema');
+    $this->assertSame(2, $schema['minItems']);
+    $this->assertSame(5, $schema['maxItems']);
+
+    $schema = $serializer->normalize(new ListInputDefinition(
+      label: 'Tags',
+      description: 'The tags.',
+      required: TRUE,
+      constraints: ['NotBlank' => [], 'Count' => ['max' => 3]],
+      item_definition: new InputDefinition('string', 'Tag', 'A tag.'),
+    ), 'json_schema');
+    $this->assertSame(1, $schema['minItems']);
+    $this->assertSame(3, $schema['maxItems']);
+
+    $schema = $serializer->normalize(
+      new MapInputDefinition('Settings', 'The settings.', TRUE, FALSE, NULL, ['NotBlank' => [], 'Count' => ['min' => 2]]),
+      'json_schema',
+    );
+    $this->assertSame(2, $schema['minProperties']);
   }
 
   /**

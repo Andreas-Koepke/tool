@@ -104,6 +104,19 @@ use Drupal\tool\TypedData\OutputDefinition;
         description: '',
       ),
     ),
+    // NotBlank on the list itself: [] is rejected with a published
+    // minItems: 1, while required alone would accept it (#3583069).
+    'keywords' => new ListInputDefinition(
+      label: new TranslatableMarkup('Keywords'),
+      description: new TranslatableMarkup('A not-blank list of strings.'),
+      required: FALSE,
+      constraints: ['NotBlank' => []],
+      item_definition: new InputDefinition(
+        data_type: 'string',
+        label: '',
+        description: '',
+      ),
+    ),
     'attributes' => new MapInputDefinition(
       label: new TranslatableMarkup('Attributes'),
       description: new TranslatableMarkup('A map without declared properties.'),

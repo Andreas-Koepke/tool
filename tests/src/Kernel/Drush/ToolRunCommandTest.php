@@ -159,7 +159,7 @@ class ToolRunCommandTest extends DrushCommandTestBase {
     $this->assertSame('2026-08-01T12:35:07+00:00', $decoded['outputs']['scheduled_for']);
 
     $command->runTool('empty_map_output_tool', ['input' => [], 'json' => TRUE, 'uid' => 1]);
-    $this->assertStringContainsString('"outputs":{"settings":{},"entries":[{}],"options":{}}', $output->fetch());
+    $this->assertStringContainsString('"outputs":{"settings":{},"entries":[{}],"options":{},"required_settings":{},"required_options":{},"document":{"settings":{},"options":{},"entries":[{}]}}', $output->fetch());
 
     $command->runTool('empty_map_output_tool', ['input' => [], 'json' => FALSE, 'uid' => 1]);
     $content = $output->fetch();

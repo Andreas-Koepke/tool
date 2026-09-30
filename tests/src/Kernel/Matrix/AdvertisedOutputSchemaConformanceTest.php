@@ -203,6 +203,9 @@ class AdvertisedOutputSchemaConformanceTest extends KernelTestBase {
 
   /**
    * Tests that an empty map is sent as an object, at any depth.
+   *
+   * Covered for optional and required maps, top-level, as list items and as
+   * declared properties of a map. A required map may be empty (#3583069).
    */
   public function testEmptyMapOutputEncodesAsObject(): void {
     $manager = $this->container->get('plugin.manager.tool');
@@ -210,13 +213,15 @@ class AdvertisedOutputSchemaConformanceTest extends KernelTestBase {
     $tool->execute();
 
     $this->assertSame(
-      '{"settings":{},"entries":[{}],"options":{}}',
+      '{"settings":{},"entries":[{}],"options":{},"required_settings":{},"required_options":{},"document":{"settings":{},"options":{},"entries":[{}]}}',
       json_encode($tool->getFormattedResult()->getContextValues()),
     );
     // The PHP values are untouched for callers that compute with them.
     $this->assertSame([], $tool->getOutputValue('settings'));
     $this->assertSame([[]], $tool->getOutputValue('entries'));
     $this->assertSame([], $tool->getOutputValue('options'));
+    $this->assertSame([], $tool->getOutputValue('required_settings'));
+    $this->assertSame(['settings' => [], 'options' => [], 'entries' => [[]]], $tool->getOutputValue('document'));
   }
 
   /**

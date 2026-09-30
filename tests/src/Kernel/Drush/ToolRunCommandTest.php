@@ -168,6 +168,59 @@ class ToolRunCommandTest extends DrushCommandTestBase {
   }
 
   /**
+   * Tests that an entity output is printed as a reference, not its fields.
+   *
+   * A user's fields include the password hash, which must never reach the
+   * caller, in either output mode.
+   */
+  public function testRunToolPrintsEntityOutputAsReference(): void {
+    $account = $this->container->get('entity_type.manager')
+      ->getStorage('user')
+      ->create([
+        'name' => 'sample',
+        'pass' => 'sample-password',
+        'status' => 1,
+      ]);
+    $account->save();
+    $password_hash = $account->getPassword();
+    $this->assertNotEmpty($password_hash);
+    $reference = [
+      'entity_type' => 'user',
+      'id' => $account->id(),
+      'uuid' => $account->uuid(),
+      'label' => 'sample',
+    ];
+
+    $input = new ArrayInput([]);
+    $output = new BufferedOutput();
+    $command = $this->createCommand($input, $output);
+
+    $command->runTool('account_output_tool', [
+      'input' => ['{"account_id":' . $account->id() . '}'],
+      'json' => TRUE,
+      'uid' => 1,
+    ]);
+    $content = $output->fetch();
+    $this->assertStringNotContainsString($password_hash, $content);
+    $this->assertStringNotContainsString('"pass"', $content);
+    $decoded = json_decode($content, TRUE);
+    $this->assertTrue($decoded['success']);
+    $this->assertEquals($reference, $decoded['outputs']['account']);
+    $this->assertEquals([$reference], $decoded['outputs']['accounts']);
+
+    $command->runTool('account_output_tool', [
+      'input' => ['{"account_id":' . $account->id() . '}'],
+      'json' => FALSE,
+      'uid' => 1,
+    ]);
+    $content = $output->fetch();
+    $this->assertStringNotContainsString($password_hash, $content);
+    $this->assertStringContainsString('account: {"entity_type":"user","id":', $content);
+    $this->assertStringContainsString('"uuid":"' . $account->uuid() . '","label":"sample"}', $content);
+    $this->assertStringContainsString('accounts: [{"entity_type":"user"', $content);
+  }
+
+  /**
    * Tests running a nonexistent tool.
    */
   public function testRunToolNotFound(): void {

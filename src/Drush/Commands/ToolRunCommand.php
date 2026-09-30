@@ -354,6 +354,7 @@ final class ToolRunCommand extends DrushCommands {
   private function serializeOutputs(array $outputs): array {
     $result = [];
     foreach ($outputs as $name => $value) {
+      $value = $this->referenceEntities($value);
       // An empty map, which Json::encode() writes as {}.
       if ($value instanceof \ArrayObject) {
         $result[$name] = $value;

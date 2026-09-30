@@ -6,6 +6,7 @@ namespace Drupal\tool\Drush\Commands;
 
 use Drupal\Component\Serialization\Json;
 use Drupal\Component\Utility\Unicode;
+use Drupal\Core\Entity\EntityInterface;
 use Drupal\tool\Drush\RequirementStatus;
 use Drupal\tool\Drush\UnmetFilter;
 use Drupal\tool\Tool\ToolDefinition;
@@ -181,6 +182,7 @@ trait ToolOutputTrait {
    *   Formatted string.
    */
   private function formatOutputValue(mixed $value): string {
+    $value = $this->referenceEntities($value);
     if (is_null($value)) {
       return 'null';
     }
@@ -198,6 +200,35 @@ trait ToolOutputTrait {
       return get_class($value);
     }
     return (string) $value;
+  }
+
+  /**
+   * Replaces each entity in an output value with a reference to it.
+   *
+   * An entity's field values can hold secrets, such as a user's password
+   * hash, so an entity leaves the command as its type, ID, UUID and label
+   * only. Entities inside a list or map are replaced too.
+   *
+   * @param mixed $value
+   *   The output value.
+   *
+   * @return mixed
+   *   The value, with every entity replaced by its reference.
+   */
+  private function referenceEntities(mixed $value): mixed {
+    if ($value instanceof EntityInterface) {
+      $label = $value->label();
+      return [
+        'entity_type' => $value->getEntityTypeId(),
+        'id' => $value->id(),
+        'uuid' => $value->uuid(),
+        'label' => $label === NULL ? NULL : (string) $label,
+      ];
+    }
+    if (is_array($value)) {
+      return array_map($this->referenceEntities(...), $value);
+    }
+    return $value;
   }
 
 }

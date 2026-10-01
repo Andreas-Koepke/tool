@@ -1,0 +1,163 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Drupal\tool\Tool;
+
+use Drupal\Core\Access\AccessResultReasonInterface;
+use Drupal\Core\Session\AccountInterface;
+use Drupal\Core\Session\AccountSwitcherInterface;
+use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\tool\ExecutableResult;
+use Drupal\tool\Exception\InputException;
+use Drupal\tool\FailureCategory;
+
+/**
+ * Runs one tool call through the invoker contract.
+ *
+ * Owns the sequence every invoker is asked to follow: the declared
+ * permission before any caller value is processed, inputs, validation,
+ * access(), execute(). An explicit account means "run as" and switches the
+ * current user for the duration of the call, so a single identity governs
+ * every transform, refiner, query access check, and attribution.
+ *
+ * \Drupal\tool\Tool\ToolManager::run() is a thin facade over this service.
+ */
+final class ToolRunner {
+
+  /**
+   * Constructs a ToolRunner.
+   *
+   * @param \Drupal\tool\Tool\ToolManager $toolManager
+   *   The tool plugin manager, which resolves definitions and instances.
+   * @param \Drupal\Core\Session\AccountSwitcherInterface $accountSwitcher
+   *   The account switcher, used to run as an explicit account.
+   * @param \Drupal\Core\Session\AccountInterface $currentUser
+   *   The current user.
+   */
+  public function __construct(
+    private readonly ToolManager $toolManager,
+    private readonly AccountSwitcherInterface $accountSwitcher,
+    private readonly AccountInterface $currentUser,
+  ) {
+  }
+
+  /**
+   * Runs one tool call.
+   *
+   * @param string $tool_id
+   *   The tool plugin ID.
+   * @param array $values
+   *   The caller's input values, keyed by input name.
+   * @param array $configuration
+   *   The plugin configuration, as createInstance() takes it.
+   * @param string|\Drupal\tool\Tool\Invoker|null $invoker
+   *   The invoker, as createInstance() takes it.
+   * @param \Drupal\Core\Session\AccountInterface|null $account
+   *   The account to run as, or NULL for the current user.
+   *
+   * @return \Drupal\tool\Tool\ToolInvocation
+   *   The invocation: result, formatted result, resolved inputs.
+   */
+  public function run(
+    string $tool_id,
+    array $values = [],
+    array $configuration = [],
+    string|Invoker|null $invoker = NULL,
+    ?AccountInterface $account = NULL,
+  ): ToolInvocation {
+    // 1. The gate runs before the plugin exists - a parameterized ask, no
+    //    switching needed to answer it.
+    /** @var \Drupal\tool\Tool\ToolDefinition $definition */
+    $definition = $this->toolManager->getDefinition($tool_id);
+    $permission_access = ToolManager::checkPermission($definition, $account ?? $this->currentUser);
+    if (!$permission_access->isAllowed()) {
+      $reason = $permission_access instanceof AccessResultReasonInterface
+        ? $permission_access->getReason() : '';
+      return ToolInvocation::forFailure(ExecutableResult::failure(
+        new TranslatableMarkup('Access denied for tool @tool. @reason', [
+          '@tool' => $tool_id,
+          '@reason' => $reason,
+        ]),
+        NULL,
+        FailureCategory::Access,
+      ));
+    }
+
+    // 2. One call, one identity: an explicit account means run-as. From here
+    //    down, the account and the current user are the same thing for every
+    //    transform, refiner, query access check, and attribution.
+    $switched = FALSE;
+    if ($account !== NULL && $account->id() !== $this->currentUser->id()) {
+      $this->accountSwitcher->switchTo($account);
+      $switched = TRUE;
+    }
+
+    $tool = NULL;
+    try {
+      // [attach point: at-most-once claim on a call id]
+      // [attach point: audit - call opened]
+
+      $tool = $this->toolManager->createInstance($tool_id, $configuration, $invoker ?? Invoker::from('php'));
+
+      // [attach point: destructive confirmation, when the invoker supports
+      //  elicitation - $definition->isDestructive() finally has one place
+      //  to be enforced]
+
+      foreach ($values as $name => $value) {
+        // Transforms and refiners run here, under the one identity.
+        $tool->setInputValue($name, $value);
+      }
+
+      $violations = $tool->validateInputs();
+      if ($violations->count() > 0) {
+        $messages = [];
+        foreach ($violations as $violation) {
+          $messages[] = (string) $violation->getMessage();
+        }
+        $tool->setFailureResult(
+          new TranslatableMarkup("Invalid input:\n@violations", ['@violations' => implode("\n", $messages)]),
+          FailureCategory::Input,
+        );
+        return ToolInvocation::forTool($tool);
+      }
+
+      $access = $tool->access(return_as_object: TRUE);
+      if (!$access->isAllowed()) {
+        $reason = $access instanceof AccessResultReasonInterface ? $access->getReason() : '';
+        $tool->setFailureResult(
+          new TranslatableMarkup('Access denied for tool @tool. @reason', [
+            '@tool' => $tool_id,
+            '@reason' => $reason,
+          ]),
+          FailureCategory::Access,
+        );
+        return ToolInvocation::forTool($tool);
+      }
+
+      $tool->execute();
+      // Materialize output transforms at execute time, not render time, the
+      // way the ai connector already does: handles downcast now, so later
+      // calls in a batch can resolve them regardless of when output is read.
+      $tool->getFormattedResult();
+      return ToolInvocation::forTool($tool);
+    }
+    catch (InputException $e) {
+      // setInputValue() failures before validation gets to name them.
+      // ToolBase::execute() already catches and categorizes everything past
+      // this point, so the runner adds no new exception vocabulary.
+      $tool->setFailureResult(
+        new TranslatableMarkup('Invalid input: @message', ['@message' => $e->getMessage()]),
+        FailureCategory::Input,
+      );
+      return ToolInvocation::forTool($tool);
+    }
+    finally {
+      if ($switched) {
+        $this->accountSwitcher->switchBack();
+      }
+      // [attach point: audit - call closed, outcome attached]
+    }
+  }
+
+}

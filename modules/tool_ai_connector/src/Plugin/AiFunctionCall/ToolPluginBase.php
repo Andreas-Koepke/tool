@@ -4,8 +4,6 @@ namespace Drupal\tool_ai_connector\Plugin\AiFunctionCall;
 
 use Drupal\Component\Plugin\Exception\ContextException;
 use Drupal\Component\Render\PlainTextOutput;
-use Drupal\Core\Access\AccessResultInterface;
-use Drupal\Core\Access\AccessResultReasonInterface;
 use Drupal\Core\Plugin\Context\Context;
 use Drupal\Core\Plugin\Context\ContextDefinitionInterface;
 use Drupal\Core\Session\AccountProxyInterface;
@@ -15,9 +13,7 @@ use Drupal\ai\Base\FunctionCallBase;
 use Drupal\ai\OperationType\Chat\Tools\ToolsFunctionInput;
 use Drupal\ai\Service\FunctionCalling\FunctionCallInterface;
 use Drupal\ai\Service\FunctionCalling\StructuredExecutableFunctionCallInterface;
-use Drupal\tool\Exception\InputException;
 use Drupal\tool\FailureCategory;
-use Drupal\tool\Handle\HandleExceptionInterface;
 use Drupal\tool\Normalizer\ToolDefinitionSerializer;
 use Drupal\tool\Tool\ToolInterface;
 use Drupal\tool\Tool\ToolManager;
@@ -169,126 +165,71 @@ final class ToolPluginBase extends FunctionCallBase implements StructuredExecuta
     $this->structuredOutputOverride = NULL;
     $this->stringOutput = '';
 
+    // Only values matching declared input definitions are forwarded.
+    $values = [];
+    foreach (array_keys($this->getPluginInstance()->getInputDefinitions()) as $name) {
+      if (array_key_exists($name, $this->values)) {
+        $values[$name] = $this->unescapePropertyKeys($this->values[$name]);
+      }
+    }
+
     try {
-      // Check the declared permission before touching any model-provided
-      // value, so an account without it is denied before transforms resolve
-      // handles or refiners run (#3583077). access() below still gates
-      // execution. Reported the way an access() denial is, so the model
-      // sees one denial shape.
-      /** @var \Drupal\tool\Tool\ToolDefinition $tool_definition */
-      $tool_definition = $this->getPluginInstance()->getPluginDefinition();
-      $permission_access = ToolManager::checkPermission($tool_definition, $this->currentUser);
-      if (!$permission_access->isAllowed()) {
-        $this->recordAccessDenial($permission_access);
-        return;
-      }
-
-      // Pass LLM-provided values to the Tool plugin as typed inputs.
-      // Only values matching declared input definitions are forwarded.
-      // Each setInputValue() dispatches a ToolInputTransformEvent, allowing
-      // subscribers to resolve handles, validate formats, etc.
-      foreach (array_keys($this->getPluginInstance()->getInputDefinitions()) as $name) {
-        if (array_key_exists($name, $this->values)) {
-          $this->getPluginInstance()->setInputValue($name, $this->unescapePropertyKeys($this->values[$name]));
-          // Mirror the tool's input into the parent contexts so context
-          // data is readable after execution (#3576586). Done here rather
-          // than in setContextValue() so contexts hold transformed values
-          // (upcasted entities, not handle strings). The context is built
-          // at this boundary: the Tool API stores typed data and no longer
-          // deals in core contexts (#3583018).
-          $tool = $this->getPluginInstance();
-          $context_definition = ToolContextDefinition::fromToolDefinition($tool->getInputDefinition($name));
-          // Mirror the value as the tool resolves it, so an explicit NULL
-          // reads as the definition default rather than a typed-data empty
-          // shape. Only this input is read: resolving them all would let an
-          // unrelated unresolvable input fail this one. A required input
-          // that cannot resolve mirrors as a value-less context, as it did
-          // before #3583018; validation reports it right below.
-          try {
-            $context_value = $tool->getInputValue($name);
-          }
-          catch (ContextException) {
-            $context_value = NULL;
-          }
-          $this->setContext($name, new Context($context_definition, $context_value));
-        }
-      }
-      // Validate explicitly before the access check. access() fails closed
-      // with a generic reason on invalid input (#3582961), but the model
-      // needs the violation detail, and "access denied" would wrongly tell
-      // it to give up rather than correct its arguments.
-      $violations = $this->getPluginInstance()->validateInputs();
-      if ($violations->count() > 0) {
-        $this->recordFailure(
-          new TranslatableMarkup('Tool plugin execution failed: @violations', ['@violations' => (string) $violations]),
-          FailureCategory::Input,
-        );
-        return;
-      }
-
-      $access = $this->getPluginInstance()->access(NULL, TRUE);
-      if (!$access->isAllowed()) {
-        $this->recordAccessDenial($access);
-        return;
-      }
-
-      $this->getPluginInstance()->execute();
-      // Materialize the formatted result now so output transforms (entity →
-      // handle downcasting into the handle store) run at execute time, not
-      // as a render-time side effect. Later tool calls in the same batch
-      // resolve handles from this call regardless of when the runner
-      // collects its output. getFormattedResult() is memoized, so output
-      // getters reuse this result.
-      $this->getPluginInstance()->getFormattedResult();
-    }
-    catch (InputException $e) {
-      // setInputValue() above throws this when a value cannot be stored at
-      // all (e.g. a scalar passed for a map input), before validateInputs()
-      // gets a chance to name it in violation text. Still an input problem,
-      // so it keeps the input schema.
-      $this->recordFailure(
-        new TranslatableMarkup('Tool plugin execution failed: @message', ['@message' => $e->getMessage()]),
-        FailureCategory::Input,
-      );
-    }
-    catch (HandleExceptionInterface $e) {
-      // setInputValue() above dispatches the input transform event, which
-      // throws one of these for a malformed, missing, or wrong-type entity
-      // handle argument.
-      // @see \Drupal\tool\Handle\HandleExceptionInterface
-      $this->recordFailure(
-        new TranslatableMarkup('Tool plugin execution failed: @message', ['@message' => $e->getMessage()]),
-        FailureCategory::Input,
+      // The runner owns the sequence (#3583078): the declared permission
+      // before any model-provided value is processed, inputs (each
+      // setInputValue() dispatching its transform event for handle
+      // resolution), validation, access(), execute(), with the formatted
+      // result materialized at execute time so handles downcast now and
+      // later calls in the same batch can resolve them.
+      $invocation = $this->toolManager->run(
+        $this->getDerivativeId(),
+        $values,
+        invoker: ToolAiConnectorInvoker::create(),
       );
     }
     catch (\Exception $e) {
-      // Anything else caught here is a bug in this method's own code (for
-      // example the output-transform pipeline in getFormattedResult()),
-      // not in the wrapped tool's business logic. Reshaping the arguments
-      // cannot fix it.
+      // Input-shaped exceptions never reach here - the runner categorizes
+      // them into the result. What escapes is a bug in the pipeline (for
+      // example the output transforms), not in the tool's business logic
+      // or the model's arguments.
       $this->recordFailure(
         new TranslatableMarkup('Tool plugin execution failed: @message', ['@message' => $e->getMessage()]),
         FailureCategory::Runtime,
       );
+      return;
     }
-  }
 
-  /**
-   * Records an access denial, from either access stage.
-   *
-   * The declared-permission pre-check and access() report through this one
-   * method, so the model sees one denial shape whichever stage denied
-   * (#3583077).
-   *
-   * @param \Drupal\Core\Access\AccessResultInterface $access
-   *   The denying access result.
-   */
-  protected function recordAccessDenial(AccessResultInterface $access): void {
-    $reason = $access instanceof AccessResultReasonInterface ? $access->getReason() : NULL;
-    $message = $reason
-      ? new TranslatableMarkup('Tool plugin access denied: @reason', ['@reason' => $reason])
-      : new TranslatableMarkup('Tool plugin access denied.');
-    $this->recordFailure($message, FailureCategory::Access);
+    $tool = $invocation->getTool();
+    if ($tool === NULL) {
+      // Denied before the tool was instantiated: no input was processed.
+      // recordFailure() seeds the failure on the exposed instance, so
+      // direct getResult() readers stay safe, and Access attaches no
+      // input schema.
+      $this->recordFailure($invocation->getResult()->getMessage(), FailureCategory::Access);
+      return;
+    }
+    // The executed instance becomes the instance this plugin exposes, so
+    // getStructuredOutput() and direct getPluginInstance()->getResult()
+    // readers (e.g. ai_agents' image collection loop) see this call's
+    // outcome.
+    $this->toolPluginInstance = $tool;
+
+    // Mirror the tool's inputs into the parent contexts so context data is
+    // readable after execution (#3576586), on failed calls too. Read from
+    // the invocation so contexts hold transformed values (upcasted
+    // entities, not handle strings); an explicit NULL reads as the
+    // definition default rather than a typed-data empty shape. Each input
+    // is read on its own: a required input that cannot resolve mirrors as
+    // a value-less context, and validation already reported it.
+    foreach (array_keys($values) as $name) {
+      $context_definition = ToolContextDefinition::fromToolDefinition($invocation->getInputDefinitions()[$name]);
+      try {
+        $context_value = $invocation->getInputValue($name);
+      }
+      catch (ContextException) {
+        $context_value = NULL;
+      }
+      $this->setContext($name, new Context($context_definition, $context_value));
+    }
   }
 
   /**

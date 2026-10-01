@@ -77,6 +77,30 @@ final class ToolInvocation {
   }
 
   /**
+   * Gets the instance the runner drove, or NULL for a pre-instance denial.
+   *
+   * The deprecation-window bridge for invokers whose own public API exposes
+   * the instance - the ai connector's getPluginInstance() is read directly
+   * by ai_agents - so this call's outcome can become the instance such
+   * consumers see. New code reads the invocation itself; this accessor
+   * leaves with the stateful instance path (#3583078, phase 3).
+   */
+  public function getTool(): ?ToolInterface {
+    return $this->tool;
+  }
+
+  /**
+   * Whether the call reached execute().
+   *
+   * FALSE for every pre-execution outcome: a denial before instantiation,
+   * invalid input, or an access denial. Invokers that present executed
+   * failures differently from pre-execution refusals branch on this.
+   */
+  public function hasExecuted(): bool {
+    return $this->tool !== NULL && $this->tool->hasExecuted();
+  }
+
+  /**
    * Whether the call processed caller input at all.
    *
    * FALSE for a call denied before the tool was instantiated: no input was

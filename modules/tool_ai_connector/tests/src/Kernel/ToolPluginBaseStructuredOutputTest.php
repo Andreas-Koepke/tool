@@ -166,7 +166,7 @@ final class ToolPluginBaseStructuredOutputTest extends KernelTestBase {
 
     $structured_output = $function_call->getStructuredOutput();
     $this->assertFalse($structured_output['success']);
-    $this->assertStringContainsString('Tool plugin execution failed:', $structured_output['message']);
+    $this->assertStringContainsString('Invalid input:', $structured_output['message']);
     $this->assertStringContainsString('number', $structured_output['message']);
     $this->assertSame([], $structured_output['outputs']);
     $this->assertSame('object', $structured_output['input_schema']['type']);
@@ -204,7 +204,7 @@ final class ToolPluginBaseStructuredOutputTest extends KernelTestBase {
 
     $structured_output = $function_call->getStructuredOutput();
     $this->assertFalse($structured_output['success']);
-    $this->assertSame('Tool plugin access denied: Denied by design.', $structured_output['message']);
+    $this->assertSame('Access denied for tool access_denied_tool. Denied by design.', $structured_output['message']);
     $this->assertSame([], $structured_output['outputs']);
     $this->assertArrayNotHasKey('input_schema', $structured_output);
   }

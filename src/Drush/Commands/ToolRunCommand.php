@@ -6,14 +6,13 @@ namespace Drupal\tool\Drush\Commands;
 
 use Drupal\Component\Render\PlainTextOutput;
 use Drupal\Component\Serialization\Json;
-use Drupal\Core\Access\AccessResultInterface;
-use Drupal\Core\Access\AccessResultReasonInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Session\AccountProxyInterface;
 use Drupal\Core\Session\AccountSwitcherInterface;
 use Drupal\Core\Session\AnonymousUserSession;
 use Drupal\tool\Drush\DrushInvoker;
 use Drupal\tool\Drush\RunErrorType;
+use Drupal\tool\FailureCategory;
 use Drupal\tool\Tool\ToolManager;
 use Drush\Attributes\Argument;
 use Drush\Attributes\Command;
@@ -151,35 +150,6 @@ final class ToolRunCommand extends DrushCommands {
   }
 
   /**
-   * Builds the message reported for a denial, from either access stage.
-   *
-   * The declared-permission pre-check and access() report the same way, so
-   * a caller cannot tell which stage denied (#3583077).
-   *
-   * @param string $tool_id
-   *   The tool plugin ID.
-   * @param \Drupal\Core\Access\AccessResultInterface $access
-   *   The denying access result.
-   * @param array $options
-   *   Command options.
-   *
-   * @return string
-   *   The denial message.
-   */
-  private function accessDeniedMessage(string $tool_id, AccessResultInterface $access, array $options): string {
-    $reason = $access instanceof AccessResultReasonInterface ? $access->getReason() : NULL;
-    $message = $reason
-      ? "Access denied for tool '$tool_id': $reason"
-      : "Access denied for tool '$tool_id'.";
-    // Without --uid the command runs as anonymous, which the caller may not
-    // know. An explicit --uid=0 is a deliberate choice and needs no hint.
-    if (($options['uid'] ?? NULL) === NULL) {
-      $message .= ' Ran as anonymous (uid 0); pass --uid=<id> to run as a user.';
-    }
-    return $message;
-  }
-
-  /**
    * Execute the tool after user switching.
    *
    * @param string $tool_id
@@ -190,49 +160,34 @@ final class ToolRunCommand extends DrushCommands {
    *   Command options.
    */
   private function executeTool(string $tool_id, array $inputValues, array $options): int {
-    // Check the declared permission before instantiating the tool or
-    // touching any caller input, so an account without it is denied before
-    // transforms and refiners run on its values (#3583077). access() below
-    // still gates execution.
-    $permission_access = ToolManager::checkPermission($this->toolManager->getDefinition($tool_id), $this->currentUser);
-    if (!$permission_access->isAllowed()) {
-      $this->writeError($this->accessDeniedMessage($tool_id, $permission_access, $options), $options['json'], RunErrorType::AccessDenied);
+    // The runner owns the sequence (#3583078): the declared permission
+    // before the tool is instantiated, inputs, validation, access(),
+    // execute(). This command maps the invocation to terminal output.
+    try {
+      $invocation = $this->toolManager->run($tool_id, $inputValues, invoker: DrushInvoker::create());
+    }
+    catch (\Exception $e) {
+      // Input-shaped exceptions never reach here - the runner categorizes
+      // them into the result. What escapes is a tool bug, such as an output
+      // value its definition cannot store.
+      $this->writeError("Error running tool '$tool_id': " . $e->getMessage(), $options['json'], RunErrorType::ExecutionFailed);
       return self::EXIT_FAILURE;
     }
+    $result = $invocation->getResult();
 
-    // Create tool instance.
-    /** @var \Drupal\tool\Tool\ToolInterface $tool */
-    $tool = $this->toolManager->createInstance($tool_id, [], DrushInvoker::create());
-
-    // Set input values.
-    foreach ($inputValues as $name => $value) {
-      try {
-        $tool->setInputValue($name, $value);
+    // A refusal before execute() reports as an error with a type to branch
+    // on; a result the tool produced reports as a result, below.
+    if (!$invocation->hasExecuted()) {
+      // Result messages are HTML-safe markup; the terminal needs plain
+      // text, or escaped placeholders print as entities (#3583042).
+      $message = PlainTextOutput::renderFromHtml((string) $result->getMessage());
+      $denied = $result->getFailureCategory() === FailureCategory::Access;
+      // Without --uid the command runs as anonymous, which the caller may
+      // not know. An explicit --uid=0 is a deliberate choice, no hint.
+      if ($denied && ($options['uid'] ?? NULL) === NULL) {
+        $message .= ' Ran as anonymous (uid 0); pass --uid=<id> to run as a user.';
       }
-      catch (\Exception $e) {
-        $this->writeError("Error setting input '$name': " . $e->getMessage(), $options['json'], RunErrorType::InvalidInput);
-        return self::EXIT_FAILURE;
-      }
-    }
-
-    // Validate before the access check. access() fails closed with a generic
-    // reason on invalid input (#3582961), so checking it first would report a
-    // missing or invalid input as a permission problem, and the caller would
-    // give up instead of correcting the input.
-    $violations = $tool->validateInputs();
-    if ($violations->count() > 0) {
-      $messages = [];
-      foreach ($violations as $violation) {
-        $messages[] = PlainTextOutput::renderFromHtml((string) $violation->getMessage());
-      }
-      $this->writeError("Input validation failed for tool '$tool_id': " . implode(' ', $messages), $options['json'], RunErrorType::InvalidInput);
-      return self::EXIT_FAILURE;
-    }
-
-    // Check access, keeping the reason the tool gives for a denial.
-    $access = $tool->access(return_as_object: TRUE);
-    if (!$access->isAllowed()) {
-      $this->writeError($this->accessDeniedMessage($tool_id, $access, $options), $options['json'], RunErrorType::AccessDenied);
+      $this->writeError($message, $options['json'], $denied ? RunErrorType::AccessDenied : RunErrorType::InvalidInput);
       return self::EXIT_FAILURE;
     }
 
@@ -241,24 +196,14 @@ final class ToolRunCommand extends DrushCommands {
       $this->io()->writeln('');
     }
 
-    // Execute the tool.
-    try {
-      $tool->execute();
-    }
-    catch (\Exception $e) {
-      $this->writeError('Execution failed: ' . $e->getMessage(), $options['json'], RunErrorType::ExecutionFailed);
-      return self::EXIT_FAILURE;
-    }
-
-    // Get result.
-    $success = $tool->getResultStatus();
+    $success = $result->isSuccess();
     // Result messages are HTML-safe markup; the terminal needs plain text,
     // or escaped placeholders print as entities (#3583042).
-    $message = PlainTextOutput::renderFromHtml((string) $tool->getResultMessage());
+    $message = PlainTextOutput::renderFromHtml((string) $result->getMessage());
     // The formatted result is what leaves the process: timestamps, decimals,
     // dates, and maps keyed from zero spelled the way the advertised schema
     // describes them. A failed tool carries no output values.
-    $outputs = $tool->getFormattedResult()->getContextValues();
+    $outputs = $invocation->getFormattedResult()->getContextValues();
 
     if ($options['json']) {
       $result = [

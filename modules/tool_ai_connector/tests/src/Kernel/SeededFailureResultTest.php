@@ -88,12 +88,12 @@ final class SeededFailureResultTest extends KernelTestBase {
     $this->assertFalse($tool->hasExecuted(), 'The seeded result does not masquerade as an execution.');
     $result = $tool->getResult();
     $this->assertFalse($result->isSuccess());
-    $this->assertStringContainsString('Tool plugin execution failed', (string) $result->getMessage());
+    $this->assertStringContainsString('Invalid input', (string) $result->getMessage());
 
     // The connector's own error feedback is unaffected.
     $structured = $function_call->getStructuredOutput();
     $this->assertFalse($structured['success']);
-    $this->assertStringContainsString('Tool plugin execution failed', $structured['message']);
+    $this->assertStringContainsString('Invalid input', $structured['message']);
     $this->assertArrayHasKey('input_schema', $structured);
   }
 

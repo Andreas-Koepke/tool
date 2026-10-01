@@ -703,7 +703,7 @@ trait TypedInputsTrait {
               // supply an entity, so the violation says what to do, not
               // only what is wrong (#3583046). Tool does not know which
               // sibling tool fits, so the hint stays generic.
-              $invoker = $this->invoker ?? NULL;
+              $invoker = $this->invoker;
               $message = $invoker !== NULL && !$invoker->has(InvokerCapability::EntitiesAsHandles)
                 ? new TranslatableMarkup('The @label input must be an entity. The @invoker invoker cannot pass entities; use a tool that takes an entity type and ID instead.', [
                   '@label' => $definition->getLabel(),

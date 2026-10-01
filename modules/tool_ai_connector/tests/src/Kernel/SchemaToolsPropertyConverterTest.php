@@ -132,6 +132,48 @@ final class SchemaToolsPropertyConverterTest extends KernelTestBase {
   }
 
   /**
+   * Tests a null is dropped from the enum of an optional value.
+   *
+   * The null type flattens away, and an enum member that does not match the
+   * flattened type would be rejected by providers that check enum types
+   * (#3583072). Optionality is conveyed by absence from 'required'. The
+   * strip is unconditional, so an author-declared null goes the same way as
+   * one the normalizer added, and an enum without a null is untouched.
+   */
+  public function testDropsNullFromEnum(): void {
+    $property = $this->getConverter()->convert('sort_order', [
+      'oneOf' => [['type' => 'string'], ['type' => 'null']],
+      'enum' => ['ASC', 'DESC', NULL],
+    ]);
+    $rendered = $property->renderPropertyArray();
+    $this->assertSame('string', $rendered['type']);
+    $this->assertSame(['ASC', 'DESC'], $rendered['enum']);
+
+    $property = $this->getConverter()->convert('mode', [
+      'type' => ['string', 'null'],
+      'enum' => ['live', NULL],
+    ]);
+    $rendered = $property->renderPropertyArray();
+    $this->assertSame('string', $rendered['type']);
+    $this->assertSame(['live'], $rendered['enum']);
+
+    // An author-declared null on a non-nullable type is stripped the same
+    // way: the strip does not track who added the member.
+    $property = $this->getConverter()->convert('state', [
+      'type' => 'string',
+      'enum' => ['open', NULL],
+    ]);
+    $this->assertSame(['open'], $property->renderPropertyArray()['enum']);
+
+    // An enum without a null passes through untouched.
+    $property = $this->getConverter()->convert('plain', [
+      'type' => 'string',
+      'enum' => ['a', 'b'],
+    ]);
+    $this->assertSame(['a', 'b'], $property->renderPropertyArray()['enum']);
+  }
+
+  /**
    * Tests nested property names are escaped like top-level names.
    *
    * The AI module rejects non-alphanumeric property names outright, so

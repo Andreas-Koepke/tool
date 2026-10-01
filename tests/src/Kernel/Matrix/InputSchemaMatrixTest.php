@@ -221,12 +221,13 @@ class InputSchemaMatrixTest extends KernelTestBase {
         'title' => 'Datetime bare',
       ],
       'enum_string' => static::nullableScalar('string') + [
-        'enum' => ['alpha', 'beta', 'gamma'],
+        // Optional, so null is a listed value as well as a type (#3583072).
+        'enum' => ['alpha', 'beta', 'gamma', NULL],
         'description' => 'Enum string: A choice-constrained string input.',
         'title' => 'Enum string',
       ],
       'enum_integer' => static::nullableScalar('integer') + [
-        'enum' => [1, 2, 3],
+        'enum' => [1, 2, 3, NULL],
         'description' => 'Enum integer: A choice-constrained integer input.',
         'title' => 'Enum integer',
       ],

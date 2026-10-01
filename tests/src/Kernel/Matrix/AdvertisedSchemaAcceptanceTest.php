@@ -8,6 +8,7 @@ use Drupal\KernelTests\KernelTestBase;
 use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
 use Drupal\Tests\tool\Traits\SchemaSampleGeneratorTrait;
+use JsonSchema\Validator;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
@@ -158,6 +159,78 @@ class AdvertisedSchemaAcceptanceTest extends KernelTestBase {
    */
   public function testLlmShapedValuesAreAccepted(): void {
     $this->assertToolsAcceptGeneratedValues(TRUE);
+  }
+
+  /**
+   * Tests that null is accepted wherever an input's schema offers it.
+   *
+   * Models routinely send null for an optional input they do not want to
+   * set, and a schema that lists null in its type must then accept it as a
+   * whole: an enum or const beside the type binds the value too (#3583072).
+   * The sampled round trip above never picks the null branch, so this
+   * checks it for every optional input whose schema allows the null type,
+   * both against the schema itself and against Tool API's validation.
+   */
+  public function testNullIsAcceptedWhereTheSchemaOffersIt(): void {
+    $manager = $this->container->get('plugin.manager.tool');
+    $serializer = $this->container->get('tool.definition_serializer');
+    $skipped = $this->skippedTools();
+    $failures = [];
+    $covered = 0;
+
+    foreach (array_keys($manager->getDefinitions()) as $tool_id) {
+      if (isset($skipped[$tool_id])) {
+        continue;
+      }
+      $tool = $manager->createInstance($tool_id);
+      $schema = $serializer->normalizeInputSchema($tool);
+      $properties = $schema['properties'];
+      if ($properties instanceof \ArrayObject) {
+        $properties = $properties->getArrayCopy();
+      }
+      foreach ($properties as $name => $property_schema) {
+        $property_schema = (array) $property_schema;
+        if (in_array($name, $schema['required'] ?? [], TRUE) || !$this->typeAllowsNull($property_schema)) {
+          continue;
+        }
+        $covered++;
+        // The validator takes the value by reference.
+        $value = NULL;
+        $validator = new Validator();
+        $validator->validate($value, json_decode(json_encode($property_schema, JSON_THROW_ON_ERROR), FALSE, 512, JSON_THROW_ON_ERROR));
+        foreach ($validator->getErrors() as $error) {
+          $failures[] = sprintf('%s.%s: its schema rejects null: %s', $tool_id, $name, $error['message']);
+        }
+        foreach ($tool->validateInputValue($tool->getInputDefinition($name), NULL) as $violation) {
+          $failures[] = sprintf('%s.%s: Tool API rejects null: %s', $tool_id, $name, $violation->getMessage());
+        }
+      }
+    }
+
+    $this->assertSame([], $failures, implode("\n", $failures));
+    // Guard against silently covering nothing if discovery changes.
+    $this->assertGreaterThan(10, $covered);
+  }
+
+  /**
+   * Checks whether a schema's type allows null, on either scalar path.
+   *
+   * @param array $schema
+   *   The JSON Schema of one input.
+   *
+   * @return bool
+   *   TRUE when the type list or a oneOf branch is null.
+   */
+  protected function typeAllowsNull(array $schema): bool {
+    if (in_array('null', (array) ($schema['type'] ?? []), TRUE)) {
+      return TRUE;
+    }
+    foreach ($schema['oneOf'] ?? [] as $branch) {
+      if ((((array) $branch)['type'] ?? NULL) === 'null') {
+        return TRUE;
+      }
+    }
+    return FALSE;
   }
 
   /**

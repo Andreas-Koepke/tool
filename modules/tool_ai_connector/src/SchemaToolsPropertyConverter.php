@@ -70,6 +70,17 @@ final class SchemaToolsPropertyConverter {
    *   The property schema with a type value AI can render.
    */
   protected function prepareAiPropertySchema(array $schema): array {
+    // Optionality is conveyed by absence from 'required', and the type is
+    // flattened to its non-null member below, so a null the enum lists for
+    // an optional value (#3583072) goes too: an enum member that does not
+    // match the type is rejected by providers that check enum types.
+    if (isset($schema['enum']) && is_array($schema['enum']) && in_array(NULL, $schema['enum'], TRUE)) {
+      $schema['enum'] = array_values(array_filter($schema['enum'], static fn ($value) => $value !== NULL));
+      if ($schema['enum'] === []) {
+        unset($schema['enum']);
+      }
+    }
+
     // Flatten nullable type unions. ToolsPropertyInput cannot express a type
     // array or composition in a JSON Schema draft 2020-12-valid way (it
     // renders them as an object under 'type', which strict providers like

@@ -6,6 +6,7 @@ namespace Drupal\Tests\tool\Kernel\Normalizer;
 
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\node\Entity\NodeType;
+use Drupal\tool\TypedData\InputDefinition;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
@@ -226,14 +227,25 @@ class RicherSchemaEmissionTest extends KernelTestBase {
   }
 
   /**
-   * Tests that IdenticalTo maps to const.
+   * Tests an optional IdenticalTo widens its const to an enum with null.
+   *
+   * The input is optional, so null is allowed beside the constant and the
+   * const widens to an enum of both (#3583072). A required IdenticalTo
+   * keeps its plain const: null is not allowed, so nothing widens.
    */
-  public function testIdenticalToEmitsConst(): void {
+  public function testIdenticalToWidensConstWhenOptional(): void {
     $this->assertEquals($this->optionalScalar('string', [
-      'const' => 'live',
+      'enum' => ['live', NULL],
       'title' => 'Mode',
       'description' => 'Mode: An identical-to string input.',
     ]), $this->normalized['mode']);
+
+    $schema = $this->container->get('serializer')->normalize(
+      new InputDefinition('string', 'Mode', 'The mode.', TRUE, FALSE, NULL, ['IdenticalTo' => ['value' => 'live']]),
+      'json_schema',
+    );
+    $this->assertSame('live', $schema['const']);
+    $this->assertArrayNotHasKey('enum', $schema);
   }
 
   /**
@@ -257,7 +269,7 @@ class RicherSchemaEmissionTest extends KernelTestBase {
    */
   public function testEntityBundleExistsEmitsEnum(): void {
     $this->assertEquals($this->optionalScalar('string', [
-      'enum' => ['article'],
+      'enum' => ['article', NULL],
       'title' => 'Bundle',
       'description' => 'Bundle: A bundle-constrained string input.',
     ]), $this->normalized['bundle']);

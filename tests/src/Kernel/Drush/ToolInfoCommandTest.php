@@ -314,8 +314,8 @@ class ToolInfoCommandTest extends DrushCommandTestBase {
 
     $properties = $data['input_schema']['properties'];
     $this->assertSame('object', $data['input_schema']['type']);
-    $this->assertSame(['alpha', 'beta', 'gamma'], $properties['enum_string']['enum']);
-    $this->assertSame([1, 2, 3], $properties['enum_integer']['enum']);
+    $this->assertSame(['alpha', 'beta', 'gamma', NULL], $properties['enum_string']['enum']);
+    $this->assertSame([1, 2, 3, NULL], $properties['enum_integer']['enum']);
     $this->assertSame(['title', 'limit', 'verbose'], array_keys($properties['typed_map']['properties']));
     $this->assertSame(['title'], $properties['typed_map']['required']);
     $this->assertSame(1, $properties['range_integer']['minimum']);
@@ -358,8 +358,9 @@ class ToolInfoCommandTest extends DrushCommandTestBase {
 
     $content = $output->fetch();
     $this->assertStringContainsString('| Name | Type | Required | Multiple | Locked | Constraints | Description |', $content);
-    // A raw pipe in a cell would split the enum across columns.
-    $this->assertStringContainsString('| enum_string | string | No | No | No | alpha\|beta\|gamma |', $content);
+    // A raw pipe in a cell would split the enum across columns. The input
+    // is optional, so its enum lists null (#3583072).
+    $this->assertStringContainsString('| enum_string | string | No | No | No | alpha\|beta\|gamma\|null |', $content);
     $this->assertStringNotContainsString('| alpha|beta|gamma |', $content);
     // Count on a map is advertised as property bounds.
     $this->assertStringContainsString('| bounded_map | map | No | No | No | minProperties 1, maxProperties 2 |', $content);

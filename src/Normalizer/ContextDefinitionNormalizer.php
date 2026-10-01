@@ -301,9 +301,39 @@ class ContextDefinitionNormalizer extends ComplexDataNormalizer {
       if ($not_nullable) {
         $schema = $this->removeNullBranch($schema);
       }
-      elseif (isset($schema['type']) && is_string($schema['type'])) {
-        $schema['type'] = [$schema['type'], 'null'];
+      else {
+        if (isset($schema['type']) && is_string($schema['type'])) {
+          $schema['type'] = [$schema['type'], 'null'];
+        }
+        $schema = $this->allowNullValue($schema);
       }
+    }
+    return $schema;
+  }
+
+  /**
+   * Lets the value keywords of a nullable schema accept null.
+   *
+   * `enum` and `const` bind the whole value, beside `type` and `oneOf`: a
+   * null the type allows still fails an `enum` that does not list it, so the
+   * schema would accept no null at all. Tool API skips validating a NULL
+   * optional value, so every constraint behind these keywords accepts it
+   * (#3583072).
+   *
+   * @param array $schema
+   *   The JSON Schema of an optional value that may be null.
+   *
+   * @return array
+   *   The schema with null listed in its `enum`, and a `const` widened to an
+   *   `enum` of the constant and null.
+   */
+  protected function allowNullValue(array $schema): array {
+    if (array_key_exists('const', $schema) && $schema['const'] !== NULL) {
+      $schema['enum'] = [$schema['const'], NULL];
+      unset($schema['const']);
+    }
+    elseif (isset($schema['enum']) && is_array($schema['enum']) && !in_array(NULL, $schema['enum'], TRUE)) {
+      $schema['enum'][] = NULL;
     }
     return $schema;
   }

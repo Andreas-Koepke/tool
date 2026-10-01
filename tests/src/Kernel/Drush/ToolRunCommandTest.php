@@ -207,6 +207,10 @@ class ToolRunCommandTest extends DrushCommandTestBase {
     $this->assertTrue($decoded['success']);
     $this->assertEquals($reference, $decoded['outputs']['account']);
     $this->assertEquals([$reference], $decoded['outputs']['accounts']);
+    // A map keyed from zero serializes as an object (#3583073), and the
+    // entity inside it is still replaced by its reference.
+    $this->assertStringContainsString('"record":{"0":{"entity_type":"user"', $content);
+    $this->assertEquals([$reference], $decoded['outputs']['record']);
 
     $command->runTool('account_output_tool', [
       'input' => ['{"account_id":' . $account->id() . '}'],
@@ -218,6 +222,7 @@ class ToolRunCommandTest extends DrushCommandTestBase {
     $this->assertStringContainsString('account: {"entity_type":"user","id":', $content);
     $this->assertStringContainsString('"uuid":"' . $account->uuid() . '","label":"sample"}', $content);
     $this->assertStringContainsString('accounts: [{"entity_type":"user"', $content);
+    $this->assertStringContainsString('record: {"0":{"entity_type":"user"', $content);
   }
 
   /**

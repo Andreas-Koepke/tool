@@ -189,7 +189,7 @@ trait ToolOutputTrait {
     if (is_bool($value)) {
       return $value ? 'true' : 'false';
     }
-    // An \ArrayObject is an empty map, which Json::encode() writes as {}.
+    // An \ArrayObject is a map, which Json::encode() writes as an object.
     if (is_array($value) || $value instanceof \ArrayObject) {
       return Json::encode($value);
     }
@@ -227,6 +227,11 @@ trait ToolOutputTrait {
     }
     if (is_array($value)) {
       return array_map($this->referenceEntities(...), $value);
+    }
+    // A map keyed from zero arrives wrapped, so it serializes as an object
+    // (#3583073); its members still need the entity replacement.
+    if ($value instanceof \ArrayObject) {
+      return new \ArrayObject(array_map($this->referenceEntities(...), $value->getArrayCopy()));
     }
     return $value;
   }

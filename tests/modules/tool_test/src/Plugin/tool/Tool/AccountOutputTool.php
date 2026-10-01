@@ -14,6 +14,7 @@ use Drupal\tool\Tool\ToolBase;
 use Drupal\tool\Tool\ToolOperation;
 use Drupal\tool\TypedData\EntityOutputDefinition;
 use Drupal\tool\TypedData\InputDefinition;
+use Drupal\tool\TypedData\MapOutputDefinition;
 use Drupal\user\Entity\User;
 
 /**
@@ -47,6 +48,10 @@ use Drupal\user\Entity\User;
       description: new TranslatableMarkup('The user account, as a list.'),
       multiple: TRUE,
     ),
+    'record' => new MapOutputDefinition(
+      label: new TranslatableMarkup('Record'),
+      description: new TranslatableMarkup('The user account, inside a free-form map keyed from zero.'),
+    ),
   ],
 )]
 final class AccountOutputTool extends ToolBase {
@@ -61,7 +66,13 @@ final class AccountOutputTool extends ToolBase {
     }
     return ExecutableResult::success(
       new TranslatableMarkup('Account loaded.'),
-      ['account' => $account, 'accounts' => [$account]],
+      [
+        'account' => $account,
+        'accounts' => [$account],
+        // Keyed from zero, so the formatted map is wrapped as an object and
+        // the entity inside it still needs the reference replacement.
+        'record' => [$account],
+      ],
     );
   }
 

@@ -52,8 +52,9 @@ interface TypedOutputsInterface {
    * This is the PHP value the tool set, for the tool itself and its tests.
    * Anything that leaves the process, such as an MCP response or Drush
    * output, reads the formatted result instead: its transform events swap
-   * entities for handles and spell timestamps, decimals, dates, and
-   * empty maps the way the advertised schema describes them.
+   * entities for handles and spell timestamps, decimals, dates, and maps
+   * keyed from zero (including empty ones) the way the advertised schema
+   * describes them.
    *
    * @param string $name
    *   The name of the output context.

@@ -217,8 +217,8 @@ final class ToolRunCommand extends DrushCommands {
     $success = $tool->getResultStatus();
     $message = (string) $tool->getResultMessage();
     // The formatted result is what leaves the process: timestamps, decimals,
-    // dates, and empty maps spelled the way the advertised schema describes
-    // them. A failed tool carries no output values.
+    // dates, and maps keyed from zero spelled the way the advertised schema
+    // describes them. A failed tool carries no output values.
     $outputs = $tool->getFormattedResult()->getContextValues();
 
     if ($options['json']) {
@@ -355,7 +355,7 @@ final class ToolRunCommand extends DrushCommands {
     $result = [];
     foreach ($outputs as $name => $value) {
       $value = $this->referenceEntities($value);
-      // An empty map, which Json::encode() writes as {}.
+      // A map, which Json::encode() writes as an object.
       if ($value instanceof \ArrayObject) {
         $result[$name] = $value;
       }

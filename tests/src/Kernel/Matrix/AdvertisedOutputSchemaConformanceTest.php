@@ -225,6 +225,26 @@ class AdvertisedOutputSchemaConformanceTest extends KernelTestBase {
   }
 
   /**
+   * Tests that a map keyed 0, 1, 2 in order is sent as an object.
+   *
+   * PHP writes such an array as a JSON array, like an empty one; the schema
+   * says object (#3583073). A list keeps its array.
+   */
+  public function testListKeyedMapOutputEncodesAsObject(): void {
+    $manager = $this->container->get('plugin.manager.tool');
+    $tool = $manager->createInstance('list_keyed_map_output_tool');
+    $tool->execute();
+
+    $this->assertSame(
+      '{"settings":{"0":"a","1":"b"},"options":{"0":"x"},"document":{"settings":{"0":"a","1":"b"}},"entries":[{"0":"a","1":"b"}],"tags":["a","b"]}',
+      json_encode($tool->getFormattedResult()->getContextValues()),
+    );
+    // The PHP values are untouched for callers that compute with them.
+    $this->assertSame(['a', 'b'], $tool->getOutputValue('settings'));
+    $this->assertSame([['a', 'b']], $tool->getOutputValue('entries'));
+  }
+
+  /**
    * Sets schema-conforming inputs on the tool and executes it.
    *
    * @param \Drupal\tool\Tool\ToolInterface $tool

@@ -21,7 +21,8 @@ use Symfony\Component\EventDispatcher\EventSubscriberInterface;
  *   float or an int.
  * - datetime_iso8601 with the DateTime constraint: described as an RFC 3339
  *   date-time string, returned in the offset-less storage format.
- * - map: described as an object, and an empty PHP array encodes as [].
+ * - map: described as an object, and a PHP array whose keys run 0, 1, 2
+ *   in order, including an empty one, encodes as a JSON array.
  *
  * Only getFormattedResult() sees the converted values. getResult() and
  * getOutputValue() keep the PHP values for callers that compute with them.
@@ -64,14 +65,18 @@ final class OutputTypeCoercionSubscriber implements EventSubscriberInterface {
     $value = $event->getValue();
     $definition = $event->getDefinition();
 
-    // Only an empty map needs help: json_encode() writes a PHP array with no
-    // keys as [], and the schema says object. A multiple map that is empty
-    // is an empty list, which [] spells correctly.
-    if ($value === [] && $definition->getDataType() === 'map' && !$definition->isMultiple()) {
-      $event->setValue(new \ArrayObject());
+    // json_encode() writes a PHP array whose keys run 0, 1, 2 in order,
+    // including an empty one, as a JSON array, where the schema says object;
+    // it writes an \ArrayObject as an object whatever its keys (#3583073).
+    // Every list-keyed map is wrapped, empty or not: such a map is
+    // free-form in practice (declared properties have string keys), so it
+    // has no property definitions for the recursive subscriber to walk. A
+    // multiple map is a list, which a JSON array spells correctly.
+    if (\is_array($value) && \array_is_list($value) && $definition->getDataType() === 'map' && !$definition->isMultiple()) {
+      $event->setValue(new \ArrayObject($value));
       return;
     }
-    // Lists and maps with members are walked by the recursive subscriber,
+    // Lists and string-keyed maps are walked by the recursive subscriber,
     // which dispatches an event per item carrying the item definition.
     if (!\is_scalar($value)) {
       return;

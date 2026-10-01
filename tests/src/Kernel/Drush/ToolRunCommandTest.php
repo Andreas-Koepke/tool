@@ -363,6 +363,31 @@ class ToolRunCommandTest extends DrushCommandTestBase {
   }
 
   /**
+   * Tests the entity violation names the invoker's workaround.
+   *
+   * The drush invoker declares no handle capability, so a scalar passed for
+   * an entity input gets the hint alongside the violation (#3583046).
+   */
+  public function testEntityViolationNamesTheWorkaround(): void {
+    // The fixture's entity input is node-typed; the data type plugin needs
+    // the module, though nothing is saved or loaded.
+    $this->enableModules(['field', 'text', 'node']);
+    $input = new ArrayInput([]);
+    $output = new BufferedOutput();
+    $command = $this->createCommand($input, $output);
+
+    $result = $command->runTool('comprehensive_types_tool', [
+      'input' => ['entity=not-an-entity'],
+      'json' => FALSE,
+      'uid' => 1,
+    ]);
+
+    $content = $output->fetch();
+    $this->assertSame(DrushCommands::EXIT_FAILURE, $result);
+    $this->assertStringContainsString('The Entity input must be an entity. The drush invoker cannot pass entities; use a tool that takes an entity type and ID instead.', $content);
+  }
+
+  /**
    * Tests running a nonexistent tool.
    */
   public function testRunToolNotFound(): void {

@@ -132,7 +132,7 @@ final class ToolManager extends DefaultPluginManager {
    *   The invocation: result, formatted result, resolved inputs.
    */
   public function run(string $tool_id, array $values = [], array $configuration = [], string|Invoker|null $invoker = NULL, ?AccountInterface $account = NULL): ToolInvocation {
-    return \Drupal::service('tool.runner')->run($tool_id, $values, $configuration, $invoker, $account);
+    return \Drupal::service('tool.runner')->run($tool_id, $values, $configuration, $invoker, $account); // phpcs:ignore
   }
 
   /**

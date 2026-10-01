@@ -11,6 +11,7 @@ use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\tool\ExecutableResult;
 use Drupal\tool\Exception\InputException;
 use Drupal\tool\FailureCategory;
+use Drupal\tool\Handle\HandleExceptionInterface;
 
 /**
  * Runs one tool call through the invoker contract.
@@ -95,15 +96,13 @@ final class ToolRunner {
 
     $tool = NULL;
     try {
-      // [attach point: at-most-once claim on a call id]
-      // [attach point: audit - call opened]
-
+      // Attach points: an at-most-once claim on a call id, and the audit
+      // record of the call opening, belong here.
       $tool = $this->toolManager->createInstance($tool_id, $configuration, $invoker ?? Invoker::from('php'));
 
-      // [attach point: destructive confirmation, when the invoker supports
-      //  elicitation - $definition->isDestructive() finally has one place
-      //  to be enforced]
-
+      // Attach point: destructive confirmation belongs here, when the
+      // invoker supports elicitation - $definition->isDestructive()
+      // finally has one place to be enforced.
       foreach ($values as $name => $value) {
         // Transforms and refiners run here, under the one identity.
         $tool->setInputValue($name, $value);
@@ -142,10 +141,14 @@ final class ToolRunner {
       $tool->getFormattedResult();
       return ToolInvocation::forTool($tool);
     }
-    catch (InputException $e) {
-      // setInputValue() failures before validation gets to name them.
-      // ToolBase::execute() already catches and categorizes everything past
-      // this point, so the runner adds no new exception vocabulary.
+    catch (InputException | HandleExceptionInterface $e) {
+      // setInputValue() failures before validation gets to name them: a
+      // value that cannot be stored at all, or a malformed, missing, or
+      // wrong-type entity handle. ToolBase::execute() already catches and
+      // categorizes everything past this point, so the runner adds no new
+      // exception vocabulary. Both exception types only arise after the
+      // instance exists.
+      assert($tool !== NULL);
       $tool->setFailureResult(
         new TranslatableMarkup('Invalid input: @message', ['@message' => $e->getMessage()]),
         FailureCategory::Input,

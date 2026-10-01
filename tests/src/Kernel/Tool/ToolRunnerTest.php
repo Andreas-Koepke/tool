@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\tool\Kernel\Tool;
 
+use Drupal\Component\Render\PlainTextOutput;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\tool\Event\ToolInputTransformEvent;
@@ -131,7 +132,9 @@ final class ToolRunnerTest extends KernelTestBase {
     $result = $invocation->getResult();
     $this->assertFalse($result->isSuccess());
     $this->assertSame(FailureCategory::Access, $result->getFailureCategory());
-    $this->assertStringContainsString("'administer users' permission is required", (string) $result->getMessage());
+    // The reason rides inside the markup-safe message; text consumers
+    // decode it at their boundary (#3583042).
+    $this->assertStringContainsString("'administer users' permission is required", PlainTextOutput::renderFromHtml((string) $result->getMessage()));
   }
 
   /**

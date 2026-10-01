@@ -186,10 +186,15 @@ class ContextDefinitionNormalizer extends ComplexDataNormalizer {
         $schema = $this->applyListConstraintSchema($constraints, $schema);
       }
     }
-    elseif ($object instanceof MapDataDefinition) {
-      // Handle map definitions specifically.
+    elseif ($object instanceof MapDataDefinition || $object->getDataType() === 'map') {
+      // A definition declared with the map data type on a plain definition
+      // class is not a MapDataDefinition, but it is a map all the same, the
+      // way the list data type is a list above. Before core 11.1 the
+      // typed-data branch below would advertise it as a string: the legacy
+      // normalizer has no map schema (#3583071).
       $schema = ['type' => 'object'];
-      foreach ($object->getPropertyDefinitions() as $property_name => $property) {
+      $property_definitions = $object instanceof MapDataDefinition ? $object->getPropertyDefinitions() : [];
+      foreach ($property_definitions as $property_name => $property) {
         $child_context = $context;
         $child_context['tool_definition_name'] = (string) $property_name;
         $property_schema = $this->serializer->normalize($property, 'json_schema', $child_context);

@@ -126,6 +126,40 @@ final class ExecuteToolPluginFormTest extends KernelTestBase {
   }
 
   /**
+   * Tests the denied Explorer page offers no Execute button.
+   */
+  public function testDeniedPageOffersNoExecuteButton(): void {
+    $this->setCurrentUser($this->createUser());
+
+    $form = $this->container->get('form_builder')
+      ->getForm(ToolExecuteForm::class, 'declared_permission_tool');
+
+    $this->assertArrayHasKey('access_denied', $form);
+    $this->assertArrayNotHasKey('submit', $form['actions']);
+    $this->assertArrayHasKey('cancel', $form['actions']);
+  }
+
+  /**
+   * Tests a denied Explorer submission reports the denial once.
+   *
+   * Without the result guard, the host form read getResult() on the
+   * never-executed tool and showed the BadMethodCallException text as a
+   * second error (#3583079).
+   */
+  public function testDeniedSubmitReportsOnce(): void {
+    $this->setCurrentUser($this->createUser());
+
+    $form_state = new FormState();
+    $this->container->get('form_builder')
+      ->submitForm(ToolExecuteForm::class, $form_state, 'declared_permission_tool');
+
+    $errors = array_map('strval', $this->container->get('messenger')->messagesByType('error'));
+    $this->assertCount(1, $errors);
+    $this->assertSame('You do not have access to execute this tool.', reset($errors));
+    $this->assertStringNotContainsString('::execute()', implode(' ', $errors));
+  }
+
+  /**
    * Tests an account with the declared permissions executes through submit.
    *
    * Driven through the Explorer's host form via the form builder, so the

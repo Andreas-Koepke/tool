@@ -119,6 +119,9 @@ final class OutputValidationTest extends KernelTestBase {
     $result = $tool->getResult();
     $this->assertFalse($result->isSuccess());
     $this->assertStringContainsString('Output entity: The Entity output must be an entity.', (string) $result->getMessage());
+    // The typed-data root class stays in the log, not the message
+    // (#3583057).
+    $this->assertStringNotContainsString('Object(', (string) $result->getMessage());
     $this->assertSame(FailureCategory::Runtime, $result->getFailureCategory());
   }
 

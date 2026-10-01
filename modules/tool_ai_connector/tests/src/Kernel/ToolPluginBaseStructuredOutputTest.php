@@ -78,6 +78,23 @@ final class ToolPluginBaseStructuredOutputTest extends KernelTestBase {
   }
 
   /**
+   * Tests the model receives failure messages as plain text.
+   *
+   * The invalid-input wrap escapes the curated message into a placeholder,
+   * so without the plain-text conversion the quotes would reach the model
+   * as &quot; entities (#3583042).
+   */
+  public function testFailureMessageIsPlainText(): void {
+    $function_call = $this->functionCallManager->createInstance('tool:quoted_failure_tool');
+    $function_call->execute();
+
+    $output = $function_call->getStructuredOutput();
+    $this->assertFalse($output['success']);
+    $this->assertStringContainsString('The "subject" value is not usable.', $output['message']);
+    $this->assertStringNotContainsString('&quot;', $output['message']);
+  }
+
+  /**
    * Tests structured output has a stable shape before execution.
    */
   public function testStructuredOutputBeforeExecutionUsesStableShape(): void {

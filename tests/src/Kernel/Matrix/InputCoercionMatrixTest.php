@@ -110,11 +110,23 @@ class InputCoercionMatrixTest extends KernelTestBase {
     yield 'string from integer' => ['plain_string', 5, '5'];
     yield 'string from float' => ['plain_string', 2.5, '2.5'];
     yield 'string from small float avoids exponent form' => ['plain_string', 0.0000001, '0.0000001'];
+    // Fifteen significant digits: a float with an integer part comes back
+    // as written, without the binary rounding error past them (#3583067).
+    yield 'string from float with an integer part' => ['plain_string', 1234.567, '1234.567'];
+    yield 'string from float with five integer digits' => ['plain_string', 99999.99, '99999.99'];
+    yield 'string from float with eight integer digits' => ['plain_string', 12345678.123, '12345678.123'];
+    yield 'string from negative float' => ['plain_string', -1234.567, '-1234.567'];
+    yield 'string from float artifact collapses' => ['plain_string', 0.1 + 0.2, '0.3'];
 
     // Decimals travel as strings; bare JSON numbers are stringified.
     yield 'decimal from float' => ['plain_decimal', 19.99, '19.99'];
     yield 'decimal from integer' => ['plain_decimal', 5, '5'];
     yield 'decimal from small float avoids exponent form' => ['plain_decimal', 0.0000001, '0.0000001'];
+    yield 'decimal from float with an integer part' => ['plain_decimal', 1234.567, '1234.567'];
+    yield 'decimal from float with five integer digits' => ['plain_decimal', 99999.99, '99999.99'];
+    yield 'decimal from float with eight integer digits' => ['plain_decimal', 12345678.123, '12345678.123'];
+    yield 'decimal from negative float' => ['plain_decimal', -1234.567, '-1234.567'];
+    yield 'decimal from float artifact collapses' => ['plain_decimal', 0.1 + 0.2, '0.3'];
     yield 'decimal string passes through' => ['plain_decimal', '7.25', '7.25'];
 
     // Timestamps: numeric strings, RFC 3339 strings, and integral floats.

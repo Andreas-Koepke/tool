@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\Tests\tool\Kernel\Drush;
 
 use Drupal\tool\Drush\Commands\ToolRunCommand;
+use Drupal\tool\Event\ToolInputTransformEvent;
 use Drupal\user\Entity\Role;
 use Drush\Commands\DrushCommands;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -54,9 +55,119 @@ class ToolRunCommandTest extends DrushCommandTestBase {
       $this->toolManager,
       $this->container->get('entity_type.manager'),
       $this->container->get('account_switcher'),
+      $this->container->get('current_user'),
     );
     $this->configureCommand($command, $input, $output);
     return $command;
+  }
+
+  /**
+   * Tests the declared permission denies before any input is processed.
+   */
+  public function testDeclaredPermissionDeniedBeforeInputProcessing(): void {
+    $transforms = 0;
+    $this->container->get('event_dispatcher')
+      ->addListener(ToolInputTransformEvent::class, function () use (&$transforms): void {
+        $transforms++;
+      });
+
+    $input = new ArrayInput([]);
+    $output = new BufferedOutput();
+    $command = $this->createCommand($input, $output);
+
+    // Without --uid the command runs as anonymous, which lacks the declared
+    // permissions.
+    $result = $command->runTool('declared_permission_tool', [
+      'input' => ['subject=probe'],
+      'json' => FALSE,
+      'uid' => NULL,
+    ]);
+
+    $content = $output->fetch();
+    $this->assertSame(DrushCommands::EXIT_FAILURE, $result);
+    $this->assertStringContainsString("Access denied for tool 'declared_permission_tool'", $content);
+    $this->assertStringContainsString('Ran as anonymous (uid 0)', $content);
+    $this->assertStringNotContainsString('Running tool:', $content);
+    $this->assertSame(0, $transforms, 'The denial happened before any input transform event fired.');
+  }
+
+  /**
+   * Tests an account with the declared permissions runs the tool.
+   */
+  public function testDeclaredPermissionAllowsExecution(): void {
+    $this->enableModules(['system']);
+    Role::create(['id' => 'tool_operator', 'label' => 'Tool operator'])
+      ->grantPermission('operate test tools')
+      ->grantPermission('audit test tools')
+      ->save();
+    $this->container->get('entity_type.manager')
+      ->getStorage('user')
+      ->create([
+        'uid' => 3,
+        'name' => 'operator',
+        'status' => 1,
+        'roles' => ['tool_operator'],
+      ])
+      ->save();
+
+    // Registered after enableModules(), which rebuilds the container and
+    // would discard a listener added to the old dispatcher.
+    $transforms = 0;
+    $this->container->get('event_dispatcher')
+      ->addListener(ToolInputTransformEvent::class, function () use (&$transforms): void {
+        $transforms++;
+      });
+
+    $input = new ArrayInput([]);
+    $output = new BufferedOutput();
+    $command = $this->createCommand($input, $output);
+
+    $result = $command->runTool('declared_permission_tool', [
+      'input' => ['subject=probe'],
+      'json' => FALSE,
+      'uid' => 3,
+    ]);
+
+    $content = $output->fetch();
+    $this->assertSame(DrushCommands::EXIT_SUCCESS, $result);
+    $this->assertStringContainsString('Success:', $content);
+    $this->assertGreaterThan(0, $transforms, 'A granted run fires input transform events, proving the listener is wired.');
+  }
+
+  /**
+   * Tests an account holding only one of two AND-joined permissions.
+   */
+  public function testDeclaredPermissionPartialGrantDenied(): void {
+    $this->enableModules(['system']);
+    Role::create(['id' => 'tool_operator', 'label' => 'Tool operator'])
+      ->grantPermission('operate test tools')
+      ->save();
+    $this->container->get('entity_type.manager')
+      ->getStorage('user')
+      ->create([
+        'uid' => 3,
+        'name' => 'operator',
+        'status' => 1,
+        'roles' => ['tool_operator'],
+      ])
+      ->save();
+
+    $input = new ArrayInput([]);
+    $output = new BufferedOutput();
+    $command = $this->createCommand($input, $output);
+
+    $result = $command->runTool('declared_permission_tool', [
+      'input' => ['subject=probe'],
+      'json' => FALSE,
+      'uid' => 3,
+    ]);
+
+    $content = $output->fetch();
+    $this->assertSame(DrushCommands::EXIT_FAILURE, $result);
+    $this->assertStringContainsString("Access denied for tool 'declared_permission_tool'", $content);
+    // An explicit --uid was passed, so no anonymous hint.
+    $this->assertStringNotContainsString('Ran as anonymous', $content);
+    $this->assertStringNotContainsString('Running tool:', $content);
   }
 
   /**

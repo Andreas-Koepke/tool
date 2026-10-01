@@ -142,6 +142,14 @@ state and whether it is idempotent, which callers use to decide how to treat it.
   neither override is rejected at discovery. The greeting example above
   uses an override to explicitly allow every account.
 
+  The two routes are not equivalent for a rule that does not depend on the
+  input values. Invokers check the declared permission before they process
+  any caller input (see [Invoking a tool](index.md#invoking-a-tool)), so a
+  `permission` denies before transforms resolve handles or refiners run; a
+  `checkAccess()` override only runs after the values were resolved and
+  validated. Declare a value-independent rule as `permission` and keep
+  `checkAccess()` for what genuinely depends on the values.
+
 You can also override **`checkRequirements(): void`** to assert static prerequisites,
 such as an API key being configured. Throw a
 `Drupal\tool\Exception\RequirementsException` with a message describing what is

@@ -3,9 +3,11 @@
 namespace Drupal\tool_ai_connector\Plugin\AiFunctionCall;
 
 use Drupal\Component\Plugin\Exception\ContextException;
+use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Access\AccessResultReasonInterface;
 use Drupal\Core\Plugin\Context\Context;
 use Drupal\Core\Plugin\Context\ContextDefinitionInterface;
+use Drupal\Core\Session\AccountProxyInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\ai\Attribute\FunctionCall;
 use Drupal\ai\Base\FunctionCallBase;
@@ -123,6 +125,13 @@ final class ToolPluginBase extends FunctionCallBase implements StructuredExecuta
   protected SchemaToolsPropertyConverter $schemaToolsPropertyConverter;
 
   /**
+   * The current user.
+   *
+   * @var \Drupal\Core\Session\AccountProxyInterface
+   */
+  protected AccountProxyInterface $currentUser;
+
+  /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition): FunctionCallInterface|static {
@@ -135,17 +144,18 @@ final class ToolPluginBase extends FunctionCallBase implements StructuredExecuta
     $instance->toolManager = $container->get('plugin.manager.tool');
     $instance->toolDefinitionSerializer = $container->get('tool.definition_serializer');
     $instance->schemaToolsPropertyConverter = $container->get('tool_ai_connector.schema_tools_property_converter');
+    $instance->currentUser = $container->get('current_user');
     return $instance;
   }
 
   /**
    * {@inheritdoc}
    *
-   * Passes each context value to the Tool plugin as a typed input (triggering
-   * input transform events for handle resolution, etc.), checks access, and
-   * then executes. Any exception is caught and recorded as a failure rather
-   * than propagating, because the AI module expects a result, not an
-   * exception.
+   * Checks the declared permission first, then passes each context value to
+   * the Tool plugin as a typed input (triggering input transform events for
+   * handle resolution, etc.), checks access, and then executes. Any
+   * exception is caught and recorded as a failure rather than propagating,
+   * because the AI module expects a result, not an exception.
    *
    * A failure reached here, before the wrapped Tool plugin's own execute()
    * runs, gets a \Drupal\tool\FailureCategory assigned directly by this
@@ -159,6 +169,19 @@ final class ToolPluginBase extends FunctionCallBase implements StructuredExecuta
     $this->stringOutput = '';
 
     try {
+      // Check the declared permission before touching any model-provided
+      // value, so an account without it is denied before transforms resolve
+      // handles or refiners run (#3583077). access() below still gates
+      // execution. Reported the way an access() denial is, so the model
+      // sees one denial shape.
+      /** @var \Drupal\tool\Tool\ToolDefinition $tool_definition */
+      $tool_definition = $this->getPluginInstance()->getPluginDefinition();
+      $permission_access = ToolManager::checkPermission($tool_definition, $this->currentUser);
+      if (!$permission_access->isAllowed()) {
+        $this->recordAccessDenial($permission_access);
+        return;
+      }
+
       // Pass LLM-provided values to the Tool plugin as typed inputs.
       // Only values matching declared input definitions are forwarded.
       // Each setInputValue() dispatches a ToolInputTransformEvent, allowing
@@ -204,11 +227,7 @@ final class ToolPluginBase extends FunctionCallBase implements StructuredExecuta
 
       $access = $this->getPluginInstance()->access(NULL, TRUE);
       if (!$access->isAllowed()) {
-        $reason = $access instanceof AccessResultReasonInterface ? $access->getReason() : NULL;
-        $message = $reason
-          ? new TranslatableMarkup('Tool plugin access denied: @reason', ['@reason' => $reason])
-          : new TranslatableMarkup('Tool plugin access denied.');
-        $this->recordFailure($message, FailureCategory::Access);
+        $this->recordAccessDenial($access);
         return;
       }
 
@@ -251,6 +270,24 @@ final class ToolPluginBase extends FunctionCallBase implements StructuredExecuta
         FailureCategory::Runtime,
       );
     }
+  }
+
+  /**
+   * Records an access denial, from either access stage.
+   *
+   * The declared-permission pre-check and access() report through this one
+   * method, so the model sees one denial shape whichever stage denied
+   * (#3583077).
+   *
+   * @param \Drupal\Core\Access\AccessResultInterface $access
+   *   The denying access result.
+   */
+  protected function recordAccessDenial(AccessResultInterface $access): void {
+    $reason = $access instanceof AccessResultReasonInterface ? $access->getReason() : NULL;
+    $message = $reason
+      ? new TranslatableMarkup('Tool plugin access denied: @reason', ['@reason' => $reason])
+      : new TranslatableMarkup('Tool plugin access denied.');
+    $this->recordFailure($message, FailureCategory::Access);
   }
 
   /**

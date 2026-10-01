@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace Drupal\tool\Drush\Commands;
 
 use Drupal\Component\Serialization\Json;
+use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Access\AccessResultReasonInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\Core\Session\AccountProxyInterface;
 use Drupal\Core\Session\AccountSwitcherInterface;
 use Drupal\Core\Session\AnonymousUserSession;
 use Drupal\tool\Drush\DrushInvoker;
@@ -37,12 +39,16 @@ final class ToolRunCommand extends DrushCommands {
    *   The entity type manager.
    * @param \Drupal\Core\Session\AccountSwitcherInterface $accountSwitcher
    *   The account switcher service.
+   * @param \Drupal\Core\Session\AccountProxyInterface $currentUser
+   *   The current user, reflecting the account switch.
    */
   public function __construct(
     #[Autowire(service: 'plugin.manager.tool')]
     private readonly ToolManager $toolManager,
     private readonly EntityTypeManagerInterface $entityTypeManager,
     private readonly AccountSwitcherInterface $accountSwitcher,
+    #[Autowire(service: 'current_user')]
+    private readonly AccountProxyInterface $currentUser,
   ) {
     parent::__construct();
   }
@@ -144,6 +150,35 @@ final class ToolRunCommand extends DrushCommands {
   }
 
   /**
+   * Builds the message reported for a denial, from either access stage.
+   *
+   * The declared-permission pre-check and access() report the same way, so
+   * a caller cannot tell which stage denied (#3583077).
+   *
+   * @param string $tool_id
+   *   The tool plugin ID.
+   * @param \Drupal\Core\Access\AccessResultInterface $access
+   *   The denying access result.
+   * @param array $options
+   *   Command options.
+   *
+   * @return string
+   *   The denial message.
+   */
+  private function accessDeniedMessage(string $tool_id, AccessResultInterface $access, array $options): string {
+    $reason = $access instanceof AccessResultReasonInterface ? $access->getReason() : NULL;
+    $message = $reason
+      ? "Access denied for tool '$tool_id': $reason"
+      : "Access denied for tool '$tool_id'.";
+    // Without --uid the command runs as anonymous, which the caller may not
+    // know. An explicit --uid=0 is a deliberate choice and needs no hint.
+    if (($options['uid'] ?? NULL) === NULL) {
+      $message .= ' Ran as anonymous (uid 0); pass --uid=<id> to run as a user.';
+    }
+    return $message;
+  }
+
+  /**
    * Execute the tool after user switching.
    *
    * @param string $tool_id
@@ -154,6 +189,16 @@ final class ToolRunCommand extends DrushCommands {
    *   Command options.
    */
   private function executeTool(string $tool_id, array $inputValues, array $options): int {
+    // Check the declared permission before instantiating the tool or
+    // touching any caller input, so an account without it is denied before
+    // transforms and refiners run on its values (#3583077). access() below
+    // still gates execution.
+    $permission_access = ToolManager::checkPermission($this->toolManager->getDefinition($tool_id), $this->currentUser);
+    if (!$permission_access->isAllowed()) {
+      $this->writeError($this->accessDeniedMessage($tool_id, $permission_access, $options), $options['json'], RunErrorType::AccessDenied);
+      return self::EXIT_FAILURE;
+    }
+
     // Create tool instance.
     /** @var \Drupal\tool\Tool\ToolInterface $tool */
     $tool = $this->toolManager->createInstance($tool_id, [], DrushInvoker::create());
@@ -186,16 +231,7 @@ final class ToolRunCommand extends DrushCommands {
     // Check access, keeping the reason the tool gives for a denial.
     $access = $tool->access(return_as_object: TRUE);
     if (!$access->isAllowed()) {
-      $reason = $access instanceof AccessResultReasonInterface ? $access->getReason() : NULL;
-      $message = $reason
-        ? "Access denied for tool '$tool_id': $reason"
-        : "Access denied for tool '$tool_id'.";
-      // Without --uid the command runs as anonymous, which the caller may not
-      // know. An explicit --uid=0 is a deliberate choice and needs no hint.
-      if (($options['uid'] ?? NULL) === NULL) {
-        $message .= ' Ran as anonymous (uid 0); pass --uid=<id> to run as a user.';
-      }
-      $this->writeError($message, $options['json'], RunErrorType::AccessDenied);
+      $this->writeError($this->accessDeniedMessage($tool_id, $access, $options), $options['json'], RunErrorType::AccessDenied);
       return self::EXIT_FAILURE;
     }
 

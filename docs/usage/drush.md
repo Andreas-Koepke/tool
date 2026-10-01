@@ -174,18 +174,23 @@ whose operation is `write` or `trigger`.
 
 ### Errors
 
-The command validates the inputs before it checks access, and reports the two
-apart. A missing or invalid input names the input and what is wrong with it. A
-denial carries the reason the tool gives, when it gives one:
+The command checks the tool's declared permission first, before any input is
+parsed or processed, then validates the inputs, then checks `access()` - and
+reports input problems and denials apart. A missing or invalid input names
+the input and what is wrong with it. A denial carries the reason the tool
+gives, when it gives one:
 
 ```text
 Input validation failed for tool 'send_email': Input recipient: This value should not be null.
 Access denied for tool 'send_email': The 'send emails' permission is required.
 ```
 
-The order matters: `access()` fails closed with a generic reason when the
-inputs are invalid, so a command that checked access first would report an
-argument problem as a permission problem.
+The order matters twice over. An account without the declared permission is
+denied before its input is processed at all, so a permission denial can
+precede any input feedback. For an account that holds the permission,
+validation runs before `access()`: `access()` fails closed with a generic
+reason when the inputs are invalid, so a command that checked it first would
+report an argument problem as a permission problem.
 
 With `--json`, a failure before the tool runs is one document with `success`
 `false`, the message as `error`, and an `error_type` to branch on:
@@ -206,7 +211,9 @@ The error types are:
 - `user_blocked`: the `--uid` account is blocked.
 - `invalid_input`: the tool rejected an input value, or the inputs failed
   validation.
-- `access_denied`: the account may not run the tool with these inputs.
+- `access_denied`: the account lacks the tool's declared permission (reported
+  before the inputs are processed), or may not run the tool with these
+  inputs.
 - `execution_failed`: `execute()` threw. `ToolBase` turns anything
   `doExecute()` throws into a failed result, so with it this only happens when
   the result holds an output value its output definition cannot store: a bug

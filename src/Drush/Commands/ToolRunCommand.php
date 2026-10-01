@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\tool\Drush\Commands;
 
+use Drupal\Component\Render\PlainTextOutput;
 use Drupal\Component\Serialization\Json;
 use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Access\AccessResultReasonInterface;
@@ -222,7 +223,7 @@ final class ToolRunCommand extends DrushCommands {
     if ($violations->count() > 0) {
       $messages = [];
       foreach ($violations as $violation) {
-        $messages[] = (string) $violation->getMessage();
+        $messages[] = PlainTextOutput::renderFromHtml((string) $violation->getMessage());
       }
       $this->writeError("Input validation failed for tool '$tool_id': " . implode(' ', $messages), $options['json'], RunErrorType::InvalidInput);
       return self::EXIT_FAILURE;
@@ -251,7 +252,9 @@ final class ToolRunCommand extends DrushCommands {
 
     // Get result.
     $success = $tool->getResultStatus();
-    $message = (string) $tool->getResultMessage();
+    // Result messages are HTML-safe markup; the terminal needs plain text,
+    // or escaped placeholders print as entities (#3583042).
+    $message = PlainTextOutput::renderFromHtml((string) $tool->getResultMessage());
     // The formatted result is what leaves the process: timestamps, decimals,
     // dates, and maps keyed from zero spelled the way the advertised schema
     // describes them. A failed tool carries no output values.

@@ -337,6 +337,32 @@ class ToolRunCommandTest extends DrushCommandTestBase {
   }
 
   /**
+   * Tests failure messages print as plain text, not HTML entities.
+   */
+  public function testFailureMessagePrintsPlainText(): void {
+    $input = new ArrayInput([]);
+    $output = new BufferedOutput();
+    $command = $this->createCommand($input, $output);
+
+    $command->runTool('quoted_failure_tool', [
+      'input' => [],
+      'json' => FALSE,
+      'uid' => 1,
+    ]);
+    $content = $output->fetch();
+    $this->assertStringContainsString('The "subject" value is not usable.', $content);
+    $this->assertStringNotContainsString('&quot;', $content);
+
+    $command->runTool('quoted_failure_tool', [
+      'input' => [],
+      'json' => TRUE,
+      'uid' => 1,
+    ]);
+    $decoded = json_decode($output->fetch(), TRUE);
+    $this->assertSame('Tool execution failed due to invalid input: The "subject" value is not usable.', $decoded['message']);
+  }
+
+  /**
    * Tests running a nonexistent tool.
    */
   public function testRunToolNotFound(): void {

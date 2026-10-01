@@ -3,6 +3,7 @@
 namespace Drupal\tool_ai_connector\Plugin\AiFunctionCall;
 
 use Drupal\Component\Plugin\Exception\ContextException;
+use Drupal\Component\Render\PlainTextOutput;
 use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Access\AccessResultReasonInterface;
 use Drupal\Core\Plugin\Context\Context;
@@ -301,7 +302,9 @@ final class ToolPluginBase extends FunctionCallBase implements StructuredExecuta
   protected function recordFailure(TranslatableMarkup $message, FailureCategory $category): void {
     $output = [
       'success' => FALSE,
-      'message' => (string) $message,
+      // The model reads the message as text; escaped placeholders would
+      // reach it as entities (#3583042).
+      'message' => PlainTextOutput::renderFromHtml((string) $message),
       'outputs' => [],
     ];
     if ($category->isCorrectable()) {
@@ -390,7 +393,9 @@ final class ToolPluginBase extends FunctionCallBase implements StructuredExecuta
     // getFormattedResult() dispatches ToolOutputTransformEvent per output,
     // which transforms entities to handles and collects hints.
     $formatted_result = $this->getPluginInstance()->getFormattedResult();
-    $message = (string) $formatted_result->getMessage();
+    // The model reads the message as text; escaped placeholders would
+    // reach it as entities (#3583042).
+    $message = PlainTextOutput::renderFromHtml((string) $formatted_result->getMessage());
 
     // Append hints (handle metadata, usage instructions) directly to the
     // message so they appear in the tool response the LLM sees.

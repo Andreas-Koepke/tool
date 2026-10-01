@@ -12,6 +12,7 @@ use Drupal\Core\TypedData\TypedDataTrait;
 use Drupal\Core\TypedData\Validation\ContextualValidatorInterface;
 use Drupal\Core\TypedData\Validation\RecursiveValidator;
 use Drupal\tool\Exception\InputException;
+use Drupal\tool\Tool\InvokerCapability;
 use Drupal\tool\TypedData\EffectiveDataDefinition;
 use Drupal\tool\TypedData\InputDefinitionInterface;
 use Drupal\tool\TypedData\InputDefinitionRefinerInterface;
@@ -698,8 +699,19 @@ trait TypedInputsTrait {
             // Content and config entities both satisfy an entity input: core
             // derives "entity:TYPE" for every entity type.
             if (!$typed_data->getValue() instanceof EntityInterface) {
+              // An invoker without the handle capability has no way to
+              // supply an entity, so the violation says what to do, not
+              // only what is wrong (#3583046). Tool does not know which
+              // sibling tool fits, so the hint stays generic.
+              $invoker = $this->invoker;
+              $message = $invoker !== NULL && !$invoker->has(InvokerCapability::EntitiesAsHandles)
+                ? new TranslatableMarkup('The @label input must be an entity. The @invoker invoker cannot pass entities; use a tool that takes an entity type and ID instead.', [
+                  '@label' => $definition->getLabel(),
+                  '@invoker' => $invoker->id,
+                ])
+                : new TranslatableMarkup('The @label input must be an entity.', ['@label' => $definition->getLabel()]);
               $violations->add(new ConstraintViolation(
-                new TranslatableMarkup('The @label input must be an entity.', ['@label' => $definition->getLabel()]),
+                $message,
                 '',
                 [],
                 NULL,

@@ -20,11 +20,18 @@ use Drupal\tool\ToolMessages;
  *
  * Owns the sequence every invoker is asked to follow: the declared
  * permission before any caller value is processed, inputs, validation,
- * access(), execute(). An explicit account means "run as" and switches the
- * current user for the duration of the call, so a single identity governs
- * every transform, refiner, query access check, and attribution.
+ * access(), execute(). A single identity governs every transform, refiner,
+ * query access check, and attribution for the whole call.
  *
- * \Drupal\tool\Tool\ToolManager::run() is a thin facade over this service.
+ * Security model: with no account the call runs as the current user, which
+ * is what every request-driven invoker passes (the AI connector, the MCP
+ * bridge, the execute form); only the CLI selects an account, by explicit
+ * --uid. An explicit account is a delegation performed with core's account
+ * switcher and restored in a finally on every path, including an uncaught
+ * throwable. It is not a privilege escalation: any code able to call this
+ * service can call the account switcher directly, so the runner verifies
+ * the tool's declared permission against the target account and the caller
+ * stays responsible for only passing an account it is entitled to act as.
  */
 final class ToolRunner {
 

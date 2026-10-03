@@ -56,9 +56,18 @@ use Drupal\Core\TypedData\MapDataDefinition;
  * (https://www.drupal.org/project/drupal/issues/3256536). "Must not be
  * empty" is an explicit NotBlank or Count the author declares.
  *
- * @internal
- *   Value-storage plumbing for TypedInputsTrait, TypedOutputsTrait,
- *   InputOutputDefinitionNormalizer and MapAdapter; not a public API.
+ * createFrom() is supported API for consumers. It returns a fresh core
+ * definition and never modifies the declared one, so a caller may call it
+ * as often as it needs to. Hand that returned definition to
+ * plugin.manager.tool.typed_data_adapter and to TypedDataManager::create()
+ * when building a form element, extracting a submitted value or building a
+ * typed data object for a tool input or output: those two want the
+ * definition the value is stored and validated against, not the author's
+ * declaration. It replaces the InputDefinitionInterface::getDataDefinition()
+ * removed in #3583019.
+ *
+ * @see \Drupal\tool\Form\ConfigureToolPluginForm::buildConfigurationForm()
+ * @see \Drupal\tool\Form\ExecuteToolPluginForm::buildConfigurationForm()
  */
 final class EffectiveDataDefinition {
 
@@ -141,6 +150,9 @@ final class EffectiveDataDefinition {
    * @param \Drupal\Core\TypedData\DataDefinitionInterface $effective
    *   The freshly rebuilt definition, or the item definition of the list
    *   wrapping a multiple declared definition.
+   *
+   * @internal
+   *   Rebuild plumbing for createFrom(); not part of the supported API.
    */
   private static function copyPropertyDefinitions(DataDefinitionInterface $declared, DataDefinitionInterface $effective): void {
     if ($declared instanceof MapDataDefinition && $effective instanceof MapDataDefinition) {

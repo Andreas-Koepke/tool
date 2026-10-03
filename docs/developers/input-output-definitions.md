@@ -243,6 +243,39 @@ To support a new data type, add an adapter plugin with the `#[TypedDataAdapter]`
 attribute. The `plugin.manager.tool.typed_data_adapter` manager resolves the adapter
 for a given data definition.
 
+### Which data definition to pass
+
+An input or output definition is a data definition in its own right, but it
+reports only what the tool author declared. The adapter manager and
+`TypedDataManager::create()` want the *effective* definition — the one a value is
+actually stored and validated against, rebuilt from the typed data registry with
+the author's constraints merged in. Build it with
+`EffectiveDataDefinition::createFrom()`, which returns a fresh core definition and
+never modifies the declared one:
+
+```php
+$definition = $this->plugin->getInputDefinitions()['nodes'];
+$effective = EffectiveDataDefinition::createFrom($definition);
+
+$adapter_manager = \Drupal::service('plugin.manager.tool.typed_data_adapter');
+$adapter_definition = $adapter_manager->getDefinitionFromDataDefinition($effective);
+$adapter = $adapter_manager->createInstance($adapter_definition['id']);
+
+$typed_data = \Drupal::typedDataManager()->create($effective, $value, 'nodes');
+$element = $adapter->formElement($typed_data, $element, $subform_state);
+```
+
+A definition that still reports `multiple: TRUE` rebuilds as a *list* of its data
+type, so the adapter resolved from the effective definition is `ListAdapter` and
+not the scalar adapter its declared data type would suggest. Resolving from the
+declared definition there gives the wrong widget.
+
+`EffectiveDataDefinition::createFrom()` replaces the `getDataDefinition()` method
+removed from the input and output definition interfaces in
+[#3583019](https://git.drupalcode.org/project/tool/-/work_items/3583019). The
+module's own `ConfigureToolPluginForm` and `ExecuteToolPluginForm` use it exactly
+this way.
+
 ## Config schema
 
 Adapters also produce the config schema for a tool's inputs. The

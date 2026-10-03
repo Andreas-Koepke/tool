@@ -14,6 +14,7 @@ use Drupal\tool\Drush\DrushInvoker;
 use Drupal\tool\Drush\RunErrorType;
 use Drupal\tool\FailureCategory;
 use Drupal\tool\Tool\ToolManager;
+use Drupal\tool\Tool\ToolRunner;
 use Drush\Attributes\Argument;
 use Drush\Attributes\Command;
 use Drush\Attributes\Option;
@@ -41,6 +42,8 @@ final class ToolRunCommand extends DrushCommands {
    *   The account switcher service.
    * @param \Drupal\Core\Session\AccountProxyInterface $currentUser
    *   The current user, reflecting the account switch.
+   * @param \Drupal\tool\Tool\ToolRunner $toolRunner
+   *   The tool runner.
    */
   public function __construct(
     #[Autowire(service: 'plugin.manager.tool')]
@@ -49,6 +52,8 @@ final class ToolRunCommand extends DrushCommands {
     private readonly AccountSwitcherInterface $accountSwitcher,
     #[Autowire(service: 'current_user')]
     private readonly AccountProxyInterface $currentUser,
+    #[Autowire(service: 'tool.runner')]
+    private readonly ToolRunner $toolRunner,
   ) {
     parent::__construct();
   }
@@ -164,7 +169,7 @@ final class ToolRunCommand extends DrushCommands {
     // before the tool is instantiated, inputs, validation, access(),
     // execute(). This command maps the invocation to terminal output.
     try {
-      $invocation = $this->toolManager->run($tool_id, $inputValues, invoker: DrushInvoker::create());
+      $invocation = $this->toolRunner->run($tool_id, $inputValues, invoker: DrushInvoker::create());
     }
     catch (\Exception $e) {
       // Input-shaped exceptions never reach here - the runner categorizes

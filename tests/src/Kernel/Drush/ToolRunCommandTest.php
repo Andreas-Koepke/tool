@@ -56,6 +56,7 @@ class ToolRunCommandTest extends DrushCommandTestBase {
       $this->container->get('entity_type.manager'),
       $this->container->get('account_switcher'),
       $this->container->get('current_user'),
+      $this->container->get('tool.runner'),
     );
     $this->configureCommand($command, $input, $output);
     return $command;

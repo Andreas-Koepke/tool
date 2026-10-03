@@ -50,7 +50,7 @@ The `tool.runner` service performs the whole sequence below in one call, and
 is the recommended way to run a tool:
 
 ```php
-$invocation = \Drupal::service('plugin.manager.tool')
+$invocation = \Drupal::service('tool.runner')
   ->run('my_tool', values: ['name' => 'value']);
 $result = $invocation->getResult();
 ```

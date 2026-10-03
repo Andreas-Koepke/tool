@@ -17,6 +17,7 @@ use Drupal\tool\FailureCategory;
 use Drupal\tool\Normalizer\ToolDefinitionSerializer;
 use Drupal\tool\Tool\ToolInterface;
 use Drupal\tool\Tool\ToolManager;
+use Drupal\tool\Tool\ToolRunner;
 use Drupal\tool\TypedData\InputDefinitionInterface;
 use Drupal\tool_ai_connector\Context\ToolContextDefinition;
 use Drupal\tool_ai_connector\Context\ToolContextDefinitionInterface;
@@ -129,6 +130,13 @@ final class ToolPluginBase extends FunctionCallBase implements StructuredExecuta
   protected AccountProxyInterface $currentUser;
 
   /**
+   * The tool runner.
+   *
+   * @var \Drupal\tool\Tool\ToolRunner
+   */
+  protected ToolRunner $toolRunner;
+
+  /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition): FunctionCallInterface|static {
@@ -142,6 +150,7 @@ final class ToolPluginBase extends FunctionCallBase implements StructuredExecuta
     $instance->toolDefinitionSerializer = $container->get('tool.definition_serializer');
     $instance->schemaToolsPropertyConverter = $container->get('tool_ai_connector.schema_tools_property_converter');
     $instance->currentUser = $container->get('current_user');
+    $instance->toolRunner = $container->get('tool.runner');
     return $instance;
   }
 
@@ -180,7 +189,7 @@ final class ToolPluginBase extends FunctionCallBase implements StructuredExecuta
       // resolution), validation, access(), execute(), with the formatted
       // result materialized at execute time so handles downcast now and
       // later calls in the same batch can resolve them.
-      $invocation = $this->toolManager->run(
+      $invocation = $this->toolRunner->run(
         $this->getDerivativeId(),
         $values,
         invoker: ToolAiConnectorInvoker::create(),

@@ -152,16 +152,4 @@ final class ToolRunnerTest extends KernelTestBase {
     $this->assertSame([], $invocation->getFormattedResult()->getContextValues());
   }
 
-  /**
-   * Tests the manager facade delegates to the runner.
-   */
-  public function testManagerFacade(): void {
-    $this->setCurrentUser($this->createUser(['operate test tools', 'audit test tools']));
-
-    $invocation = $this->container->get('plugin.manager.tool')
-      ->run('declared_permission_tool', ['subject' => 'probe']);
-
-    $this->assertTrue($invocation->getResult()->isSuccess());
-  }
-
 }

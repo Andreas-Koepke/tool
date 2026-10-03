@@ -106,37 +106,6 @@ final class ToolManager extends DefaultPluginManager {
   }
 
   /**
-   * Runs one tool call through the invoker contract.
-   *
-   * A thin facade over the tool.runner service, which owns the sequence:
-   * declared permission before any caller value is processed, inputs,
-   * validation, access(), execute(). An explicit account means "run as"
-   * and switches the current user for the duration. See ToolRunner.
-   *
-   * The runner is resolved from the container here rather than injected,
-   * because it depends on this manager; the facade exists so callers can
-   * stay on the service they already hold.
-   *
-   * @param string $tool_id
-   *   The tool plugin ID.
-   * @param array $values
-   *   The caller's input values, keyed by input name.
-   * @param array $configuration
-   *   The plugin configuration, as createInstance() takes it.
-   * @param string|\Drupal\tool\Tool\Invoker|null $invoker
-   *   The invoker, as createInstance() takes it.
-   * @param \Drupal\Core\Session\AccountInterface|null $account
-   *   The account to run as, or NULL for the current user.
-   *
-   * @return \Drupal\tool\Tool\ToolInvocation
-   *   The invocation: result, formatted result, resolved inputs.
-   */
-  public function run(string $tool_id, array $values = [], array $configuration = [], string|Invoker|null $invoker = NULL, ?AccountInterface $account = NULL): ToolInvocation {
-    // @phpstan-ignore globalDrupalDependencyInjection.useDependencyInjection
-    return \Drupal::service('tool.runner')->run($tool_id, $values, $configuration, $invoker, $account); // phpcs:ignore
-  }
-
-  /**
    * {@inheritdoc}
    */
   public function processDefinition(&$definition, $plugin_id): void {

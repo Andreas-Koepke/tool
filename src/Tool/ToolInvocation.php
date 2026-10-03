@@ -44,6 +44,9 @@ final class ToolInvocation {
    *
    * The instance carries the result, including a failure the runner seeded
    * for a call that never executed.
+   *
+   * @internal
+   *   Runner-only; not part of the public API.
    */
   public static function forTool(ToolInterface $tool): self {
     return new self($tool, NULL);
@@ -51,6 +54,9 @@ final class ToolInvocation {
 
   /**
    * Builds the invocation for a call denied before instantiation.
+   *
+   * @internal
+   *   Runner-only; not part of the public API.
    */
   public static function forFailure(ExecutableResult $result): self {
     return new self(NULL, $result);
@@ -84,6 +90,10 @@ final class ToolInvocation {
    * by ai_agents - so this call's outcome can become the instance such
    * consumers see. New code reads the invocation itself; this accessor
    * leaves with the stateful instance path (#3583078, phase 3).
+   *
+   * @internal
+   *   Deprecation-window bridge for the stateful instance path; removed
+   *   in a later phase, not frozen by rc1.
    */
   public function getTool(): ?ToolInterface {
     return $this->tool;

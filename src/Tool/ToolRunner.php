@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\tool\Tool;
 
+use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Access\AccessResultReasonInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\Session\AccountSwitcherInterface;
@@ -12,6 +13,7 @@ use Drupal\tool\ExecutableResult;
 use Drupal\tool\Exception\InputException;
 use Drupal\tool\FailureCategory;
 use Drupal\tool\Handle\HandleExceptionInterface;
+use Drupal\tool\ToolMessages;
 
 /**
  * Runs one tool call through the invoker contract.
@@ -73,13 +75,8 @@ final class ToolRunner {
     $definition = $this->toolManager->getDefinition($tool_id);
     $permission_access = ToolManager::checkPermission($definition, $account ?? $this->currentUser);
     if (!$permission_access->isAllowed()) {
-      $reason = $permission_access instanceof AccessResultReasonInterface
-        ? $permission_access->getReason() : '';
       return ToolInvocation::forFailure(ExecutableResult::failure(
-        new TranslatableMarkup('Access denied for tool @tool. @reason', [
-          '@tool' => $tool_id,
-          '@reason' => $reason,
-        ]),
+        static::denialMessage($tool_id, $permission_access),
         NULL,
         FailureCategory::Access,
       ));
@@ -110,12 +107,10 @@ final class ToolRunner {
 
       $violations = $tool->validateInputs();
       if ($violations->count() > 0) {
-        $messages = [];
-        foreach ($violations as $violation) {
-          $messages[] = (string) $violation->getMessage();
-        }
+        // The shared formatter renders each violation to plain text, so the
+        // placeholder escapes it exactly once (#3583082).
         $tool->setFailureResult(
-          new TranslatableMarkup("Invalid input:\n@violations", ['@violations' => implode("\n", $messages)]),
+          new TranslatableMarkup("Invalid input:\n@violations", ['@violations' => ToolMessages::violationList($violations)]),
           FailureCategory::Input,
         );
         return ToolInvocation::forTool($tool);
@@ -123,14 +118,7 @@ final class ToolRunner {
 
       $access = $tool->access(return_as_object: TRUE);
       if (!$access->isAllowed()) {
-        $reason = $access instanceof AccessResultReasonInterface ? $access->getReason() : '';
-        $tool->setFailureResult(
-          new TranslatableMarkup('Access denied for tool @tool. @reason', [
-            '@tool' => $tool_id,
-            '@reason' => $reason,
-          ]),
-          FailureCategory::Access,
-        );
+        $tool->setFailureResult(static::denialMessage($tool_id, $access), FailureCategory::Access);
         return ToolInvocation::forTool($tool);
       }
 
@@ -161,6 +149,24 @@ final class ToolRunner {
       }
       // [attach point: audit - call closed, outcome attached]
     }
+  }
+
+  /**
+   * Builds the denial message for either access stage.
+   *
+   * The reason is rendered by the shared formatter, so the placeholder
+   * escapes plain text exactly once (#3583082); a result with no reason
+   * gets its own shape instead of a dangling separator.
+   */
+  private static function denialMessage(string $tool_id, AccessResultInterface $access): TranslatableMarkup {
+    $has_reason = $access instanceof AccessResultReasonInterface && (string) $access->getReason() !== '';
+    if (!$has_reason) {
+      return new TranslatableMarkup('Access denied for tool @tool.', ['@tool' => $tool_id]);
+    }
+    return new TranslatableMarkup('Access denied for tool @tool. @reason', [
+      '@tool' => $tool_id,
+      '@reason' => ToolMessages::denialReason($access),
+    ]);
   }
 
 }

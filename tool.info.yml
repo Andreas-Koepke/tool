@@ -5,3 +5,4 @@ package: Tools
 core_version_requirement: ^10.5 || ^11
 dependencies:
   - drupal:serialization
+  - drupal:user

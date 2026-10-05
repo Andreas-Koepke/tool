@@ -14,6 +14,7 @@ use Drupal\tool\Exception\InputException;
 use Drupal\tool\FailureCategory;
 use Drupal\tool\Handle\HandleExceptionInterface;
 use Drupal\tool\ToolMessages;
+use Drupal\user\UserInterface;
 
 /**
  * Runs one tool call through the invoker contract.
@@ -84,6 +85,20 @@ final class ToolRunner {
     if (!$permission_access->isAllowed()) {
       return ToolInvocation::forFailure(ExecutableResult::failure(
         static::denialMessage($tool_id, $permission_access),
+        NULL,
+        FailureCategory::Access,
+      ));
+    }
+
+    // A run-as target must be an active account. "Blocked" is an
+    // authentication state that core's account switcher does not police: it
+    // operates on AccountInterface, which cannot express it. The runner is
+    // the shared entry point for every invoker, so it enforces the status
+    // here before switching. Anonymous (not a UserInterface) is exempt; uid 1
+    // and the caller's authority to act as the target stay the caller's own.
+    if ($account instanceof UserInterface && $account->isBlocked()) {
+      return ToolInvocation::forFailure(ExecutableResult::failure(
+        new TranslatableMarkup('Access denied for tool @tool. The account is blocked.', ['@tool' => $tool_id]),
         NULL,
         FailureCategory::Access,
       ));

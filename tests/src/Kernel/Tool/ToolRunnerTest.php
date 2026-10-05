@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\Tests\tool\Kernel\Tool;
 
 use Drupal\Component\Render\PlainTextOutput;
+use Drupal\Core\Session\AnonymousUserSession;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\tool\Event\ToolInputTransformEvent;
@@ -99,6 +100,51 @@ final class ToolRunnerTest extends KernelTestBase {
     $this->assertSame([(int) $granted->id()], array_unique($this->transformIdentities));
     // And the identity was restored afterwards.
     $this->assertSame((int) $bystander->id(), (int) $this->container->get('current_user')->id());
+  }
+
+  /**
+   * Tests a blocked run-as target is denied before any switch.
+   *
+   * "Blocked" is an authentication state core's account switcher does not
+   * police, so the runner enforces it at the shared entry point: a blocked
+   * explicit account is refused with an Access failure and nothing runs as
+   * it, even though its role permissions would otherwise pass the gate.
+   */
+  public function testBlockedRunAsAccountIsDenied(): void {
+    $bystander = $this->createUser();
+    $this->setCurrentUser($bystander);
+    $blocked = $this->createUser(['operate test tools', 'audit test tools']);
+    $blocked->block();
+    $blocked->save();
+
+    $transforms = $this->transforms;
+    $invocation = $this->container->get('tool.runner')
+      ->run('declared_permission_tool', ['subject' => 'probe'], account: $blocked);
+
+    $result = $invocation->getResult();
+    $this->assertFalse($result->isSuccess());
+    $this->assertSame(FailureCategory::Access, $result->getFailureCategory());
+    $this->assertStringContainsString('The account is blocked.', (string) $result->getMessage());
+    $this->assertFalse($invocation->hasResolvedInputs(), 'No tool was instantiated for a blocked target.');
+    $this->assertSame($transforms, $this->transforms, 'No input was processed for a blocked target.');
+    // The current user was never switched away.
+    $this->assertSame((int) $bystander->id(), (int) $this->container->get('current_user')->id());
+  }
+
+  /**
+   * Tests an anonymous run-as target is not treated as blocked.
+   *
+   * Anonymous is a legitimate run-as identity and is not a UserInterface, so
+   * the active-account guard must not catch it.
+   */
+  public function testAnonymousRunAsTargetIsExempt(): void {
+    $this->setCurrentUser($this->createUser(['operate test tools', 'audit test tools']));
+
+    // no_requirements_tool allows anonymous; the guard must not deny it.
+    $invocation = $this->container->get('tool.runner')
+      ->run('no_requirements_tool', account: new AnonymousUserSession());
+
+    $this->assertTrue($invocation->getResult()->isSuccess());
   }
 
   /**

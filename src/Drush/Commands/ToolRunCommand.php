@@ -7,8 +7,7 @@ namespace Drupal\tool\Drush\Commands;
 use Drupal\Component\Render\PlainTextOutput;
 use Drupal\Component\Serialization\Json;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
-use Drupal\Core\Session\AccountProxyInterface;
-use Drupal\Core\Session\AccountSwitcherInterface;
+use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\Session\AnonymousUserSession;
 use Drupal\tool\Drush\DrushInvoker;
 use Drupal\tool\Drush\RunErrorType;
@@ -38,10 +37,6 @@ final class ToolRunCommand extends DrushCommands {
    *   The tool plugin manager.
    * @param \Drupal\Core\Entity\EntityTypeManagerInterface $entityTypeManager
    *   The entity type manager.
-   * @param \Drupal\Core\Session\AccountSwitcherInterface $accountSwitcher
-   *   The account switcher service.
-   * @param \Drupal\Core\Session\AccountProxyInterface $currentUser
-   *   The current user, reflecting the account switch.
    * @param \Drupal\tool\Tool\ToolRunner $toolRunner
    *   The tool runner.
    */
@@ -49,9 +44,6 @@ final class ToolRunCommand extends DrushCommands {
     #[Autowire(service: 'plugin.manager.tool')]
     private readonly ToolManager $toolManager,
     private readonly EntityTypeManagerInterface $entityTypeManager,
-    private readonly AccountSwitcherInterface $accountSwitcher,
-    #[Autowire(service: 'current_user')]
-    private readonly AccountProxyInterface $currentUser,
     #[Autowire(service: 'tool.runner')]
     private readonly ToolRunner $toolRunner,
   ) {
@@ -116,14 +108,10 @@ final class ToolRunCommand extends DrushCommands {
       }
     }
 
-    $this->accountSwitcher->switchTo($account);
-
-    try {
-      return $this->executeTool($tool_id, $inputValues, $options);
-    }
-    finally {
-      $this->accountSwitcher->switchBack();
-    }
+    // The runner performs the run-as switch (and enforces that the target
+    // is an active account) for every invoker; the command no longer
+    // switches itself (#3583078).
+    return $this->executeTool($tool_id, $inputValues, $options, $account);
   }
 
   /**
@@ -163,13 +151,15 @@ final class ToolRunCommand extends DrushCommands {
    *   Parsed input values.
    * @param array $options
    *   Command options.
+   * @param \Drupal\Core\Session\AccountInterface $account
+   *   The account to run as (anonymous for uid 0).
    */
-  private function executeTool(string $tool_id, array $inputValues, array $options): int {
+  private function executeTool(string $tool_id, array $inputValues, array $options, AccountInterface $account): int {
     // The runner owns the sequence (#3583078): the declared permission
     // before the tool is instantiated, inputs, validation, access(),
     // execute(). This command maps the invocation to terminal output.
     try {
-      $invocation = $this->toolRunner->run($tool_id, $inputValues, invoker: DrushInvoker::create());
+      $invocation = $this->toolRunner->run($tool_id, $inputValues, invoker: DrushInvoker::create(), account: $account);
     }
     catch (\Exception $e) {
       // Input-shaped exceptions never reach here - the runner categorizes

@@ -6,6 +6,7 @@ namespace Drupal\Tests\tool\Kernel\Tool;
 
 use Drupal\Component\Plugin\Exception\PluginNotFoundException;
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\tool\ToolMessages;
 use Drupal\tool\Tool\ToolDefinition;
 use Drupal\tool\Tool\ToolInterface;
 use Drupal\tool\Tool\ToolManager;
@@ -663,6 +664,47 @@ class TypedInputsValidationTest extends KernelTestBase {
     $this->assertCount(0, $this->getTool()->validateInputValue($map_definition, [
       'numbers' => [1, 2],
     ]));
+  }
+
+  /**
+   * Tests the caller message for an array sent to a constrained string input.
+   *
+   * Reproduces the report in #3583082: a constraint validator rejects the
+   * wrong primitive type with a quoted Symfony message ("Expected argument of
+   * type ... given"). Two things are pinned.
+   *
+   * The quoted type names reach the caller as plain text, not entities.
+   * ToolMessages renders each violation once (#3583082), so a single boundary
+   * decode is enough and the quotes never arrive as &amp;quot;.
+   *
+   * @todo #3583085: the input is still named twice - by machine name in the
+   *   "Input @name:" wrap and by label in "The @label input is invalid:".
+   *   When that issue moves the input's identity onto the violation path, the
+   *   message should name the input once; the assertion below is pinned so
+   *   the change shows up as a message-contract change.
+   */
+  public function testArrayToConstrainedStringInputMessage(): void {
+    $tool = $this->getTool();
+    $tool->setInputDefinitions([
+      'code' => new InputDefinition(
+        data_type: 'string',
+        label: 'Code',
+        description: 'A pattern-constrained string.',
+        constraints: ['Regex' => ['pattern' => '/^[a-z]{3}-\d{2}$/']],
+      ),
+    ]);
+    $tool->setInputValue('code', ['x']);
+
+    $violations = $tool->validateInputs();
+    $this->assertCount(1, $violations);
+
+    $formatted = ToolMessages::violationList($violations);
+    $this->assertStringContainsString('Expected argument of type "string", "array" given', $formatted);
+    $this->assertStringNotContainsString('&quot;', $formatted);
+    $this->assertStringNotContainsString('&amp;', $formatted);
+    // @todo #3583085: collapses to a single naming once the input's identity
+    // moves onto the violation path.
+    $this->assertStringContainsString('Input code: The Code input is invalid:', $formatted);
   }
 
   /**

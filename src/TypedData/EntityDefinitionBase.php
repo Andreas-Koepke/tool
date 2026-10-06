@@ -22,12 +22,21 @@ abstract class EntityDefinitionBase extends EntityDataDefinition {
    * constructed as new EntityInputDefinition('node').
    *
    * @param string $data_type
-   *   An entity data type, with or without the 'entity:' prefix.
+   *   A concrete entity data type, with or without the 'entity:' prefix.
    *
    * @return string
    *   The prefixed data type.
+   *
+   * @throws \InvalidArgumentException
+   *   When the data type is the generic 'entity' type. The family declares a
+   *   concrete entity type, so prefixing it would build 'entity:entity', an
+   *   entity type that does not exist; the failure would otherwise surface
+   *   far from here, when typed data first instantiates the definition.
    */
   protected static function normalizeEntityDataType($data_type): string {
+    if ($data_type === 'entity') {
+      throw new \InvalidArgumentException("The entity definition family declares a concrete entity type, such as 'node'. Declare a generic entity that accepts any entity type with an InputDefinition or OutputDefinition of data type 'entity' instead.");
+    }
     if (!str_starts_with($data_type, 'entity:')) {
       $data_type = "entity:$data_type";
     }

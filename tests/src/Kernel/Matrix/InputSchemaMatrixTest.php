@@ -186,9 +186,9 @@ class InputSchemaMatrixTest extends KernelTestBase {
       ],
       'plain_timestamp' => static::isCoreSchemaPath()
         ? [
-          'type' => ['string', 'null'],
+          'type' => ['string', 'integer', 'null'],
           'format' => 'date-time',
-          'description' => 'An optional timestamp input.',
+          'description' => 'An optional timestamp input. A Unix timestamp in seconds.',
           'title' => 'Plain timestamp',
         ]
         : [
@@ -208,15 +208,13 @@ class InputSchemaMatrixTest extends KernelTestBase {
         'description' => 'A date-only input.',
         'title' => 'Datetime date',
       ],
-      // @todo The two paths disagree for an unmarked datetime: core's
-      // DateTimeIso8601Normalizer says 'date' (its date-only field case) while
-      // the legacy path says 'date-time', and the coercion subscriber re-emits
-      // parsable values as full ISO 8601. The core-path 'date' advertisement
-      // undersells what the input accepts; pinned here so a deliberate fix
-      // shows up as a wire-contract change.
+      // An unmarked datetime advertises the full date-time superset on both
+      // paths: the value is accepted and the coercion subscriber re-emits it
+      // as full ISO 8601, so `date` would undersell what the input takes
+      // (#3583005).
       'datetime_bare' => [
         'type' => ['string', 'null'],
-        'format' => static::isCoreSchemaPath() ? 'date' : 'date-time',
+        'format' => 'date-time',
         'description' => 'A datetime input without a format marker.',
         'title' => 'Datetime bare',
       ],

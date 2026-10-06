@@ -225,26 +225,33 @@ class InputOutputDefinitionNormalizer extends ComplexDataNormalizer {
         ];
         $type_note = 'A decimal number formatted as a string.';
       }
-      // On the legacy path timestamps stay integers; core (11.1+) already
-      // describes them as RFC 3339 date-time strings.
-      elseif ($this->getDataDefinition($object)->getDataType() === 'timestamp' && ($schema['type'] ?? NULL) === 'integer') {
+      // The legacy path keeps integer seconds; core (11.1+) describes a
+      // timestamp as an RFC 3339 date-time string. The coercion subscriber
+      // accepts integer seconds - the most natural spelling - either way, so
+      // on the core path widen the advertised type to accept it too; a strict
+      // invoker (the MCP bridge validates arguments against the schema)
+      // otherwise rejects a bare integer at the gate. JSON Schema applies
+      // `format` to string instances only, so the union keeps the date-time
+      // annotation valid (#3583005).
+      elseif ($this->getDataDefinition($object)->getDataType() === 'timestamp') {
+        if (($schema['type'] ?? NULL) === 'string') {
+          $schema['type'] = ['string', 'integer'];
+        }
         $type_note = 'A Unix timestamp in seconds.';
       }
       // Core's DateTimeIso8601Normalizer schema says `date` (its date-only
-      // field case), but bare typed data normalizes to RFC 3339 date-time
-      // strings, which is what tool inputs and outputs carry.
+      // field case), but bare typed data normalizes to - and the coercion
+      // subscriber re-emits - RFC 3339 date-time strings, which is what tool
+      // inputs and outputs carry.
       elseif ($this->getDataDefinition($object)->getDataType() === 'datetime_iso8601') {
-        // Only emit a format when the definition explicitly declares which
-        // datetime flavor it is via a marker constraint. This allows
-        // FieldSetValue (or any tool) to signal date-only vs full datetime
-        // based on the field's settings, without the normalizer guessing.
+        // A marker constraint lets a tool declare the datetime flavor
+        // explicitly (date-only vs full datetime). Without one, advertise the
+        // full date-time superset the value actually accepts rather than
+        // inheriting core's date-only `date`, which contradicts the legacy
+        // path and the coercion contract (#3583005). Only an explicit
+        // DateOnly narrows the format to `date`.
         $constraints = $object->getConstraints();
-        if (array_key_exists('DateOnly', $constraints)) {
-          $schema['format'] = 'date';
-        }
-        elseif (array_key_exists('DateTime', $constraints)) {
-          $schema['format'] = 'date-time';
-        }
+        $schema['format'] = array_key_exists('DateOnly', $constraints) ? 'date' : 'date-time';
       }
       if ($default_value = $object->getDefaultValue()) {
         $schema['default'] = $default_value;
@@ -306,6 +313,11 @@ class InputOutputDefinitionNormalizer extends ComplexDataNormalizer {
       else {
         if (isset($schema['type']) && is_string($schema['type'])) {
           $schema['type'] = [$schema['type'], 'null'];
+        }
+        elseif (isset($schema['type']) && is_array($schema['type']) && !in_array('null', $schema['type'], TRUE)) {
+          // A union type (such as a timestamp's string/integer) gains the
+          // null branch too, so optional handling stays uniform (#3583005).
+          $schema['type'][] = 'null';
         }
         $schema = $this->allowNullValue($schema);
       }

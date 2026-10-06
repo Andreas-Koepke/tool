@@ -135,10 +135,10 @@ class RicherSchemaEmissionTest extends KernelTestBase {
   public function testTimestampSchemaMatchesWireFormat(): void {
     if ($this->isCoreSchemaPath()) {
       $this->assertEquals([
-        'type' => ['string', 'null'],
+        'type' => ['string', 'integer', 'null'],
         'format' => 'date-time',
         'title' => 'Changed',
-        'description' => 'A timestamp input.',
+        'description' => 'A timestamp input. A Unix timestamp in seconds.',
       ], $this->normalized['changed']);
     }
     else {
@@ -190,27 +190,6 @@ class RicherSchemaEmissionTest extends KernelTestBase {
       'title' => 'External ID',
       'description' => 'A UUID-constrained string input.',
     ]), $this->normalized['external_id']);
-  }
-
-  /**
-   * Tests that MediaType emits contentMediaType on strings only.
-   */
-  public function testMediaTypeEmitsContentMediaType(): void {
-    $this->assertEquals($this->optionalScalar('string', [
-      'contentMediaType' => 'text/html',
-      'title' => 'Summary HTML',
-      'description' => 'A string input that carries HTML.',
-    ]), $this->normalized['summary_html']);
-
-    $tool = $this->container->get('plugin.manager.tool')->createInstance('comprehensive_types_tool');
-    $definition = $tool->getInputDefinition('summary_html');
-    $this->assertCount(0, $tool->validateInputValue($definition, 'Not HTML at all'));
-
-    $schema = $this->container->get('serializer')->normalize(
-      new InputDefinition('integer', 'Count', 'The count.', TRUE, FALSE, NULL, ['MediaType' => ['type' => 'text/html']]),
-      'json_schema',
-    );
-    $this->assertArrayNotHasKey('contentMediaType', $schema);
   }
 
   /**

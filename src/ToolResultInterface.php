@@ -15,6 +15,11 @@ use Symfony\Component\Validator\ConstraintViolationListInterface;
 interface ToolResultInterface {
 
   /**
+   * Gets metadata separate from output context values.
+   */
+  public function getMeta(): array;
+
+  /**
    * Indicates if the operation was successful.
    *
    * @return bool

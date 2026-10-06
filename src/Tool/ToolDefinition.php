@@ -73,6 +73,11 @@ class ToolDefinition extends PluginDefinition implements DerivablePluginDefiniti
   protected bool $destructive = FALSE;
 
   /**
+   * Metadata separate from input and output definitions.
+   */
+  protected array $meta = [];
+
+  /**
    * Input definition refiners configuration for dynamic input refinement.
    *
    * @var array
@@ -149,6 +154,21 @@ class ToolDefinition extends PluginDefinition implements DerivablePluginDefiniti
     foreach ($definition as $property => $value) {
       $this->set($property, $value);
     }
+  }
+
+  /**
+   * Gets metadata separate from input and output definitions.
+   */
+  public function getMeta(): array {
+    return $this->meta;
+  }
+
+  /**
+   * Sets metadata; an empty array clears it.
+   */
+  public function setMeta(array $meta): static {
+    $this->meta = $meta;
+    return $this;
   }
 
   /**

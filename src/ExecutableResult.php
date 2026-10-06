@@ -39,6 +39,8 @@ final readonly class ExecutableResult implements ToolResultInterface {
    * @param \Symfony\Component\Validator\ConstraintViolationListInterface|null $violations
    *   The violations behind an input failure, each carrying the input's
    *   name on its property path (#3583085). NULL when there are none.
+   * @param array<string, mixed> $meta
+   *   Optional metadata, separate from output context values.
    */
   public function __construct(
     private bool $success,
@@ -46,9 +48,17 @@ final readonly class ExecutableResult implements ToolResultInterface {
     ?array $contextValues = [],
     private FailureCategory $failureCategory = FailureCategory::Input,
     ?ConstraintViolationListInterface $violations = NULL,
+    private array $meta = [],
   ) {
     $this->contextValues = $contextValues ?? [];
     $this->violations = $violations ?? new ConstraintViolationList();
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function getMeta(): array {
+    return $this->meta;
   }
 
   /**
@@ -102,11 +112,13 @@ final readonly class ExecutableResult implements ToolResultInterface {
    *   A message or description.
    * @param ?array $context_values
    *   Optional array of values keyed by context name.
+   * @param array<string, mixed> $meta
+   *   Optional metadata, separate from output context values.
    *
    * @return static
    */
-  public static function success(TranslatableMarkup $message, ?array $context_values = []): static {
-    return new self(TRUE, $message, $context_values);
+  public static function success(TranslatableMarkup $message, ?array $context_values = [], array $meta = []): static {
+    return new self(TRUE, $message, $context_values, meta: $meta);
   }
 
   /**
@@ -120,11 +132,13 @@ final readonly class ExecutableResult implements ToolResultInterface {
    *   The failure category. See the constructor for the default.
    * @param \Symfony\Component\Validator\ConstraintViolationListInterface|null $violations
    *   The violations behind an input failure, if any.
+   * @param array<string, mixed> $meta
+   *   Optional metadata, separate from output context values.
    *
    * @return static
    */
-  public static function failure(TranslatableMarkup $message, ?array $context_values = [], FailureCategory $category = FailureCategory::Input, ?ConstraintViolationListInterface $violations = NULL): static {
-    return new self(FALSE, $message, $context_values, $category, $violations);
+  public static function failure(TranslatableMarkup $message, ?array $context_values = [], FailureCategory $category = FailureCategory::Input, ?ConstraintViolationListInterface $violations = NULL, array $meta = []): static {
+    return new self(FALSE, $message, $context_values, $category, $violations, $meta);
   }
 
 }

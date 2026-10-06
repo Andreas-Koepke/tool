@@ -33,6 +33,13 @@ final readonly class FormattedExecutableResult implements FormattedToolResultInt
   }
 
   /**
+   * {@inheritdoc}
+   */
+  public function getMeta(): array {
+    return $this->originalResult->getMeta();
+  }
+
+  /**
    * Indicates if the operation was successful.
    *
    * @return bool

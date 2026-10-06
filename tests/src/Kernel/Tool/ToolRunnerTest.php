@@ -6,10 +6,13 @@ namespace Drupal\Tests\tool\Kernel\Tool;
 
 use Drupal\Component\Render\PlainTextOutput;
 use Drupal\Core\Session\AnonymousUserSession;
+use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\tool\Event\ToolInputTransformEvent;
+use Drupal\tool\Exception\InputException;
 use Drupal\tool\FailureCategory;
+use Drupal\user\Entity\User;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
@@ -134,17 +137,56 @@ final class ToolRunnerTest extends KernelTestBase {
   /**
    * Tests an anonymous run-as target is not treated as blocked.
    *
-   * Anonymous is a legitimate run-as identity and is not a UserInterface, so
-   * the active-account guard must not catch it.
+   * Anonymous is a legitimate run-as identity, and the guard excludes it
+   * explicitly rather than by type: the anonymous session is not a
+   * UserInterface, but the anonymous user entity is, and it carries status 0
+   * - so without the isAnonymous() check a loaded uid-0 account would report
+   * blocked and be wrongly denied.
    */
   public function testAnonymousRunAsTargetIsExempt(): void {
-    $this->setCurrentUser($this->createUser(['operate test tools', 'audit test tools']));
+    $granted = ['operate test tools', 'audit test tools'];
 
-    // no_requirements_tool allows anonymous; the guard must not deny it.
+    // The anonymous session object is not a UserInterface.
+    $this->setCurrentUser($this->createUser($granted));
     $invocation = $this->container->get('tool.runner')
       ->run('no_requirements_tool', account: new AnonymousUserSession());
+    $this->assertTrue($invocation->getResult()->isSuccess(), 'The anonymous session runs.');
 
-    $this->assertTrue($invocation->getResult()->isSuccess());
+    // The anonymous user entity is a UserInterface that reports blocked; the
+    // guard must still let it through.
+    $this->setCurrentUser($this->createUser($granted));
+    $anonymous = User::getAnonymousUser();
+    $this->assertTrue($anonymous->isBlocked(), 'The anonymous entity reports blocked.');
+    $invocation = $this->container->get('tool.runner')
+      ->run('no_requirements_tool', account: $anonymous);
+    $this->assertTrue($invocation->getResult()->isSuccess(), 'The anonymous entity runs.');
+  }
+
+  /**
+   * Tests an InputException message reaches the caller as decoded plain text.
+   *
+   * An InputException carries an already-rendered message, so the runner
+   * decodes it once; a quote arrives as ' and not as the &#039; entity that a
+   * second escape pass would leave (#3583082).
+   */
+  public function testInputExceptionMessageDecodesOnce(): void {
+    $this->setCurrentUser($this->createUser(['operate test tools', 'audit test tools']));
+    $this->container->get('event_dispatcher')->addListener(
+      ToolInputTransformEvent::class,
+      static function (): void {
+        throw new InputException((string) new TranslatableMarkup('The @value input is not usable.', ['@value' => "'subject'"]));
+      },
+    );
+
+    $invocation = $this->container->get('tool.runner')
+      ->run('declared_permission_tool', ['subject' => 'probe']);
+
+    $result = $invocation->getResult();
+    $this->assertFalse($result->isSuccess());
+    $this->assertSame(FailureCategory::Input, $result->getFailureCategory());
+    $message = PlainTextOutput::renderFromHtml((string) $result->getMessage());
+    $this->assertStringContainsString("'subject'", $message);
+    $this->assertStringNotContainsString('&#039;', $message);
   }
 
   /**

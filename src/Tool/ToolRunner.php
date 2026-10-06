@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\tool\Tool;
 
+use Drupal\Component\Render\PlainTextOutput;
 use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Access\AccessResultReasonInterface;
 use Drupal\Core\Session\AccountInterface;
@@ -94,9 +95,12 @@ final class ToolRunner {
     // authentication state that core's account switcher does not police: it
     // operates on AccountInterface, which cannot express it. The runner is
     // the shared entry point for every invoker, so it enforces the status
-    // here before switching. Anonymous (not a UserInterface) is exempt; uid 1
-    // and the caller's authority to act as the target stay the caller's own.
-    if ($account instanceof UserInterface && $account->isBlocked()) {
+    // here before switching. Anonymous is exempt and must be excluded
+    // explicitly: the anonymous user entity carries status 0, so a loaded
+    // uid-0 account is a UserInterface that reports blocked even though
+    // anonymous is a valid run-as identity. uid 1 and the caller's authority
+    // to act as the target stay the caller's own.
+    if ($account instanceof UserInterface && !$account->isAnonymous() && $account->isBlocked()) {
       return ToolInvocation::forFailure(ExecutableResult::failure(
         new TranslatableMarkup('Access denied for tool @tool. The account is blocked.', ['@tool' => $tool_id]),
         NULL,
@@ -151,13 +155,25 @@ final class ToolRunner {
       $tool->getFormattedResult();
       return ToolInvocation::forTool($tool);
     }
-    catch (InputException | HandleExceptionInterface $e) {
-      // setInputValue() failures before validation gets to name them: a
-      // value that cannot be stored at all, or a malformed, missing, or
-      // wrong-type entity handle. ToolBase::execute() already catches and
-      // categorizes everything past this point, so the runner adds no new
-      // exception vocabulary. Both exception types only arise after the
-      // instance exists.
+    catch (InputException $e) {
+      // A value that cannot be stored at all, before validation gets to name
+      // it. An InputException carries an already-rendered message
+      // (TypedInputsTrait stringifies a TranslatableMarkup), so decode it to
+      // plain text once here; passing it through @message re-escapes it, and
+      // the single decode at the consumer boundary would otherwise leave an
+      // entity such as &#039; (#3583082). ToolBase::execute() already catches
+      // and categorizes everything past this point.
+      assert($tool !== NULL);
+      $tool->setFailureResult(
+        new TranslatableMarkup('Invalid input: @message', ['@message' => PlainTextOutput::renderFromHtml($e->getMessage())]),
+        FailureCategory::Input,
+      );
+      return ToolInvocation::forTool($tool);
+    }
+    catch (HandleExceptionInterface $e) {
+      // A malformed, missing, or wrong-type entity handle. Handle exceptions
+      // carry plain text, so @message escapes it exactly once, which the
+      // boundary decodes back.
       assert($tool !== NULL);
       $tool->setFailureResult(
         new TranslatableMarkup('Invalid input: @message', ['@message' => $e->getMessage()]),

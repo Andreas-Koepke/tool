@@ -11,6 +11,7 @@ use Drupal\Core\TypedData\DataDefinitionInterface;
  */
 class ListOutputDefinition extends ListDefinitionBase implements OutputDefinitionInterface {
   use ExamplesTrait;
+  use NullableOutputTrait;
 
   /**
    * Constructs a new output definition object.
@@ -28,12 +29,18 @@ class ListOutputDefinition extends ListDefinitionBase implements OutputDefinitio
    *   array constraint options or a NULL.
    * @param \Drupal\tool\TypedData\OutputDefinitionInterface|null $item_definition
    *   The definition for list items.
+   * @param bool|null $nullable
+   *   Whether a present value may be null. NULL keeps the default: an
+   *   optional output may be null, a required one may not.
    */
-  public function __construct(string|TranslatableMarkup $label, string|TranslatableMarkup $description, $required = TRUE, $default_value = NULL, array $constraints = [], ?OutputDefinitionInterface $item_definition = NULL) {
+  public function __construct(string|TranslatableMarkup $label, string|TranslatableMarkup $description, $required = TRUE, $default_value = NULL, array $constraints = [], ?OutputDefinitionInterface $item_definition = NULL, ?bool $nullable = NULL) {
     parent::__construct(['type' => 'list']);
     // @phpstan-ignore assign.propertyType
     $this->itemDefinition = $item_definition;
     $this->initializeDefinition($label, $description, $required, FALSE, $default_value, $constraints);
+    if ($nullable !== NULL) {
+      $this->setNullable($nullable);
+    }
   }
 
   /**

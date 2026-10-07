@@ -288,9 +288,12 @@ class InputOutputDefinitionNormalizer extends ComplexDataNormalizer {
         ? $schema['description'] . ' ' . $type_note
         : $type_note;
     }
-    if (!$object->isRequired()) {
-      // An optional input may usually also be null, but NotNull (and
-      // NotBlank without allowNull, which also rejects null) means the input
+    // An output says whether a present value may be null on its own; an
+    // input may be null when it is optional (#3583043).
+    $nullable = $object instanceof OutputDefinitionInterface ? $object->isNullable() : !$object->isRequired();
+    if ($nullable) {
+      // A nullable value may usually also be null, but NotNull (and
+      // NotBlank without allowNull, which also rejects null) means the value
       // may be omitted yet must not be null — advertising null would invite
       // guaranteed validation failures. A multiple's constraints bind its
       // items, so only its list-level share may speak for the array
@@ -309,6 +312,11 @@ class InputOutputDefinitionNormalizer extends ComplexDataNormalizer {
         }
         $schema = $this->allowNullValue($schema);
       }
+    }
+    elseif ($object instanceof OutputDefinitionInterface && !$object->isRequired()) {
+      // An optional output declared not nullable: typed data offered null
+      // for the optional value, and the author said no (#3583043).
+      $schema = $this->removeNullBranch($schema);
     }
     return $schema;
   }

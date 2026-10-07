@@ -16,6 +16,7 @@ use Drupal\Core\TypedData\MapDataDefinition;
 class OutputDefinition extends DataDefinition implements OutputDefinitionInterface {
   use ToolDataDefinitionTrait;
   use ExamplesTrait;
+  use NullableOutputTrait;
 
   /**
    * Constructs a new output definition object.
@@ -38,11 +39,17 @@ class OutputDefinition extends DataDefinition implements OutputDefinitionInterfa
    * @param array $examples
    *   Illustrative example values emitted as the JSON Schema examples
    *   keyword.
+   * @param bool|null $nullable
+   *   Whether a present value may be null. NULL keeps the default: an
+   *   optional output may be null, a required one may not.
    */
-  public function __construct($data_type, string|TranslatableMarkup $label, string|TranslatableMarkup $description, $required = TRUE, $multiple = FALSE, $default_value = NULL, ?array $constraints = [], array $examples = []) {
+  public function __construct($data_type, string|TranslatableMarkup $label, string|TranslatableMarkup $description, $required = TRUE, $multiple = FALSE, $default_value = NULL, ?array $constraints = [], array $examples = [], ?bool $nullable = NULL) {
     parent::__construct(['type' => $data_type]);
     $this->initializeDefinition($label, $description, $required, $multiple, $default_value, $constraints ?? []);
     $this->examples = $examples;
+    if ($nullable !== NULL) {
+      $this->setNullable($nullable);
+    }
   }
 
   /**

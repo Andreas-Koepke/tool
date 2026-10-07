@@ -95,12 +95,14 @@ final class EffectiveDataDefinition {
     // setters; every core definition class is a DataDefinition.
     assert($effective instanceof DataDefinition);
     // A required list or map is not marked required here, so typed data
-    // adds no NotNull to it; see the class documentation.
+    // adds no NotNull to it; see the class documentation. Neither is an
+    // output that says a present value may be null (#3583043).
     $may_be_empty = $effective instanceof ListDataDefinitionInterface
       || $effective instanceof MapDataDefinition;
+    $nullable = $definition instanceof OutputDefinitionInterface && $definition->isNullable();
     $effective->setLabel($definition->getLabel())
       ->setDescription($definition->getDescription())
-      ->setRequired($definition->isRequired() && !$may_be_empty);
+      ->setRequired($definition->isRequired() && !$may_be_empty && !$nullable);
     $effective->setConstraints($effective->getConstraints() + $definition->getConstraints());
 
     if ($is_multiple) {

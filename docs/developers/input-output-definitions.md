@@ -135,6 +135,19 @@ with the same deprecation notice, so declare the list instead. An output can
 carry a [media type](#media-types) too; `text/html` on an output is still not
 safe to render unfiltered.
 
+`required` on an output is key presence: the tool must set it. `nullable`
+says whether a present value may be null. It defaults to the opposite of
+`required`, so a declaration without it publishes the same schema as before.
+An output that is always sent but holds null when there is no value, such as
+a photo's EXIF date or a timestamp that has not happened yet, declares
+`required: TRUE, nullable: TRUE`: it is listed in the parent's `required`
+keys and its type gains `null`. `required: FALSE, nullable: FALSE` is the
+opposite, an output that may be left out but never holds null. Validation
+follows the flag: a required nullable output set to `NULL` counts as
+provided, and a null in a map property declared nullable is valid. Inputs
+have no `nullable` flag; an optional input that must not be null declares
+`NotNull`.
+
 Declaring an output with a core `ContextDefinition` or
 `EntityContextDefinition` - or with an input definition class - still loads,
 with a deprecation notice. The plugin definition converts it to the matching

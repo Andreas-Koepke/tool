@@ -47,6 +47,31 @@ interface OutputDefinitionInterface extends DataDefinitionInterface {
   public function setRequired($required = TRUE);
 
   /**
+   * Whether the output may hold null when it is present.
+   *
+   * Separate from required, which says whether the key must be present: a
+   * required output that is nullable is always sent and holds null when
+   * there is no value, published as null in its type and listed in the
+   * parent's required keys (#3583043).
+   *
+   * @return bool
+   *   TRUE when the value may be null. Without an explicit setting, an
+   *   optional output may be null and a required one may not.
+   */
+  public function isNullable(): bool;
+
+  /**
+   * Sets whether the output may hold null when it is present.
+   *
+   * @param bool $nullable
+   *   TRUE to allow null.
+   *
+   * @return static
+   *   The definition.
+   */
+  public function setNullable(bool $nullable = TRUE): static;
+
+  /**
    * Gets the default value.
    *
    * @return mixed

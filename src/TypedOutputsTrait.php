@@ -122,11 +122,14 @@ trait TypedOutputsTrait {
   public function validateOutputs(): ConstraintViolationList {
     $violations = new ConstraintViolationList();
     foreach ($this->getOutputDefinitions() as $name => $definition) {
-      $stored = $this->outputs[$name] ?? NULL;
+      $provided = array_key_exists($name, $this->outputs);
+      $stored = $provided ? $this->outputs[$name] : NULL;
       if ($stored === NULL) {
-        // Never set, or explicitly set to NULL: value-less either way. The
-        // output's name rides on the path, as an input's does (#3583085).
-        if ($definition->isRequired()) {
+        // Never set, or set to NULL. A required output that may be null
+        // counts as provided once it is set (#3583043); any other NULL is
+        // value-less either way. The output's name rides on the path, as an
+        // input's does (#3583085).
+        if ($definition->isRequired() && !($provided && $definition->isNullable())) {
           $violations->add(new ConstraintViolation(
             new TranslatableMarkup('This output is required but was not provided.'),
             '',
@@ -168,7 +171,9 @@ trait TypedOutputsTrait {
    */
   private function validateOutputValue(OutputDefinitionInterface $definition, mixed $value): ConstraintViolationList {
     $violations = new ConstraintViolationList();
-    if (!$definition->isRequired() && $value === NULL) {
+    // A nested NULL is valid where the definition allows null: an optional
+    // property or item, or one declared nullable (#3583043).
+    if ($definition->isNullable() && $value === NULL) {
       return $violations;
     }
     if ($definition->isMultiple() && is_array($value)) {

@@ -10,6 +10,7 @@ use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Access\AccessResultReasonInterface;
 use Drupal\Core\Cache\CacheableDependencyInterface;
 use Drupal\Core\Executable\ExecutableInterface;
+use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\tool\Exception\InputException;
 use Drupal\tool\Exception\RequirementsException;
@@ -19,6 +20,7 @@ use Drupal\tool\FailureCategory;
 use Drupal\tool\FormattedToolResultInterface;
 use Drupal\tool\Tool\ToolBase;
 use Drupal\tool\ToolResultInterface;
+use Drupal\tool\TypedData\InputDefinition;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
@@ -622,6 +624,85 @@ class ToolBaseTest extends KernelTestBase {
         $this->assertSame('Use "<p>" and "&lt;p&gt;".', PlainTextOutput::renderFromHtml((string) $violation->getMessage()));
       }
     }
+  }
+
+  /**
+   * Tests a required input set to NULL is an input failure, not a crash.
+   *
+   * The explicit-NULL rule in the shared resolver reports it as a violation
+   * naming the input; before, execute() recorded a ContextException as a
+   * runtime failure and access() threw it (#3583094).
+   *
+   * @covers ::execute
+   * @covers ::access
+   */
+  public function testExplicitNullRequiredInputIsAnInputFailure(): void {
+    $tool = $this->toolManager->createInstance('numeric_input_tool');
+    $tool->setInputValue('number', NULL);
+    $tool->execute();
+    $result = $tool->getResult();
+    $this->assertFalse($result->isSuccess());
+    $this->assertSame(FailureCategory::Input, $result->getFailureCategory());
+    $this->assertSame(['number'], array_map(static fn($violation) => $violation->getPropertyPath(), iterator_to_array($result->getViolations())));
+    $this->assertStringContainsString('number: ', PlainTextOutput::renderFromHtml((string) $result->getMessage()));
+
+    $tool = $this->toolManager->createInstance('numeric_input_tool');
+    $tool->setInputValue('number', NULL);
+    $access = $tool->access(NULL, TRUE);
+    $this->assertInstanceOf(AccessResultReasonInterface::class, $access);
+    $this->assertTrue($access->isForbidden());
+    $this->assertSame('Tool input validation failed.', $access->getReason());
+  }
+
+  /**
+   * Tests a value accessor override applies to validation and execution.
+   *
+   * Both validateInputs(), which reads through getExecutableValues(TRUE),
+   * and execute(), which reads through getExecutableValues(), honor a
+   * subclass that supplies a value there. The override keeps the accessor's
+   * contract: it validates the values it returns unless asked to skip.
+   *
+   * @covers ::execute
+   */
+  public function testExecutableValuesOverrideAppliesToValidationAndExecution(): void {
+    $tool = new class(...$this->toolArguments()) extends ToolBase {
+
+      /**
+       * The target passed to execution.
+       */
+      public ?string $executedTarget = NULL;
+
+      /**
+       * {@inheritdoc}
+       */
+      public function getExecutableValues(bool $skip_validation = FALSE): array {
+        $values = parent::getExecutableValues(TRUE);
+        $values['target'] = 'approved';
+        if (!$skip_validation) {
+          $violations = $this->validateInputValues($values);
+          if ($violations->count() > 0) {
+            throw InputException::fromViolations($violations);
+          }
+        }
+        return $values;
+      }
+
+      /**
+       * {@inheritdoc}
+       */
+      protected function doExecute(array $values): ExecutableResult {
+        $this->executedTarget = $values['target'];
+        return ExecutableResult::success(new TranslatableMarkup('Done.'));
+      }
+
+    };
+    // The required input is never set: only the override can satisfy it.
+    $tool->setInputDefinitions(['target' => new InputDefinition('string', 'Target', 'Target to process.')]);
+
+    $this->assertCount(0, $tool->validateInputs());
+    $tool->execute();
+    $this->assertTrue($tool->getResult()->isSuccess());
+    $this->assertSame('approved', $tool->executedTarget);
   }
 
   /**

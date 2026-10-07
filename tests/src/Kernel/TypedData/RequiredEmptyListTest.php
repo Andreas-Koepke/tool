@@ -317,10 +317,12 @@ final class RequiredEmptyListTest extends KernelTestBase {
       'tags' => new InputDefinition('list', 'Tags', 'The tags.'),
     ]);
 
-    $this->assertMessages(['Input tags: This value should not be null.'], $tool->validateInputs(), 'A required input never set.');
+    $this->assertMessages(['This value should not be null.'], $tool->validateInputs(), 'A required input never set.');
+    $this->assertSame('tags', $tool->validateInputs()->get(0)->getPropertyPath());
 
     $tool->setInputValue('tags', NULL);
-    $this->assertMessages(['Input tags: This value should not be null.'], $tool->validateInputs(), 'A required input set to NULL.');
+    $this->assertMessages(['This value should not be null.'], $tool->validateInputs(), 'A required input set to NULL.');
+    $this->assertSame('tags', $tool->validateInputs()->get(0)->getPropertyPath());
 
     $tool->setInputValue('tags', []);
     $violations = $tool->validateInputs();
@@ -469,7 +471,7 @@ final class RequiredEmptyListTest extends KernelTestBase {
     $definition = new MapInputDefinition('Settings', 'The settings.', TRUE, FALSE, NULL, [], [
       'name' => new InputDefinition('string', 'Name', 'The name.'),
     ]);
-    $this->assertMessages(['The Name property is required.'], $tool->validateInputValue($definition, []));
+    $this->assertMessages(['This property is required.'], $tool->validateInputValue($definition, []));
   }
 
   /**

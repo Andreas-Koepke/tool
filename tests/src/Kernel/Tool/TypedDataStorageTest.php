@@ -190,7 +190,7 @@ class TypedDataStorageTest extends KernelTestBase {
       $this->fail('A string is not storable under a map data type.');
     }
     catch (InputException $e) {
-      $this->assertStringContainsString('options', $e->getMessage());
+      $this->assertContains('options', $e->getInputNames());
     }
   }
 
@@ -264,7 +264,7 @@ class TypedDataStorageTest extends KernelTestBase {
 
     $violations = $tool->validateInputValue($definition, 'not-an-entity');
     $this->assertCount(1, $violations);
-    $this->assertSame('The Account input must be an entity.', (string) $violations->get(0)->getMessage());
+    $this->assertSame('This input must be an entity.', (string) $violations->get(0)->getMessage());
 
     $account = User::create(['name' => 'validator', 'mail' => 'validator@example.com']);
     $this->assertCount(0, $tool->validateInputValue($definition, $account));

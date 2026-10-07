@@ -165,16 +165,16 @@ final class ToolRunnerTest extends KernelTestBase {
   /**
    * Tests an InputException message reaches the caller as decoded plain text.
    *
-   * An InputException carries an already-rendered message, so the runner
-   * decodes it once; a quote arrives as ' and not as the &#039; entity that a
-   * second escape pass would leave (#3583082).
+   * InputException decodes markup objects at construction; the runner must
+   * preserve that plain text. A quote arrives as ' and not as the &#039;
+   * entity that a second escape pass would leave (#3583082).
    */
   public function testInputExceptionMessageDecodesOnce(): void {
     $this->setCurrentUser($this->createUser(['operate test tools', 'audit test tools']));
     $this->container->get('event_dispatcher')->addListener(
       ToolInputTransformEvent::class,
       static function (): void {
-        throw new InputException((string) new TranslatableMarkup('The @value input is not usable.', ['@value' => "'subject'"]));
+        throw new InputException(new TranslatableMarkup('The @value input is not usable.', ['@value' => "'subject'"]));
       },
     );
 
@@ -187,6 +187,34 @@ final class ToolRunnerTest extends KernelTestBase {
     $message = PlainTextOutput::renderFromHtml((string) $result->getMessage());
     $this->assertStringContainsString("'subject'", $message);
     $this->assertStringNotContainsString('&#039;', $message);
+  }
+
+  /**
+   * Tests named and unnamed plain-text exceptions retain tags and entities.
+   */
+  public function testPlainTextInputExceptionPreservesLiteralMarkup(): void {
+    $this->setCurrentUser($this->createUser(['operate test tools', 'audit test tools']));
+    $dispatcher = $this->container->get('event_dispatcher');
+    foreach ([[], ['subject']] as $input_names) {
+      $listener = static function () use ($input_names): void {
+        throw new InputException('Use "<p>" and "&lt;p&gt;".', inputNames: $input_names);
+      };
+      $dispatcher->addListener(ToolInputTransformEvent::class, $listener);
+      $invocation = $this->container->get('tool.runner')
+        ->run('declared_permission_tool', ['subject' => 'probe']);
+      $dispatcher->removeListener(ToolInputTransformEvent::class, $listener);
+
+      $result = $invocation->getResult();
+      $this->assertFalse($result->isSuccess());
+      $this->assertSame(FailureCategory::Input, $result->getFailureCategory());
+      $prefix = $input_names ? "Invalid input:\nsubject: " : 'Invalid input: ';
+      $this->assertSame($prefix . 'Use "<p>" and "&lt;p&gt;".', PlainTextOutput::renderFromHtml((string) $result->getMessage()));
+      $this->assertCount(count($input_names), $result->getViolations());
+      foreach ($result->getViolations() as $violation) {
+        $this->assertSame('subject', $violation->getPropertyPath());
+        $this->assertSame('Use "<p>" and "&lt;p&gt;".', PlainTextOutput::renderFromHtml((string) $violation->getMessage()));
+      }
+    }
   }
 
   /**
@@ -238,6 +266,92 @@ final class ToolRunnerTest extends KernelTestBase {
     $this->assertSame('Done.', (string) $invocation->getResult()->getMessage());
     $this->assertSame('probe', $invocation->getInputValue('subject'));
     $this->assertSame([], $invocation->getFormattedResult()->getContextValues());
+  }
+
+  /**
+   * Tests a validation failure exposes violations with the input on the path.
+   *
+   * The structured channel for callers that must know which input failed
+   * without parsing the message: the result carries the violations, each
+   * with the input's name as its property path and the reason alone as its
+   * message (#3583085).
+   */
+  public function testValidationFailureExposesViolationsByInput(): void {
+    $this->setCurrentUser($this->createUser(['operate test tools', 'audit test tools']));
+
+    $invocation = $this->container->get('tool.runner')
+      ->run('declared_permission_tool');
+
+    $violations = $invocation->getResult()->getViolations();
+    $this->assertCount(1, $violations);
+    $violation = $violations->get(0);
+    $this->assertSame('subject', $violation->getPropertyPath());
+    $this->assertSame('This value should not be null.', PlainTextOutput::renderFromHtml((string) $violation->getMessage()));
+  }
+
+  /**
+   * Tests an InputException naming its inputs becomes violations on the result.
+   *
+   * A tool's own check - one spanning several inputs, say - names the inputs
+   * it is about; the runner turns that into one violation per input, the
+   * same shape the validation path produces, and the text rendering names
+   * the input once from the path (#3583085).
+   */
+  public function testInputExceptionInputsBecomeViolations(): void {
+    $this->setCurrentUser($this->createUser(['operate test tools', 'audit test tools']));
+    $this->container->get('event_dispatcher')->addListener(
+      ToolInputTransformEvent::class,
+      static function (): void {
+        throw new InputException('The end must follow the start.', inputNames: ['subject']);
+      },
+    );
+
+    $invocation = $this->container->get('tool.runner')
+      ->run('declared_permission_tool', ['subject' => 'probe']);
+
+    $result = $invocation->getResult();
+    $this->assertSame(FailureCategory::Input, $result->getFailureCategory());
+    $violations = $result->getViolations();
+    $this->assertCount(1, $violations);
+    $this->assertSame('subject', $violations->get(0)->getPropertyPath());
+    $this->assertSame('The end must follow the start.', PlainTextOutput::renderFromHtml((string) $violations->get(0)->getMessage()));
+    $this->assertStringContainsString('subject: The end must follow the start.', PlainTextOutput::renderFromHtml((string) $result->getMessage()));
+  }
+
+  /**
+   * Tests a success carries no violations.
+   */
+  public function testSuccessCarriesNoViolations(): void {
+    $this->setCurrentUser($this->createUser(['operate test tools', 'audit test tools']));
+
+    $invocation = $this->container->get('tool.runner')
+      ->run('declared_permission_tool', ['subject' => 'probe']);
+
+    $this->assertTrue($invocation->getResult()->isSuccess());
+    $this->assertCount(0, $invocation->getResult()->getViolations());
+  }
+
+  /**
+   * Tests a doExecute() InputException reaches the runner's result as data.
+   *
+   * The runner calls execute(), so a tool-thrown InputException is caught by
+   * ToolBase rather than the runner's own catch; both must produce the same
+   * shape: decoded once, one violation per named input, each named in text.
+   */
+  public function testDoExecuteInputExceptionNamesEveryInput(): void {
+    $this->setCurrentUser($this->createUser(['operate test tools', 'audit test tools']));
+
+    $invocation = $this->container->get('tool.runner')
+      ->run('named_input_exception_tool', ['subject' => 'a', 'other' => 'b']);
+
+    $result = $invocation->getResult();
+    $this->assertSame(FailureCategory::Input, $result->getFailureCategory());
+    $this->assertCount(2, $result->getViolations());
+    $this->assertSame('subject', $result->getViolations()->get(0)->getPropertyPath());
+    $this->assertSame('other', $result->getViolations()->get(1)->getPropertyPath());
+    $message = PlainTextOutput::renderFromHtml((string) $result->getMessage());
+    $this->assertSame("Invalid input:\nsubject: The 'x' value is not usable.\nother: The 'x' value is not usable.", $message);
+    $this->assertCount(2, $invocation->getFormattedResult()->getViolations());
   }
 
 }

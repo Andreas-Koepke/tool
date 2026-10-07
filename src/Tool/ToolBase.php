@@ -19,10 +19,12 @@ use Drupal\tool\ExecutableResult;
 use Drupal\tool\Exception\InputException;
 use Drupal\tool\FailureCategory;
 use Drupal\tool\FormattedExecutableResult;
+use Drupal\tool\ToolMessages;
 use Drupal\tool\TypedInputsTrait;
 use Drupal\tool\TypedOutputsTrait;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
+use Symfony\Component\Validator\ConstraintViolationListInterface;
 
 /**
  * Base class for tool plugins.
@@ -165,17 +167,27 @@ abstract class ToolBase extends PluginBase implements ToolInterface, ContainerFa
     $this->executed = TRUE;
     $this->formattedResult = NULL;
     try {
-      $args = $this->getExecutableValues();
-      $this->result = $this->doExecute($args);
+      $this->result = $this->doExecute($this->getExecutableValues());
     }
-    catch (\InvalidArgumentException | InputException $e) {
-      // Expected failure types carry curated text (validation violations,
-      // named-input messages) that invokers surface so callers can correct
-      // their input.
+    catch (InputException $e) {
+      // A rejected input, from validation in getExecutableValues() or from
+      // the tool's own check in doExecute(). The exception carries the
+      // violations with the input's name on each path (#3583085); its
+      // message is plain text already. Without violations the reason is the
+      // message.
+      $violations = $e->getViolations();
       $this->result = ExecutableResult::failure(
-        new TranslatableMarkup('Tool execution failed due to invalid input: @message', ['@message' => $e->getMessage()]),
+        $violations->count() > 0 ? ToolMessages::invalidInput($violations) : new TranslatableMarkup('Invalid input: @message', ['@message' => $e->getMessage()]),
         NULL,
+        FailureCategory::Input,
+        $violations,
       );
+      return $this;
+    }
+    catch (\InvalidArgumentException $e) {
+      // An \InvalidArgumentException a tool throws itself: curated reason
+      // text invokers surface so the caller can correct their input.
+      $this->result = ExecutableResult::failure(new TranslatableMarkup('Invalid input: @message', ['@message' => $e->getMessage()]), NULL, FailureCategory::Input);
       return $this;
     }
     catch (\Throwable $e) {
@@ -369,11 +381,11 @@ abstract class ToolBase extends PluginBase implements ToolInterface, ContainerFa
   /**
    * {@inheritdoc}
    */
-  public function setFailureResult(TranslatableMarkup $message, FailureCategory $category = FailureCategory::Input): static {
+  public function setFailureResult(TranslatableMarkup $message, FailureCategory $category = FailureCategory::Input, ?ConstraintViolationListInterface $violations = NULL): static {
     if (isset($this->result)) {
       throw new \LogicException('Cannot set a failure result: the tool already has a result.');
     }
-    $this->result = ExecutableResult::failure($message, NULL, $category);
+    $this->result = ExecutableResult::failure($message, NULL, $category, $violations);
     $this->formattedResult = NULL;
     return $this;
   }

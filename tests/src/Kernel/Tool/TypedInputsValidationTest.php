@@ -61,7 +61,7 @@ class TypedInputsValidationTest extends KernelTestBase {
     // No input set — required 'number' input is missing.
     $violations = $tool->validateInputs();
     $this->assertGreaterThan(0, $violations->count());
-    $this->assertStringContainsString('number', (string) $violations);
+    $this->assertSame('number', $violations->get(0)->getPropertyPath());
   }
 
   /**
@@ -75,7 +75,7 @@ class TypedInputsValidationTest extends KernelTestBase {
 
     $violations = $tool->validateInputs();
     $this->assertGreaterThan(0, $violations->count());
-    $this->assertStringContainsString('number', (string) $violations);
+    $this->assertSame('number', $violations->get(0)->getPropertyPath());
   }
 
   /**
@@ -89,7 +89,7 @@ class TypedInputsValidationTest extends KernelTestBase {
 
     $violations = $tool->validateInputs();
     $this->assertGreaterThan(0, $violations->count());
-    $this->assertStringContainsString('number', (string) $violations);
+    $this->assertSame('number', $violations->get(0)->getPropertyPath());
   }
 
   /**
@@ -373,9 +373,9 @@ class TypedInputsValidationTest extends KernelTestBase {
     $tool->setInputValue('product', ['sku' => 'x']);
     $violations = $tool->validateInputs();
     $this->assertCount(1, $violations);
-    $this->assertSame('sku', $violations->get(0)->getPropertyPath());
+    $this->assertSame('product.sku', $violations->get(0)->getPropertyPath());
     $this->assertSame(
-      'Input product: This value is too short. It should have 3 characters or more.',
+      'This value is too short. It should have 3 characters or more.',
       strip_tags((string) $violations->get(0)->getMessage()),
     );
 
@@ -417,7 +417,7 @@ class TypedInputsValidationTest extends KernelTestBase {
       [
         [
           '',
-          '(property settings) The Settings input is invalid: Invalid values given. Values must be represented as an associative array.',
+          '(property settings) Invalid values given. Values must be represented as an associative array.',
         ],
       ],
     ];
@@ -494,7 +494,7 @@ class TypedInputsValidationTest extends KernelTestBase {
 
     $violations = $this->getTool()->validateInputValue($definition, ['not-an-entity']);
     $this->assertCount(1, $violations);
-    $this->assertSame('(item 0) The Accounts input must be an entity.', (string) $violations->get(0)->getMessage());
+    $this->assertSame('(item 0) This input must be an entity.', (string) $violations->get(0)->getMessage());
   }
 
   /**
@@ -677,11 +677,9 @@ class TypedInputsValidationTest extends KernelTestBase {
    * ToolMessages renders each violation once (#3583082), so a single boundary
    * decode is enough and the quotes never arrive as &amp;quot;.
    *
-   * @todo #3583085: the input is still named twice - by machine name in the
-   *   "Input @name:" wrap and by label in "The @label input is invalid:".
-   *   When that issue moves the input's identity onto the violation path, the
-   *   message should name the input once; the assertion below is pinned so
-   *   the change shows up as a message-contract change.
+   * The input is named once: its identity rides on the violation's property
+   * path and the message is the reason alone; the text rendering prefixes
+   * the name from the path (#3583085).
    */
   public function testArrayToConstrainedStringInputMessage(): void {
     $tool = $this->getTool();
@@ -702,9 +700,54 @@ class TypedInputsValidationTest extends KernelTestBase {
     $this->assertStringContainsString('Expected argument of type "string", "array" given', $formatted);
     $this->assertStringNotContainsString('&quot;', $formatted);
     $this->assertStringNotContainsString('&amp;', $formatted);
-    // @todo #3583085: collapses to a single naming once the input's identity
-    // moves onto the violation path.
-    $this->assertStringContainsString('Input code: The Code input is invalid:', $formatted);
+    // The input is named once, from the property path (#3583085).
+    $this->assertSame('code', $violations->get(0)->getPropertyPath());
+    $this->assertStringStartsWith('code: ', $formatted);
+    $this->assertStringNotContainsString('input is invalid', $formatted);
+  }
+
+  /**
+   * Tests how nested positions reach the path and the message today.
+   *
+   * The top-level input name is always the path (#3583085). A position
+   * inside it still rides in the message - "(item N)" for a list item,
+   * "(property x)" for a map property walked by its own definition - while
+   * a property reported by a ComplexData constraint lands on the path as
+   * "input.property". Pinned so #3583065, which moves the positions onto
+   * the path, shows up as a contract change here.
+   */
+  public function testNestedPositionsPinnedUntilPathsCarryThem(): void {
+    $tool = $this->getTool();
+    $tool->setInputDefinitions([
+      'codes' => new InputDefinition(
+        data_type: 'string',
+        label: 'Codes',
+        description: 'Short codes.',
+        multiple: TRUE,
+        constraints: ['Length' => ['min' => 3]],
+      ),
+      'product' => new MapInputDefinition(
+        label: 'Product',
+        description: 'A product.',
+        property_definitions: [
+          'sku' => new InputDefinition(
+            data_type: 'string',
+            label: 'SKU',
+            description: 'The stock keeping unit.',
+            constraints: ['Length' => ['min' => 3]],
+          ),
+        ],
+      ),
+    ]);
+    $tool->setInputValue('codes', ['ab']);
+    $tool->setInputValue('product', ['sku' => 'x']);
+
+    $pairs = [];
+    foreach ($tool->validateInputs() as $violation) {
+      $pairs[] = [$violation->getPropertyPath(), strip_tags((string) $violation->getMessage())];
+    }
+    $this->assertContains(['codes', '(item 0) This value is too short. It should have 3 characters or more.'], $pairs);
+    $this->assertContains(['product', '(property sku) This value is too short. It should have 3 characters or more.'], $pairs);
   }
 
   /**

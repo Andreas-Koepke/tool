@@ -79,7 +79,7 @@ final class EntityInputTypeCheckTest extends KernelTestBase {
     $this->assertStringContainsString('must be of type user_role', strip_tags((string) $violations->get(0)->getMessage()));
 
     $violations = $tool->validateInputValue($user, 'sample');
-    $this->assertSame('The Account input must be an entity.', (string) $violations->get(0)->getMessage());
+    $this->assertSame('This input must be an entity.', (string) $violations->get(0)->getMessage());
   }
 
   /**
@@ -193,7 +193,7 @@ final class EntityInputTypeCheckTest extends KernelTestBase {
 
     $violations = $tool->validateInputValue($user, $node);
     $this->assertCount(1, $violations);
-    $this->assertSame('The Account input must be an entity.', (string) $violations->get(0)->getMessage());
+    $this->assertSame('This input must be an entity.', (string) $violations->get(0)->getMessage());
   }
 
   /**

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Drupal\tool\Tool;
 
-use Drupal\Component\Render\PlainTextOutput;
 use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Access\AccessResultReasonInterface;
 use Drupal\Core\Session\AccountInterface;
@@ -133,12 +132,7 @@ final class ToolRunner {
 
       $violations = $tool->validateInputs();
       if ($violations->count() > 0) {
-        // The shared formatter renders each violation to plain text, so the
-        // placeholder escapes it exactly once (#3583082).
-        $tool->setFailureResult(
-          new TranslatableMarkup("Invalid input:\n@violations", ['@violations' => ToolMessages::violationList($violations)]),
-          FailureCategory::Input,
-        );
+        $tool->setFailureResult(ToolMessages::invalidInput($violations), FailureCategory::Input, $violations);
         return ToolInvocation::forTool($tool);
       }
 
@@ -157,16 +151,16 @@ final class ToolRunner {
     }
     catch (InputException $e) {
       // A value that cannot be stored at all, before validation gets to name
-      // it. An InputException carries an already-rendered message
-      // (TypedInputsTrait stringifies a TranslatableMarkup), so decode it to
-      // plain text once here; passing it through @message re-escapes it, and
-      // the single decode at the consumer boundary would otherwise leave an
-      // entity such as &#039; (#3583082). ToolBase::execute() already catches
-      // and categorizes everything past this point.
+      // it. The exception carries its violations, one per input it names,
+      // the shape the validation path produces (#3583085), and plain-text
+      // message. ToolBase::execute() already catches and categorizes
+      // everything past this point.
       assert($tool !== NULL);
+      $violations = $e->getViolations();
       $tool->setFailureResult(
-        new TranslatableMarkup('Invalid input: @message', ['@message' => PlainTextOutput::renderFromHtml($e->getMessage())]),
+        $violations->count() > 0 ? ToolMessages::invalidInput($violations) : new TranslatableMarkup('Invalid input: @message', ['@message' => $e->getMessage()]),
         FailureCategory::Input,
+        $violations,
       );
       return ToolInvocation::forTool($tool);
     }

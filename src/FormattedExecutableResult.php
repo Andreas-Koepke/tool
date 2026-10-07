@@ -3,6 +3,7 @@
 namespace Drupal\tool;
 
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Symfony\Component\Validator\ConstraintViolationListInterface;
 
 /**
  * Represents a tool result after the invoker transform pipeline.
@@ -66,6 +67,13 @@ final readonly class FormattedExecutableResult implements FormattedToolResultInt
    */
   public function getFailureCategory(): ?FailureCategory {
     return $this->originalResult->getFailureCategory();
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function getViolations(): ConstraintViolationListInterface {
+    return $this->originalResult->getViolations();
   }
 
   /**

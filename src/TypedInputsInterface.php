@@ -64,6 +64,10 @@ interface TypedInputsInterface extends ConfigurableInterface {
    *
    * @return array<string, mixed>
    *   An array of executable values.
+   *
+   * @throws \Drupal\tool\Exception\InputException
+   *   When validation fails and $skip_validation is FALSE. It carries the
+   *   violations, with the input's machine name on each property path.
    */
   public function getExecutableValues(bool $skip_validation = FALSE): array;
 
@@ -77,6 +81,10 @@ interface TypedInputsInterface extends ConfigurableInterface {
    *
    * @return mixed
    *   The executable value.
+   *
+   * @throws \Drupal\tool\Exception\InputException
+   *   When validation fails and $skip_validation is FALSE. It carries the
+   *   violations, with the input's machine name on each property path.
    */
   public function getExecutableValue(string $name, bool $skip_validation = FALSE): mixed;
 

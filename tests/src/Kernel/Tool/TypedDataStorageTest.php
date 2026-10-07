@@ -190,7 +190,7 @@ class TypedDataStorageTest extends KernelTestBase {
       $this->fail('A string is not storable under a map data type.');
     }
     catch (InputException $e) {
-      $this->assertStringContainsString('options', $e->getMessage());
+      $this->assertContains('options', $e->getInputs());
     }
   }
 

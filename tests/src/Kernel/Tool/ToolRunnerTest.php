@@ -240,4 +240,67 @@ final class ToolRunnerTest extends KernelTestBase {
     $this->assertSame([], $invocation->getFormattedResult()->getContextValues());
   }
 
+  /**
+   * Tests a validation failure exposes its violations with the input on the path.
+   *
+   * The structured channel for callers that must know which input failed
+   * without parsing the message: the result carries the violations, each
+   * with the input's name as its property path and the reason alone as its
+   * message (#3583085).
+   */
+  public function testValidationFailureExposesViolationsByInput(): void {
+    $this->setCurrentUser($this->createUser(['operate test tools', 'audit test tools']));
+
+    $invocation = $this->container->get('tool.runner')
+      ->run('declared_permission_tool');
+
+    $violations = $invocation->getResult()->getViolations();
+    $this->assertCount(1, $violations);
+    $violation = $violations->get(0);
+    $this->assertSame('subject', $violation->getPropertyPath());
+    $this->assertSame('This value should not be null.', PlainTextOutput::renderFromHtml((string) $violation->getMessage()));
+  }
+
+  /**
+   * Tests an InputException naming its inputs becomes violations on the result.
+   *
+   * A tool's own check - one spanning several inputs, say - names the inputs
+   * it is about; the runner turns that into one violation per input, the
+   * same shape the validation path produces, and the text rendering names
+   * the input once from the path (#3583085).
+   */
+  public function testInputExceptionInputsBecomeViolations(): void {
+    $this->setCurrentUser($this->createUser(['operate test tools', 'audit test tools']));
+    $this->container->get('event_dispatcher')->addListener(
+      ToolInputTransformEvent::class,
+      static function (): void {
+        throw new InputException('The end must follow the start.', inputs: ['subject']);
+      },
+    );
+
+    $invocation = $this->container->get('tool.runner')
+      ->run('declared_permission_tool', ['subject' => 'probe']);
+
+    $result = $invocation->getResult();
+    $this->assertSame(FailureCategory::Input, $result->getFailureCategory());
+    $violations = $result->getViolations();
+    $this->assertCount(1, $violations);
+    $this->assertSame('subject', $violations->get(0)->getPropertyPath());
+    $this->assertSame('The end must follow the start.', PlainTextOutput::renderFromHtml((string) $violations->get(0)->getMessage()));
+    $this->assertStringContainsString('subject: The end must follow the start.', PlainTextOutput::renderFromHtml((string) $result->getMessage()));
+  }
+
+  /**
+   * Tests a success carries no violations.
+   */
+  public function testSuccessCarriesNoViolations(): void {
+    $this->setCurrentUser($this->createUser(['operate test tools', 'audit test tools']));
+
+    $invocation = $this->container->get('tool.runner')
+      ->run('declared_permission_tool', ['subject' => 'probe']);
+
+    $this->assertTrue($invocation->getResult()->isSuccess());
+    $this->assertCount(0, $invocation->getResult()->getViolations());
+  }
+
 }

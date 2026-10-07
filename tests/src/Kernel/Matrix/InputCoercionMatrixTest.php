@@ -422,7 +422,7 @@ class InputCoercionMatrixTest extends KernelTestBase {
       $tool->setInputValue($name, $given);
     }
     catch (InputException $e) {
-      $this->assertStringContainsString($name, $e->getMessage());
+      $this->assertContains($name, $e->getInputs(), 'The exception names the input it is about (#3583085).');
       return;
     }
     $tool->execute();

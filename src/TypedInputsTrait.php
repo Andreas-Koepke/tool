@@ -330,7 +330,7 @@ trait TypedInputsTrait {
    */
   public function setInputValue(string $name, $value): static {
     if ($this->getInputDefinition($name)->isLocked()) {
-      throw new InputException((string) new TranslatableMarkup('The @name input is locked and cannot be changed.', ['@name' => $name]));
+      throw new InputException((string) new TranslatableMarkup('This input is locked and cannot be changed.'), 0, NULL, inputs: [$name]);
     }
     // Reject NULL items in list/multiple inputs before typed-data storage
     // can silently coerce them (e.g. NULL map items become empty arrays).
@@ -339,7 +339,7 @@ trait TypedInputsTrait {
     $definition = $this->getInputDefinition($name);
     if (is_array($value) && ($definition->isMultiple() || $definition->getDataType() === 'list')
       && in_array(NULL, $value, TRUE)) {
-      throw new InputException((string) new TranslatableMarkup('The @name input must not contain NULL items.', ['@name' => $name]));
+      throw new InputException((string) new TranslatableMarkup('This input must not contain NULL items.'), 0, NULL, inputs: [$name]);
     }
     try {
       // A NULL value stores a marker rather than typed data holding NULL:
@@ -354,12 +354,10 @@ trait TypedInputsTrait {
     catch (\InvalidArgumentException $e) {
       // Typed data rejects structurally un-storable values (e.g. a string
       // for a map input) at storage time, before validation can run and
-      // name the input. Rethrow with the input name so invokers can echo
-      // which input failed alongside the input schema.
-      throw new InputException((string) new TranslatableMarkup('The @name input value is invalid: @message', [
-        '@name' => $name,
-        '@message' => $e->getMessage(),
-      ]), 0, $e);
+      // name the input. Rethrow naming the input, so invokers can echo which
+      // input failed alongside the input schema without parsing the message
+      // (#3583085).
+      throw new InputException((string) new TranslatableMarkup('@message', ['@message' => $e->getMessage()]), 0, $e, inputs: [$name]);
     }
     // If this plugin can refine input definitions, check if this input is a
     // dependency for any refiners and apply them if so.
@@ -595,12 +593,18 @@ trait TypedInputsTrait {
       $input_violations = $this->validateInputValue($definition, $value);
       if ($input_violations->count() > 0) {
         foreach ($input_violations as $key => $violation) {
+          // The message is the reason alone; the input's identity rides on
+          // the property path, prefixed onto any inner path, so each
+          // consumer names the input its own way - a form on its element, a
+          // text invoker as a prefix, an AI invoker as structured data -
+          // instead of parsing it out of the message (#3583085).
+          $path = (string) $violation->getPropertyPath();
           $input_violations[$key] = new ConstraintViolation(
-            new TranslatableMarkup('Input @name: @message', ['@name' => $name, '@message' => $violation->getMessage()]),
+            $violation->getMessage(),
             $violation->getMessageTemplate(),
             $violation->getParameters(),
             $violation->getRoot(),
-            $violation->getPropertyPath(),
+            $path === '' ? (string) $name : "$name.$path",
             $violation->getInvalidValue(),
             $violation->getPlural(),
             $violation->getCode(),
@@ -747,11 +751,11 @@ trait TypedInputsTrait {
           }
         }
         catch (\Exception $e) {
+          // Reason only, kept markup-safe through the placeholder:
+          // validateInputValues() puts the input's name on the property
+          // path, so the label is not repeated here (#3583085).
           $violations->add(new ConstraintViolation(
-            new TranslatableMarkup('The @label input is invalid: @message', [
-              '@label' => $definition->getLabel(),
-              '@message' => $e->getMessage(),
-            ]),
+            new TranslatableMarkup('@message', ['@message' => $e->getMessage()]),
             '',
             [],
             NULL,

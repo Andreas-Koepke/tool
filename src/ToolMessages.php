@@ -28,7 +28,10 @@ final class ToolMessages {
    * Each violation's own message is rendered to plain text, so markup
    * placeholders read as their values ("10", not an em tag), and the
    * list's root prefix (`Object(...):` or a bare leading colon) never
-   * appears: it is log detail, not caller detail (#3583057).
+   * appears: it is log detail, not caller detail (#3583057). A violation
+   * that carries the input's name on its property path is prefixed with it
+   * ("code: ..."): a text surface has no form element or structured field
+   * to carry the identity, so it names the input once, here (#3583085).
    *
    * @param \Symfony\Component\Validator\ConstraintViolationListInterface $violations
    *   The violations, as validateInputs() returns them.
@@ -39,7 +42,9 @@ final class ToolMessages {
   public static function violationList(ConstraintViolationListInterface $violations): string {
     $messages = [];
     foreach ($violations as $violation) {
-      $messages[] = PlainTextOutput::renderFromHtml((string) $violation->getMessage());
+      $message = PlainTextOutput::renderFromHtml((string) $violation->getMessage());
+      $path = (string) $violation->getPropertyPath();
+      $messages[] = $path === '' ? $message : "$path: $message";
     }
     return implode("\n", $messages);
   }

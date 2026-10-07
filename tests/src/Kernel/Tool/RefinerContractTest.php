@@ -94,7 +94,7 @@ class RefinerContractTest extends KernelTestBase {
     $tool2->setInputValue('any_target', 'not-a-number');
     $violations = $tool2->validateInputs();
     $this->assertGreaterThan(0, $violations->count());
-    $this->assertStringContainsString('any_target', (string) $violations->get(0)->getMessage());
+    $this->assertSame('any_target', $violations->get(0)->getPropertyPath());
   }
 
   /**

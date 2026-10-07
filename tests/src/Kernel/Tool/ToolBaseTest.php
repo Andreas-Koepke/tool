@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\Tests\tool\Kernel\Tool;
 
 use Drupal\Component\Plugin\Exception\ContextException;
+use Drupal\Component\Render\PlainTextOutput;
 use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Access\AccessResultReasonInterface;
 use Drupal\Core\Cache\CacheableDependencyInterface;
@@ -521,6 +522,30 @@ class ToolBaseTest extends KernelTestBase {
     $this->expectException(ContextException::class);
     $this->expectExceptionMessage("does not define a 'nonexistent' output");
     $tool->getOutputValue('nonexistent');
+  }
+
+  /**
+   * Tests a direct execute() carries the violations with the input on the path.
+   *
+   * The structured channel holds on the stateful path too, not only through
+   * the runner: the failed result exposes the real violations, each with the
+   * input's name as its property path and the reason alone as its message,
+   * and the message renders through the shared formatter (#3583085).
+   *
+   * @covers ::execute
+   */
+  public function testExecutionFailureCarriesViolationsByInput(): void {
+    $tool = $this->toolManager->createInstance('numeric_input_tool');
+    $tool->execute();
+
+    $result = $tool->getResult();
+    $this->assertFalse($result->isSuccess());
+    $violations = $result->getViolations();
+    $this->assertCount(1, $violations);
+    $this->assertSame('number', $violations->get(0)->getPropertyPath());
+    $this->assertSame('This value should not be null.', PlainTextOutput::renderFromHtml((string) $violations->get(0)->getMessage()));
+    // The text rendering names the input once, from the path.
+    $this->assertStringContainsString('number: This value should not be null.', PlainTextOutput::renderFromHtml((string) $result->getMessage()));
   }
 
 }

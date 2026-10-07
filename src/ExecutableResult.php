@@ -3,6 +3,8 @@
 namespace Drupal\tool;
 
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Symfony\Component\Validator\ConstraintViolationList;
+use Symfony\Component\Validator\ConstraintViolationListInterface;
 
 /**
  * Represents the result of executing an operation.
@@ -29,12 +31,16 @@ final readonly class ExecutableResult implements ToolResultInterface {
    *   Input so a caller that constructs a failure directly, without
    *   thinking about categorization, keeps the schema-attached behavior
    *   that existed before #3582993 introduced this parameter.
+   * @param \Symfony\Component\Validator\ConstraintViolationListInterface|null $violations
+   *   The violations behind an input failure, each carrying the input's
+   *   name on its property path (#3583085). NULL when there are none.
    */
   public function __construct(
     private bool $success,
     private TranslatableMarkup $message,
     ?array $contextValues = [],
     private FailureCategory $failureCategory = FailureCategory::Input,
+    private ?ConstraintViolationListInterface $violations = NULL,
   ) {
     $this->contextValues = $contextValues ?? [];
   }
@@ -77,6 +83,13 @@ final readonly class ExecutableResult implements ToolResultInterface {
   }
 
   /**
+   * {@inheritdoc}
+   */
+  public function getViolations(): ConstraintViolationListInterface {
+    return $this->violations ?? new ConstraintViolationList();
+  }
+
+  /**
    * Creates a successful result.
    *
    * @param \Drupal\Core\StringTranslation\TranslatableMarkup $message
@@ -99,11 +112,13 @@ final readonly class ExecutableResult implements ToolResultInterface {
    *   Optional array of values keyed by context name.
    * @param \Drupal\tool\FailureCategory $category
    *   The failure category. See the constructor for the default.
+   * @param \Symfony\Component\Validator\ConstraintViolationListInterface|null $violations
+   *   The violations behind an input failure, if any.
    *
    * @return static
    */
-  public static function failure(TranslatableMarkup $message, ?array $context_values = [], FailureCategory $category = FailureCategory::Input): static {
-    return new self(FALSE, $message, $context_values, $category);
+  public static function failure(TranslatableMarkup $message, ?array $context_values = [], FailureCategory $category = FailureCategory::Input, ?ConstraintViolationListInterface $violations = NULL): static {
+    return new self(FALSE, $message, $context_values, $category, $violations);
   }
 
 }

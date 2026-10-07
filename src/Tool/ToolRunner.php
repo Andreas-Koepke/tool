@@ -16,6 +16,8 @@ use Drupal\tool\FailureCategory;
 use Drupal\tool\Handle\HandleExceptionInterface;
 use Drupal\tool\ToolMessages;
 use Drupal\user\UserInterface;
+use Symfony\Component\Validator\ConstraintViolation;
+use Symfony\Component\Validator\ConstraintViolationList;
 
 /**
  * Runs one tool call through the invoker contract.
@@ -138,6 +140,7 @@ final class ToolRunner {
         $tool->setFailureResult(
           new TranslatableMarkup("Invalid input:\n@violations", ['@violations' => ToolMessages::violationList($violations)]),
           FailureCategory::Input,
+          $violations,
         );
         return ToolInvocation::forTool($tool);
       }
@@ -164,9 +167,21 @@ final class ToolRunner {
       // entity such as &#039; (#3583082). ToolBase::execute() already catches
       // and categorizes everything past this point.
       assert($tool !== NULL);
+      $message = PlainTextOutput::renderFromHtml($e->getMessage());
+      // When the exception names its inputs, the result carries one
+      // violation per input with the name on its property path - the same
+      // shape the validation path produces - so a caller reads which input
+      // failed as data (#3583085).
+      $violations = new ConstraintViolationList();
+      foreach ($e->getInputs() as $input) {
+        $violations->add(new ConstraintViolation(new TranslatableMarkup('@message', ['@message' => $message]), '', [], NULL, $input, NULL));
+      }
       $tool->setFailureResult(
-        new TranslatableMarkup('Invalid input: @message', ['@message' => PlainTextOutput::renderFromHtml($e->getMessage())]),
+        $violations->count() > 0
+          ? new TranslatableMarkup("Invalid input:\n@violations", ['@violations' => ToolMessages::violationList($violations)])
+          : new TranslatableMarkup('Invalid input: @message', ['@message' => $message]),
         FailureCategory::Input,
+        $violations->count() > 0 ? $violations : NULL,
       );
       return ToolInvocation::forTool($tool);
     }

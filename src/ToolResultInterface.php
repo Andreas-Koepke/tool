@@ -3,6 +3,7 @@
 namespace Drupal\tool;
 
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Symfony\Component\Validator\ConstraintViolationListInterface;
 
 /**
  * The value contract for a tool execution result.
@@ -48,5 +49,18 @@ interface ToolResultInterface {
    *   The failure category, or NULL when isSuccess() is TRUE.
    */
   public function getFailureCategory(): ?FailureCategory;
+
+  /**
+   * Gets the violations behind an input failure.
+   *
+   * Each violation carries the input's name on its property path, so a
+   * caller can tell which input to fix without parsing the message: a form
+   * attaches it to the element, a text invoker prefixes it, an AI invoker
+   * passes it on as data (#3583085). The message stays the reason alone.
+   *
+   * @return \Symfony\Component\Validator\ConstraintViolationListInterface
+   *   The violations, empty for a success or a failure that has none.
+   */
+  public function getViolations(): ConstraintViolationListInterface;
 
 }

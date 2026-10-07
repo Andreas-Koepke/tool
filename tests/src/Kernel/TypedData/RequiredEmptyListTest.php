@@ -317,10 +317,10 @@ final class RequiredEmptyListTest extends KernelTestBase {
       'tags' => new InputDefinition('list', 'Tags', 'The tags.'),
     ]);
 
-    $this->assertMessages(['Input tags: This value should not be null.'], $tool->validateInputs(), 'A required input never set.');
+    $this->assertMessages(['This value should not be null.'], $tool->validateInputs(), 'A required input never set.');
 
     $tool->setInputValue('tags', NULL);
-    $this->assertMessages(['Input tags: This value should not be null.'], $tool->validateInputs(), 'A required input set to NULL.');
+    $this->assertMessages(['This value should not be null.'], $tool->validateInputs(), 'A required input set to NULL.');
 
     $tool->setInputValue('tags', []);
     $violations = $tool->validateInputs();

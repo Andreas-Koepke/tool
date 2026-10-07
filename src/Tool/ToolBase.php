@@ -19,10 +19,14 @@ use Drupal\tool\ExecutableResult;
 use Drupal\tool\Exception\InputException;
 use Drupal\tool\FailureCategory;
 use Drupal\tool\FormattedExecutableResult;
+use Drupal\tool\ToolMessages;
 use Drupal\tool\TypedInputsTrait;
 use Drupal\tool\TypedOutputsTrait;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
+use Symfony\Component\Validator\ConstraintViolation;
+use Symfony\Component\Validator\ConstraintViolationList;
+use Symfony\Component\Validator\ConstraintViolationListInterface;
 
 /**
  * Base class for tool plugins.
@@ -165,16 +169,42 @@ abstract class ToolBase extends PluginBase implements ToolInterface, ContainerFa
     $this->executed = TRUE;
     $this->formattedResult = NULL;
     try {
-      $args = $this->getExecutableValues();
+      // Validate before resolving values, the way the runner does: a failed
+      // validation becomes a result that carries the real violations, each
+      // with the input's name on its property path, and the message renders
+      // through the shared formatter rather than the list's own string form
+      // (whose typed-data root prints as a bare colon) (#3583085).
+      $violations = $this->validateInputs();
+      if ($violations->count() > 0) {
+        $this->result = ExecutableResult::failure(
+          new TranslatableMarkup("Tool execution failed due to invalid input:\n@violations", ['@violations' => ToolMessages::violationList($violations)]),
+          NULL,
+          FailureCategory::Input,
+          $violations,
+        );
+        return $this;
+      }
+      $args = $this->getExecutableValues(skip_validation: TRUE);
       $this->result = $this->doExecute($args);
     }
     catch (\InvalidArgumentException | InputException $e) {
       // Expected failure types carry curated text (validation violations,
       // named-input messages) that invokers surface so callers can correct
-      // their input.
+      // their input. An InputException that names its inputs also reaches
+      // the result as one violation per input, with the name on the
+      // property path, so a caller reads which input failed as data
+      // (#3583085).
+      $violations = new ConstraintViolationList();
+      if ($e instanceof InputException) {
+        foreach ($e->getInputs() as $input) {
+          $violations->add(new ConstraintViolation(new TranslatableMarkup('@message', ['@message' => $e->getMessage()]), '', [], NULL, $input, NULL));
+        }
+      }
       $this->result = ExecutableResult::failure(
         new TranslatableMarkup('Tool execution failed due to invalid input: @message', ['@message' => $e->getMessage()]),
         NULL,
+        FailureCategory::Input,
+        $violations->count() > 0 ? $violations : NULL,
       );
       return $this;
     }
@@ -369,11 +399,11 @@ abstract class ToolBase extends PluginBase implements ToolInterface, ContainerFa
   /**
    * {@inheritdoc}
    */
-  public function setFailureResult(TranslatableMarkup $message, FailureCategory $category = FailureCategory::Input): static {
+  public function setFailureResult(TranslatableMarkup $message, FailureCategory $category = FailureCategory::Input, ?ConstraintViolationListInterface $violations = NULL): static {
     if (isset($this->result)) {
       throw new \LogicException('Cannot set a failure result: the tool already has a result.');
     }
-    $this->result = ExecutableResult::failure($message, NULL, $category);
+    $this->result = ExecutableResult::failure($message, NULL, $category, $violations);
     $this->formattedResult = NULL;
     return $this;
   }

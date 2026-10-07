@@ -73,4 +73,25 @@ final class ToolMessagesTest extends KernelTestBase {
     $this->assertSame('Access denied.', ToolMessages::denialReason(AccessResult::allowed()));
   }
 
+  /**
+   * Tests a violation carrying the input on its path is prefixed with it.
+   *
+   * A text surface has no element or structured field for the identity, so
+   * it names the input once, as a prefix; a path-less violation prints its
+   * message alone (#3583085).
+   */
+  public function testViolationListPrefixesPath(): void {
+    $violations = new ConstraintViolationList([
+      new ConstraintViolation(
+        new FormattableMarkup('Expected argument of type "@a", "@b" given', ['@a' => 'string', '@b' => 'array']),
+        '', [], NULL, 'code', NULL,
+      ),
+      new ConstraintViolation('This value should not be null.', '', [], NULL, '', NULL),
+    ]);
+    $this->assertSame(
+      "code: Expected argument of type \"string\", \"array\" given\nThis value should not be null.",
+      ToolMessages::violationList($violations),
+    );
+  }
+
 }

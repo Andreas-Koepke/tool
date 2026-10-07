@@ -14,6 +14,7 @@ use Drupal\tool\FormattedToolResultInterface;
 use Drupal\tool\ToolResultInterface;
 use Drupal\tool\TypedInputsInterface;
 use Drupal\tool\TypedOutputsInterface;
+use Symfony\Component\Validator\ConstraintViolationListInterface;
 
 /**
  * Interface for tool plugins.
@@ -149,6 +150,9 @@ interface ToolInterface extends ExecutableResultInterface, TypedInputsInterface,
    * @param \Drupal\tool\FailureCategory $category
    *   The failure category. Defaults to Input; see
    *   \Drupal\tool\ExecutableResult::__construct() for why.
+   * @param \Symfony\Component\Validator\ConstraintViolationListInterface|null $violations
+   *   The violations behind an input failure, each carrying the input's
+   *   name on its property path (#3583085). NULL when there are none.
    *
    * @return static
    *   The tool instance.
@@ -156,7 +160,7 @@ interface ToolInterface extends ExecutableResultInterface, TypedInputsInterface,
    * @throws \LogicException
    *   If the tool already has a result.
    */
-  public function setFailureResult(TranslatableMarkup $message, FailureCategory $category = FailureCategory::Input): static;
+  public function setFailureResult(TranslatableMarkup $message, FailureCategory $category = FailureCategory::Input, ?ConstraintViolationListInterface $violations = NULL): static;
 
   /**
    * Checks that requirements for this tool are met.

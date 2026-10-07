@@ -565,7 +565,7 @@ class ToolRunCommandTest extends DrushCommandTestBase {
 
     $content = $output->fetch();
     $this->assertSame(DrushCommands::EXIT_FAILURE, $result);
-    $this->assertStringContainsString("Invalid input:\nInput number: This value should not be null.", $content);
+    $this->assertStringContainsString("Invalid input:\nnumber: This value should not be null.", $content);
     $this->assertStringNotContainsString('Access denied', $content);
     $this->assertStringNotContainsString('Running tool:', $content);
   }
@@ -623,13 +623,13 @@ class ToolRunCommandTest extends DrushCommandTestBase {
         'locked_input_tool',
         ['input' => ['{"api_mode":"changed"}'], 'json' => TRUE, 'uid' => 1],
         'invalid_input',
-        "Invalid input: The api_mode input is locked and cannot be changed.",
+        "Invalid input:\napi_mode: This input is locked and cannot be changed.",
       ],
       'missing required input' => [
         'numeric_input_tool',
         ['input' => [], 'json' => TRUE, 'uid' => 1],
         'invalid_input',
-        "Invalid input:\nInput number: This value should not be null.",
+        "Invalid input:\nnumber: This value should not be null.",
       ],
       'access denied' => [
         'access_denied_tool',

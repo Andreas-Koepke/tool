@@ -151,15 +151,14 @@ final class ToolRunner {
     }
     catch (InputException $e) {
       // A value that cannot be stored at all, before validation gets to name
-      // it. InputException already holds plain text; when it names its
-      // inputs, carry one violation per input, the shape the validation
-      // path produces (#3583085). ToolBase::execute() already catches and
-      // categorizes everything past this point.
+      // it. The exception carries its violations, one per input it names,
+      // the shape the validation path produces (#3583085), and plain-text
+      // message. ToolBase::execute() already catches and categorizes
+      // everything past this point.
       assert($tool !== NULL);
-      $reason = $e->getMessage();
-      $violations = ToolMessages::inputViolations($e, $reason);
+      $violations = $e->getViolations();
       $tool->setFailureResult(
-        $violations->count() > 0 ? ToolMessages::invalidInput($violations) : new TranslatableMarkup('Invalid input: @message', ['@message' => $reason]),
+        $violations->count() > 0 ? ToolMessages::invalidInput($violations) : new TranslatableMarkup('Invalid input: @message', ['@message' => $e->getMessage()]),
         FailureCategory::Input,
         $violations,
       );

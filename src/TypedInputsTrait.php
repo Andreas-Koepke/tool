@@ -3,7 +3,6 @@
 namespace Drupal\tool;
 
 use Drupal\Component\Plugin\Exception\ContextException;
-use Drupal\Component\Render\PlainTextOutput;
 use Drupal\Core\DependencyInjection\DependencySerializationTrait;
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
@@ -118,7 +117,7 @@ trait TypedInputsTrait {
     if (!$skip_validation) {
       $violations = $this->validateInputValues($values);
       if ($violations->count() > 0) {
-        throw new \InvalidArgumentException((string) $violations);
+        throw InputException::fromViolations($violations);
       }
     }
     return $values;
@@ -151,9 +150,11 @@ trait TypedInputsTrait {
       $value = $this->prepareExecutableValue($name, $definition, $definition->getDefaultValue(), self::INPUT_SOURCE_DEFAULT);
     }
     if (!$skip_validation) {
-      $violations = $this->validateInputValue($definition, $value);
+      // Validated as a named set, so the violations carry the input's name
+      // on their paths the way getExecutableValues() reports them.
+      $violations = $this->validateInputValues([$name => $value]);
       if ($violations->count() > 0) {
-        throw new \InvalidArgumentException((string) $violations);
+        throw InputException::fromViolations($violations);
       }
     }
     return $value;
@@ -563,11 +564,15 @@ trait TypedInputsTrait {
   }
 
   /**
-   * Resolves inputs for the default getExecutableValues() implementation.
+   * Resolves every input to the value validation and execution use.
    *
-   * Validation, access and execution call the public accessor so subclass
-   * overrides apply consistently. Execution validates and runs the same
-   * resolved array, preparing each input once.
+   * The getExecutableValues() accessor validates this array and throws the
+   * violations as an InputException; validateInputs() reads it unvalidated
+   * through that public accessor, so a subclass override of the accessor
+   * applies to validation and execution alike. The explicit-NULL rule below
+   * is why both share one resolver: it reports a required input set to NULL
+   * as a violation instead of the ContextException the default would throw
+   * (#3583094).
    *
    * @return array
    *   The resolved values, keyed by input name.
@@ -911,14 +916,12 @@ trait TypedInputsTrait {
    *   If validation fails for the provided value.
    */
   public function setConfigurationValue(string $name, mixed $value, bool $skip_validation = FALSE): static {
-    // If isset in getInputDefinitions(), validate constraints.
     if (!$skip_validation) {
-      $violations = $this->validateInputValue($this->getInputDefinition($name), $value);
+      // Every violation travels, with the input's name on its path, rather
+      // than the first one alone.
+      $violations = $this->validateInputValues([$name => $value]);
       if ($violations->count() > 0) {
-        // If there are violations, throw an exception or handle them as needed.
-        foreach ($violations as $violation) {
-          throw new InputException(PlainTextOutput::renderFromHtml((string) $violation->getMessage()), 0, NULL, inputNames: [$name]);
-        }
+        throw InputException::fromViolations($violations);
       }
     }
     if ($this->hasInputDefinition($name)) {

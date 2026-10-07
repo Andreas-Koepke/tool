@@ -8,7 +8,6 @@ use Drupal\Component\Render\FormattableMarkup;
 use Drupal\Component\Render\PlainTextOutput;
 use Drupal\Core\Access\AccessResult;
 use Drupal\KernelTests\KernelTestBase;
-use Drupal\tool\Exception\InputException;
 use Drupal\tool\ToolMessages;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -108,25 +107,6 @@ final class ToolMessagesTest extends KernelTestBase {
       "Invalid input:\nnumber: This value should not be null.",
       PlainTextOutput::renderFromHtml((string) ToolMessages::invalidInput($violations)),
     );
-  }
-
-  /**
-   * Tests an InputException becomes one violation per named input.
-   *
-   * The reason arrives decoded and is wrapped as markup-safe text, so the
-   * list renders it with a single escape pass: a quote survives as a quote.
-   */
-  public function testInputViolationsOnePerName(): void {
-    $exception = new InputException('ignored', inputNames: ['start_date', 'end_date']);
-    $violations = ToolMessages::inputViolations($exception, "The 'end' must follow the start.");
-    $this->assertCount(2, $violations);
-    $this->assertSame('start_date', $violations->get(0)->getPropertyPath());
-    $this->assertSame('end_date', $violations->get(1)->getPropertyPath());
-    $this->assertSame(
-      "start_date: The 'end' must follow the start.\nend_date: The 'end' must follow the start.",
-      ToolMessages::violationList($violations),
-    );
-    $this->assertCount(0, ToolMessages::inputViolations(new InputException('x'), 'x'));
   }
 
 }

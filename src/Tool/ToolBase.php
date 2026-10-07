@@ -24,7 +24,6 @@ use Drupal\tool\TypedInputsTrait;
 use Drupal\tool\TypedOutputsTrait;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
-use Symfony\Component\Validator\ConstraintViolationList;
 use Symfony\Component\Validator\ConstraintViolationListInterface;
 
 /**
@@ -168,31 +167,27 @@ abstract class ToolBase extends PluginBase implements ToolInterface, ContainerFa
     $this->executed = TRUE;
     $this->formattedResult = NULL;
     try {
-      // Validate the values execution receives, so a failure carries the
-      // real violations and the tool never runs a value that was not checked.
-      $values = $this->getExecutableValues(TRUE);
-      $violations = $this->validateInputValues($values);
-      if ($violations->count() > 0) {
-        $this->result = ExecutableResult::failure(ToolMessages::invalidInput($violations), NULL, FailureCategory::Input, $violations);
-        return $this;
-      }
-      $this->result = $this->doExecute($values);
+      $this->result = $this->doExecute($this->getExecutableValues());
     }
-    catch (\InvalidArgumentException | InputException $e) {
-      // Expected failures carry curated reason text that invokers surface so
-      // callers can correct their input: an InputException from doExecute()
-      // or a transform, or an \InvalidArgumentException a tool throws itself.
-      // InputException normalizes markup to plain text at construction.
-      // When it names its inputs, carry one violation per input and name
-      // each from its path (#3583085).
-      $reason = $e->getMessage();
-      $violations = $e instanceof InputException ? ToolMessages::inputViolations($e, $reason) : new ConstraintViolationList();
+    catch (InputException $e) {
+      // A rejected input, from validation in getExecutableValues() or from
+      // the tool's own check in doExecute(). The exception carries the
+      // violations with the input's name on each path (#3583085); its
+      // message is plain text already. Without violations the reason is the
+      // message.
+      $violations = $e->getViolations();
       $this->result = ExecutableResult::failure(
-        $violations->count() > 0 ? ToolMessages::invalidInput($violations) : new TranslatableMarkup('Invalid input: @message', ['@message' => $reason]),
+        $violations->count() > 0 ? ToolMessages::invalidInput($violations) : new TranslatableMarkup('Invalid input: @message', ['@message' => $e->getMessage()]),
         NULL,
         FailureCategory::Input,
         $violations,
       );
+      return $this;
+    }
+    catch (\InvalidArgumentException $e) {
+      // An \InvalidArgumentException a tool throws itself: curated reason
+      // text invokers surface so the caller can correct their input.
+      $this->result = ExecutableResult::failure(new TranslatableMarkup('Invalid input: @message', ['@message' => $e->getMessage()]), NULL, FailureCategory::Input);
       return $this;
     }
     catch (\Throwable $e) {

@@ -40,7 +40,10 @@ final readonly class ExecutableResult implements ToolResultInterface {
    *   The violations behind an input failure, each carrying the input's
    *   name on its property path (#3583085). NULL when there are none.
    * @param array<string, mixed> $meta
-   *   Optional metadata, separate from output context values.
+   *   Optional metadata keyed by consumer (e.g. mcp). Each consumer reads
+   *   only its own entry. Stored unchanged, without output validation or
+   *   ToolOutputTransformEvent; values must be JSON-encodable scalars,
+   *   NULL, and arrays.
    */
   public function __construct(
     private bool $success,
@@ -113,7 +116,10 @@ final readonly class ExecutableResult implements ToolResultInterface {
    * @param ?array $context_values
    *   Optional array of values keyed by context name.
    * @param array<string, mixed> $meta
-   *   Optional metadata, separate from output context values.
+   *   Optional metadata keyed by consumer (e.g. mcp). Each consumer reads
+   *   only its own entry. Stored unchanged, without output validation or
+   *   ToolOutputTransformEvent; values must be JSON-encodable scalars,
+   *   NULL, and arrays.
    *
    * @return static
    */
@@ -133,7 +139,10 @@ final readonly class ExecutableResult implements ToolResultInterface {
    * @param \Symfony\Component\Validator\ConstraintViolationListInterface|null $violations
    *   The violations behind an input failure, if any.
    * @param array<string, mixed> $meta
-   *   Optional metadata, separate from output context values.
+   *   Optional metadata keyed by consumer (e.g. mcp). Each consumer reads
+   *   only its own entry. Stored unchanged, without output validation or
+   *   ToolOutputTransformEvent; values must be JSON-encodable scalars,
+   *   NULL, and arrays.
    *
    * @return static
    */

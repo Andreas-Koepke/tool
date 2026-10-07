@@ -378,6 +378,18 @@ class ToolBaseTest extends KernelTestBase {
   }
 
   /**
+   * Tests execution preserves consumer metadata in the formatted result.
+   */
+  public function testResultMetadata(): void {
+    $tool = $this->toolManager->createInstance('greeting_tool');
+    $tool->setInputValue('name', 'Drupal');
+    $tool->execute();
+
+    $this->assertSame(['mcp' => ['test/presentation' => ['image' => 'preview']], 'example' => ['value' => NULL]], $tool->getFormattedResult()->getMeta());
+    $this->assertSame(['message' => 'Hello, Drupal!'], $tool->getFormattedResult()->getContextValues());
+  }
+
+  /**
    * Tests that getResult() throws an exception when called before execute().
    *
    * @covers ::getResult

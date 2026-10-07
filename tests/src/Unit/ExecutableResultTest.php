@@ -94,7 +94,7 @@ class ExecutableResultTest extends UnitTestCase {
     $message = new TranslatableMarkup('Done.');
     $values = ['result' => 'original'];
     $transformed = ['result' => 'formatted'];
-    $meta = ['test/presentation' => ['image' => 'preview']];
+    $meta = ['mcp' => ['test/presentation' => ['image' => 'preview']], 'example' => ['value' => NULL]];
     $results = [
       new ExecutableResult(TRUE, $message, $values, meta: $meta),
       ExecutableResult::success($message, $values, meta: $meta),

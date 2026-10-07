@@ -73,7 +73,9 @@ class ToolDefinition extends PluginDefinition implements DerivablePluginDefiniti
   protected bool $destructive = FALSE;
 
   /**
-   * Metadata separate from input and output definitions.
+   * Metadata keyed by consumer; each consumer reads only its own entry.
+   *
+   * Stored unchanged; values must be JSON-encodable scalars, NULL, and arrays.
    */
   protected array $meta = [];
 
@@ -157,7 +159,7 @@ class ToolDefinition extends PluginDefinition implements DerivablePluginDefiniti
   }
 
   /**
-   * Gets metadata separate from input and output definitions.
+   * Gets metadata keyed by consumer, separate from typed definitions.
    */
   public function getMeta(): array {
     return $this->meta;

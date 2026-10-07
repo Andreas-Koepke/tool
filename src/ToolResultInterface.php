@@ -15,7 +15,10 @@ use Symfony\Component\Validator\ConstraintViolationListInterface;
 interface ToolResultInterface {
 
   /**
-   * Gets metadata separate from output context values.
+   * Gets metadata keyed by consumer; each consumer reads only its own entry.
+   *
+   * Values are JSON-encodable scalars, NULL, and arrays, separate from
+   * output context values and their validation and transforms.
    */
   public function getMeta(): array;
 

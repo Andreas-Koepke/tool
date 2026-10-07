@@ -63,7 +63,9 @@ final class Tool extends Plugin {
    *   means no declared permission, so the tool must override checkAccess()
    *   to grant access. Input validation still applies in either case.
    * @param array<string, mixed> $meta
-   *   Optional metadata, separate from input and output definitions.
+   *   Optional metadata keyed by consumer (e.g. mcp). Each consumer reads
+   *   only its own entry. Stored unchanged, separate from typed definitions;
+   *   values must be JSON-encodable scalars, NULL, and arrays.
    */
   public function __construct(
     public readonly string $id,

@@ -80,6 +80,7 @@ final class GreetingTool extends ToolBase {
 | `input_definitions` | no | Inputs the tool accepts. See [Input and output definitions](input-output-definitions.md). |
 | `input_definition_refiners` | no | Config for dynamically refining inputs. Requires the class to implement `InputDefinitionRefinerInterface`. |
 | `output_definitions` | no | Outputs the tool returns. |
+| `meta` | no | Metadata keyed by consumer; each consumer reads only its own entry. Defaults to `[]`. |
 | `deriver` | no | A deriver class, to produce many tools from one definition. |
 | `forms` | no | Form class overrides keyed by operation. Defaults are provided for `configure` and `execute`. |
 | `icon` | no | An icon representing the tool, as a core Icon API full icon ID (`pack_id:icon_id`). See below. |
@@ -105,6 +106,28 @@ The module ships a `tool` icon pack with one icon per operation
 back to the operation icon for tools that declare no icon of their own, and other
 UIs may reuse the pack the same way. The fallback is presentation-only: it never
 appears on the definition, so machine consumers see exactly what the tool declared.
+
+### Consumer metadata
+
+Definition and result metadata are keyed by consumer, for example
+`meta: ['mcp' => ['ui' => ['resourceUri' => 'ui://example/media-picker']]]`.
+Each consumer reads only its own entry; MCP key rules apply inside `mcp`.
+Tool API stores metadata unchanged, without validation or
+`ToolOutputTransformEvent`. Values must be JSON-encodable scalars, nulls,
+and arrays. Put entities in typed outputs so output transforms can convert
+them to handles. `ToolDefinition::setMeta()` replaces the whole map; `[]`
+clears it. `getMeta()` returns the map on definitions and results.
+
+Both result factories accept optional metadata:
+
+```php
+ExecutableResult::success($message, $outputValues, meta: ['example' => ['label' => 'Preview']]);
+ExecutableResult::failure($message, meta: ['example' => ['retryable' => FALSE]]);
+```
+
+Implementations and decorators of `ToolResultInterface` must implement
+`getMeta(): array`, returning `[]` when unused. This is an intentional
+interface change before 1.0.0-rc1.
 
 ## Operations
 

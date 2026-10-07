@@ -44,7 +44,7 @@ use Drupal\tool\TypedData\OutputDefinition;
       description: new TranslatableMarkup('The generated greeting message.'),
     ),
   ],
-  meta: ['ui' => ['resourceUri' => 'ui://test/greeting'], 'test/custom' => 7],
+  meta: ['mcp' => ['ui' => ['resourceUri' => 'ui://test/greeting']], 'example' => ['label' => 'Greeting']],
 )]
 final class GreetingTool extends ToolBase {
 
@@ -59,6 +59,7 @@ final class GreetingTool extends ToolBase {
     return ExecutableResult::success(
       new TranslatableMarkup('Greeting generated.'),
       ['message' => $message],
+      meta: ['mcp' => ['test/presentation' => ['image' => 'preview']], 'example' => ['value' => NULL]],
     );
   }
 

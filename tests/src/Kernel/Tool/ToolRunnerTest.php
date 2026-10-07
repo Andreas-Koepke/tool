@@ -241,7 +241,7 @@ final class ToolRunnerTest extends KernelTestBase {
   }
 
   /**
-   * Tests a validation failure exposes its violations with the input on the path.
+   * Tests a validation failure exposes violations with the input on the path.
    *
    * The structured channel for callers that must know which input failed
    * without parsing the message: the result carries the violations, each

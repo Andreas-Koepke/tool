@@ -223,7 +223,7 @@ class EntityHandleTransformer {
   /**
    * Appends the handle note to a definition's description.
    *
-   * The label is left out on purpose: ContextDefinitionNormalizer prefixes
+   * The label is left out on purpose: InputOutputDefinitionNormalizer prefixes
    * it when building the schema description, so including it here doubles it.
    *
    * @param \Drupal\Core\TypedData\DataDefinitionInterface|\Drupal\Core\Plugin\Context\ContextDefinitionInterface $definition

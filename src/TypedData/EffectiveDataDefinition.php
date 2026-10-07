@@ -54,7 +54,7 @@ use Drupal\Core\TypedData\MapDataDefinition;
  *
  * @internal
  *   Value-storage plumbing for TypedInputsTrait, TypedOutputsTrait and
- *   ContextDefinitionNormalizer; not a public API.
+ *   InputOutputDefinitionNormalizer; not a public API.
  */
 final class EffectiveDataDefinition {
 

@@ -56,7 +56,7 @@ class LegacyTypedDataNormalizer extends ComplexDataNormalizer {
       ],
       $object instanceof DecimalInterface => [
         'type' => 'string',
-        'pattern' => ContextDefinitionNormalizer::DECIMAL_PATTERN,
+        'pattern' => InputOutputDefinitionNormalizer::DECIMAL_PATTERN,
       ],
       $object instanceof DurationInterface => [
         'type' => 'string',

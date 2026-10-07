@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace Drupal\Tests\tool\Kernel;
 
 use Drupal\Component\Render\FormattableMarkup;
+use Drupal\Component\Render\PlainTextOutput;
 use Drupal\Core\Access\AccessResult;
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\tool\Exception\InputException;
 use Drupal\tool\ToolMessages;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -37,22 +39,23 @@ final class ToolMessagesTest extends KernelTestBase {
   public function testViolationList(): void {
     $violations = new ConstraintViolationList([
       new ConstraintViolation(
-        new FormattableMarkup('Input title: This value is too long. It should have <em class="placeholder">@limit</em> characters or less.', ['@limit' => 10]),
+        new FormattableMarkup('This value is too long. It should have <em class="placeholder">@limit</em> characters or less.', ['@limit' => 10]),
         '', [], NULL, '', NULL,
       ),
       new ConstraintViolation(
-        new FormattableMarkup('Input subject: The "@value" value is not usable.', ['@value' => 'x']),
+        new FormattableMarkup('The "@value" value is not usable.', ['@value' => 'x']),
         '', [], NULL, '', NULL,
       ),
     ]);
 
     $text = ToolMessages::violationList($violations);
     $this->assertSame(
-      "Input title: This value is too long. It should have 10 characters or less.\nInput subject: The \"x\" value is not usable.",
+      "This value is too long. It should have 10 characters or less.\nThe \"x\" value is not usable.",
       $text,
     );
     $this->assertStringNotContainsString('<em', $text);
     $this->assertStringNotContainsString('Object(', $text);
+    $this->assertStringNotContainsString('Input ', $text);
   }
 
   /**
@@ -92,6 +95,38 @@ final class ToolMessagesTest extends KernelTestBase {
       "code: Expected argument of type \"string\", \"array\" given\nThis value should not be null.",
       ToolMessages::violationList($violations),
     );
+  }
+
+  /**
+   * Tests the invalid-input message renders the prefixed list once.
+   */
+  public function testInvalidInputRendersPrefixedList(): void {
+    $violations = new ConstraintViolationList([
+      new ConstraintViolation('This value should not be null.', '', [], NULL, 'number', NULL),
+    ]);
+    $this->assertSame(
+      "Invalid input:\nnumber: This value should not be null.",
+      PlainTextOutput::renderFromHtml((string) ToolMessages::invalidInput($violations)),
+    );
+  }
+
+  /**
+   * Tests an InputException becomes one violation per named input.
+   *
+   * The reason arrives decoded and is wrapped as markup-safe text, so the
+   * list renders it with a single escape pass: a quote survives as a quote.
+   */
+  public function testInputViolationsOnePerName(): void {
+    $exception = new InputException('ignored', inputNames: ['start_date', 'end_date']);
+    $violations = ToolMessages::inputViolations($exception, "The 'end' must follow the start.");
+    $this->assertCount(2, $violations);
+    $this->assertSame('start_date', $violations->get(0)->getPropertyPath());
+    $this->assertSame('end_date', $violations->get(1)->getPropertyPath());
+    $this->assertSame(
+      "start_date: The 'end' must follow the start.\nend_date: The 'end' must follow the start.",
+      ToolMessages::violationList($violations),
+    );
+    $this->assertCount(0, ToolMessages::inputViolations(new InputException('x'), 'x'));
   }
 
 }

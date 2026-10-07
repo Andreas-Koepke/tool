@@ -59,7 +59,7 @@ class LockedConfigurationInputTest extends KernelTestBase {
       // The reason stands alone; the input's identity travels with the
       // exception (#3583085).
       $this->assertSame('This input is locked and cannot be changed.', $e->getMessage());
-      $this->assertSame(['api_mode'], $e->getInputs());
+      $this->assertSame(['api_mode'], $e->getInputNames());
     }
   }
 
@@ -157,9 +157,14 @@ class LockedConfigurationInputTest extends KernelTestBase {
    */
   public function testUnknownInputDefinitionThrows(): void {
     $tool = $this->toolManager->createInstance('locked_input_tool');
-    $this->expectException(InputException::class);
-    $this->expectExceptionMessage('The nonexistent context is not a valid context.');
-    $tool->getInputDefinition('nonexistent');
+    try {
+      $tool->getInputDefinition('nonexistent');
+      $this->fail('An unknown input name must throw.');
+    }
+    catch (InputException $e) {
+      $this->assertSame('This input is not defined for the tool.', $e->getMessage());
+      $this->assertSame(['nonexistent'], $e->getInputNames());
+    }
   }
 
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\tool\Tool;
 
+use Drupal\Component\Render\PlainTextOutput;
 use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Logger\LoggerChannelInterface;
@@ -24,7 +25,6 @@ use Drupal\tool\TypedInputsTrait;
 use Drupal\tool\TypedOutputsTrait;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
-use Symfony\Component\Validator\ConstraintViolation;
 use Symfony\Component\Validator\ConstraintViolationList;
 use Symfony\Component\Validator\ConstraintViolationListInterface;
 
@@ -169,42 +169,31 @@ abstract class ToolBase extends PluginBase implements ToolInterface, ContainerFa
     $this->executed = TRUE;
     $this->formattedResult = NULL;
     try {
-      // Validate before resolving values, the way the runner does: a failed
-      // validation becomes a result that carries the real violations, each
-      // with the input's name on its property path, and the message renders
-      // through the shared formatter rather than the list's own string form
-      // (whose typed-data root prints as a bare colon) (#3583085).
-      $violations = $this->validateInputs();
+      // Validate the values execution receives, so a failure carries the
+      // real violations and the tool never runs a value that was not checked.
+      $values = $this->resolveInputValues();
+      $violations = $this->validateInputValues($values);
       if ($violations->count() > 0) {
-        $this->result = ExecutableResult::failure(
-          new TranslatableMarkup("Tool execution failed due to invalid input:\n@violations", ['@violations' => ToolMessages::violationList($violations)]),
-          NULL,
-          FailureCategory::Input,
-          $violations,
-        );
+        $this->result = ExecutableResult::failure(ToolMessages::invalidInput($violations), NULL, FailureCategory::Input, $violations);
         return $this;
       }
-      $args = $this->getExecutableValues(skip_validation: TRUE);
-      $this->result = $this->doExecute($args);
+      $this->result = $this->doExecute($values);
     }
     catch (\InvalidArgumentException | InputException $e) {
-      // Expected failure types carry curated text (validation violations,
-      // named-input messages) that invokers surface so callers can correct
-      // their input. An InputException that names its inputs also reaches
-      // the result as one violation per input, with the name on the
-      // property path, so a caller reads which input failed as data
+      // Expected failures carry curated reason text that invokers surface so
+      // callers can correct their input: an InputException from doExecute()
+      // or a transform, or an \InvalidArgumentException a tool throws itself.
+      // An InputException's text is markup-safe and is decoded once here
+      // (#3583082); when it names its inputs the result also carries one
+      // violation per input and the text names each from its path
       // (#3583085).
-      $violations = new ConstraintViolationList();
-      if ($e instanceof InputException) {
-        foreach ($e->getInputs() as $input) {
-          $violations->add(new ConstraintViolation(new TranslatableMarkup('@message', ['@message' => $e->getMessage()]), '', [], NULL, $input, NULL));
-        }
-      }
+      $reason = $e instanceof InputException ? PlainTextOutput::renderFromHtml($e->getMessage()) : $e->getMessage();
+      $violations = $e instanceof InputException ? ToolMessages::inputViolations($e, $reason) : new ConstraintViolationList();
       $this->result = ExecutableResult::failure(
-        new TranslatableMarkup('Tool execution failed due to invalid input: @message', ['@message' => $e->getMessage()]),
+        $violations->count() > 0 ? ToolMessages::invalidInput($violations) : new TranslatableMarkup('Invalid input: @message', ['@message' => $reason]),
         NULL,
         FailureCategory::Input,
-        $violations->count() > 0 ? $violations : NULL,
+        $violations,
       );
       return $this;
     }

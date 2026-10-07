@@ -16,8 +16,6 @@ use Drupal\tool\FailureCategory;
 use Drupal\tool\Handle\HandleExceptionInterface;
 use Drupal\tool\ToolMessages;
 use Drupal\user\UserInterface;
-use Symfony\Component\Validator\ConstraintViolation;
-use Symfony\Component\Validator\ConstraintViolationList;
 
 /**
  * Runs one tool call through the invoker contract.
@@ -135,13 +133,7 @@ final class ToolRunner {
 
       $violations = $tool->validateInputs();
       if ($violations->count() > 0) {
-        // The shared formatter renders each violation to plain text, so the
-        // placeholder escapes it exactly once (#3583082).
-        $tool->setFailureResult(
-          new TranslatableMarkup("Invalid input:\n@violations", ['@violations' => ToolMessages::violationList($violations)]),
-          FailureCategory::Input,
-          $violations,
-        );
+        $tool->setFailureResult(ToolMessages::invalidInput($violations), FailureCategory::Input, $violations);
         return ToolInvocation::forTool($tool);
       }
 
@@ -160,28 +152,18 @@ final class ToolRunner {
     }
     catch (InputException $e) {
       // A value that cannot be stored at all, before validation gets to name
-      // it. An InputException carries an already-rendered message
-      // (TypedInputsTrait stringifies a TranslatableMarkup), so decode it to
-      // plain text once here; passing it through @message re-escapes it, and
-      // the single decode at the consumer boundary would otherwise leave an
-      // entity such as &#039; (#3583082). ToolBase::execute() already catches
-      // and categorizes everything past this point.
+      // it. The message is markup-safe text, decoded to plain text once here
+      // (#3583082); when the exception names its inputs the result carries
+      // one violation per input, the shape the validation path produces
+      // (#3583085). ToolBase::execute() already catches and categorizes
+      // everything past this point.
       assert($tool !== NULL);
-      $message = PlainTextOutput::renderFromHtml($e->getMessage());
-      // When the exception names its inputs, the result carries one
-      // violation per input with the name on its property path - the same
-      // shape the validation path produces - so a caller reads which input
-      // failed as data (#3583085).
-      $violations = new ConstraintViolationList();
-      foreach ($e->getInputs() as $input) {
-        $violations->add(new ConstraintViolation(new TranslatableMarkup('@message', ['@message' => $message]), '', [], NULL, $input, NULL));
-      }
+      $reason = PlainTextOutput::renderFromHtml($e->getMessage());
+      $violations = ToolMessages::inputViolations($e, $reason);
       $tool->setFailureResult(
-        $violations->count() > 0
-          ? new TranslatableMarkup("Invalid input:\n@violations", ['@violations' => ToolMessages::violationList($violations)])
-          : new TranslatableMarkup('Invalid input: @message', ['@message' => $message]),
+        $violations->count() > 0 ? ToolMessages::invalidInput($violations) : new TranslatableMarkup('Invalid input: @message', ['@message' => $reason]),
         FailureCategory::Input,
-        $violations->count() > 0 ? $violations : NULL,
+        $violations,
       );
       return ToolInvocation::forTool($tool);
     }

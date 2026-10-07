@@ -274,7 +274,7 @@ final class ToolRunnerTest extends KernelTestBase {
     $this->container->get('event_dispatcher')->addListener(
       ToolInputTransformEvent::class,
       static function (): void {
-        throw new InputException('The end must follow the start.', inputs: ['subject']);
+        throw new InputException('The end must follow the start.', inputNames: ['subject']);
       },
     );
 
@@ -301,6 +301,29 @@ final class ToolRunnerTest extends KernelTestBase {
 
     $this->assertTrue($invocation->getResult()->isSuccess());
     $this->assertCount(0, $invocation->getResult()->getViolations());
+  }
+
+  /**
+   * Tests a doExecute() InputException reaches the runner's result as data.
+   *
+   * The runner calls execute(), so a tool-thrown InputException is caught by
+   * ToolBase rather than the runner's own catch; both must produce the same
+   * shape: decoded once, one violation per named input, each named in text.
+   */
+  public function testDoExecuteInputExceptionNamesEveryInput(): void {
+    $this->setCurrentUser($this->createUser(['operate test tools', 'audit test tools']));
+
+    $invocation = $this->container->get('tool.runner')
+      ->run('named_input_exception_tool', ['subject' => 'a', 'other' => 'b']);
+
+    $result = $invocation->getResult();
+    $this->assertSame(FailureCategory::Input, $result->getFailureCategory());
+    $this->assertCount(2, $result->getViolations());
+    $this->assertSame('subject', $result->getViolations()->get(0)->getPropertyPath());
+    $this->assertSame('other', $result->getViolations()->get(1)->getPropertyPath());
+    $message = PlainTextOutput::renderFromHtml((string) $result->getMessage());
+    $this->assertSame("Invalid input:\nsubject: The 'x' value is not usable.\nother: The 'x' value is not usable.", $message);
+    $this->assertCount(2, $invocation->getFormattedResult()->getViolations());
   }
 
 }

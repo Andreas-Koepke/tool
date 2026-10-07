@@ -11,6 +11,7 @@ use Drupal\Core\TypedData\TypedDataInterface;
 use Symfony\Component\Validator\ConstraintViolation;
 use Symfony\Component\Validator\ConstraintViolationList;
 use Symfony\Component\Validator\ConstraintViolationListInterface;
+use Symfony\Component\Validator\Util\PropertyPath;
 
 /**
  * Helpers shared by input and output value validation.
@@ -124,6 +125,25 @@ trait ValueViolationsTrait {
     $ref = new \ReflectionProperty($typed_data_manager, 'prototypes');
     $ref->setAccessible(TRUE);
     $ref->setValue($typed_data_manager, []);
+  }
+
+  /**
+   * Joins an input or property name onto a violation's inner path.
+   *
+   * The one place a path segment is prefixed, so #3583065 extends a single
+   * function when item and property positions move onto the path. Symfony's
+   * join keeps an index segment as "name[0]", not "name.[0]".
+   *
+   * @param string|int $prefix
+   *   The input or property name.
+   * @param string $path
+   *   The inner property path, possibly empty.
+   *
+   * @return string
+   *   The joined path.
+   */
+  protected static function joinPath(string|int $prefix, string $path): string {
+    return $path === '' ? (string) $prefix : PropertyPath::append((string) $prefix, $path);
   }
 
 }

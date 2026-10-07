@@ -248,7 +248,7 @@ trait TypedInputsTrait {
     if (isset($inputs[$name])) {
       return $inputs[$name];
     }
-    throw new InputException((string) new TranslatableMarkup('The @name context is not a valid context.', ['@name' => $name]));
+    throw new InputException((string) new TranslatableMarkup('This input is not defined for the tool.'), 0, NULL, inputNames: [$name]);
   }
 
   /**
@@ -330,7 +330,7 @@ trait TypedInputsTrait {
    */
   public function setInputValue(string $name, $value): static {
     if ($this->getInputDefinition($name)->isLocked()) {
-      throw new InputException((string) new TranslatableMarkup('This input is locked and cannot be changed.'), 0, NULL, inputs: [$name]);
+      throw new InputException((string) new TranslatableMarkup('This input is locked and cannot be changed.'), 0, NULL, inputNames: [$name]);
     }
     // Reject NULL items in list/multiple inputs before typed-data storage
     // can silently coerce them (e.g. NULL map items become empty arrays).
@@ -339,7 +339,7 @@ trait TypedInputsTrait {
     $definition = $this->getInputDefinition($name);
     if (is_array($value) && ($definition->isMultiple() || $definition->getDataType() === 'list')
       && in_array(NULL, $value, TRUE)) {
-      throw new InputException((string) new TranslatableMarkup('This input must not contain NULL items.'), 0, NULL, inputs: [$name]);
+      throw new InputException((string) new TranslatableMarkup('This input must not contain NULL items.'), 0, NULL, inputNames: [$name]);
     }
     try {
       // A NULL value stores a marker rather than typed data holding NULL:
@@ -357,7 +357,7 @@ trait TypedInputsTrait {
       // name the input. Rethrow naming the input, so invokers can echo which
       // input failed alongside the input schema without parsing the message
       // (#3583085).
-      throw new InputException((string) new TranslatableMarkup('@message', ['@message' => $e->getMessage()]), 0, $e, inputs: [$name]);
+      throw new InputException((string) new TranslatableMarkup('@message', ['@message' => $e->getMessage()]), 0, $e, inputNames: [$name]);
     }
     // If this plugin can refine input definitions, check if this input is a
     // dependency for any refiners and apply them if so.
@@ -562,6 +562,20 @@ trait TypedInputsTrait {
    * {@inheritdoc}
    */
   public function validateInputs(): ConstraintViolationListInterface {
+    return $this->validateInputValues($this->resolveInputValues());
+  }
+
+  /**
+   * Resolves every input to the value validation and execution use.
+   *
+   * ToolBase::execute() validates and runs the same array, so a tool never
+   * executes a value other than the one that was checked, and each input's
+   * prepareExecutableValue() runs once per call.
+   *
+   * @return array
+   *   The resolved values, keyed by input name.
+   */
+  protected function resolveInputValues(): array {
     $values = [];
     foreach ($this->getInputDefinitions(TRUE) as $name => $definition) {
       // An input or configuration value explicitly set to NULL resolves
@@ -579,32 +593,27 @@ trait TypedInputsTrait {
         $values[$name] = $this->getExecutableValue($name, TRUE);
       }
     }
-    return $this->validateInputValues($values);
+    return $values;
   }
 
   /**
    * {@inheritdoc}
    */
   public function validateInputValues($values): ConstraintViolationListInterface {
-    // @todo test is giving property name on mapped values.
     $violations = new ConstraintViolationList();
     foreach ($values as $name => $value) {
       $definition = $this->getInputDefinition($name);
       $input_violations = $this->validateInputValue($definition, $value);
       if ($input_violations->count() > 0) {
         foreach ($input_violations as $key => $violation) {
-          // The message is the reason alone; the input's identity rides on
-          // the property path, prefixed onto any inner path, so each
-          // consumer names the input its own way - a form on its element, a
-          // text invoker as a prefix, an AI invoker as structured data -
-          // instead of parsing it out of the message (#3583085).
-          $path = (string) $violation->getPropertyPath();
+          // The message is the reason alone; the input's name rides on the
+          // property path (#3583085).
           $input_violations[$key] = new ConstraintViolation(
             $violation->getMessage(),
             $violation->getMessageTemplate(),
             $violation->getParameters(),
             $violation->getRoot(),
-            $path === '' ? (string) $name : "$name.$path",
+            static::joinPath($name, $violation->getPropertyPath()),
             $violation->getInvalidValue(),
             $violation->getPlural(),
             $violation->getCode(),
@@ -667,7 +676,7 @@ trait TypedInputsTrait {
             // Required-but-absent properties produce a violation.
             if ($property_definition->isRequired()) {
               $violations->add(new ConstraintViolation(
-                new TranslatableMarkup('The @label property is required.', ['@label' => $property_definition->getLabel()]),
+                new TranslatableMarkup('This property is required.'),
                 '',
                 [],
                 NULL,
@@ -709,11 +718,10 @@ trait TypedInputsTrait {
               // sibling tool fits, so the hint stays generic.
               $invoker = $this->invoker;
               $message = $invoker !== NULL && !$invoker->has(InvokerCapability::EntitiesAsHandles)
-                ? new TranslatableMarkup('The @label input must be an entity. The @invoker invoker cannot pass entities; use a tool that takes an entity type and ID instead.', [
-                  '@label' => $definition->getLabel(),
+                ? new TranslatableMarkup('This input must be an entity. The @invoker invoker cannot pass entities; use a tool that takes an entity type and ID instead.', [
                   '@invoker' => $invoker->id,
                 ])
-                : new TranslatableMarkup('The @label input must be an entity.', ['@label' => $definition->getLabel()]);
+                : new TranslatableMarkup('This input must be an entity.');
               $violations->add(new ConstraintViolation(
                 $message,
                 '',
@@ -912,7 +920,7 @@ trait TypedInputsTrait {
       if ($violations->count() > 0) {
         // If there are violations, throw an exception or handle them as needed.
         foreach ($violations as $violation) {
-          throw new InputException((string) $violation->getMessage());
+          throw new InputException((string) $violation->getMessage(), 0, NULL, inputNames: [$name]);
         }
       }
     }

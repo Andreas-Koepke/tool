@@ -15,15 +15,18 @@ use Drupal\tool\Exception\InputException;
 class InputExceptionTest extends UnitTestCase {
 
   /**
-   * Tests the inputs travel with the exception, and default to none.
+   * Tests names travel with the exception, default to none, and are strings.
    *
-   * @covers \Drupal\tool\Exception\InputException::getInputs
+   * @covers \Drupal\tool\Exception\InputException::getInputNames
    */
   public function testNamesItsInputs(): void {
-    $exception = new InputException('The end must follow the start.', inputs: ['start_date', 'end_date']);
-    $this->assertSame(['start_date', 'end_date'], $exception->getInputs());
+    $exception = new InputException('The end must follow the start.', inputNames: ['start_date', 'end_date']);
+    $this->assertSame(['start_date', 'end_date'], $exception->getInputNames());
     $this->assertSame('The end must follow the start.', $exception->getMessage());
-    $this->assertSame([], (new InputException('Not usable.'))->getInputs());
+    $this->assertSame([], (new InputException('Not usable.'))->getInputNames());
+    // A numeric-string input name survives array_keys() as a string, so a
+    // violation's property path never receives an int.
+    $this->assertSame(['123'], (new InputException('x', inputNames: [123]))->getInputNames());
   }
 
 }

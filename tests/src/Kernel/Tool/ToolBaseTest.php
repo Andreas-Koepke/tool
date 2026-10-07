@@ -181,7 +181,7 @@ class ToolBaseTest extends KernelTestBase {
     $result = $tool->getResult();
     $this->assertNotNull($result);
     $this->assertFalse($result->isSuccess());
-    $this->assertStringContainsString('invalid input', (string) $result->getMessage());
+    $this->assertStringContainsString('Invalid input', (string) $result->getMessage());
     $this->assertSame(FailureCategory::Input, $result->getFailureCategory());
   }
 
@@ -200,7 +200,7 @@ class ToolBaseTest extends KernelTestBase {
     $result = $tool->getResult();
     $this->assertNotNull($result);
     $this->assertFalse($result->isSuccess());
-    $this->assertStringContainsString('invalid input', (string) $result->getMessage());
+    $this->assertStringContainsString('Invalid input', (string) $result->getMessage());
     $this->assertSame(FailureCategory::Input, $result->getFailureCategory());
   }
 
@@ -546,6 +546,42 @@ class ToolBaseTest extends KernelTestBase {
     $this->assertSame('This value should not be null.', PlainTextOutput::renderFromHtml((string) $violations->get(0)->getMessage()));
     // The text rendering names the input once, from the path.
     $this->assertStringContainsString('number: This value should not be null.', PlainTextOutput::renderFromHtml((string) $result->getMessage()));
+  }
+
+  /**
+   * Tests an InputException from doExecute() names its inputs on the result.
+   *
+   * The stateful path catches the exception itself, so it must decode the
+   * markup-safe text once, carry one violation per named input, and name
+   * each input from its path in the text - the same shape as the runner.
+   *
+   * @covers ::execute
+   */
+  public function testDoExecuteInputExceptionCarriesNamedViolations(): void {
+    $tool = $this->toolManager->createInstance('named_input_exception_tool');
+    $tool->setInputValue('subject', 'a');
+    $tool->setInputValue('other', 'b');
+    $tool->execute();
+
+    $result = $tool->getResult();
+    $this->assertFalse($result->isSuccess());
+    $this->assertSame(FailureCategory::Input, $result->getFailureCategory());
+    $violations = $result->getViolations();
+    $this->assertCount(2, $violations);
+    $this->assertSame(
+      ['subject', 'other'],
+      [$violations->get(0)->getPropertyPath(), $violations->get(1)->getPropertyPath()],
+    );
+    foreach ($violations as $violation) {
+      $this->assertSame("The 'x' value is not usable.", PlainTextOutput::renderFromHtml((string) $violation->getMessage()));
+    }
+    $message = PlainTextOutput::renderFromHtml((string) $result->getMessage());
+    $this->assertStringStartsWith('Invalid input:', $message);
+    $this->assertStringContainsString("subject: The 'x' value is not usable.", $message);
+    $this->assertStringContainsString("other: The 'x' value is not usable.", $message);
+    $this->assertStringNotContainsString('&#039;', $message);
+    // The formatted result delegates to the same list.
+    $this->assertCount(2, $tool->getFormattedResult()->getViolations());
   }
 
 }

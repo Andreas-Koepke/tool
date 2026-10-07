@@ -182,7 +182,7 @@ gives, when it gives one:
 
 ```text
 Invalid input:
-Input recipient: This value should not be null.
+recipient: This value should not be null.
 Access denied for tool send_email. The 'send emails' permission is required.
 ```
 

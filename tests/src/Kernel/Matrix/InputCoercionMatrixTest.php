@@ -422,7 +422,7 @@ class InputCoercionMatrixTest extends KernelTestBase {
       $tool->setInputValue($name, $given);
     }
     catch (InputException $e) {
-      $this->assertContains($name, $e->getInputs(), 'The exception names the input it is about (#3583085).');
+      $this->assertContains($name, $e->getInputNames(), 'The exception names the input it is about (#3583085).');
       return;
     }
     $tool->execute();
@@ -432,6 +432,8 @@ class InputCoercionMatrixTest extends KernelTestBase {
       var_export($given, TRUE),
       $name,
     ));
+    $paths = array_map(static fn($violation) => explode('.', $violation->getPropertyPath())[0], iterator_to_array($result->getViolations()));
+    $this->assertContains($name, $paths, 'The failing input is named on a violation path.');
     $this->assertStringContainsString($name, (string) $result->getMessage());
   }
 

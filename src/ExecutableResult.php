@@ -17,6 +17,11 @@ final readonly class ExecutableResult implements ToolResultInterface {
   private array $contextValues;
 
   /**
+   * The violations behind an input failure; empty when there are none.
+   */
+  private ConstraintViolationListInterface $violations;
+
+  /**
    * OperationResult constructor.
    *
    * @param bool $success
@@ -40,9 +45,10 @@ final readonly class ExecutableResult implements ToolResultInterface {
     private TranslatableMarkup $message,
     ?array $contextValues = [],
     private FailureCategory $failureCategory = FailureCategory::Input,
-    private ?ConstraintViolationListInterface $violations = NULL,
+    ?ConstraintViolationListInterface $violations = NULL,
   ) {
     $this->contextValues = $contextValues ?? [];
+    $this->violations = $violations ?? new ConstraintViolationList();
   }
 
   /**
@@ -86,7 +92,7 @@ final readonly class ExecutableResult implements ToolResultInterface {
    * {@inheritdoc}
    */
   public function getViolations(): ConstraintViolationListInterface {
-    return $this->violations ?? new ConstraintViolationList();
+    return $this->success ? new ConstraintViolationList() : $this->violations;
   }
 
   /**

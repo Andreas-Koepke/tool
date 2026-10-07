@@ -4,9 +4,14 @@ declare(strict_types=1);
 
 namespace Drupal\tool;
 
+use Drupal\Component\Render\FormattableMarkup;
 use Drupal\Component\Render\PlainTextOutput;
 use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Access\AccessResultReasonInterface;
+use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\tool\Exception\InputException;
+use Symfony\Component\Validator\ConstraintViolation;
+use Symfony\Component\Validator\ConstraintViolationList;
 use Symfony\Component\Validator\ConstraintViolationListInterface;
 
 /**
@@ -32,6 +37,7 @@ final class ToolMessages {
    * that carries the input's name on its property path is prefixed with it
    * ("code: ..."): a text surface has no form element or structured field
    * to carry the identity, so it names the input once, here (#3583085).
+   * The output is caller-facing contract: text consumers print it as is.
    *
    * @param \Symfony\Component\Validator\ConstraintViolationListInterface $violations
    *   The violations, as validateInputs() returns them.
@@ -43,10 +49,56 @@ final class ToolMessages {
     $messages = [];
     foreach ($violations as $violation) {
       $message = PlainTextOutput::renderFromHtml((string) $violation->getMessage());
-      $path = (string) $violation->getPropertyPath();
+      // A third-party thrower may name any input; strip control characters
+      // so a path cannot forge a line in the text that follows.
+      $path = preg_replace('/[\x00-\x1F\x7F]/', '', $violation->getPropertyPath());
       $messages[] = $path === '' ? $message : "$path: $message";
     }
     return implode("\n", $messages);
+  }
+
+  /**
+   * Builds the "Invalid input" failure message for a violation list.
+   *
+   * One template for every path that refuses a call on its inputs - the
+   * runner's validation step, its InputException catch, and the stateful
+   * ToolBase::execute() - so the wording cannot drift between them. The
+   * list renders through violationList(), so the placeholder escapes plain
+   * text exactly once (#3583082).
+   *
+   * @param \Symfony\Component\Validator\ConstraintViolationListInterface $violations
+   *   The violations behind the failure.
+   *
+   * @return \Drupal\Core\StringTranslation\TranslatableMarkup
+   *   The failure message.
+   */
+  public static function invalidInput(ConstraintViolationListInterface $violations): TranslatableMarkup {
+    return new TranslatableMarkup("Invalid input:\n@violations", ['@violations' => self::violationList($violations)]);
+  }
+
+  /**
+   * Builds one violation per input an InputException names.
+   *
+   * The shape the validation path produces - the reason as the message,
+   * the input's machine name as the property path - so a caller reads
+   * which input failed as data (#3583085). The reason arrives already
+   * decoded to plain text and is wrapped as markup-safe text here, so the
+   * rest of the pipeline escapes it exactly once.
+   *
+   * @param \Drupal\tool\Exception\InputException $exception
+   *   The exception.
+   * @param string $reason
+   *   Its message, decoded to plain text.
+   *
+   * @return \Symfony\Component\Validator\ConstraintViolationList
+   *   One violation per named input; empty when it names none.
+   */
+  public static function inputViolations(InputException $exception, string $reason): ConstraintViolationList {
+    $violations = new ConstraintViolationList();
+    foreach ($exception->getInputNames() as $name) {
+      $violations->add(new ConstraintViolation(new FormattableMarkup('@message', ['@message' => $reason]), '', [], NULL, $name, NULL));
+    }
+    return $violations;
   }
 
   /**

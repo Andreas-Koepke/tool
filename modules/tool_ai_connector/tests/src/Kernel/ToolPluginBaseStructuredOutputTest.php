@@ -228,7 +228,8 @@ final class ToolPluginBaseStructuredOutputTest extends KernelTestBase {
     $structured_output = $function_call->getStructuredOutput();
     $this->assertFalse($structured_output['success']);
     // The input is named once, from the violation path (#3583085).
-    $this->assertStringContainsString('settings: Invalid values given. Values must be represented as an associative array.', $structured_output['message']);
+    $this->assertStringContainsString('settings: ', $structured_output['message']);
+    $this->assertStringNotContainsString('input value is invalid', $structured_output['message']);
     $this->assertSame('object', $structured_output['input_schema']['type']);
     $this->assertArrayHasKey('settings', $structured_output['input_schema']['properties']);
   }

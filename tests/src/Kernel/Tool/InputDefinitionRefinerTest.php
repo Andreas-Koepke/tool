@@ -290,6 +290,7 @@ class InputDefinitionRefinerTest extends KernelTestBase {
     $this->assertSame('', (string) $tool->validateInputValues(['field' => ['title']]));
     $violations = $tool->validateInputValues(['field' => ['title', 'uid']]);
     $this->assertCount(1, $violations);
+    $this->assertSame('field', $violations->get(0)->getPropertyPath());
     $this->assertSame('(item 1) The value you selected is not a valid choice.', strip_tags((string) $violations->get(0)->getMessage()));
 
     $schema = $this->container->get('tool.definition_serializer')->normalizeInputSchema($tool);
@@ -306,9 +307,9 @@ class InputDefinitionRefinerTest extends KernelTestBase {
     $violations = $tool->validateInputValues(['field' => ['title', '']]);
     $messages = [];
     foreach ($violations as $violation) {
-      $messages[] = strip_tags((string) $violation->getMessage());
+      $messages[] = [$violation->getPropertyPath(), strip_tags((string) $violation->getMessage())];
     }
-    $this->assertContains('(item 1) This value should not be blank.', $messages);
+    $this->assertContains(['field', '(item 1) This value should not be blank.'], $messages);
     $this->assertArrayNotHasKey('minItems', (array) $schema['properties']['field']);
     $declared = $plugin_definition->getInputDefinition('field');
     $this->assertInstanceOf(ListInputDefinition::class, $declared);
@@ -355,9 +356,9 @@ class InputDefinitionRefinerTest extends KernelTestBase {
 
     $messages = [];
     foreach ($tool->validateInputValues(['field' => ['title', '']]) as $violation) {
-      $messages[] = strip_tags((string) $violation->getMessage());
+      $messages[] = [$violation->getPropertyPath(), strip_tags((string) $violation->getMessage())];
     }
-    $this->assertContains('(item 1) This value should not be blank.', $messages);
+    $this->assertContains(['field', '(item 1) This value should not be blank.'], $messages);
   }
 
   /**
@@ -398,6 +399,7 @@ class InputDefinitionRefinerTest extends KernelTestBase {
     $this->assertSame('', (string) $tool->validateInputValues(['list_to_multiple_target' => ['title']]));
     $violations = $tool->validateInputValues(['list_to_multiple_target' => ['title', 'uid']]);
     $this->assertCount(1, $violations);
+    $this->assertSame('list_to_multiple_target', $violations->get(0)->getPropertyPath());
     $this->assertSame('(item 1) The value you selected is not a valid choice.', strip_tags((string) $violations->get(0)->getMessage()));
 
     $schema = $this->container->get('tool.definition_serializer')->normalizeInputSchema($tool);

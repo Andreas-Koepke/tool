@@ -358,7 +358,7 @@ class ToolRunCommandTest extends DrushCommandTestBase {
       'uid' => 1,
     ]);
     $decoded = json_decode($output->fetch(), TRUE);
-    $this->assertSame('Tool execution failed due to invalid input: The "subject" value is not usable.', $decoded['message']);
+    $this->assertSame('Invalid input: The "subject" value is not usable.', $decoded['message']);
   }
 
   /**
@@ -383,7 +383,7 @@ class ToolRunCommandTest extends DrushCommandTestBase {
 
     $content = $output->fetch();
     $this->assertSame(DrushCommands::EXIT_FAILURE, $result);
-    $this->assertStringContainsString('The Entity input must be an entity. The drush invoker cannot pass entities; use a tool that takes an entity type and ID instead.', $content);
+    $this->assertStringContainsString('This input must be an entity. The drush invoker cannot pass entities; use a tool that takes an entity type and ID instead.', $content);
   }
 
   /**

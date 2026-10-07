@@ -465,6 +465,12 @@ class ContextDefinitionNormalizer extends ComplexDataNormalizer {
         }
       }
     }
+    if (isset($constraints['MediaType']) && $this->schemaHasType($schema, 'string')) {
+      $media_type = $this->getConstraintOption($constraints['MediaType'], 'type');
+      if (is_string($media_type) && $media_type !== '') {
+        $schema['contentMediaType'] = $media_type;
+      }
+    }
     // Options-less constraints are commonly declared with a NULL or empty
     // array value, so presence is checked with array_key_exists.
     if (array_key_exists('Email', $constraints)) {

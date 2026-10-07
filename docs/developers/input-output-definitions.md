@@ -101,13 +101,39 @@ in place is responsible for updating or clearing its examples, the same
 contract that applies to `default_value`. A subscriber that swaps in a whole
 replacement definition sheds them automatically.
 
+### Media types
+
+A string input or output can say what it contains with the `MediaType`
+constraint. The definition is serialized with the JSON Schema
+`contentMediaType` keyword, so a caller can tell a summary that carries HTML
+from a title that is plain text:
+
+```php
+'summary' => new InputDefinition(
+  data_type: 'string',
+  label: new TranslatableMarkup('Summary'),
+  description: new TranslatableMarkup('The summary, as HTML.'),
+  constraints: ['MediaType' => ['type' => 'text/html']],
+),
+```
+
+Like examples, `MediaType` is an annotation: it accepts every value and
+checks nothing. It describes the string's own content, not the resource a URI
+points to, and only string schemas get the keyword. `text/html` says a string
+carries markup, not that the markup is safe or was filtered. An input marked
+`text/html` arrives exactly as the caller sent it, and an output carries
+whatever your tool returned. Filter it before you render it, through a text
+format or `Xss::filterAdmin()`.
+
 ## Output definitions
 
 Outputs are declared with `OutputDefinition`. It mirrors `InputDefinition`: the
 constructor takes the same arguments in the same order, minus `locked`, and
 `description` is required. `multiple` is deprecated here as well: an output or
 map property declared with `multiple: TRUE` converts to a `ListOutputDefinition`
-with the same deprecation notice, so declare the list instead.
+with the same deprecation notice, so declare the list instead. An output can
+carry a [media type](#media-types) too; `text/html` on an output is still not
+safe to render unfiltered.
 
 Declaring an output with a core `ContextDefinition` or
 `EntityContextDefinition` - or with an input definition class - still loads,

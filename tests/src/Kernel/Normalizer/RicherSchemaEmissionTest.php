@@ -193,6 +193,27 @@ class RicherSchemaEmissionTest extends KernelTestBase {
   }
 
   /**
+   * Tests that MediaType emits contentMediaType on strings only.
+   */
+  public function testMediaTypeEmitsContentMediaType(): void {
+    $this->assertEquals($this->optionalScalar('string', [
+      'contentMediaType' => 'text/html',
+      'title' => 'Summary HTML',
+      'description' => 'Summary HTML: A string input that carries HTML.',
+    ]), $this->normalized['summary_html']);
+
+    $tool = $this->container->get('plugin.manager.tool')->createInstance('comprehensive_types_tool');
+    $definition = $tool->getInputDefinition('summary_html');
+    $this->assertCount(0, $tool->validateInputValue($definition, 'Not HTML at all'));
+
+    $schema = $this->container->get('serializer')->normalize(
+      new InputDefinition('integer', 'Count', 'The count.', TRUE, FALSE, NULL, ['MediaType' => ['type' => 'text/html']]),
+      'json_schema',
+    );
+    $this->assertArrayNotHasKey('contentMediaType', $schema);
+  }
+
+  /**
    * Tests that NotBlank emits minLength and suppresses the null branch.
    */
   public function testNotBlankEmitsMinLengthWithoutNull(): void {

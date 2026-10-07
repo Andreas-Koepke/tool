@@ -136,6 +136,13 @@ use Drupal\tool\TypedData\OutputDefinition;
       required: FALSE,
       constraints: ['Uuid' => []],
     ),
+    'summary_html' => new InputDefinition(
+      data_type: 'string',
+      label: new TranslatableMarkup('Summary HTML'),
+      description: new TranslatableMarkup('A string input that carries HTML.'),
+      required: FALSE,
+      constraints: ['MediaType' => ['type' => 'text/html']],
+    ),
     'nickname' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup('Nickname'),

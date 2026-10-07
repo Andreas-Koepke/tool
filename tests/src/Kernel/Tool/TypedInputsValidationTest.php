@@ -319,6 +319,7 @@ class TypedInputsValidationTest extends KernelTestBase {
    *
    * @covers ::validateInputValue
    * @dataProvider listConstraintProvider
+   * @group legacy
    */
   #[DataProvider('listConstraintProvider')]
   #[IgnoreDeprecations]
@@ -477,6 +478,7 @@ class TypedInputsValidationTest extends KernelTestBase {
    * named the multiple input before the conversion.
    *
    * @covers ::validateInputValue
+   * @group legacy
    */
   #[IgnoreDeprecations]
   public function testConvertedMultipleItemViolationNamesInput(): void {
@@ -506,6 +508,7 @@ class TypedInputsValidationTest extends KernelTestBase {
    * item keeps its Length.
    *
    * @covers ::validateInputValue
+   * @group legacy
    */
   #[IgnoreDeprecations]
   public function testValidatesConvertedMultipleProperty(): void {

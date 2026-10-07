@@ -184,7 +184,7 @@ class ToolListCommandTest extends DrushCommandTestBase {
     $this->assertSame(DrushCommands::EXIT_SUCCESS, $result);
     $this->assertStringNotContainsString('Total tools', $content);
     $tools = Json::decode($content);
-    $this->assertIsList($tools);
+    $this->assertTrue(array_is_list($tools));
     $this->assertCount(count($this->toolManager->getDefinitions()), $tools);
 
     $byId = array_column($tools, NULL, 'id');

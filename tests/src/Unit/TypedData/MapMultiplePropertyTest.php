@@ -39,6 +39,7 @@ class MapMultiplePropertyTest extends UnitTestCase {
    * ListInputDefinition::fromMultiple(); every other property is kept.
    *
    * @covers ::setPropertyDefinitions
+   * @group legacy
    */
   #[IgnoreDeprecations]
   public function testInputMapConvertsMultipleProperty(): void {
@@ -76,6 +77,7 @@ class MapMultiplePropertyTest extends UnitTestCase {
    * ListOutputDefinition::fromMultiple().
    *
    * @covers ::setPropertyDefinitions
+   * @group legacy
    */
   #[IgnoreDeprecations]
   public function testOutputMapConvertsMultipleProperty(): void {

@@ -8,6 +8,9 @@ include:
 
 variables:
   OPT_IN_TEST_PREVIOUS_MAJOR: 1
+  # The opt-in alone creates the previous-major jobs as manual; nothing ran
+  # them on any pipeline (#3583074). Run them on pushes and merge requests.
+  _AUTORUN_PREVIOUS_MAJOR: 'push-and-mr'
   OPT_IN_TEST_NEXT_MINOR: 1
   OPT_IN_TEST_NEXT_MAJOR: 0
   RUN_JOB_UPGRADE_STATUS: 0

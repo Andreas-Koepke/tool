@@ -208,7 +208,7 @@ class ToolSearchCommandTest extends DrushCommandTestBase {
     $this->assertSame(DrushCommands::EXIT_SUCCESS, $result);
     $this->assertStringNotContainsString('Found', $content);
     $tools = Json::decode($content);
-    $this->assertIsList($tools);
+    $this->assertTrue(array_is_list($tools));
     $byId = array_column($tools, NULL, 'id');
     $this->assertEqualsCanonicalizing(['no_requirements_tool', 'unmet_requirements_tool'], array_keys($byId));
     $this->assertSame(['met' => TRUE, 'message' => NULL], $byId['no_requirements_tool']['requirements']);

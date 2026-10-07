@@ -3,6 +3,7 @@
 namespace Drupal\tool;
 
 use Drupal\Component\Plugin\Exception\ContextException;
+use Drupal\Component\Render\PlainTextOutput;
 use Drupal\Core\DependencyInjection\DependencySerializationTrait;
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
@@ -113,11 +114,7 @@ trait TypedInputsTrait {
    * {@inheritdoc}
    */
   public function getExecutableValues(bool $skip_validation = FALSE): array {
-    $values = [];
-    foreach ($this->getInputDefinitions(TRUE) as $name => $definition) {
-      $values[$name] = $this->getExecutableValue($name, TRUE);
-
-    }
+    $values = $this->resolveInputValues();
     if (!$skip_validation) {
       $violations = $this->validateInputValues($values);
       if ($violations->count() > 0) {
@@ -248,7 +245,7 @@ trait TypedInputsTrait {
     if (isset($inputs[$name])) {
       return $inputs[$name];
     }
-    throw new InputException((string) new TranslatableMarkup('This input is not defined for the tool.'), 0, NULL, inputNames: [$name]);
+    throw new InputException(new TranslatableMarkup('This input is not defined for the tool.'), 0, NULL, inputNames: [$name]);
   }
 
   /**
@@ -330,7 +327,7 @@ trait TypedInputsTrait {
    */
   public function setInputValue(string $name, $value): static {
     if ($this->getInputDefinition($name)->isLocked()) {
-      throw new InputException((string) new TranslatableMarkup('This input is locked and cannot be changed.'), 0, NULL, inputNames: [$name]);
+      throw new InputException(new TranslatableMarkup('This input is locked and cannot be changed.'), 0, NULL, inputNames: [$name]);
     }
     // Reject NULL items in list/multiple inputs before typed-data storage
     // can silently coerce them (e.g. NULL map items become empty arrays).
@@ -339,7 +336,7 @@ trait TypedInputsTrait {
     $definition = $this->getInputDefinition($name);
     if (is_array($value) && ($definition->isMultiple() || $definition->getDataType() === 'list')
       && in_array(NULL, $value, TRUE)) {
-      throw new InputException((string) new TranslatableMarkup('This input must not contain NULL items.'), 0, NULL, inputNames: [$name]);
+      throw new InputException(new TranslatableMarkup('This input must not contain NULL items.'), 0, NULL, inputNames: [$name]);
     }
     try {
       // A NULL value stores a marker rather than typed data holding NULL:
@@ -357,7 +354,7 @@ trait TypedInputsTrait {
       // name the input. Rethrow naming the input, so invokers can echo which
       // input failed alongside the input schema without parsing the message
       // (#3583085).
-      throw new InputException((string) new TranslatableMarkup('@message', ['@message' => $e->getMessage()]), 0, $e, inputNames: [$name]);
+      throw new InputException($e->getMessage(), 0, $e, inputNames: [$name]);
     }
     // If this plugin can refine input definitions, check if this input is a
     // dependency for any refiners and apply them if so.
@@ -562,15 +559,15 @@ trait TypedInputsTrait {
    * {@inheritdoc}
    */
   public function validateInputs(): ConstraintViolationListInterface {
-    return $this->validateInputValues($this->resolveInputValues());
+    return $this->validateInputValues($this->getExecutableValues(TRUE));
   }
 
   /**
-   * Resolves every input to the value validation and execution use.
+   * Resolves inputs for the default getExecutableValues() implementation.
    *
-   * ToolBase::execute() validates and runs the same array, so a tool never
-   * executes a value other than the one that was checked, and each input's
-   * prepareExecutableValue() runs once per call.
+   * Validation, access and execution call the public accessor so subclass
+   * overrides apply consistently. Execution validates and runs the same
+   * resolved array, preparing each input once.
    *
    * @return array
    *   The resolved values, keyed by input name.
@@ -920,7 +917,7 @@ trait TypedInputsTrait {
       if ($violations->count() > 0) {
         // If there are violations, throw an exception or handle them as needed.
         foreach ($violations as $violation) {
-          throw new InputException((string) $violation->getMessage(), 0, NULL, inputNames: [$name]);
+          throw new InputException(PlainTextOutput::renderFromHtml((string) $violation->getMessage()), 0, NULL, inputNames: [$name]);
         }
       }
     }

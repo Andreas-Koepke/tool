@@ -49,7 +49,7 @@ final class NamedInputExceptionTool extends ToolBase {
    */
   protected function doExecute(array $values): ExecutableResult {
     throw new InputException(
-      (string) new TranslatableMarkup('The @value value is not usable.', ['@value' => "'x'"]),
+      new TranslatableMarkup('The @value value is not usable.', ['@value' => "'x'"]),
       inputNames: ['subject', 'other'],
     );
   }

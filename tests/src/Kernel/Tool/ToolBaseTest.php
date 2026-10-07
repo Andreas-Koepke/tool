@@ -6,16 +6,23 @@ namespace Drupal\Tests\tool\Kernel\Tool;
 
 use Drupal\Component\Plugin\Exception\ContextException;
 use Drupal\Component\Render\PlainTextOutput;
+use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Access\AccessResultReasonInterface;
 use Drupal\Core\Cache\CacheableDependencyInterface;
 use Drupal\Core\Executable\ExecutableInterface;
+use Drupal\Core\Session\AccountInterface;
+use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\tool\Exception\InputException;
 use Drupal\tool\Exception\RequirementsException;
+use Drupal\tool\ExecutableResult;
 use Drupal\tool\ExecutableResultInterface;
 use Drupal\tool\FailureCategory;
 use Drupal\tool\FormattedToolResultInterface;
+use Drupal\tool\Tool\ToolBase;
 use Drupal\tool\ToolResultInterface;
+use Drupal\tool\TypedData\InputDefinition;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
@@ -551,8 +558,8 @@ class ToolBaseTest extends KernelTestBase {
   /**
    * Tests an InputException from doExecute() names its inputs on the result.
    *
-   * The stateful path catches the exception itself, so it must decode the
-   * markup-safe text once, carry one violation per named input, and name
+   * The stateful path catches the exception itself, so it must preserve
+   * its plain text, carry one violation per named input, and name
    * each input from its path in the text - the same shape as the runner.
    *
    * @covers ::execute
@@ -582,6 +589,119 @@ class ToolBaseTest extends KernelTestBase {
     $this->assertStringNotContainsString('&#039;', $message);
     // The formatted result delegates to the same list.
     $this->assertCount(2, $tool->getFormattedResult()->getViolations());
+  }
+
+  /**
+   * Tests validation, access and execution honor the public value override.
+   *
+   * @covers ::execute
+   * @covers ::access
+   */
+  public function testExecutableValuesOverrideIsUsedConsistently(): void {
+    $tool = new class(...$this->toolArguments()) extends ToolBase {
+
+      /**
+       * The number of calls through the public value accessor.
+       */
+      public int $resolutions = 0;
+
+      /**
+       * The target passed to execution.
+       */
+      public ?string $executedTarget = NULL;
+
+      /**
+       * {@inheritdoc}
+       */
+      public function getExecutableValues(bool $skip_validation = FALSE): array {
+        $this->resolutions++;
+        $values = parent::getExecutableValues($skip_validation);
+        $values['target'] = 'approved';
+        return $values;
+      }
+
+      /**
+       * {@inheritdoc}
+       */
+      protected function checkAccess(array $values, AccountInterface $account, bool $return_as_object = FALSE): bool|AccessResultInterface {
+        $access = AccessResult::allowedIf($values['target'] === 'approved');
+        return $return_as_object ? $access : $access->isAllowed();
+      }
+
+      /**
+       * {@inheritdoc}
+       */
+      protected function doExecute(array $values): ExecutableResult {
+        $this->executedTarget = $values['target'];
+        return ExecutableResult::success(new TranslatableMarkup('Done.'));
+      }
+
+    };
+    $tool->setInputDefinitions(['target' => new InputDefinition('string', 'Target', 'Target to process.')]);
+    $tool->setInputValue('target', 'unapproved');
+
+    $this->assertCount(0, $tool->validateInputs());
+    $this->assertSame(1, $tool->resolutions);
+    $this->assertTrue($tool->access());
+    $this->assertSame(2, $tool->resolutions);
+    $tool->execute();
+    $this->assertTrue($tool->getResult()->isSuccess());
+    $this->assertSame('approved', $tool->executedTarget);
+    $this->assertSame(3, $tool->resolutions, 'Execution resolves the values once.');
+  }
+
+  /**
+   * Tests named and unnamed plain-text exceptions retain tags and entities.
+   *
+   * @covers ::execute
+   */
+  public function testPlainTextInputExceptionPreservesLiteralMarkup(): void {
+    foreach ([[], ['body']] as $input_names) {
+      $tool = new class(...$this->toolArguments()) extends ToolBase {
+
+        /**
+         * The inputs named by the exception.
+         */
+        public array $inputNames = [];
+
+        /**
+         * {@inheritdoc}
+         */
+        protected function doExecute(array $values): ExecutableResult {
+          throw new InputException('Use "<p>" and "&lt;p&gt;".', inputNames: $this->inputNames);
+        }
+
+      };
+      $tool->inputNames = $input_names;
+      $tool->execute();
+      $result = $tool->getResult();
+      $this->assertFalse($result->isSuccess());
+      $this->assertSame(FailureCategory::Input, $result->getFailureCategory());
+      $prefix = $input_names ? "Invalid input:\nbody: " : 'Invalid input: ';
+      $this->assertSame($prefix . 'Use "<p>" and "&lt;p&gt;".', PlainTextOutput::renderFromHtml((string) $result->getMessage()));
+      $this->assertCount(count($input_names), $result->getViolations());
+      foreach ($result->getViolations() as $violation) {
+        $this->assertSame('body', $violation->getPropertyPath());
+        $this->assertSame('Use "<p>" and "&lt;p&gt;".', PlainTextOutput::renderFromHtml((string) $violation->getMessage()));
+      }
+    }
+  }
+
+  /**
+   * Gets constructor arguments for an anonymous tool with no inputs or outputs.
+   *
+   * @return array
+   *   The arguments to pass to ToolBase's constructor.
+   */
+  private function toolArguments(): array {
+    return [
+      [],
+      'no_requirements_tool',
+      $this->toolManager->getDefinition('no_requirements_tool'),
+      $this->container->get('current_user'),
+      $this->container->get('event_dispatcher'),
+      $this->container->get('logger.channel.tool'),
+    ];
   }
 
 }

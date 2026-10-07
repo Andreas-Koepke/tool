@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Drupal\tool\Tool;
 
-use Drupal\Component\Render\PlainTextOutput;
 use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Access\AccessResultReasonInterface;
 use Drupal\Core\Session\AccountInterface;
@@ -152,13 +151,12 @@ final class ToolRunner {
     }
     catch (InputException $e) {
       // A value that cannot be stored at all, before validation gets to name
-      // it. The message is markup-safe text, decoded to plain text once here
-      // (#3583082); when the exception names its inputs the result carries
-      // one violation per input, the shape the validation path produces
-      // (#3583085). ToolBase::execute() already catches and categorizes
-      // everything past this point.
+      // it. InputException already holds plain text; when it names its
+      // inputs, carry one violation per input, the shape the validation
+      // path produces (#3583085). ToolBase::execute() already catches and
+      // categorizes everything past this point.
       assert($tool !== NULL);
-      $reason = PlainTextOutput::renderFromHtml($e->getMessage());
+      $reason = $e->getMessage();
       $violations = ToolMessages::inputViolations($e, $reason);
       $tool->setFailureResult(
         $violations->count() > 0 ? ToolMessages::invalidInput($violations) : new TranslatableMarkup('Invalid input: @message', ['@message' => $reason]),

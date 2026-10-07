@@ -165,16 +165,16 @@ final class ToolRunnerTest extends KernelTestBase {
   /**
    * Tests an InputException message reaches the caller as decoded plain text.
    *
-   * An InputException carries an already-rendered message, so the runner
-   * decodes it once; a quote arrives as ' and not as the &#039; entity that a
-   * second escape pass would leave (#3583082).
+   * InputException decodes markup objects at construction; the runner must
+   * preserve that plain text. A quote arrives as ' and not as the &#039;
+   * entity that a second escape pass would leave (#3583082).
    */
   public function testInputExceptionMessageDecodesOnce(): void {
     $this->setCurrentUser($this->createUser(['operate test tools', 'audit test tools']));
     $this->container->get('event_dispatcher')->addListener(
       ToolInputTransformEvent::class,
       static function (): void {
-        throw new InputException((string) new TranslatableMarkup('The @value input is not usable.', ['@value' => "'subject'"]));
+        throw new InputException(new TranslatableMarkup('The @value input is not usable.', ['@value' => "'subject'"]));
       },
     );
 
@@ -187,6 +187,34 @@ final class ToolRunnerTest extends KernelTestBase {
     $message = PlainTextOutput::renderFromHtml((string) $result->getMessage());
     $this->assertStringContainsString("'subject'", $message);
     $this->assertStringNotContainsString('&#039;', $message);
+  }
+
+  /**
+   * Tests named and unnamed plain-text exceptions retain tags and entities.
+   */
+  public function testPlainTextInputExceptionPreservesLiteralMarkup(): void {
+    $this->setCurrentUser($this->createUser(['operate test tools', 'audit test tools']));
+    $dispatcher = $this->container->get('event_dispatcher');
+    foreach ([[], ['subject']] as $input_names) {
+      $listener = static function () use ($input_names): void {
+        throw new InputException('Use "<p>" and "&lt;p&gt;".', inputNames: $input_names);
+      };
+      $dispatcher->addListener(ToolInputTransformEvent::class, $listener);
+      $invocation = $this->container->get('tool.runner')
+        ->run('declared_permission_tool', ['subject' => 'probe']);
+      $dispatcher->removeListener(ToolInputTransformEvent::class, $listener);
+
+      $result = $invocation->getResult();
+      $this->assertFalse($result->isSuccess());
+      $this->assertSame(FailureCategory::Input, $result->getFailureCategory());
+      $prefix = $input_names ? "Invalid input:\nsubject: " : 'Invalid input: ';
+      $this->assertSame($prefix . 'Use "<p>" and "&lt;p&gt;".', PlainTextOutput::renderFromHtml((string) $result->getMessage()));
+      $this->assertCount(count($input_names), $result->getViolations());
+      foreach ($result->getViolations() as $violation) {
+        $this->assertSame('subject', $violation->getPropertyPath());
+        $this->assertSame('Use "<p>" and "&lt;p&gt;".', PlainTextOutput::renderFromHtml((string) $violation->getMessage()));
+      }
+    }
   }
 
   /**

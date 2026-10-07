@@ -81,14 +81,14 @@ final class ToolMessages {
    *
    * The shape the validation path produces - the reason as the message,
    * the input's machine name as the property path - so a caller reads
-   * which input failed as data (#3583085). The reason arrives already
-   * decoded to plain text and is wrapped as markup-safe text here, so the
-   * rest of the pipeline escapes it exactly once.
+   * which input failed as data (#3583085). The reason arrives as plain
+   * text and is wrapped as markup-safe text here, so the rest of the
+   * pipeline escapes it exactly once.
    *
    * @param \Drupal\tool\Exception\InputException $exception
    *   The exception.
    * @param string $reason
-   *   Its message, decoded to plain text.
+   *   Its plain-text message.
    *
    * @return \Symfony\Component\Validator\ConstraintViolationList
    *   One violation per named input; empty when it names none.

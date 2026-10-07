@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Drupal\tool\Tool;
 
-use Drupal\Component\Render\PlainTextOutput;
 use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Logger\LoggerChannelInterface;
@@ -171,7 +170,7 @@ abstract class ToolBase extends PluginBase implements ToolInterface, ContainerFa
     try {
       // Validate the values execution receives, so a failure carries the
       // real violations and the tool never runs a value that was not checked.
-      $values = $this->resolveInputValues();
+      $values = $this->getExecutableValues(TRUE);
       $violations = $this->validateInputValues($values);
       if ($violations->count() > 0) {
         $this->result = ExecutableResult::failure(ToolMessages::invalidInput($violations), NULL, FailureCategory::Input, $violations);
@@ -183,11 +182,10 @@ abstract class ToolBase extends PluginBase implements ToolInterface, ContainerFa
       // Expected failures carry curated reason text that invokers surface so
       // callers can correct their input: an InputException from doExecute()
       // or a transform, or an \InvalidArgumentException a tool throws itself.
-      // An InputException's text is markup-safe and is decoded once here
-      // (#3583082); when it names its inputs the result also carries one
-      // violation per input and the text names each from its path
-      // (#3583085).
-      $reason = $e instanceof InputException ? PlainTextOutput::renderFromHtml($e->getMessage()) : $e->getMessage();
+      // InputException normalizes markup to plain text at construction.
+      // When it names its inputs, carry one violation per input and name
+      // each from its path (#3583085).
+      $reason = $e->getMessage();
       $violations = $e instanceof InputException ? ToolMessages::inputViolations($e, $reason) : new ConstraintViolationList();
       $this->result = ExecutableResult::failure(
         $violations->count() > 0 ? ToolMessages::invalidInput($violations) : new TranslatableMarkup('Invalid input: @message', ['@message' => $reason]),

@@ -150,6 +150,14 @@ state and whether it is idempotent, which callers use to decide how to treat it.
   validated. Declare a value-independent rule as `permission` and keep
   `checkAccess()` for what genuinely depends on the values.
 
+For an input error, throw `Drupal\tool\Exception\InputException` with the reason
+and `inputNames: ['input_name']`. Pass strings as plain text. For translated
+messages, pass the `TranslatableMarkup` object directly, without casting it to a
+string. The exception converts markup objects to plain text once; its
+`getMessage()` must not be HTML-decoded again. Literal strings such as `<p>` or
+`&lt;p&gt;` are preserved. Failed results expose one violation per named input
+through `getViolations()`, with the input name in the property path.
+
 You can also override **`checkRequirements(): void`** to assert static prerequisites,
 such as an API key being configured. Throw a
 `Drupal\tool\Exception\RequirementsException` with a message describing what is

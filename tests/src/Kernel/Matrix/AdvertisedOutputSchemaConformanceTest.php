@@ -202,6 +202,27 @@ class AdvertisedOutputSchemaConformanceTest extends KernelTestBase {
   }
 
   /**
+   * The timestamp output schema says what the wire carries, per path.
+   *
+   * Inputs widen to accept integer seconds (#3583005); an output is sent as
+   * core describes it, so its schema is not widened and the Unix-seconds
+   * note appears only where integer seconds are what arrives.
+   */
+  public function testTimestampOutputAdvertisesWhatTheWireCarries(): void {
+    $tool = $this->container->get('plugin.manager.tool')->createInstance('timestamp_output_tool');
+    $schema = $this->container->get('tool.definition_serializer')->normalizeOutputDefinitions($tool)['occurred_at'];
+    if (version_compare(\Drupal::VERSION, '11.1', '>=')) {
+      $this->assertSame('string', $schema['type'], 'Core sends an RFC 3339 string.');
+      $this->assertSame('date-time', $schema['format']);
+      $this->assertStringNotContainsString('Unix timestamp', $schema['description']);
+    }
+    else {
+      $this->assertSame('integer', $schema['type'], 'The legacy path sends integer seconds.');
+      $this->assertStringContainsString('A Unix timestamp in seconds.', $schema['description']);
+    }
+  }
+
+  /**
    * Tests that an empty map is sent as an object, at any depth.
    *
    * Covered for optional and required maps, top-level, as list items and as

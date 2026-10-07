@@ -228,16 +228,20 @@ class InputOutputDefinitionNormalizer extends ComplexDataNormalizer {
       // The legacy path keeps integer seconds; core (11.1+) describes a
       // timestamp as an RFC 3339 date-time string. The coercion subscriber
       // accepts integer seconds - the most natural spelling - either way, so
-      // on the core path widen the advertised type to accept it too; a strict
-      // invoker (the MCP bridge validates arguments against the schema)
-      // otherwise rejects a bare integer at the gate. JSON Schema applies
-      // `format` to string instances only, so the union keeps the date-time
-      // annotation valid (#3583005).
+      // on the core path widen the advertised input type to accept it too; a
+      // strict invoker (the MCP bridge validates arguments against the
+      // schema) otherwise rejects a bare integer at the gate. JSON Schema
+      // applies `format` to string instances only, so the union keeps the
+      // date-time annotation valid (#3583005). An output is not widened: the
+      // output transform sends the string core describes, so its schema stays
+      // core's, and the note names integer seconds only where they occur.
       elseif ($this->getDataDefinition($object)->getDataType() === 'timestamp') {
-        if (($schema['type'] ?? NULL) === 'string') {
+        if (($schema['type'] ?? NULL) === 'string' && !$object instanceof OutputDefinitionInterface) {
           $schema['type'] = ['string', 'integer'];
         }
-        $type_note = 'A Unix timestamp in seconds.';
+        if (in_array('integer', (array) ($schema['type'] ?? []), TRUE)) {
+          $type_note = 'A Unix timestamp in seconds.';
+        }
       }
       // Core's DateTimeIso8601Normalizer schema says `date` (its date-only
       // field case), but bare typed data normalizes to - and the coercion

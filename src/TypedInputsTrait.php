@@ -567,9 +567,9 @@ trait TypedInputsTrait {
    * Resolves every input to the value validation and execution use.
    *
    * The getExecutableValues() accessor validates this array and throws the
-   * violations as an InputException; validateInputs() reads it unvalidated
-   * through that public accessor, so a subclass override of the accessor
-   * applies to validation and execution alike. The explicit-NULL rule below
+   * violations as an InputException; validateInputs() reads it through that
+   * public accessor with validation skipped, so a subclass override of the
+   * accessor applies to validation and execution alike. The explicit-NULL rule below
    * is why both share one resolver: it reports a required input set to NULL
    * as a violation instead of the ContextException the default would throw
    * (#3583094).

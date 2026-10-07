@@ -292,6 +292,9 @@ class TypedInputsValidationTest extends KernelTestBase {
    */
   #[DataProvider('mapConstraintProvider')]
   public function testValidatesMapDefinitionConstraints(array $value, array $expected): void {
+    if (version_compare(\Drupal::VERSION, '11.0.0', '<')) {
+      $this->markTestSkipped('Core 10 recurses into map properties and entity fields on a non-root validation with explicit constraints; see https://www.drupal.org/project/tool/issues/3583093');
+    }
     $violations = $this->getTool()->validateInputValue(
       $this->getConstrainedMapDefinition(),
       $value,
@@ -459,6 +462,9 @@ class TypedInputsValidationTest extends KernelTestBase {
    */
   #[DataProvider('structureReadingMapConstraintProvider')]
   public function testValidatesStructureReadingMapConstraints(array $constraints, array $value, array $expected): void {
+    if (version_compare(\Drupal::VERSION, '11.0.0', '<')) {
+      $this->markTestSkipped('Core 10 recurses into map properties and entity fields on a non-root validation with explicit constraints; see https://www.drupal.org/project/tool/issues/3583093');
+    }
     $violations = $this->getTool()->validateInputValue(
       $this->getStructuredMapDefinition($constraints),
       $value,
@@ -612,6 +618,9 @@ class TypedInputsValidationTest extends KernelTestBase {
    * @covers ::validateDeclaredConstraints
    */
   public function testDeclaredMapConstraintsSkipEntityValidation(): void {
+    if (version_compare(\Drupal::VERSION, '11.0.0', '<')) {
+      $this->markTestSkipped('Core 10 recurses into map properties and entity fields on a non-root validation with explicit constraints; see https://www.drupal.org/project/tool/issues/3583093');
+    }
     $definition = new MapInputDefinition(
       label: 'Assignment',
       description: 'A map holding an account.',

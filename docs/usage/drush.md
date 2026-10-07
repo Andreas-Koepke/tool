@@ -181,8 +181,9 @@ the input and what is wrong with it. A denial carries the reason the tool
 gives, when it gives one:
 
 ```text
-Input validation failed for tool 'send_email': Input recipient: This value should not be null.
-Access denied for tool 'send_email': The 'send emails' permission is required.
+Invalid input:
+Input recipient: This value should not be null.
+Access denied for tool send_email. The 'send emails' permission is required.
 ```
 
 The order matters twice over. An account without the declared permission is
@@ -198,7 +199,7 @@ With `--json`, a failure before the tool runs is one document with `success`
 ```json
 {
   "success": false,
-  "error": "Access denied for tool 'send_email': The 'send emails' permission is required.",
+  "error": "Access denied for tool send_email. The 'send emails' permission is required.",
   "error_type": "access_denied"
 }
 ```

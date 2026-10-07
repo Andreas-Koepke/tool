@@ -1,0 +1,243 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Drupal\Tests\tool\Kernel\Tool;
+
+use Drupal\Component\Render\PlainTextOutput;
+use Drupal\Core\Session\AnonymousUserSession;
+use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\KernelTests\KernelTestBase;
+use Drupal\Tests\user\Traits\UserCreationTrait;
+use Drupal\tool\Event\ToolInputTransformEvent;
+use Drupal\tool\Exception\InputException;
+use Drupal\tool\FailureCategory;
+use Drupal\user\Entity\User;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+
+/**
+ * Tests the runner owns the invoker contract by construction.
+ *
+ * The sequence the docs ask every invoker to follow - declared permission
+ * before any caller value is processed, inputs, validation, access(),
+ * execute() - and the one-call-one-identity rule (#3583078, phase 1).
+ *
+ * @group tool
+ */
+#[RunTestsInSeparateProcesses]
+final class ToolRunnerTest extends KernelTestBase {
+
+  use UserCreationTrait;
+
+  /**
+   * {@inheritdoc}
+   */
+  protected static $modules = [
+    'system',
+    'tool',
+    'tool_test',
+    'user',
+  ];
+
+  /**
+   * The number of input transform events fired.
+   */
+  private int $transforms = 0;
+
+  /**
+   * The current-user ID observed while each transform event fired.
+   *
+   * @var int[]
+   */
+  private array $transformIdentities = [];
+
+  /**
+   * {@inheritdoc}
+   */
+  protected function setUp(): void {
+    parent::setUp();
+    $this->installEntitySchema('user');
+    // The first account gets uid 1, which passes every permission check, so
+    // it must exist before any account under test is created.
+    $this->createUser();
+    $this->container->get('event_dispatcher')
+      ->addListener(ToolInputTransformEvent::class, function (): void {
+        $this->transforms++;
+        $this->transformIdentities[] = (int) \Drupal::currentUser()->id();
+      });
+  }
+
+  /**
+   * Tests the declared permission denies before the tool is instantiated.
+   */
+  public function testPermissionDeniesBeforeInstantiation(): void {
+    $this->setCurrentUser($this->createUser());
+
+    $invocation = $this->container->get('tool.runner')
+      ->run('declared_permission_tool', ['subject' => 'probe']);
+
+    $result = $invocation->getResult();
+    $this->assertFalse($result->isSuccess());
+    $this->assertSame(FailureCategory::Access, $result->getFailureCategory());
+    $this->assertStringContainsString('Access denied for tool declared_permission_tool', (string) $result->getMessage());
+    $this->assertSame(0, $this->transforms, 'The denial happened before any input transform event fired.');
+    $this->assertFalse($invocation->hasResolvedInputs());
+    $this->expectException(\BadMethodCallException::class);
+    $invocation->getInputValue('subject');
+  }
+
+  /**
+   * Tests an explicit account runs as that account, then restores.
+   */
+  public function testExplicitAccountSwitchesForTheDuration(): void {
+    $bystander = $this->createUser();
+    $this->setCurrentUser($bystander);
+    $granted = $this->createUser(['operate test tools', 'audit test tools']);
+
+    $invocation = $this->container->get('tool.runner')
+      ->run('declared_permission_tool', ['subject' => 'probe'], account: $granted);
+
+    $this->assertTrue($invocation->getResult()->isSuccess());
+    $this->assertGreaterThan(0, $this->transforms, 'A granted run fires input transform events.');
+    // One call, one identity: input processing ran as the explicit account.
+    $this->assertSame([(int) $granted->id()], array_unique($this->transformIdentities));
+    // And the identity was restored afterwards.
+    $this->assertSame((int) $bystander->id(), (int) $this->container->get('current_user')->id());
+  }
+
+  /**
+   * Tests a blocked run-as target is denied before any switch.
+   *
+   * "Blocked" is an authentication state core's account switcher does not
+   * police, so the runner enforces it at the shared entry point: a blocked
+   * explicit account is refused with an Access failure and nothing runs as
+   * it, even though its role permissions would otherwise pass the gate.
+   */
+  public function testBlockedRunAsAccountIsDenied(): void {
+    $bystander = $this->createUser();
+    $this->setCurrentUser($bystander);
+    $blocked = $this->createUser(['operate test tools', 'audit test tools']);
+    $blocked->block();
+    $blocked->save();
+
+    $transforms = $this->transforms;
+    $invocation = $this->container->get('tool.runner')
+      ->run('declared_permission_tool', ['subject' => 'probe'], account: $blocked);
+
+    $result = $invocation->getResult();
+    $this->assertFalse($result->isSuccess());
+    $this->assertSame(FailureCategory::Access, $result->getFailureCategory());
+    $this->assertStringContainsString('The account is blocked.', (string) $result->getMessage());
+    $this->assertFalse($invocation->hasResolvedInputs(), 'No tool was instantiated for a blocked target.');
+    $this->assertSame($transforms, $this->transforms, 'No input was processed for a blocked target.');
+    // The current user was never switched away.
+    $this->assertSame((int) $bystander->id(), (int) $this->container->get('current_user')->id());
+  }
+
+  /**
+   * Tests an anonymous run-as target is not treated as blocked.
+   *
+   * Anonymous is a legitimate run-as identity, and the guard excludes it
+   * explicitly rather than by type: the anonymous session is not a
+   * UserInterface, but the anonymous user entity is, and it carries status 0
+   * - so without the isAnonymous() check a loaded uid-0 account would report
+   * blocked and be wrongly denied.
+   */
+  public function testAnonymousRunAsTargetIsExempt(): void {
+    $granted = ['operate test tools', 'audit test tools'];
+
+    // The anonymous session object is not a UserInterface.
+    $this->setCurrentUser($this->createUser($granted));
+    $invocation = $this->container->get('tool.runner')
+      ->run('no_requirements_tool', account: new AnonymousUserSession());
+    $this->assertTrue($invocation->getResult()->isSuccess(), 'The anonymous session runs.');
+
+    // The anonymous user entity is a UserInterface that reports blocked; the
+    // guard must still let it through.
+    $this->setCurrentUser($this->createUser($granted));
+    $anonymous = User::getAnonymousUser();
+    $this->assertTrue($anonymous->isBlocked(), 'The anonymous entity reports blocked.');
+    $invocation = $this->container->get('tool.runner')
+      ->run('no_requirements_tool', account: $anonymous);
+    $this->assertTrue($invocation->getResult()->isSuccess(), 'The anonymous entity runs.');
+  }
+
+  /**
+   * Tests an InputException message reaches the caller as decoded plain text.
+   *
+   * An InputException carries an already-rendered message, so the runner
+   * decodes it once; a quote arrives as ' and not as the &#039; entity that a
+   * second escape pass would leave (#3583082).
+   */
+  public function testInputExceptionMessageDecodesOnce(): void {
+    $this->setCurrentUser($this->createUser(['operate test tools', 'audit test tools']));
+    $this->container->get('event_dispatcher')->addListener(
+      ToolInputTransformEvent::class,
+      static function (): void {
+        throw new InputException((string) new TranslatableMarkup('The @value input is not usable.', ['@value' => "'subject'"]));
+      },
+    );
+
+    $invocation = $this->container->get('tool.runner')
+      ->run('declared_permission_tool', ['subject' => 'probe']);
+
+    $result = $invocation->getResult();
+    $this->assertFalse($result->isSuccess());
+    $this->assertSame(FailureCategory::Input, $result->getFailureCategory());
+    $message = PlainTextOutput::renderFromHtml((string) $result->getMessage());
+    $this->assertStringContainsString("'subject'", $message);
+    $this->assertStringNotContainsString('&#039;', $message);
+  }
+
+  /**
+   * Tests invalid input fails with the Input category after the gate.
+   */
+  public function testValidationFailure(): void {
+    $this->setCurrentUser($this->createUser(['operate test tools', 'audit test tools']));
+
+    $invocation = $this->container->get('tool.runner')
+      ->run('declared_permission_tool');
+
+    $result = $invocation->getResult();
+    $this->assertFalse($result->isSuccess());
+    $this->assertSame(FailureCategory::Input, $result->getFailureCategory());
+    $this->assertStringContainsString('subject', (string) $result->getMessage());
+    // Resolved inputs stay readable on failed calls, for consumers that
+    // mirror them.
+    $this->assertTrue($invocation->hasResolvedInputs());
+    $this->assertArrayHasKey('subject', $invocation->getInputDefinitions());
+  }
+
+  /**
+   * Tests the tool's own access rule denies with the Access category.
+   */
+  public function testCheckAccessDenial(): void {
+    $this->setCurrentUser($this->createUser());
+
+    $invocation = $this->container->get('tool.runner')
+      ->run('permission_gated_tool');
+
+    $result = $invocation->getResult();
+    $this->assertFalse($result->isSuccess());
+    $this->assertSame(FailureCategory::Access, $result->getFailureCategory());
+    // The reason rides inside the markup-safe message; text consumers
+    // decode it at their boundary (#3583042).
+    $this->assertStringContainsString("'administer users' permission is required", PlainTextOutput::renderFromHtml((string) $result->getMessage()));
+  }
+
+  /**
+   * Tests a successful run exposes the result and the resolved inputs.
+   */
+  public function testSuccessfulRun(): void {
+    $this->setCurrentUser($this->createUser(['operate test tools', 'audit test tools']));
+
+    $invocation = $this->container->get('tool.runner')
+      ->run('declared_permission_tool', ['subject' => 'probe']);
+
+    $this->assertTrue($invocation->getResult()->isSuccess());
+    $this->assertSame('Done.', (string) $invocation->getResult()->getMessage());
+    $this->assertSame('probe', $invocation->getInputValue('subject'));
+    $this->assertSame([], $invocation->getFormattedResult()->getContextValues());
+  }
+
+}

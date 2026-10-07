@@ -71,7 +71,7 @@ final class DeclaredPermissionDenialTest extends KernelTestBase {
     $this->assertFalse($tool->hasExecuted());
     $result = $tool->getResult();
     $this->assertFalse($result->isSuccess());
-    $this->assertStringContainsString('Tool plugin access denied', (string) $result->getMessage());
+    $this->assertStringContainsString('Access denied for tool declared_permission_tool.', (string) $result->getMessage());
     $this->assertSame(FailureCategory::Access, $result->getFailureCategory());
     $this->assertSame(0, $transforms, 'The denial happened before any input transform event fired.');
 
@@ -82,7 +82,7 @@ final class DeclaredPermissionDenialTest extends KernelTestBase {
     $this->assertFalse($output['success']);
     $this->assertSame([], $output['outputs']);
     $this->assertArrayNotHasKey('input_schema', $output);
-    $this->assertStringStartsWith('Tool plugin access denied: ', $output['message']);
+    $this->assertStringStartsWith('Access denied for tool declared_permission_tool. The', $output['message']);
   }
 
   /**

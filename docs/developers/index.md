@@ -46,8 +46,24 @@ tool's own code branching on the caller.
 
 ## Invoking a tool
 
-An invoker - anything that runs a tool for a caller, such as the `tool:run`
-command, the Explorer's execute form, or an AI connector - follows one sequence:
+The `tool.runner` service performs the whole sequence below in one call, and
+is the recommended way to run a tool:
+
+```php
+$invocation = \Drupal::service('tool.runner')
+  ->run('my_tool', values: ['name' => 'value']);
+$result = $invocation->getResult();
+```
+
+An explicit `account:` argument means "run as": the runner switches the
+current user for the duration, so access, per-result filtering, and
+attribution all see one identity. The returned invocation carries the
+result, the formatted result (message, hints, wire-shaped values), and the
+input values as the transform pipeline resolved them.
+
+An invoker that drives the stages itself - such as the Explorer's execute
+form, which builds widgets and collects values interactively - follows the
+same sequence by hand:
 
 1. **Check the declared permission** with
    `ToolManager::checkPermission($definition, $account)` before processing any

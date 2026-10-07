@@ -54,8 +54,7 @@ class ToolRunCommandTest extends DrushCommandTestBase {
     $command = new ToolRunCommand(
       $this->toolManager,
       $this->container->get('entity_type.manager'),
-      $this->container->get('account_switcher'),
-      $this->container->get('current_user'),
+      $this->container->get('tool.runner'),
     );
     $this->configureCommand($command, $input, $output);
     return $command;
@@ -85,7 +84,7 @@ class ToolRunCommandTest extends DrushCommandTestBase {
 
     $content = $output->fetch();
     $this->assertSame(DrushCommands::EXIT_FAILURE, $result);
-    $this->assertStringContainsString("Access denied for tool 'declared_permission_tool'", $content);
+    $this->assertStringContainsString("Access denied for tool declared_permission_tool.", $content);
     $this->assertStringContainsString('Ran as anonymous (uid 0)', $content);
     $this->assertStringNotContainsString('Running tool:', $content);
     $this->assertSame(0, $transforms, 'The denial happened before any input transform event fired.');
@@ -164,7 +163,7 @@ class ToolRunCommandTest extends DrushCommandTestBase {
 
     $content = $output->fetch();
     $this->assertSame(DrushCommands::EXIT_FAILURE, $result);
-    $this->assertStringContainsString("Access denied for tool 'declared_permission_tool'", $content);
+    $this->assertStringContainsString("Access denied for tool declared_permission_tool.", $content);
     // An explicit --uid was passed, so no anonymous hint.
     $this->assertStringNotContainsString('Ran as anonymous', $content);
     $this->assertStringNotContainsString('Running tool:', $content);
@@ -497,7 +496,7 @@ class ToolRunCommandTest extends DrushCommandTestBase {
 
     $content = $output->fetch();
     $this->assertSame(DrushCommands::EXIT_FAILURE, $result);
-    $this->assertStringContainsString("Access denied for tool 'permission_gated_tool': The 'administer users' permission is required.", $content);
+    $this->assertStringContainsString("Access denied for tool permission_gated_tool. The 'administer users' permission is required.", $content);
     $this->assertStringNotContainsString('Running tool:', $content);
   }
 
@@ -515,12 +514,12 @@ class ToolRunCommandTest extends DrushCommandTestBase {
 
     $command->runTool('permission_gated_tool', ['input' => [], 'json' => TRUE, 'uid' => NULL]);
     $decoded = json_decode($output->fetch(), TRUE);
-    $this->assertSame("Access denied for tool 'permission_gated_tool': The 'administer users' permission is required. $hint", $decoded['error']);
+    $this->assertSame("Access denied for tool permission_gated_tool. The 'administer users' permission is required. $hint", $decoded['error']);
     $this->assertSame('access_denied', $decoded['error_type']);
 
     $command->runTool('permission_gated_tool', ['input' => [], 'json' => TRUE, 'uid' => FALSE]);
     $decoded = json_decode($output->fetch(), TRUE);
-    $this->assertSame("Access denied for tool 'permission_gated_tool': The 'administer users' permission is required.", $decoded['error']);
+    $this->assertSame("Access denied for tool permission_gated_tool. The 'administer users' permission is required.", $decoded['error']);
 
     $command->runTool('access_denied_tool', ['input' => [], 'json' => FALSE, 'uid' => 1]);
     $this->assertStringNotContainsString($hint, $output->fetch());
@@ -542,7 +541,7 @@ class ToolRunCommandTest extends DrushCommandTestBase {
 
     $content = $output->fetch();
     $this->assertSame(DrushCommands::EXIT_FAILURE, $result);
-    $this->assertStringContainsString("Access denied for tool 'access_denied_tool': Denied by design.", $content);
+    $this->assertStringContainsString("Access denied for tool access_denied_tool. Denied by design.", $content);
     $this->assertStringNotContainsString('Running tool:', $content);
   }
 
@@ -566,7 +565,7 @@ class ToolRunCommandTest extends DrushCommandTestBase {
 
     $content = $output->fetch();
     $this->assertSame(DrushCommands::EXIT_FAILURE, $result);
-    $this->assertStringContainsString("Input validation failed for tool 'numeric_input_tool': Input number: This value should not be null.", $content);
+    $this->assertStringContainsString("Invalid input:\nInput number: This value should not be null.", $content);
     $this->assertStringNotContainsString('Access denied', $content);
     $this->assertStringNotContainsString('Running tool:', $content);
   }
@@ -624,25 +623,25 @@ class ToolRunCommandTest extends DrushCommandTestBase {
         'locked_input_tool',
         ['input' => ['{"api_mode":"changed"}'], 'json' => TRUE, 'uid' => 1],
         'invalid_input',
-        "Error setting input 'api_mode': The api_mode input is locked and cannot be changed.",
+        "Invalid input: The api_mode input is locked and cannot be changed.",
       ],
       'missing required input' => [
         'numeric_input_tool',
         ['input' => [], 'json' => TRUE, 'uid' => 1],
         'invalid_input',
-        "Input validation failed for tool 'numeric_input_tool': Input number: This value should not be null.",
+        "Invalid input:\nInput number: This value should not be null.",
       ],
       'access denied' => [
         'access_denied_tool',
         ['input' => [], 'json' => TRUE, 'uid' => 1],
         'access_denied',
-        "Access denied for tool 'access_denied_tool': Denied by design.",
+        "Access denied for tool access_denied_tool. Denied by design.",
       ],
       'invalid output' => [
         'invalid_output_tool',
         ['input' => [], 'json' => TRUE, 'uid' => 1],
         'execution_failed',
-        'Execution failed: Invalid values given. Values must be represented as an associative array.',
+        "Error running tool 'invalid_output_tool': Invalid values given. Values must be represented as an associative array.",
       ],
     ];
   }

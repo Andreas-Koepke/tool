@@ -7,6 +7,10 @@ services:
     class: Drupal\tool\TypedData\Adapter\TypedDataAdapterManager
     parent: default_plugin_manager
 
+  tool.runner:
+    class: Drupal\tool\Tool\ToolRunner
+    arguments: ['@plugin.manager.tool', '@account_switcher', '@current_user']
+
   tool.normalizer.context_definition:
     class: Drupal\tool\Normalizer\ContextDefinitionNormalizer
     arguments: ['@event_dispatcher']

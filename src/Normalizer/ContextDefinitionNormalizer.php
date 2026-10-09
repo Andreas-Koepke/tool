@@ -113,17 +113,18 @@ class ContextDefinitionNormalizer extends ComplexDataNormalizer {
 
   /**
    * Get combined description from label and description.
+   *
+   * A definition without a description gets none: the label already travels
+   * as the title, and repeating it as the description is noise for a reader
+   * and tokens for a model.
    */
   protected function getDescription(InputDefinitionInterface|OutputDefinitionInterface|ContextDefinitionInterface $definition) : ?string {
-    if ($description = (string) $definition->getLabel()) {
-      if ((string) $definition->getDescription()) {
-        $description .= ': ' . (string) $definition->getDescription();
-      }
+    $text = (string) $definition->getDescription();
+    if ($text === '') {
+      return NULL;
     }
-    else {
-      $description = (string) $definition->getDescription();
-    }
-    return $description ?: NULL;
+    $label = (string) $definition->getLabel();
+    return $label === '' ? $text : $label . ': ' . $text;
   }
 
   /**
@@ -177,7 +178,9 @@ class ContextDefinitionNormalizer extends ComplexDataNormalizer {
         }
       }
       elseif ($object instanceof ListDataDefinition) {
-        $schema['description'] = $this->getDescription($object);
+        if ($description = $this->getDescription($object)) {
+          $schema['description'] = $description;
+        }
         if ($object->getItemDefinition()) {
           $schema['items'] = $this->serializer->normalize($object->getItemDefinition(), 'json_schema', $context);
         }
@@ -279,10 +282,10 @@ class ContextDefinitionNormalizer extends ComplexDataNormalizer {
     if (empty($schema['description']) && $description = $this->getDescription($object)) {
       $schema['description'] = (string) $description;
     }
-    // The label is kept merged into the description because most LLM clients
-    // only surface `description`; `title` duplicates it for consumers that
-    // render titles (schema forms, docs). A clean title/description split is
-    // a prompt-visible change deferred to a follow-up issue.
+    // A label is merged into a description that exists because most LLM
+    // clients only surface `description`; `title` duplicates it for consumers
+    // that render titles (schema forms, docs). A clean title/description
+    // split is a prompt-visible change deferred to a follow-up issue.
     if (empty($schema['title']) && $label = (string) $object->getLabel()) {
       $schema['title'] = $label;
     }
@@ -344,6 +347,22 @@ class ContextDefinitionNormalizer extends ComplexDataNormalizer {
   }
 
   /**
+   * Gets the choices of a Choice constraint, calling its callback if needed.
+   *
+   * @param \Symfony\Component\Validator\Constraints\Choice $choice
+   *   The constraint.
+   *
+   * @return array
+   *   The choices, or an empty array if none are declared.
+   */
+  protected function getChoices(Choice $choice): array {
+    if ($choice->choices !== NULL) {
+      return $choice->choices;
+    }
+    return is_callable($choice->callback) ? call_user_func($choice->callback) : [];
+  }
+
+  /**
    * Maps validation constraints of a single value onto a JSON Schema.
    *
    * @param array $constraints
@@ -368,7 +387,10 @@ class ContextDefinitionNormalizer extends ComplexDataNormalizer {
       }
     }
     if (isset($constraints['Choice'])) {
-      if (isset($constraints['Choice']['choices'])) {
+      if ($constraints['Choice'] instanceof Choice) {
+        $schema['enum'] = $this->getChoices($constraints['Choice']);
+      }
+      elseif (isset($constraints['Choice']['choices'])) {
         $schema['enum'] = $constraints['Choice']['choices'];
       }
       elseif (isset($constraints['Choice']['callback'])) {
@@ -380,9 +402,7 @@ class ContextDefinitionNormalizer extends ComplexDataNormalizer {
     }
     if (isset($constraints['AllowedValues'])) {
       if ($constraints['AllowedValues'] instanceof Choice) {
-        /** @var \Symfony\Component\Validator\Constraints\Choice $choice */
-        $choice = $constraints['AllowedValues'];
-        $schema['enum'] = $choice->choices;
+        $schema['enum'] = $this->getChoices($constraints['AllowedValues']);
       }
       elseif (isset($constraints['AllowedValues']['choices'])) {
         $schema['enum'] = $constraints['AllowedValues']['choices'];

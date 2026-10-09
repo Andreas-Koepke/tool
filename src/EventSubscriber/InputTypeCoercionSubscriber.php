@@ -361,7 +361,10 @@ final class InputTypeCoercionSubscriber implements EventSubscriberInterface {
       }
       $constraint = $constraints[$name];
       if ($constraint instanceof Choice) {
-        return $constraint->choices ?? [];
+        if ($constraint->choices !== NULL) {
+          return $constraint->choices;
+        }
+        return \is_callable($constraint->callback) ? \call_user_func($constraint->callback) : [];
       }
       if (\is_array($constraint)) {
         if (isset($constraint['choices'])) {

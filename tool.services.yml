@@ -1,7 +1,13 @@
+parameters:
+  # Replaced at container build by \Drupal\tool\DependencyInjection\ToolMethodPass
+  # with the classes of services that carry #[ToolMethod] methods.
+  tool.method_tools: []
+
 services:
   plugin.manager.tool:
     class: Drupal\tool\Tool\ToolManager
     parent: default_plugin_manager
+    arguments: ['@entity_type.manager', '@config.typed', '@entity_type.bundle.info', '%tool.method_tools%', '@logger.channel.tool']
 
   plugin.manager.tool.typed_data_adapter:
     class: Drupal\tool\TypedData\Adapter\TypedDataAdapterManager

@@ -8,6 +8,8 @@ use Drupal\KernelTests\KernelTestBase;
 use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
 use Drupal\Tests\tool\Traits\SchemaSampleGeneratorTrait;
+use Drupal\user\Entity\Role;
+use Drupal\user\Entity\User;
 use JsonSchema\Validator;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
@@ -56,6 +58,11 @@ class AdvertisedSchemaAcceptanceTest extends KernelTestBase {
   protected Node $node;
 
   /**
+   * An unsaved user entity used as the sample for user inputs.
+   */
+  protected User $user;
+
+  /**
    * {@inheritdoc}
    */
   protected function setUp(): void {
@@ -72,6 +79,9 @@ class AdvertisedSchemaAcceptanceTest extends KernelTestBase {
     $this->node = Node::create([
       'type' => 'article',
       'title' => 'Sample node',
+    ]);
+    $this->user = User::create([
+      'name' => 'sample',
     ]);
   }
 
@@ -130,6 +140,28 @@ class AdvertisedSchemaAcceptanceTest extends KernelTestBase {
       ],
       'entity_output_tool' => [
         'entity' => $this->node,
+      ],
+      // Method tools built from tool_test.notebook take a user entity.
+      'notebook_count' => [
+        'account' => $this->user,
+      ],
+      'tool_test.notebook.owner' => [
+        'account' => $this->user,
+      ],
+      'tool_test.notebook.count_many' => [
+        'accounts' => [$this->user],
+      ],
+      'typed_entity_tool' => [
+        'account' => $this->user,
+      ],
+      'typed_permission_entity_tool' => [
+        'account' => $this->user,
+      ],
+      'typed_optional_entity_tool' => [
+        'account' => $this->user,
+      ],
+      'tool_test.notebook.describe_role' => [
+        'role' => Role::create(['id' => 'sample', 'label' => 'Sample']),
       ],
       // The bundle input refines to the entity type's bundles once
       // entity_type arrives; the pre-refinement schema cannot know them.

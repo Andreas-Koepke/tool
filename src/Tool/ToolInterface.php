@@ -228,6 +228,11 @@ interface ToolInterface extends ExecutableResultInterface, TypedInputsInterface,
    * ::checkRequirements() is not consulted here; it is a configuration-time
    * signal, not a runtime gate.
    *
+   * The check runs against the resolved input values, so the inputs must be
+   * set and valid first. Called before setInputValue(), or with a value that
+   * fails validation, it returns forbidden, which reads the same as a
+   * permission denial from the outside.
+   *
    * @param \Drupal\Core\Session\AccountInterface|null $account
    *   The account to check access for. If NULL, current user should be used.
    * @param bool $return_as_object

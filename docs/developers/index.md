@@ -9,6 +9,10 @@ the tool manager.
 - **Tool plugins.** Define a tool by adding a class under
   `src/Plugin/tool/Tool/` with the `#[Tool]` attribute, extending `ToolBase`. See
   [Creating a tool](creating-a-tool.md).
+- **Service methods.** Expose a public method of an existing service as a tool by
+  adding `#[ToolMethod]` to it. Inputs, outputs, and descriptions come from the
+  signature and docblock. See
+  [Exposing service methods as tools](tool-methods.md).
 - **Typed data adapters.** The type system that maps input and output definitions to
   form elements and config schema is itself a plugin type,
   `Plugin/tool/TypedData/Adapter/`. Add an adapter to support a new data type. See

@@ -35,6 +35,7 @@ nav:
   - For Developers:
       - Overview: developers/index.md
       - Creating a tool: developers/creating-a-tool.md
+      - Exposing service methods as tools: developers/tool-methods.md
       - Input and output definitions: developers/input-output-definitions.md
       - Events: developers/events.md
       - Entity handles: developers/entity-handles.md

@@ -19,6 +19,8 @@ use Drupal\tool\ExecutableResult;
 use Drupal\tool\Exception\InputException;
 use Drupal\tool\FailureCategory;
 use Drupal\tool\FormattedExecutableResult;
+use Drupal\tool\Tool\Method\MethodSignature;
+use Drupal\tool\Tool\Method\TypedInvocationTrait;
 use Drupal\tool\ToolMessages;
 use Drupal\tool\TypedInputsTrait;
 use Drupal\tool\TypedOutputsTrait;
@@ -35,6 +37,7 @@ abstract class ToolBase extends PluginBase implements ToolInterface, ContainerFa
     TypedInputsTrait::setInputValue as doSetInputValue;
   }
   use TypedOutputsTrait;
+  use TypedInvocationTrait;
 
   /**
    * The result of the tool execution.
@@ -253,8 +256,12 @@ abstract class ToolBase extends PluginBase implements ToolInterface, ContainerFa
   /**
    * Executes the tool with the provided values.
    *
-   * This method is called by the `execute()` method and should contain the
-   * logic for executing the tool. It should return an ExecutableResult object.
+   * Called by execute() with the validated input values. A plugin either
+   * overrides this and returns an ExecutableResult, or declares a public
+   * typed __invoke() and leaves this alone: the parameters of __invoke()
+   * are then the inputs, its return value the output, and this default
+   * calls it with the values as named arguments. Discovery rejects a plugin
+   * that does neither. See docs/developers/creating-a-tool.md.
    *
    * @param array $values
    *   The values to execute the tool with.
@@ -262,7 +269,33 @@ abstract class ToolBase extends PluginBase implements ToolInterface, ContainerFa
    * @return \Drupal\tool\ExecutableResult
    *   The result of the tool execution.
    */
-  abstract protected function doExecute(array $values): ExecutableResult;
+  protected function doExecute(array $values): ExecutableResult {
+    $definition = $this->getPluginDefinition();
+    assert($definition instanceof ToolDefinition);
+    return $this->invokeTyped(
+      \Closure::fromCallable([$this, '__invoke']),
+      $values,
+      new TranslatableMarkup('@label completed.', ['@label' => $definition->getLabel()]),
+      static::class . '::__invoke()',
+    );
+  }
+
+  /**
+   * The signature of the typed method behind this tool.
+   *
+   * @throws \LogicException
+   *   When the plugin has no typed method, which discovery guarantees never
+   *   reaches execution for a plugin created through the tool manager.
+   */
+  protected function typedMethodSignature(): MethodSignature {
+    $definition = $this->getPluginDefinition();
+    assert($definition instanceof ToolDefinition);
+    $signature = $definition->getSignature();
+    if ($signature === NULL) {
+      throw new \LogicException(sprintf('%s neither overrides doExecute() nor declares a public __invoke() method.', static::class));
+    }
+    return $signature;
+  }
 
   /**
    * {@inheritdoc}
@@ -293,6 +326,11 @@ abstract class ToolBase extends PluginBase implements ToolInterface, ContainerFa
     $check = $this->checkAccess($values, $account, TRUE);
     // A bare bool carries no cacheability metadata, so it must not be cached.
     $result = $permission_access->andIf(is_bool($check) ? AccessResult::allowedIf($check)->setCacheMaxAge(0) : $check);
+    // The operations a typed tool declares with #[ToolEntityInput] hold
+    // whatever checkAccess() decides, so an override cannot drop them.
+    if ($definition->getSignature()?->entityAccess) {
+      $result = $result->andIf($this->declaredEntityAccess($values, $account)[0]);
+    }
     return $return_as_object ? $result : $result->isAllowed();
   }
 

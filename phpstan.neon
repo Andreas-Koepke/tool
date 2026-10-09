@@ -26,5 +26,10 @@ parameters:
     -
       identifier: interface.extendsDeprecatedInterface
       path: src/Tool/ToolInterface.php
+    # The fixture misplaces #[ToolInput] on purpose to prove discovery
+    # rejects it.
+    -
+      identifier: attribute.target
+      path: tests/modules/tool_test/src/Method/InputOnMethodFixture.php
   bootstrapFiles:
     - phpstan-bootstrap.php

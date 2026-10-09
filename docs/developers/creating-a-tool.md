@@ -121,7 +121,8 @@ state and whether it is idempotent, which callers use to decide how to treat it.
 
 ## Implementing the tool
 
-`ToolBase` requires `doExecute()` and an access rule:
+A `ToolBase` plugin either overrides `doExecute()` or declares a typed
+`__invoke()` (see [Typed tools](#typed-tools)), and needs an access rule:
 
 - **`doExecute(array $values): ExecutableResult`** runs the tool. It receives the
   input values keyed by input name and returns a result. Use
@@ -138,9 +139,10 @@ state and whether it is idempotent, which callers use to decide how to treat it.
   required before it runs, so it never needs to call the parent or re-check
   it - and its result is combined with the permission check: both must allow.
   Overriding `access()` itself also counts as an access rule, for a tool
-  that replaces the whole gate. A tool with no declared permission and
-  neither override is rejected at discovery. The greeting example above
-  uses an override to explicitly allow every account.
+  that replaces the whole gate, except on a typed tool with
+  `#[ToolEntityInput]` parameters (see below). A tool with no declared
+  permission and neither override is rejected at discovery. The greeting
+  example above uses an override to explicitly allow every account.
 
   The two routes are not equivalent for a rule that does not depend on the
   input values. Invokers check the declared permission before they process
@@ -178,3 +180,72 @@ Then confirm it is registered:
 ```bash
 drush tool:info greeting_tool
 ```
+
+## Typed tools
+
+Instead of implementing `doExecute()` and writing `input_definitions` and
+`output_definitions` arrays, a plugin can declare a public typed `__invoke()`
+method. The `#[Tool]` attribute keeps the id, label, description, and
+operation. Parameters become inputs, the return value becomes the output, and
+the same inference and attributes apply as for
+[service methods](tool-methods.md): native and docblock types,
+`#[ToolInput]` and `#[ToolEntityInput]` on parameters, `#[ToolOutput]` on
+the method, value objects, and shapes. `ToolBase::doExecute()` calls
+`__invoke()` with the validated values as named arguments.
+
+```php
+#[Tool(
+  id: 'greeting_tool',
+  label: new TranslatableMarkup('Greeting Tool'),
+  description: new TranslatableMarkup('Generates a greeting message.'),
+  operation: ToolOperation::Transform,
+  permission: 'access content',
+)]
+final class GreetingTool extends ToolBase {
+
+  /**
+   * Generates the greeting.
+   *
+   * @param string $name
+   *   The name to greet.
+   * @param string|null $greeting
+   *   The greeting to use.
+   *
+   * @return string
+   *   The generated greeting message.
+   */
+  #[ToolOutput(name: 'message')]
+  public function __invoke(string $name, ?string $greeting = NULL): string {
+    return ($greeting ?? 'Hello') . ", $name!";
+  }
+
+}
+```
+
+The two styles blend. Any `input_definitions` or `output_definitions` the
+attribute still declares are kept as written and only the rest are inferred,
+so an existing plugin can convert one definition at a time. An attribute
+input that is not a parameter of `__invoke()` fails discovery, and so does a
+plugin that neither overrides `doExecute()` nor declares `__invoke()`. A
+plugin that overrides `doExecute()` is left as written, even if it also has
+a public `__invoke()` of its own. A
+plugin whose typed definitions fail discovery is logged to the `tool` channel
+and left out; the other tools still load. A missing access rule is the
+exception: a plugin with no permission and no `checkAccess()` or `access()`
+override fails discovery for every tool, as any `#[Tool]` plugin does.
+
+`__invoke()` may return an `ExecutableResult` to set its own message, fail
+with a `FailureCategory`, or fail while still returning outputs. It is used
+as is, and each output is then declared in `output_definitions` or with
+`#[ToolOutput]` and a `data_type`. See
+[Returning an ExecutableResult](tool-methods.md#returning-an-executableresult).
+
+The operations declared with `#[ToolEntityInput]` are always checked:
+`access()` requires them on top of the permission and `checkAccess()`, so a
+`checkAccess()` override cannot drop them. A plugin that declares them and
+overrides `access()` would skip them, so it is logged and skipped at
+discovery. The rest of access stays with the plugin. A plugin
+with no permission still writes `checkAccess()`; when an entity operation is
+its whole rule, it returns `entityInputAccess()`, which evaluates the same
+operations. When no entity was passed, such as an optional entity input left
+empty, `entityInputAccess()` is neutral, so the call is denied.

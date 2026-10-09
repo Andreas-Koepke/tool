@@ -7,6 +7,7 @@ use Drupal\Component\Plugin\Definition\PluginDefinition;
 use Drupal\Core\Plugin\Context\ContextDefinitionInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\TypedData\ListDataDefinition;
+use Drupal\tool\Tool\Method\MethodSignature;
 use Drupal\tool\TypedData\InputDefinitionInterface;
 use Drupal\tool\TypedData\ListInputDefinition;
 use Drupal\tool\TypedData\ListOutputDefinition;
@@ -84,6 +85,15 @@ class ToolDefinition extends PluginDefinition implements DerivablePluginDefiniti
    * @var \Drupal\tool\Tool\ToolOperation
    */
   protected ToolOperation $operation;
+
+  /**
+   * How to call the typed method behind this tool, when it has one.
+   *
+   * Set at discovery for service methods behind #[ToolMethod] and for
+   * plugins that declare a public __invoke(); NULL for a plugin that
+   * implements doExecute() itself.
+   */
+  protected ?MethodSignature $signature = NULL;
 
   /**
    * The name of the deriver of this tool definition, if any.
@@ -270,6 +280,23 @@ class ToolDefinition extends PluginDefinition implements DerivablePluginDefiniti
    */
   public function removeOutputDefinition(string $name): static {
     unset($this->outputDefinitions[$name]);
+    return $this;
+  }
+
+  /**
+   * Gets the signature of the typed method behind this tool, if any.
+   */
+  public function getSignature(): ?MethodSignature {
+    return $this->signature;
+  }
+
+  /**
+   * Sets the signature of the typed method behind this tool.
+   *
+   * @return $this
+   */
+  public function setSignature(?MethodSignature $signature): static {
+    $this->signature = $signature;
     return $this;
   }
 

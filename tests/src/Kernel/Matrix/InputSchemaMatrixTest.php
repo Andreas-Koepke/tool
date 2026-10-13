@@ -104,7 +104,7 @@ class InputSchemaMatrixTest extends KernelTestBase {
     yield 'timestamp documents its wire format per path' => ['plain_timestamp'];
     yield 'DateTime marker emits date-time format' => ['datetime_full'];
     yield 'DateOnly marker emits date format' => ['datetime_date'];
-    yield 'unmarked datetime format differs per path' => ['datetime_bare'];
+    yield 'unmarked datetime advertises date-time and notes the bare date' => ['datetime_bare'];
     yield 'string choices emit enum' => ['enum_string'];
     yield 'integer choices emit enum' => ['enum_integer'];
     yield 'multiple scalar wraps items in array' => ['multi_string'];
@@ -188,7 +188,7 @@ class InputSchemaMatrixTest extends KernelTestBase {
         ? [
           'type' => ['string', 'integer', 'null'],
           'format' => 'date-time',
-          'description' => 'An optional timestamp input. A Unix timestamp in seconds.',
+          'description' => 'An optional timestamp input. An RFC 3339 date-time or a Unix timestamp in seconds.',
           'title' => 'Plain timestamp',
         ]
         : [
@@ -208,14 +208,15 @@ class InputSchemaMatrixTest extends KernelTestBase {
         'description' => 'A date-only input.',
         'title' => 'Datetime date',
       ],
-      // An unmarked datetime advertises the full date-time superset on both
-      // paths: the value is accepted and the coercion subscriber re-emits it
-      // as full ISO 8601, so `date` would undersell what the input takes
+      // An unmarked datetime accepts an RFC 3339 date-time and a bare date.
+      // One scalar schema names one format, so the canonical date-time is
+      // advertised on both paths and the note says the bare date is accepted
+      // too; core's own `date` would stop a client sending the time it can
       // (#3583005).
       'datetime_bare' => [
         'type' => ['string', 'null'],
         'format' => 'date-time',
-        'description' => 'A datetime input without a format marker.',
+        'description' => 'A datetime input without a format marker. A date alone as YYYY-MM-DD is also accepted.',
         'title' => 'Datetime bare',
       ],
       'enum_string' => static::nullableScalar('string') + [

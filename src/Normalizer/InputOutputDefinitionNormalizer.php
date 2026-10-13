@@ -239,23 +239,34 @@ class InputOutputDefinitionNormalizer extends ComplexDataNormalizer {
         if (($schema['type'] ?? NULL) === 'string' && !$object instanceof OutputDefinitionInterface) {
           $schema['type'] = ['string', 'integer'];
         }
-        if (in_array('integer', (array) ($schema['type'] ?? []), TRUE)) {
-          $type_note = 'A Unix timestamp in seconds.';
+        $types = (array) ($schema['type'] ?? []);
+        if (in_array('integer', $types, TRUE)) {
+          $type_note = in_array('string', $types, TRUE)
+            ? 'An RFC 3339 date-time or a Unix timestamp in seconds.'
+            : 'A Unix timestamp in seconds.';
         }
       }
-      // Core's DateTimeIso8601Normalizer schema says `date` (its date-only
-      // field case), but bare typed data normalizes to - and the coercion
-      // subscriber re-emits - RFC 3339 date-time strings, which is what tool
-      // inputs and outputs carry.
+      // A marker constraint says which datetime flavor the definition takes,
+      // so the schema names that format. Without one the coercion subscriber
+      // accepts an RFC 3339 date-time, which it re-emits in canonical form,
+      // and a bare Y-m-d date, which it leaves untouched. One scalar schema
+      // names one format, and a client that builds a value from the schema
+      // needs a shape, so the canonical date-time is advertised and the note
+      // says the bare date is accepted too. Core's DateTimeIso8601Normalizer
+      // would say `date`, its date-only field case, which a client would
+      // follow and never send the time it can (#3583005).
       elseif ($this->getDataDefinition($object)->getDataType() === 'datetime_iso8601') {
-        // A marker constraint lets a tool declare the datetime flavor
-        // explicitly (date-only vs full datetime). Without one, advertise the
-        // full date-time superset the value actually accepts rather than
-        // inheriting core's date-only `date`, which contradicts the legacy
-        // path and the coercion contract (#3583005). Only an explicit
-        // DateOnly narrows the format to `date`.
         $constraints = $object->getConstraints();
-        $schema['format'] = array_key_exists('DateOnly', $constraints) ? 'date' : 'date-time';
+        if (array_key_exists('DateOnly', $constraints)) {
+          $schema['format'] = 'date';
+        }
+        elseif (array_key_exists('DateTime', $constraints)) {
+          $schema['format'] = 'date-time';
+        }
+        else {
+          $schema['format'] = 'date-time';
+          $type_note = 'A date alone as YYYY-MM-DD is also accepted.';
+        }
       }
       if ($default_value = $object->getDefaultValue()) {
         $schema['default'] = $default_value;

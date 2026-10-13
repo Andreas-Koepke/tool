@@ -97,7 +97,7 @@ class RicherSchemaEmissionTest extends KernelTestBase {
     $this->assertEquals($this->optionalScalar('string', [
       'pattern' => '^[a-z]{3}-\d{2}$',
       'title' => 'Code',
-      'description' => 'Code: A pattern-constrained string input.',
+      'description' => 'A pattern-constrained string input.',
     ]), $this->normalized['code']);
   }
 
@@ -109,7 +109,7 @@ class RicherSchemaEmissionTest extends KernelTestBase {
       'type' => ['string', 'null'],
       'pattern' => '^-?\d+(\.\d+)?$',
       'title' => 'Price',
-      'description' => 'Price: A decimal input. A decimal number formatted as a string.',
+      'description' => 'A decimal input. A decimal number formatted as a string.',
     ], $this->normalized['price']);
   }
 
@@ -121,7 +121,7 @@ class RicherSchemaEmissionTest extends KernelTestBase {
       'type' => ['string', 'null'],
       'format' => 'date-time',
       'title' => 'Published at',
-      'description' => 'Published at: A datetime input.',
+      'description' => 'A datetime input.',
     ], $this->normalized['published_at']);
   }
 
@@ -138,14 +138,14 @@ class RicherSchemaEmissionTest extends KernelTestBase {
         'type' => ['string', 'null'],
         'format' => 'date-time',
         'title' => 'Changed',
-        'description' => 'Changed: A timestamp input.',
+        'description' => 'A timestamp input.',
       ], $this->normalized['changed']);
     }
     else {
       $this->assertEquals([
         'type' => ['integer', 'null'],
         'title' => 'Changed',
-        'description' => 'Changed: A timestamp input. A Unix timestamp in seconds.',
+        'description' => 'A timestamp input. A Unix timestamp in seconds.',
       ], $this->normalized['changed']);
     }
   }
@@ -158,7 +158,7 @@ class RicherSchemaEmissionTest extends KernelTestBase {
       'exclusiveMinimum' => 0,
       'maximum' => 100,
       'title' => 'Score',
-      'description' => 'Score: A comparison-constrained integer input.',
+      'description' => 'A comparison-constrained integer input.',
     ]), $this->normalized['score']);
   }
 
@@ -170,7 +170,7 @@ class RicherSchemaEmissionTest extends KernelTestBase {
       'type' => ['array', 'null'],
       'items' => ['type' => 'string'],
       'title' => 'Labels',
-      'description' => 'Labels: A count-constrained multiple string input.',
+      'description' => 'A count-constrained multiple string input.',
       'minItems' => 1,
       'maxItems' => 5,
     ], $this->normalized['labels']);
@@ -183,12 +183,12 @@ class RicherSchemaEmissionTest extends KernelTestBase {
     $this->assertEquals($this->optionalScalar('string', [
       'format' => 'email',
       'title' => 'Contact email',
-      'description' => 'Contact email: An email-constrained string input.',
+      'description' => 'An email-constrained string input.',
     ]), $this->normalized['contact_email']);
     $this->assertEquals($this->optionalScalar('string', [
       'format' => 'uuid',
       'title' => 'External ID',
-      'description' => 'External ID: A UUID-constrained string input.',
+      'description' => 'A UUID-constrained string input.',
     ]), $this->normalized['external_id']);
   }
 
@@ -199,7 +199,7 @@ class RicherSchemaEmissionTest extends KernelTestBase {
     $this->assertEquals($this->optionalScalar('string', [
       'contentMediaType' => 'text/html',
       'title' => 'Summary HTML',
-      'description' => 'Summary HTML: A string input that carries HTML.',
+      'description' => 'A string input that carries HTML.',
     ]), $this->normalized['summary_html']);
 
     $tool = $this->container->get('plugin.manager.tool')->createInstance('comprehensive_types_tool');
@@ -221,7 +221,7 @@ class RicherSchemaEmissionTest extends KernelTestBase {
       'type' => 'string',
       'minLength' => 1,
       'title' => 'Nickname',
-      'description' => 'Nickname: A not-blank string input.',
+      'description' => 'A not-blank string input.',
     ], $this->normalized['nickname']);
   }
 
@@ -232,7 +232,7 @@ class RicherSchemaEmissionTest extends KernelTestBase {
     $this->assertEquals([
       'type' => 'integer',
       'title' => 'Threshold',
-      'description' => 'Threshold: An optional but not nullable integer input.',
+      'description' => 'An optional but not nullable integer input.',
     ], $this->normalized['threshold']);
   }
 
@@ -243,7 +243,7 @@ class RicherSchemaEmissionTest extends KernelTestBase {
     $this->assertEquals($this->optionalScalar('integer', [
       'minimum' => 0,
       'title' => 'Rating',
-      'description' => 'Rating: A positive-or-zero integer input.',
+      'description' => 'A positive-or-zero integer input.',
     ]), $this->normalized['rating']);
   }
 
@@ -258,7 +258,7 @@ class RicherSchemaEmissionTest extends KernelTestBase {
     $this->assertEquals($this->optionalScalar('string', [
       'enum' => ['live', NULL],
       'title' => 'Mode',
-      'description' => 'Mode: An identical-to string input.',
+      'description' => 'An identical-to string input.',
     ]), $this->normalized['mode']);
 
     $schema = $this->container->get('serializer')->normalize(
@@ -280,7 +280,7 @@ class RicherSchemaEmissionTest extends KernelTestBase {
       'type' => 'array',
       'items' => ['type' => 'string'],
       'minItems' => 1,
-      'description' => 'Keywords: A not-blank list of strings.',
+      'description' => 'A not-blank list of strings.',
       'title' => 'Keywords',
     ], $this->normalized['keywords']);
   }
@@ -292,7 +292,7 @@ class RicherSchemaEmissionTest extends KernelTestBase {
     $this->assertEquals($this->optionalScalar('string', [
       'enum' => ['article', NULL],
       'title' => 'Bundle',
-      'description' => 'Bundle: A bundle-constrained string input.',
+      'description' => 'A bundle-constrained string input.',
     ]), $this->normalized['bundle']);
   }
 
@@ -303,7 +303,7 @@ class RicherSchemaEmissionTest extends KernelTestBase {
     $this->assertEquals($this->optionalScalar('string', [
       'pattern' => '^[A-Z]{2}$',
       'title' => 'Country',
-      'description' => 'Country: A country-code string input.',
+      'description' => 'A country-code string input.',
     ]), $this->normalized['country']);
   }
 
@@ -329,7 +329,7 @@ class RicherSchemaEmissionTest extends KernelTestBase {
       'type' => ['object', 'null'],
       'properties' => new \ArrayObject(),
       'title' => 'Attributes',
-      'description' => 'Attributes: A map without declared properties.',
+      'description' => 'A map without declared properties.',
     ], $this->normalized['attributes']);
     $this->assertStringContainsString('"properties":{}', json_encode($this->normalized['attributes']));
   }

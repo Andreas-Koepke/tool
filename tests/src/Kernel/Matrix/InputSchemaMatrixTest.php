@@ -134,78 +134,78 @@ class InputSchemaMatrixTest extends KernelTestBase {
     return match ($name) {
       'required_string' => [
         'type' => 'string',
-        'description' => 'Required string: A required string input.',
+        'description' => 'A required string input.',
         'title' => 'Required string',
       ],
       'plain_string' => static::nullableScalar('string') + [
-        'description' => 'Plain string: An optional string input.',
+        'description' => 'An optional string input.',
         'title' => 'Plain string',
       ],
       'length_string' => static::nullableScalar('string') + [
         'minLength' => 2,
         'maxLength' => 8,
-        'description' => 'Length string: A length-constrained string input.',
+        'description' => 'A length-constrained string input.',
         'title' => 'Length string',
       ],
       'regex_string' => static::nullableScalar('string') + [
         'pattern' => '^[a-z]{3}-\d{2}$',
-        'description' => 'Regex string: A pattern-constrained string input.',
+        'description' => 'A pattern-constrained string input.',
         'title' => 'Regex string',
       ],
       'email_type' => static::nullableScalar('string', ['format' => 'email']) + [
-        'description' => 'Email type: An email data type input.',
+        'description' => 'An email data type input.',
         'title' => 'Email type',
       ],
       'uri_type' => static::nullableScalar('string', ['format' => 'uri']) + [
-        'description' => 'URI type: A URI data type input.',
+        'description' => 'A URI data type input.',
         'title' => 'URI type',
       ],
       'plain_integer' => static::nullableScalar('integer') + [
-        'description' => 'Plain integer: An optional integer input.',
+        'description' => 'An optional integer input.',
         'title' => 'Plain integer',
       ],
       'range_integer' => static::nullableScalar('integer') + [
         'minimum' => 1,
         'maximum' => 10,
-        'description' => 'Range integer: A range-constrained integer input.',
+        'description' => 'A range-constrained integer input.',
         'title' => 'Range integer',
       ],
       'plain_float' => static::nullableScalar('number') + [
-        'description' => 'Plain float: An optional float input.',
+        'description' => 'An optional float input.',
         'title' => 'Plain float',
       ],
       'plain_decimal' => [
         'type' => ['string', 'null'],
         'pattern' => '^-?\d+(\.\d+)?$',
-        'description' => 'Plain decimal: An optional decimal input. A decimal number formatted as a string.',
+        'description' => 'An optional decimal input. A decimal number formatted as a string.',
         'title' => 'Plain decimal',
       ],
       'plain_boolean' => static::nullableScalar('boolean') + [
-        'description' => 'Plain boolean: An optional boolean input.',
+        'description' => 'An optional boolean input.',
         'title' => 'Plain boolean',
       ],
       'plain_timestamp' => static::isCoreSchemaPath()
         ? [
           'type' => ['string', 'null'],
           'format' => 'date-time',
-          'description' => 'Plain timestamp: An optional timestamp input.',
+          'description' => 'An optional timestamp input.',
           'title' => 'Plain timestamp',
         ]
         : [
           'type' => ['integer', 'null'],
-          'description' => 'Plain timestamp: An optional timestamp input. A Unix timestamp in seconds.',
+          'description' => 'An optional timestamp input. A Unix timestamp in seconds.',
           'title' => 'Plain timestamp',
         ],
       'datetime_full' => [
         'type' => ['string', 'null'],
         'format' => 'date-time',
-        'description' => 'Datetime full: A date and time input.',
+        'description' => 'A date and time input.',
         'title' => 'Datetime full',
       ],
       'datetime_date' => [
         'type' => ['string', 'null'],
         'format' => 'date',
-        'description' => 'Datetime date: A date-only input.',
+        'description' => 'A date-only input.',
         'title' => 'Datetime date',
       ],
       // @todo The two paths disagree for an unmarked datetime: core's
@@ -217,32 +217,32 @@ class InputSchemaMatrixTest extends KernelTestBase {
       'datetime_bare' => [
         'type' => ['string', 'null'],
         'format' => static::isCoreSchemaPath() ? 'date' : 'date-time',
-        'description' => 'Datetime bare: A datetime input without a format marker.',
+        'description' => 'A datetime input without a format marker.',
         'title' => 'Datetime bare',
       ],
       'enum_string' => static::nullableScalar('string') + [
         // Optional, so null is a listed value as well as a type (#3583072).
         'enum' => ['alpha', 'beta', 'gamma', NULL],
-        'description' => 'Enum string: A choice-constrained string input.',
+        'description' => 'A choice-constrained string input.',
         'title' => 'Enum string',
       ],
       'enum_integer' => static::nullableScalar('integer') + [
         'enum' => [1, 2, 3, NULL],
-        'description' => 'Enum integer: A choice-constrained integer input.',
+        'description' => 'A choice-constrained integer input.',
         'title' => 'Enum integer',
       ],
       'multi_string' => [
         'type' => ['array', 'null'],
         'items' => ['type' => 'string'],
-        'description' => 'Multi string: A multiple string input.',
+        'description' => 'A multiple string input.',
         'title' => 'Multi string',
       ],
       'integer_list' => [
         'type' => ['array', 'null'],
-        'description' => 'Integer list: A list of integers.',
+        'description' => 'A list of integers.',
         'items' => [
           'type' => 'integer',
-          'description' => 'Integer item: An integer item.',
+          'description' => 'An integer item.',
           'title' => 'Integer item',
         ],
         'title' => 'Integer list',
@@ -253,13 +253,13 @@ class InputSchemaMatrixTest extends KernelTestBase {
           'type' => 'string',
           'format' => 'date-time',
         ],
-        'description' => 'Multi datetime: A multiple date and time input.',
+        'description' => 'A multiple date and time input.',
         'title' => 'Multi datetime',
       ],
       'free_map' => [
         'type' => ['object', 'null'],
         'properties' => new \ArrayObject(),
-        'description' => 'Free map: A map without declared properties.',
+        'description' => 'A map without declared properties.',
         'title' => 'Free map',
       ],
       'typed_map' => [
@@ -267,20 +267,20 @@ class InputSchemaMatrixTest extends KernelTestBase {
         'properties' => [
           'title' => [
             'type' => 'string',
-            'description' => 'Title: A required string property.',
+            'description' => 'A required string property.',
             'title' => 'Title',
           ],
           'limit' => static::nullableScalar('integer') + [
-            'description' => 'Limit: An integer property.',
+            'description' => 'An integer property.',
             'title' => 'Limit',
           ],
           'verbose' => static::nullableScalar('boolean') + [
-            'description' => 'Verbose: A boolean property.',
+            'description' => 'A boolean property.',
             'title' => 'Verbose',
           ],
         ],
         'required' => ['title'],
-        'description' => 'Typed map: A map with typed properties.',
+        'description' => 'A map with typed properties.',
         'title' => 'Typed map',
       ],
       'multi_map' => [
@@ -289,34 +289,34 @@ class InputSchemaMatrixTest extends KernelTestBase {
           'type' => 'object',
           'properties' => [
             'sku' => static::nullableScalar('string') + [
-              'description' => 'SKU: A stock keeping unit.',
+              'description' => 'A stock keeping unit.',
               'title' => 'SKU',
             ],
             'quantity' => static::nullableScalar('integer') + [
-              'description' => 'Quantity: A quantity.',
+              'description' => 'A quantity.',
               'title' => 'Quantity',
             ],
           ],
         ],
-        'description' => 'Multi map: A multiple map input.',
+        'description' => 'A multiple map input.',
         'title' => 'Multi map',
       ],
       'bounded_maps' => [
         'type' => ['array', 'null'],
-        'description' => 'Bounded maps: A count-bounded list of maps.',
+        'description' => 'A count-bounded list of maps.',
         'items' => [
           'type' => 'object',
           'properties' => [
             'sku' => static::nullableScalar('string') + [
-              'description' => 'SKU: A stock keeping unit.',
+              'description' => 'A stock keeping unit.',
               'title' => 'SKU',
             ],
             'quantity' => static::nullableScalar('integer') + [
-              'description' => 'Quantity: A quantity.',
+              'description' => 'A quantity.',
               'title' => 'Quantity',
             ],
           ],
-          'description' => 'Bounded item: A map item with two properties.',
+          'description' => 'A map item with two properties.',
           'title' => 'Bounded item',
         ],
         'maxItems' => 1,
@@ -326,21 +326,21 @@ class InputSchemaMatrixTest extends KernelTestBase {
         'type' => ['object', 'null'],
         'properties' => [
           'sku' => static::nullableScalar('string') + [
-            'description' => 'SKU: A stock keeping unit.',
+            'description' => 'A stock keeping unit.',
             'title' => 'SKU',
           ],
           'quantity' => static::nullableScalar('integer') + [
-            'description' => 'Quantity: A quantity.',
+            'description' => 'A quantity.',
             'title' => 'Quantity',
           ],
           'note' => static::nullableScalar('string') + [
-            'description' => 'Note: A free text note.',
+            'description' => 'A free text note.',
             'title' => 'Note',
           ],
         ],
         'minProperties' => 1,
         'maxProperties' => 2,
-        'description' => 'Bounded map: A count-bounded map of optional properties.',
+        'description' => 'A count-bounded map of optional properties.',
         'title' => 'Bounded map',
       ],
       'nested_map' => [
@@ -350,25 +350,25 @@ class InputSchemaMatrixTest extends KernelTestBase {
             'type' => ['object', 'null'],
             'properties' => [
               'count' => static::nullableScalar('integer') + [
-                'description' => 'Count: An integer inside the nested map.',
+                'description' => 'An integer inside the nested map.',
                 'title' => 'Count',
               ],
             ],
-            'description' => 'Inner map: A nested map property.',
+            'description' => 'A nested map property.',
             'title' => 'Inner map',
           ],
           'flags' => [
             'type' => ['array', 'null'],
-            'description' => 'Flags: A list of booleans inside the map.',
+            'description' => 'A list of booleans inside the map.',
             'items' => [
               'type' => 'boolean',
-              'description' => 'Flag: A boolean item.',
+              'description' => 'A boolean item.',
               'title' => 'Flag',
             ],
             'title' => 'Flags',
           ],
         ],
-        'description' => 'Nested map: A map holding a map and a list.',
+        'description' => 'A map holding a map and a list.',
         'title' => 'Nested map',
       ],
       'deep_variants' => [
@@ -377,22 +377,22 @@ class InputSchemaMatrixTest extends KernelTestBase {
           'type' => 'object',
           'properties' => [
             'name' => static::nullableScalar('string') + [
-              'description' => 'Name: A string property.',
+              'description' => 'A string property.',
               'title' => 'Name',
             ],
             'sizes' => [
               'type' => ['array', 'null'],
-              'description' => 'Sizes: A list of integers inside each item.',
+              'description' => 'A list of integers inside each item.',
               'items' => [
                 'type' => 'integer',
-                'description' => 'Size: An integer size.',
+                'description' => 'An integer size.',
                 'title' => 'Size',
               ],
               'title' => 'Sizes',
             ],
           ],
         ],
-        'description' => 'Deep variants: A multiple map whose items hold a list.',
+        'description' => 'A multiple map whose items hold a list.',
         'title' => 'Deep variants',
       ],
       // Both paths emit an untyped schema for 'any': every JSON value
@@ -403,12 +403,12 @@ class InputSchemaMatrixTest extends KernelTestBase {
       'any_value' => (static::isCoreSchemaPath()
         ? ['$comment' => 'No schema is defined for property of type Drupal\Core\TypedData\Plugin\DataType\Any. See https://www.drupal.org/node/3424710 for information on implementing schemas in your program code.']
         : []) + [
-          'description' => 'Any value: An input without a declared type.',
+          'description' => 'An input without a declared type.',
           'title' => 'Any value',
         ],
       'default_string' => static::nullableScalar('string') + [
         'default' => 'fallback',
-        'description' => 'Default string: A string input with a default value.',
+        'description' => 'A string input with a default value.',
         'title' => 'Default string',
       ],
     };

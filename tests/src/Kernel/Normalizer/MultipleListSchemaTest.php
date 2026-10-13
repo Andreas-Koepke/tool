@@ -320,26 +320,26 @@ class MultipleListSchemaTest extends KernelTestBase {
     ];
     $multiple = new EntityInputDefinition('node', 'Nodes', 'Some nodes.', required: FALSE, multiple: TRUE);
     $expected = $this->normalize($multiple, $context);
-    $this->assertSame('Nodes: Some nodes. (pass a handle from a previous tool call)', $expected['description']);
+    $this->assertSame('Some nodes. (pass a handle from a previous tool call)', $expected['description']);
     $this->assertSame(['type' => 'string'], $expected['items']);
     $schema = $this->normalize(ListInputDefinition::fromMultiple($multiple), $context);
-    $this->assertSame('Nodes: Some nodes.', $schema['description']);
+    $this->assertSame('Some nodes.', $schema['description']);
     $this->assertSameSchema(['type' => 'string', 'description' => '(pass a handle from a previous tool call)'], $schema['items']);
-    $expected['description'] = 'Nodes: Some nodes.';
+    $expected['description'] = 'Some nodes.';
     $expected['items']['description'] = '(pass a handle from a previous tool call)';
     $this->assertSameSchema($expected, $schema);
 
     $context['tool_direction'] = ToolDefinitionNormalizeDirection::Output;
     $multiple = new EntityOutputDefinition('node', 'Nodes', 'Some nodes.', required: FALSE, multiple: TRUE);
     $expected = $this->normalize($multiple, $context);
-    $this->assertSame('Nodes: Some nodes. (returns a handle for use in subsequent tool calls)', $expected['description']);
+    $this->assertSame('Some nodes. (returns a handle for use in subsequent tool calls)', $expected['description']);
     $this->assertSame(['type' => 'string'], $expected['items']);
     $list = OutputDefinition::fromContextDefinition(new EntityContextDefinition('node', 'Nodes', required: FALSE, multiple: TRUE, description: 'Some nodes.'), 'nodes');
     $this->assertInstanceOf(ListOutputDefinition::class, $list);
     $schema = $this->normalize($list, $context);
-    $this->assertSame('Nodes: Some nodes.', $schema['description']);
+    $this->assertSame('Some nodes.', $schema['description']);
     $this->assertSameSchema(['type' => 'string', 'description' => '(returns a handle for use in subsequent tool calls)'], $schema['items']);
-    $expected['description'] = 'Nodes: Some nodes.';
+    $expected['description'] = 'Some nodes.';
     $expected['items']['description'] = '(returns a handle for use in subsequent tool calls)';
     $this->assertSameSchema($expected, $schema);
   }

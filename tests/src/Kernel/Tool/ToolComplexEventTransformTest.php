@@ -324,11 +324,11 @@ class ToolComplexEventTransformTest extends KernelTestBase {
 
     $featuredInputSchema = $inputSchema['payload']['properties']['profile']['properties']['featured_entity'];
     $this->assertSame('string', $featuredInputSchema['type']);
-    $this->assertSame('Featured entity: A featured profile entity. (pass a handle from a previous tool call)', $featuredInputSchema['description']);
+    $this->assertSame('A featured profile entity. (pass a handle from a previous tool call)', $featuredInputSchema['description']);
 
     $relatedOutputSchema = $outputSchema['report']['properties']['items']['items']['properties']['metadata']['properties']['related_entity'];
     $this->assertSame('string', $relatedOutputSchema['type']);
-    $this->assertSame('Related entity: A related item entity. (returns a handle for use in subsequent tool calls)', $relatedOutputSchema['description']);
+    $this->assertSame('A related item entity. (returns a handle for use in subsequent tool calls)', $relatedOutputSchema['description']);
 
     $tool->setInputValue('payload', [
       'title' => 'Launch',

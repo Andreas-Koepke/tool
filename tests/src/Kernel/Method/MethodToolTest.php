@@ -1640,7 +1640,7 @@ final class MethodToolTest extends KernelTestBase {
     $image = $serializer->normalizeOutputDefinitions($tool)['album']['properties']['images']['items']['properties'];
     $this->assertSame('Width', $image['width']['title']);
     $this->assertArrayNotHasKey('description', $image['width'], 'No docblock means no description, not the title repeated.');
-    $this->assertSame('Title: Gets the title.', $image['title']['description']);
+    $this->assertSame('Gets the title.', $image['title']['description']);
   }
 
   /**

@@ -65,7 +65,7 @@ class ToolDefinitionNormalizeTest extends KernelTestBase {
     // Without invoker, the definition should remain as-is (string type).
     $this->assertEquals('string', $normalized['name']['type']);
     // Description should come from the original definition.
-    $this->assertStringContainsString('Name', $normalized['name']['description']);
+    $this->assertSame('The name to greet.', $normalized['name']['description']);
   }
 
   /**
@@ -110,7 +110,7 @@ class ToolDefinitionNormalizeTest extends KernelTestBase {
 
     $this->assertArrayHasKey('message', $normalized);
     // Should remain as original — no token description.
-    $this->assertStringContainsString('Message', $normalized['message']['description']);
+    $this->assertSame('The generated greeting message.', $normalized['message']['description']);
   }
 
   /**

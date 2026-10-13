@@ -112,19 +112,12 @@ class ContextDefinitionNormalizer extends ComplexDataNormalizer {
   }
 
   /**
-   * Get combined description from label and description.
+   * Gets the description, without the label.
    *
-   * A definition without a description gets none: the label already travels
-   * as the title, and repeating it as the description is noise for a reader
-   * and tokens for a model.
+   * The label goes out as the schema's title, so it isn't repeated here.
    */
   protected function getDescription(InputDefinitionInterface|OutputDefinitionInterface|ContextDefinitionInterface $definition) : ?string {
-    $text = (string) $definition->getDescription();
-    if ($text === '') {
-      return NULL;
-    }
-    $label = (string) $definition->getLabel();
-    return $label === '' ? $text : $label . ': ' . $text;
+    return (string) $definition->getDescription() ?: NULL;
   }
 
   /**
@@ -282,10 +275,7 @@ class ContextDefinitionNormalizer extends ComplexDataNormalizer {
     if (empty($schema['description']) && $description = $this->getDescription($object)) {
       $schema['description'] = (string) $description;
     }
-    // A label is merged into a description that exists because most LLM
-    // clients only surface `description`; `title` duplicates it for consumers
-    // that render titles (schema forms, docs). A clean title/description
-    // split is a prompt-visible change deferred to a follow-up issue.
+    // The label goes out as the title only, never inside the description.
     if (empty($schema['title']) && $label = (string) $object->getLabel()) {
       $schema['title'] = $label;
     }

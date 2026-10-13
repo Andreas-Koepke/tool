@@ -44,14 +44,14 @@ class ListDescriptionSchemaTest extends KernelTestBase {
   }
 
   /**
-   * Tests a list with a description still advertises it with its label.
+   * Tests a list with a description advertises it without its label.
    */
   public function testListWithDescriptionKeepsIt(): void {
     $schema = $this->container->get('serializer')->normalize(
       new ListInputDefinition('Tags', 'Words that describe the album.', item_definition: new InputDefinition('string', 'Tag', '')),
       'json_schema',
     );
-    $this->assertSame('Tags: Words that describe the album.', $schema['description']);
+    $this->assertSame('Words that describe the album.', $schema['description']);
   }
 
 }

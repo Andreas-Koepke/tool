@@ -126,9 +126,10 @@ trait TypedOutputsTrait {
       $stored = $provided ? $this->outputs[$name] : NULL;
       if ($stored === NULL) {
         // Never set, or set to NULL. A required output that may be null
-        // counts as provided once it is set (#3583043); any other NULL is
-        // value-less either way. The output's name rides on the path, as an
-        // input's does (#3583085).
+        // counts as provided once it is set; a required one that may not be
+        // null is not provided either way; and an optional one that may not
+        // be null may be left out but not set to NULL (#3583043). The
+        // output's name rides on the path, as an input's does (#3583085).
         if ($definition->isRequired() && !($provided && $definition->isNullable())) {
           $violations->add(new ConstraintViolation(
             new TranslatableMarkup('This output is required but was not provided.'),
@@ -136,6 +137,16 @@ trait TypedOutputsTrait {
             [],
             NULL,
             $name,
+            NULL
+          ));
+        }
+        elseif ($provided && !$definition->isNullable()) {
+          $violations->add(new ConstraintViolation(
+            new TranslatableMarkup('The @name output may not be null.', ['@name' => $name]),
+            '',
+            [],
+            NULL,
+            '',
             NULL
           ));
         }
@@ -172,9 +183,25 @@ trait TypedOutputsTrait {
   private function validateOutputValue(OutputDefinitionInterface $definition, mixed $value): ConstraintViolationList {
     $violations = new ConstraintViolationList();
     // A nested NULL is valid where the definition allows null: an optional
-    // property or item, or one declared nullable (#3583043).
-    if ($definition->isNullable() && $value === NULL) {
-      return $violations;
+    // property or item, or one declared nullable. An optional property that
+    // may not be null can be left out but not hold NULL; typed data would
+    // pass it, since only a required definition carries NotNull, so it is
+    // rejected here. A required one reaches typed data's NotNull (#3583043).
+    if ($value === NULL) {
+      if ($definition->isNullable()) {
+        return $violations;
+      }
+      if (!$definition->isRequired()) {
+        $violations->add(new ConstraintViolation(
+          new TranslatableMarkup('This value should not be null.'),
+          '',
+          [],
+          NULL,
+          '',
+          NULL
+        ));
+        return $violations;
+      }
     }
     if ($definition->isMultiple() && is_array($value)) {
       $item_definition = clone $definition;

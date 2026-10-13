@@ -144,9 +144,10 @@ a photo's EXIF date or a timestamp that has not happened yet, declares
 keys and its type gains `null`. `required: FALSE, nullable: FALSE` is the
 opposite, an output that may be left out but never holds null. Validation
 follows the flag: a required nullable output set to `NULL` counts as
-provided, and a null in a map property declared nullable is valid. Inputs
-have no `nullable` flag; an optional input that must not be null declares
-`NotNull`.
+provided, a null in a map property declared nullable is valid, and a present
+null on an output that is not nullable is a violation whether the output is
+required or not. Inputs have no `nullable` flag; an optional input that must
+not be null declares `NotNull`.
 
 Declaring an output with a core `ContextDefinition` or
 `EntityContextDefinition` - or with an input definition class - still loads,

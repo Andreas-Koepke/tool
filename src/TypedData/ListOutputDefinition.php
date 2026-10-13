@@ -91,9 +91,12 @@ class ListOutputDefinition extends ListDefinitionBase implements OutputDefinitio
     $item->setLabel('')
       ->setDescription('')
       ->setConstraints($item_constraints);
+    // The nullable flag belongs to the whole value, so the list carries it
+    // and an item slot never holds null (#3583043).
     $item->setMultiple(FALSE)
       ->setRequired(TRUE)
-      ->setDefaultValue(NULL);
+      ->setDefaultValue(NULL)
+      ->setNullable(FALSE);
 
     $label = $definition->getLabel();
     $description = $definition->getDescription();
@@ -104,6 +107,7 @@ class ListOutputDefinition extends ListDefinitionBase implements OutputDefinitio
       default_value: $definition->getDefaultValue(),
       constraints: $list_constraints,
       item_definition: $item,
+      nullable: $definition->isNullable(),
     );
     $list->convertedFromMultiple = TRUE;
     return $list;

@@ -59,6 +59,39 @@ final class NullableOutputTest extends KernelTestBase {
   }
 
   /**
+   * Tests an optional output that may not be null rejects NULL.
+   *
+   * It may be left out, which is what optional means, but once set it has
+   * to hold a value: its schema offers no null branch (#3583043).
+   */
+  public function testNullOnOptionalOutputThatMayNotBeNullIsRejected(): void {
+    $definition = new OutputDefinition('integer', 'Date', 'When.', required: FALSE, nullable: FALSE);
+    $tool = $this->createPlainStructureTool('date', $definition);
+    $this->assertMessages([], $tool->validateOutputs(), 'Left out is fine.');
+
+    $tool = $this->createPlainStructureTool('date', $definition);
+    $tool->setOutputValue('date', NULL);
+    $this->assertMessages(['The date output may not be null.'], $tool->validateOutputs());
+  }
+
+  /**
+   * Tests an optional map property that may not be null rejects NULL.
+   */
+  public function testNullOnOptionalMapPropertyThatMayNotBeNullIsRejected(): void {
+    $image = new MapOutputDefinition('Image', 'A photo.', property_definitions: [
+      'rating' => new OutputDefinition('integer', 'Rating', 'The rating.', required: FALSE, nullable: FALSE),
+      'id' => new OutputDefinition('integer', 'ID', 'The ID.'),
+    ]);
+    $tool = $this->createPlainStructureTool('image', $image);
+    $tool->setOutputValue('image', ['id' => 1]);
+    $this->assertMessages([], $tool->validateOutputs(), 'Left out is fine.');
+
+    $tool = $this->createPlainStructureTool('image', $image);
+    $tool->setOutputValue('image', ['rating' => NULL, 'id' => 1]);
+    $this->assertMessages(['Output image: (property rating) This value should not be null.'], $tool->validateOutputs());
+  }
+
+  /**
    * Tests a nullable property inside a required map accepts NULL.
    */
   public function testNullOnNullableMapPropertyIsValid(): void {
@@ -94,13 +127,15 @@ final class NullableOutputTest extends KernelTestBase {
    *   The expected messages.
    * @param \Symfony\Component\Validator\ConstraintViolationListInterface $violations
    *   The violations.
+   * @param string $message
+   *   (optional) The assertion message.
    */
-  private function assertMessages(array $expected, ConstraintViolationListInterface $violations): void {
+  private function assertMessages(array $expected, ConstraintViolationListInterface $violations, string $message = ''): void {
     $actual = [];
     foreach ($violations as $violation) {
       $actual[] = (string) $violation->getMessage();
     }
-    $this->assertSame($expected, $actual);
+    $this->assertSame($expected, $actual, $message);
   }
 
 }

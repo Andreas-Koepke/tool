@@ -124,14 +124,15 @@ trait TypedOutputsTrait {
     foreach ($this->getOutputDefinitions() as $name => $definition) {
       $stored = $this->outputs[$name] ?? NULL;
       if ($stored === NULL) {
-        // Never set, or explicitly set to NULL: value-less either way.
+        // Never set, or explicitly set to NULL: value-less either way. The
+        // output's name rides on the path, as an input's does (#3583085).
         if ($definition->isRequired()) {
           $violations->add(new ConstraintViolation(
-            new TranslatableMarkup('The @name output is required but was not provided.', ['@name' => $name]),
+            new TranslatableMarkup('This output is required but was not provided.'),
             '',
             [],
             NULL,
-            '',
+            $name,
             NULL
           ));
         }
@@ -139,13 +140,18 @@ trait TypedOutputsTrait {
       }
       $value = $this->getTypedDataManager()->getCanonicalRepresentation($stored);
       foreach ($this->validateOutputValue($definition, $value) as $violation) {
+        // The message is the reason alone; the output's name and any
+        // position inside it ride on the property path (#3583065).
         $violations->add(new ConstraintViolation(
-          new TranslatableMarkup('Output @name: @message', ['@name' => $name, '@message' => $violation->getMessage()]),
+          $violation->getMessage(),
           $violation->getMessageTemplate(),
           $violation->getParameters(),
           $violation->getRoot(),
-          $violation->getPropertyPath(),
+          static::joinPath($name, $violation->getPropertyPath()),
           $violation->getInvalidValue(),
+          $violation->getPlural(),
+          $violation->getCode(),
+          $violation->getCause()
         ));
       }
     }
@@ -156,13 +162,13 @@ trait TypedOutputsTrait {
    * Validates one output value against its definition by shape.
    *
    * Mirrors TypedInputsTrait::validateInputValue(), except that the author
-   * constraints on entities and the declared constraints on lists and maps
-   * do not run here: optional NULL values pass, multiple values and list
-   * items are checked one by one with their position named, map properties
-   * are checked against their own definitions, entity values are checked
-   * against the effective definition's EntityType and Bundle constraints
-   * only - not their fields, not the entity type's own constraints - and
-   * everything else goes through core's typed data validation.
+   * constraints on entities and the declared constraints on lists and maps do
+   * not run here: optional NULL values pass, multiple values and list items are
+   * checked one by one with their position on the path, map properties are
+   * checked against their own definitions, entity values are checked against
+   * the effective definition's EntityType and Bundle constraints only - not
+   * their fields, not the entity type's own constraints - and everything else
+   * goes through core's typed data validation.
    *
    * @param \Drupal\tool\TypedData\OutputDefinitionInterface $definition
    *   The output definition.
@@ -201,7 +207,7 @@ trait TypedOutputsTrait {
         if (!array_key_exists($property_name, $value)) {
           if ($property_definition->isRequired()) {
             $violations->add(new ConstraintViolation(
-              new TranslatableMarkup('The @label property is required.', ['@label' => $property_definition->getLabel()]),
+              new TranslatableMarkup('This property is required.'),
               '',
               [],
               NULL,
@@ -212,7 +218,7 @@ trait TypedOutputsTrait {
           continue;
         }
         if ($property_definition instanceof OutputDefinitionInterface) {
-          $this->addItemViolations($violations, $this->validateOutputValue($property_definition, $value[$property_name]), $property_name, 'property');
+          $this->addItemViolations($violations, $this->validateOutputValue($property_definition, $value[$property_name]), $property_name);
         }
       }
       return $violations;
@@ -232,7 +238,7 @@ trait TypedOutputsTrait {
       elseif ($data_type === 'entity' || str_starts_with($data_type, 'entity:')) {
         if (!$typed_data->getValue() instanceof EntityInterface) {
           $violations->add(new ConstraintViolation(
-            new TranslatableMarkup('The @label output must be an entity.', ['@label' => $definition->getLabel()]),
+            new TranslatableMarkup('This output must be an entity.'),
             '',
             [],
             NULL,
@@ -265,10 +271,7 @@ trait TypedOutputsTrait {
     }
     catch (\Throwable $e) {
       $violations->add(new ConstraintViolation(
-        new TranslatableMarkup('The @label output is invalid: @type.', [
-          '@label' => $definition->getLabel(),
-          '@type' => get_class($e),
-        ]),
+        new TranslatableMarkup('This output is invalid: @type.', ['@type' => get_class($e)]),
         '',
         [],
         NULL,

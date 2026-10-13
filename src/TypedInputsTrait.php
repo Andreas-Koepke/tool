@@ -689,7 +689,7 @@ trait TypedInputsTrait {
             continue;
           }
           if ($property_definition instanceof InputDefinitionInterface) {
-            $this->addItemViolations($violations, $this->validateInputValue($property_definition, $value[$property_name]), $property_name, 'property');
+            $this->addItemViolations($violations, $this->validateInputValue($property_definition, $value[$property_name]), $property_name);
           }
         }
         $members_rejected = $violations->count() > 0;

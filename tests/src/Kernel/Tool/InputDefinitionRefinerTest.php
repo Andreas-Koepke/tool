@@ -290,8 +290,8 @@ class InputDefinitionRefinerTest extends KernelTestBase {
     $this->assertSame('', (string) $tool->validateInputValues(['field' => ['title']]));
     $violations = $tool->validateInputValues(['field' => ['title', 'uid']]);
     $this->assertCount(1, $violations);
-    $this->assertSame('field', $violations->get(0)->getPropertyPath());
-    $this->assertSame('(item 1) The value you selected is not a valid choice.', strip_tags((string) $violations->get(0)->getMessage()));
+    $this->assertSame('field.1', $violations->get(0)->getPropertyPath());
+    $this->assertSame('The value you selected is not a valid choice.', strip_tags((string) $violations->get(0)->getMessage()));
 
     $schema = $this->container->get('tool.definition_serializer')->normalizeInputSchema($tool);
     $this->assertSame(['title', 'body'], $schema['properties']['field']['items']['enum'] ?? NULL);
@@ -309,7 +309,7 @@ class InputDefinitionRefinerTest extends KernelTestBase {
     foreach ($violations as $violation) {
       $messages[] = [$violation->getPropertyPath(), strip_tags((string) $violation->getMessage())];
     }
-    $this->assertContains(['field', '(item 1) This value should not be blank.'], $messages);
+    $this->assertContains(['field.1', 'This value should not be blank.'], $messages);
     $this->assertArrayNotHasKey('minItems', (array) $schema['properties']['field']);
     $declared = $plugin_definition->getInputDefinition('field');
     $this->assertInstanceOf(ListInputDefinition::class, $declared);
@@ -358,7 +358,7 @@ class InputDefinitionRefinerTest extends KernelTestBase {
     foreach ($tool->validateInputValues(['field' => ['title', '']]) as $violation) {
       $messages[] = [$violation->getPropertyPath(), strip_tags((string) $violation->getMessage())];
     }
-    $this->assertContains(['field', '(item 1) This value should not be blank.'], $messages);
+    $this->assertContains(['field.1', 'This value should not be blank.'], $messages);
   }
 
   /**
@@ -399,8 +399,8 @@ class InputDefinitionRefinerTest extends KernelTestBase {
     $this->assertSame('', (string) $tool->validateInputValues(['list_to_multiple_target' => ['title']]));
     $violations = $tool->validateInputValues(['list_to_multiple_target' => ['title', 'uid']]);
     $this->assertCount(1, $violations);
-    $this->assertSame('list_to_multiple_target', $violations->get(0)->getPropertyPath());
-    $this->assertSame('(item 1) The value you selected is not a valid choice.', strip_tags((string) $violations->get(0)->getMessage()));
+    $this->assertSame('list_to_multiple_target.1', $violations->get(0)->getPropertyPath());
+    $this->assertSame('The value you selected is not a valid choice.', strip_tags((string) $violations->get(0)->getMessage()));
 
     $schema = $this->container->get('tool.definition_serializer')->normalizeInputSchema($tool);
     $this->assertSame(['title', 'body'], $schema['properties']['list_to_multiple_target']['items']['enum'] ?? NULL);

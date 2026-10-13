@@ -226,7 +226,7 @@ class ToolBaseTest extends KernelTestBase {
 
     $result = $tool->getResult();
     $this->assertFalse($result->isSuccess());
-    $this->assertStringContainsString('The answer output is required but was not provided.', (string) $result->getMessage());
+    $this->assertStringContainsString('answer: This output is required but was not provided.', (string) $result->getMessage());
     $this->assertSame(FailureCategory::Runtime, $result->getFailureCategory());
   }
 
@@ -242,7 +242,7 @@ class ToolBaseTest extends KernelTestBase {
 
     $result = $tool->getResult();
     $this->assertFalse($result->isSuccess());
-    $this->assertStringContainsString('The answer output is required but was not provided.', (string) $result->getMessage());
+    $this->assertStringContainsString('answer: This output is required but was not provided.', (string) $result->getMessage());
     $this->assertSame(FailureCategory::Runtime, $result->getFailureCategory());
   }
 
@@ -277,7 +277,7 @@ class ToolBaseTest extends KernelTestBase {
 
     $result = $tool->getResult();
     $this->assertFalse($result->isSuccess());
-    $this->assertStringContainsString('Output link: The Link output is invalid: TypeError.', (string) $result->getMessage());
+    $this->assertStringContainsString('link: This output is invalid: TypeError.', (string) $result->getMessage());
     $this->assertStringNotContainsString('parse_url', (string) $result->getMessage());
     $this->assertSame(FailureCategory::Runtime, $result->getFailureCategory());
   }

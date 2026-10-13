@@ -2,7 +2,6 @@
 
 namespace Drupal\tool;
 
-use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\TypedData\DataDefinition;
 use Drupal\Core\TypedData\DataDefinitionInterface;
 use Drupal\Core\TypedData\ListDataDefinition;
@@ -19,10 +18,13 @@ use Symfony\Component\Validator\Util\PropertyPath;
 trait ValueViolationsTrait {
 
   /**
-   * Adds item-level violations with their position named.
+   * Adds item-level violations with their position on the path.
    *
    * The position lets a caller correcting a long list know which element
-   * failed instead of guessing.
+   * failed instead of guessing. It joins onto the property path the way core
+   * builds nested paths ("code", "rows.0.sku", "0"), so a caller grouping
+   * violations by path finds every position there, and the message stays
+   * the reason alone (#3583065).
    *
    * @param \Symfony\Component\Validator\ConstraintViolationList $violations
    *   The list to add to.
@@ -30,26 +32,15 @@ trait ValueViolationsTrait {
    *   The violations found for one item or property value.
    * @param int|string $position
    *   The zero-based array index or the map property name.
-   * @param string $kind
-   *   Either 'item' (list index) or 'property' (map key).
    */
-  protected function addItemViolations(ConstraintViolationList $violations, ConstraintViolationListInterface $item_violations, int|string $position, string $kind = 'item'): void {
+  protected function addItemViolations(ConstraintViolationList $violations, ConstraintViolationListInterface $item_violations, int|string $position): void {
     foreach ($item_violations as $violation) {
-      $message = $kind === 'property'
-        ? new TranslatableMarkup('(property @position) @message', [
-          '@position' => $position,
-          '@message' => $violation->getMessage(),
-        ])
-        : new TranslatableMarkup('(item @position) @message', [
-          '@position' => $position,
-          '@message' => $violation->getMessage(),
-        ]);
       $violations->add(new ConstraintViolation(
-        $message,
+        $violation->getMessage(),
         $violation->getMessageTemplate(),
         $violation->getParameters(),
         $violation->getRoot(),
-        $violation->getPropertyPath(),
+        static::joinPath($position, $violation->getPropertyPath()),
         $violation->getInvalidValue(),
         $violation->getPlural(),
         $violation->getCode(),
@@ -128,11 +119,12 @@ trait ValueViolationsTrait {
   }
 
   /**
-   * Joins an input or property name onto a violation's inner path.
+   * Joins a name or position onto a violation's inner path.
    *
-   * The one place a path segment is prefixed, so #3583065 extends a single
-   * function when item and property positions move onto the path. Symfony's
-   * join keeps an index segment as "name[0]", not "name.[0]".
+   * The one place a path segment is prefixed: the input or output name at
+   * the top (#3583085), and each item index or property name below it
+   * (#3583065). Symfony's join keeps an index segment as "name[0]", not
+   * "name.[0]".
    *
    * @param string|int $prefix
    *   The input or property name.

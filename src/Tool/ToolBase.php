@@ -241,15 +241,14 @@ abstract class ToolBase extends PluginBase implements ToolInterface, ContainerFa
     ]);
     // The list's own string form prefixes every violation with its
     // typed-data root class, which is log detail, not caller detail
-    // (#3583057): the result message carries the messages alone.
-    $messages = [];
-    foreach ($violations as $violation) {
-      $messages[] = (string) $violation->getMessage();
-    }
+    // (#3583057): the result message carries each violation as its path and
+    // reason, rendered once as plain text (#3583065), and the violations
+    // ride on the result for callers that read them.
     $this->result = ExecutableResult::failure(
-      new TranslatableMarkup("Tool execution failed:\n@violations", ['@violations' => implode("\n", $messages)]),
+      new TranslatableMarkup("Tool execution failed:\n@violations", ['@violations' => ToolMessages::violationList($violations)]),
       NULL,
       FailureCategory::Runtime,
+      $violations,
     );
   }
 

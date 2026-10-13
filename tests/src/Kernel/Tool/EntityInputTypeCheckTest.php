@@ -146,9 +146,8 @@ final class EntityInputTypeCheckTest extends KernelTestBase {
 
     $violations = $tool->validateInputValue($articles, [$first, User::create(['name' => 'sample'])]);
     $this->assertCount(1, $violations, (string) $violations);
-    $message = strip_tags((string) $violations->get(0)->getMessage());
-    $this->assertStringStartsWith('(item 1) ', $message);
-    $this->assertStringContainsString('must be of type node', $message);
+    $this->assertSame('1', $violations->get(0)->getPropertyPath());
+    $this->assertStringContainsString('must be of type node', strip_tags((string) $violations->get(0)->getMessage()));
   }
 
   /**

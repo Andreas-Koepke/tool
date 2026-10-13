@@ -142,10 +142,10 @@ class TypedInputsValidationTest extends KernelTestBase {
       static fn($violation) => $violation->getInvalidValue(),
       iterator_to_array($violations),
     ));
-    // Messages name the failing position so a caller correcting a long list
-    // knows which element to fix (#3582982).
-    $this->assertStringContainsString('(item 1)', (string) $violations->get(0)->getMessage());
-    $this->assertStringContainsString('(item 2)', (string) $violations->get(1)->getMessage());
+    // The path names the failing position so a caller correcting a long
+    // list knows which element to fix (#3582982, #3583065).
+    $this->assertSame('1', $violations->get(0)->getPropertyPath());
+    $this->assertSame('2', $violations->get(1)->getPropertyPath());
   }
 
   /**
@@ -195,7 +195,7 @@ class TypedInputsValidationTest extends KernelTestBase {
 
     $violations = $tool->validateInputValue($definition, ['not an int', 5]);
     $this->assertCount(1, $violations);
-    $this->assertStringContainsString('(item 0)', (string) $violations->get(0)->getMessage());
+    $this->assertSame('0', $violations->get(0)->getPropertyPath());
 
     $this->assertCount(0, $tool->validateInputValue($definition, [1, 2, 3]));
   }
@@ -213,7 +213,7 @@ class TypedInputsValidationTest extends KernelTestBase {
     ];
     yield 'item too short' => [
       ['abcd', 'x'],
-      ['(item 1) This value is too short. It should have 3 characters or more.'],
+      ['1: This value is too short. It should have 3 characters or more.'],
     ];
     yield 'empty list' => [
       [],
@@ -231,7 +231,8 @@ class TypedInputsValidationTest extends KernelTestBase {
    * @param array $value
    *   The list value.
    * @param string[] $expected
-   *   The expected violation messages as plain text.
+   *   The expected violations as plain text, each prefixed with its property
+   *   path when it has one.
    *
    * @covers ::validateInputValue
    * @dataProvider listConstraintProvider
@@ -245,7 +246,7 @@ class TypedInputsValidationTest extends KernelTestBase {
 
     $this->assertCount(count($expected), $violations);
     $this->assertSame($expected, array_map(
-      static fn($violation) => strip_tags((string) $violation->getMessage()),
+      static fn($violation) => ($violation->getPropertyPath() === '' ? '' : $violation->getPropertyPath() . ': ') . strip_tags((string) $violation->getMessage()),
       iterator_to_array($violations),
     ));
   }
@@ -264,7 +265,7 @@ class TypedInputsValidationTest extends KernelTestBase {
     yield 'property too short' => [
       ['secondary' => 'x'],
       [
-        '(property secondary) This value is too short. It should have 3 characters or more.',
+        'secondary: This value is too short. It should have 3 characters or more.',
         'This collection should contain 2 elements or more.',
       ],
     ];
@@ -285,7 +286,8 @@ class TypedInputsValidationTest extends KernelTestBase {
    * @param array $value
    *   The map value.
    * @param string[] $expected
-   *   The expected violation messages as plain text.
+   *   The expected violations as plain text, each prefixed with its property
+   *   path when it has one.
    *
    * @covers ::validateInputValue
    * @dataProvider mapConstraintProvider
@@ -299,7 +301,7 @@ class TypedInputsValidationTest extends KernelTestBase {
 
     $this->assertCount(count($expected), $violations);
     $this->assertSame($expected, array_map(
-      static fn($violation) => strip_tags((string) $violation->getMessage()),
+      static fn($violation) => ($violation->getPropertyPath() === '' ? '' : $violation->getPropertyPath() . ': ') . strip_tags((string) $violation->getMessage()),
       iterator_to_array($violations),
     ));
   }
@@ -315,7 +317,8 @@ class TypedInputsValidationTest extends KernelTestBase {
    * @param array $value
    *   The list value.
    * @param string[] $expected
-   *   The expected violation messages as plain text.
+   *   The expected violations as plain text, each prefixed with its property
+   *   path when it has one.
    *
    * @covers ::validateInputValue
    * @dataProvider listConstraintProvider
@@ -338,7 +341,7 @@ class TypedInputsValidationTest extends KernelTestBase {
     $violations = $this->getTool()->validateInputValue($definition, $value);
     $this->assertCount(count($expected), $violations);
     $this->assertSame($expected, array_map(
-      static fn($violation) => strip_tags((string) $violation->getMessage()),
+      static fn($violation) => ($violation->getPropertyPath() === '' ? '' : $violation->getPropertyPath() . ': ') . strip_tags((string) $violation->getMessage()),
       iterator_to_array($violations),
     ));
   }
@@ -402,30 +405,27 @@ class TypedInputsValidationTest extends KernelTestBase {
       ['ComplexData' => ['code' => ['Regex' => ['pattern' => '/^[a-z]+$/']]]],
       ['code' => 'X'],
       [
-        ['', '(property code) This value is too short. It should have 3 characters or more.'],
+        ['code', 'This value is too short. It should have 3 characters or more.'],
         ['code', 'This value is not valid.'],
       ],
     ];
     yield 'property of the wrong type' => [
       $sku_length,
       ['sku' => ['x']],
-      [['', '(property sku) This value should be of the correct primitive type.']],
+      [['sku', 'This value should be of the correct primitive type.']],
     ];
     yield 'nested map that is not an array' => [
       ['ComplexData' => ['settings' => ['NotNull' => []]]],
       ['settings' => 'text'],
       [
-        [
-          '',
-          '(property settings) Invalid values given. Values must be represented as an associative array.',
-        ],
+        ['settings', 'Invalid values given. Values must be represented as an associative array.'],
       ],
     ];
     yield 'count after a property of the wrong type' => [
       $sku_length + ['Count' => ['min' => 2]],
       ['sku' => ['x']],
       [
-        ['', '(property sku) This value should be of the correct primitive type.'],
+        ['sku', 'This value should be of the correct primitive type.'],
         ['', 'This collection should contain 2 elements or more.'],
       ],
     ];
@@ -494,7 +494,8 @@ class TypedInputsValidationTest extends KernelTestBase {
 
     $violations = $this->getTool()->validateInputValue($definition, ['not-an-entity']);
     $this->assertCount(1, $violations);
-    $this->assertSame('(item 0) This input must be an entity.', (string) $violations->get(0)->getMessage());
+    $this->assertSame('0', $violations->get(0)->getPropertyPath());
+    $this->assertSame('This input must be an entity.', (string) $violations->get(0)->getMessage());
   }
 
   /**
@@ -526,19 +527,19 @@ class TypedInputsValidationTest extends KernelTestBase {
     $this->assertInstanceOf(ListInputDefinition::class, $map_definition->getPropertyDefinition('codes'));
 
     $messages = static fn ($violations): array => array_map(
-      static fn($violation) => strip_tags((string) $violation->getMessage()),
+      static fn($violation) => ($violation->getPropertyPath() === '' ? '' : $violation->getPropertyPath() . ': ') . strip_tags((string) $violation->getMessage()),
       iterator_to_array($violations),
     );
     $this->assertSame(
-      ['(property codes) This collection should contain 2 elements or less.'],
+      ['codes: This collection should contain 2 elements or less.'],
       $messages($this->getTool()->validateInputValue($map_definition, ['codes' => ['north', 'south', 'east']])),
     );
     $this->assertSame(
-      ['(property codes) This collection should contain 1 element or more.'],
+      ['codes: This collection should contain 1 element or more.'],
       $messages($this->getTool()->validateInputValue($map_definition, ['codes' => []])),
     );
     $this->assertSame(
-      ['(property codes) (item 1) This value is too short. It should have 3 characters or more.'],
+      ['codes.1: This value is too short. It should have 3 characters or more.'],
       $messages($this->getTool()->validateInputValue($map_definition, ['codes' => ['north', 'x']])),
     );
     $this->assertCount(0, $this->getTool()->validateInputValue($map_definition, ['codes' => ['north', 'south']]));
@@ -657,9 +658,7 @@ class TypedInputsValidationTest extends KernelTestBase {
       'numbers' => ['not an int'],
     ]);
     $this->assertCount(1, $violations);
-    $message = (string) $violations->get(0)->getMessage();
-    $this->assertStringContainsString('(property numbers)', $message);
-    $this->assertStringContainsString('(item 0)', $message);
+    $this->assertSame('numbers.0', $violations->get(0)->getPropertyPath());
 
     $this->assertCount(0, $this->getTool()->validateInputValue($map_definition, [
       'numbers' => [1, 2],
@@ -707,16 +706,15 @@ class TypedInputsValidationTest extends KernelTestBase {
   }
 
   /**
-   * Tests how nested positions reach the path and the message today.
+   * Tests nested positions ride on the path below the input name.
    *
-   * The top-level input name is always the path (#3583085). A position
-   * inside it still rides in the message - "(item N)" for a list item,
-   * "(property x)" for a map property walked by its own definition - while
-   * a property reported by a ComplexData constraint lands on the path as
-   * "input.property". Pinned so #3583065, which moves the positions onto
-   * the path, shows up as a contract change here.
+   * The top-level input name is the path (#3583085) and each position
+   * inside it joins on below it: "codes.0" for a list item, "product.sku"
+   * for a map property walked by its own definition, the same shape a
+   * property reported by a ComplexData constraint has. The message is the
+   * reason alone (#3583065).
    */
-  public function testNestedPositionsPinnedUntilPathsCarryThem(): void {
+  public function testNestedPositionsRideOnThePath(): void {
     $tool = $this->getTool();
     $tool->setInputDefinitions([
       'codes' => new InputDefinition(
@@ -746,8 +744,8 @@ class TypedInputsValidationTest extends KernelTestBase {
     foreach ($tool->validateInputs() as $violation) {
       $pairs[] = [$violation->getPropertyPath(), strip_tags((string) $violation->getMessage())];
     }
-    $this->assertContains(['codes', '(item 0) This value is too short. It should have 3 characters or more.'], $pairs);
-    $this->assertContains(['product', '(property sku) This value is too short. It should have 3 characters or more.'], $pairs);
+    $this->assertContains(['codes.0', 'This value is too short. It should have 3 characters or more.'], $pairs);
+    $this->assertContains(['product.sku', 'This value is too short. It should have 3 characters or more.'], $pairs);
   }
 
   /**

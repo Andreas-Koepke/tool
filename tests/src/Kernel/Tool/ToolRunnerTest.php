@@ -12,6 +12,8 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\tool\Event\ToolInputTransformEvent;
 use Drupal\tool\Exception\InputException;
 use Drupal\tool\FailureCategory;
+use Drupal\tool\Tool\Invoker;
+use Drupal\tool\Tool\InvokerCapability;
 use Drupal\user\Entity\User;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
@@ -316,6 +318,42 @@ final class ToolRunnerTest extends KernelTestBase {
     $this->assertSame('subject', $violations->get(0)->getPropertyPath());
     $this->assertSame('The end must follow the start.', PlainTextOutput::renderFromHtml((string) $violations->get(0)->getMessage()));
     $this->assertStringContainsString('subject: The end must follow the start.', PlainTextOutput::renderFromHtml((string) $result->getMessage()));
+  }
+
+  /**
+   * A handle the transform cannot resolve names its input (#3583091).
+   *
+   * The handle exception carries no input context, so the runner records the
+   * failure against the input it was setting: getViolations() covers a bad
+   * handle the way it covers a constraint violation, with the input on the
+   * path, and the text names the input once. A well-formed handle that does
+   * not resolve adds where to look.
+   */
+  public function testHandleFailureNamesTheInput(): void {
+    // The tool's entity input is node-typed; the data type plugin needs the
+    // module, though nothing is saved or loaded.
+    $this->enableModules(['field', 'text', 'node']);
+    $this->setCurrentUser($this->createUser(['operate test tools', 'audit test tools']));
+    $invoker = new Invoker('test', InvokerCapability::EntitiesAsHandles);
+    $runner = $this->container->get('tool.runner');
+
+    $result = $runner->run('entity_output_tool', ['entity' => 'handle:not-a-uuid', 'mode' => 'single'], invoker: $invoker)->getResult();
+    $this->assertSame(FailureCategory::Input, $result->getFailureCategory());
+    $violations = $result->getViolations();
+    $this->assertCount(1, $violations);
+    $this->assertSame('entity', $violations->get(0)->getPropertyPath());
+    $this->assertSame('The handle "handle:not-a-uuid" is not a valid handle.', PlainTextOutput::renderFromHtml((string) $violations->get(0)->getMessage()));
+    $this->assertSame("Invalid input:\nentity: The handle \"handle:not-a-uuid\" is not a valid handle.", PlainTextOutput::renderFromHtml((string) $result->getMessage()));
+
+    $result = $runner->run('entity_output_tool', [
+      'entity' => 'handle:00000000-0000-4000-8000-000000000000',
+      'mode' => 'single',
+    ], invoker: $invoker)->getResult();
+    $this->assertSame(FailureCategory::Input, $result->getFailureCategory());
+    $violations = $result->getViolations();
+    $this->assertCount(1, $violations);
+    $this->assertSame('entity', $violations->get(0)->getPropertyPath());
+    $this->assertSame('The handle "handle:00000000-0000-4000-8000-000000000000" does not exist or has expired. A handle resolves only for the account that created it, until it expires.', PlainTextOutput::renderFromHtml((string) $violations->get(0)->getMessage()));
   }
 
   /**

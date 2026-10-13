@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\tool\Tool;
 
+use Drupal\Component\Render\FormattableMarkup;
 use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Access\AccessResultReasonInterface;
 use Drupal\Core\Session\AccountInterface;
@@ -13,8 +14,11 @@ use Drupal\tool\ExecutableResult;
 use Drupal\tool\Exception\InputException;
 use Drupal\tool\FailureCategory;
 use Drupal\tool\Handle\HandleExceptionInterface;
+use Drupal\tool\Handle\HandleNotFoundException;
 use Drupal\tool\ToolMessages;
 use Drupal\user\UserInterface;
+use Symfony\Component\Validator\ConstraintViolation;
+use Symfony\Component\Validator\ConstraintViolationList;
 
 /**
  * Runs one tool call through the invoker contract.
@@ -125,9 +129,25 @@ final class ToolRunner {
       // Attach point: destructive confirmation belongs here, when the
       // invoker supports elicitation - $definition->isDestructive()
       // finally has one place to be enforced.
+      $handle_violations = new ConstraintViolationList();
       foreach ($values as $name => $value) {
         // Transforms and refiners run here, under the one identity.
-        $tool->setInputValue($name, $value);
+        try {
+          $tool->setInputValue($name, $value);
+        }
+        catch (HandleExceptionInterface $e) {
+          // A malformed, missing, or wrong-type entity handle, rejected by
+          // the input transform before validation could name the input. The
+          // exception carries no input context, but this loop knows which
+          // input it was setting, so the failure is recorded against it the
+          // way a constraint violation is: on the path, where getViolations()
+          // readers find every other input failure (#3583091).
+          $handle_violations->add(self::handleViolation($name, $value, $e));
+        }
+      }
+      if ($handle_violations->count() > 0) {
+        $tool->setFailureResult(ToolMessages::invalidInput($handle_violations), FailureCategory::Input, $handle_violations);
+        return ToolInvocation::forTool($tool);
       }
 
       $violations = $tool->validateInputs();
@@ -165,9 +185,10 @@ final class ToolRunner {
       return ToolInvocation::forTool($tool);
     }
     catch (HandleExceptionInterface $e) {
-      // A malformed, missing, or wrong-type entity handle. Handle exceptions
-      // carry plain text, so @message escapes it exactly once, which the
-      // boundary decodes back.
+      // A handle exception past the input loop, from a refiner or an output
+      // transform, with no input to name. Handle exceptions carry plain
+      // text, so @message escapes it exactly once, which the boundary
+      // decodes back.
       assert($tool !== NULL);
       $tool->setFailureResult(
         new TranslatableMarkup('Invalid input: @message', ['@message' => $e->getMessage()]),
@@ -181,6 +202,32 @@ final class ToolRunner {
       }
       // [attach point: audit - call closed, outcome attached]
     }
+  }
+
+  /**
+   * Builds the violation for an input whose entity handle failed.
+   *
+   * Handle exceptions carry plain text, so the placeholder escapes it exactly
+   * once, the shape InputException gives its violations, and the boundary
+   * decodes it back. A well-formed handle that does not resolve belongs to
+   * another account or has expired: the fix is not in the value but in where
+   * it came from, so that message says so (#3582977).
+   *
+   * @param string $name
+   *   The input name.
+   * @param mixed $value
+   *   The value the caller passed.
+   * @param \Drupal\tool\Handle\HandleExceptionInterface $exception
+   *   The handle exception the input transform threw.
+   *
+   * @return \Symfony\Component\Validator\ConstraintViolation
+   *   The violation, with the input name as its property path.
+   */
+  private static function handleViolation(string $name, mixed $value, HandleExceptionInterface $exception): ConstraintViolation {
+    $message = $exception instanceof HandleNotFoundException
+      ? new FormattableMarkup('@message A handle resolves only for the account that created it, until it expires.', ['@message' => $exception->getMessage()])
+      : new FormattableMarkup('@message', ['@message' => $exception->getMessage()]);
+    return new ConstraintViolation($message, '', [], NULL, $name, $value);
   }
 
   /**

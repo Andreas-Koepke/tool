@@ -17,6 +17,9 @@ use Symfony\Component\Validator\ConstraintViolationListInterface;
  * what it depends on, and a failure is always uncacheable. Whether the
  * caller may run the tool at all is cached separately: merge the access
  * result's own cacheability with this one.
+ *
+ * @template-covariant T
+ *   What a #[ToolMethod] returning this publishes, such as array{count: int}.
  */
 final readonly class ExecutableResult implements CacheableDependencyInterface {
 

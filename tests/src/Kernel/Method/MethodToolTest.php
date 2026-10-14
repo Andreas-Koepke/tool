@@ -27,6 +27,7 @@ use Drupal\tool\TypedData\MapOutputDefinition;
 use Drupal\tool\TypedData\MapInputDefinition;
 use Drupal\tool\Tool\ToolManager;
 use Drupal\tool\Tool\ToolOperation;
+use Drupal\tool_test\Method\Album;
 use Drupal\tool_test\Method\AlbumLister;
 use Drupal\tool_test\Method\AmbiguousReturnFixture;
 use Drupal\tool_test\Method\BundleClassFixture;
@@ -63,6 +64,7 @@ use Drupal\tool_test\Method\NoteSeverity;
 use Drupal\tool_test\Method\OmitOnRequiredFixture;
 use Drupal\tool_test\Method\OptionalEntityAccessFixture;
 use Drupal\tool_test\Method\PermissionSyntaxFixture;
+use Drupal\tool_test\Method\SeveralOutputsResultFixture;
 use Drupal\tool_test\Method\Shelf;
 use Drupal\tool_test\Method\ShortClassNameFixture;
 use Drupal\tool_test\Method\StaffAccount;
@@ -782,13 +784,85 @@ final class MethodToolTest extends KernelTestBase {
   }
 
   /**
+   * Without a documented type, a result's values are published as returned.
+   */
+  public function testUndocumentedResultValuesAreNotNormalized(): void {
+    $this->setUpCurrentUser([], ['access content']);
+    $tool = $this->toolManager->createInstance('tool_test.notebook.album_object');
+    $tool->execute();
+    $this->assertTrue($tool->getResultStatus(), (string) $tool->getResultMessage());
+    $this->assertInstanceOf(Album::class, $tool->getOutputValue('album'));
+  }
+
+  /**
+   * A documented ExecutableResult<array{...}> types the result's outputs.
+   */
+  public function testResultOutputsFromShape(): void {
+    $definition = $this->toolManager->getDefinition('tool_test.notebook.albums_of_year');
+    $outputs = $definition->getOutputDefinitions();
+    $this->assertSame(['year', 'albums'], array_keys($outputs));
+    $this->assertSame('integer', $outputs['year']->getDataType());
+    $this->assertSame('The year that was listed.', (string) $outputs['year']->getDescription());
+    $this->assertInstanceOf(ListOutputDefinition::class, $outputs['albums']);
+    $item = $outputs['albums']->getItemDefinition();
+    $this->assertInstanceOf(MapOutputDefinition::class, $item);
+    $this->assertSame(['title', 'year', 'images', 'parent', 'updated'], array_keys($item->getPropertyDefinitions()));
+    $this->assertSame('The album title.', (string) $item->getPropertyDefinitions()['title']->getDescription());
+
+    $this->setUpCurrentUser([], ['access content']);
+    $tool = $this->toolManager->createInstance('tool_test.notebook.albums_of_year');
+    $tool->setInputValue('year', 2026);
+    $tool->execute();
+    $this->assertTrue($tool->getResultStatus(), (string) $tool->getResultMessage());
+    $this->assertSame('One album in 2026.', (string) $tool->getResultMessage());
+    $this->assertSame(2026, $tool->getOutputValue('year'));
+    $this->assertSame([
+      ['title' => 'Summer', 'year' => 2026, 'images' => [], 'parent' => NULL, 'updated' => '2026-07-01T10:00:00+00:00'],
+    ], $tool->getOutputValue('albums'));
+    $this->assertCount(0, $tool->validateOutputs(), 'The normalized albums satisfy the advertised shape.');
+
+    $tool = $this->toolManager->createInstance('tool_test.notebook.albums_of_year');
+    $tool->setInputValue('year', 1999);
+    $tool->execute();
+    $this->assertFalse($tool->getResultStatus());
+    $this->assertSame(FailureCategory::Input, $tool->getResult()->getFailureCategory());
+  }
+
+  /**
+   * A documented ExecutableResult<Album> types its single output.
+   */
+  public function testResultSingleOutputFromType(): void {
+    $outputs = $this->toolManager->getDefinition('tool_test.notebook.newest_album')->getOutputDefinitions();
+    $this->assertSame(['album'], array_keys($outputs));
+    $this->assertInstanceOf(MapOutputDefinition::class, $outputs['album']);
+    $this->assertSame(['title', 'year'], array_keys($outputs['album']->getPropertyDefinitions()));
+    $this->assertSame('The newest album.', (string) $outputs['album']->getDescription());
+
+    $this->setUpCurrentUser([], ['access content']);
+    $tool = $this->toolManager->createInstance('tool_test.notebook.newest_album');
+    $tool->execute();
+    $this->assertTrue($tool->getResultStatus(), (string) $tool->getResultMessage());
+    $this->assertSame(['title' => 'Summer', 'year' => 2026], $tool->getOutputValue('album'));
+  }
+
+  /**
    * An ExecutableResult says nothing about its outputs, so each needs a type.
    */
   public function testUntypedOutputOfReturnedResultIsRejected(): void {
     $builder = $this->createBuilder();
     $this->expectException(InvalidPluginDefinitionException::class);
-    $this->expectExceptionMessage('The output "count" of ' . UntypedResultFixture::class . '::countWords() needs a data_type or a definition: it returns an ExecutableResult, so nothing can be inferred from the return type.');
+    $this->expectExceptionMessage('The output "count" of ' . UntypedResultFixture::class . '::countWords() needs a data_type or a definition: it returns an ExecutableResult, so nothing can be inferred from the return type. Document what it publishes as "@return \\Drupal\\tool\\ExecutableResult<array{name: type}>".');
     $builder->build(['fixture' => UntypedResultFixture::class]);
+  }
+
+  /**
+   * Several outputs need a documented result type that is an array shape.
+   */
+  public function testSeveralOutputsNeedShapedResult(): void {
+    $builder = $this->createBuilder();
+    $this->expectException(InvalidPluginDefinitionException::class);
+    $this->expectExceptionMessage(SeveralOutputsResultFixture::class . '::count() declares several outputs, so the type argument of its @return ExecutableResult must be an array shape with one key per output.');
+    $builder->build(['fixture' => SeveralOutputsResultFixture::class]);
   }
 
   /**

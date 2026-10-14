@@ -374,6 +374,31 @@ The values a failure carries become outputs the same way, so
 failure may be partial: a required output it leaves out still throws from
 `getOutputValue()`, and `getOutputValues()` leaves it out.
 
+Or document what the result publishes as the type argument of `@return`, and
+the outputs are inferred from it the way they are from a plain return type:
+an array shape is one output per key, any other type is the single output.
+`#[ToolOutput]` refines them as usual, `members` included, and value objects,
+enums, and dates in the result are normalized:
+
+```php
+/**
+ * Lists the albums of a year.
+ *
+ * @return \Drupal\tool\ExecutableResult<array{year: int, albums: list<\Drupal\album\Album>}>
+ *   The year and its albums.
+ */
+#[ToolMethod(id: 'album.year', operation: ToolOperation::Read, permission: 'access content')]
+public function albumsOfYear(int $year): ExecutableResult {
+  if ($year < 2000) {
+    return ExecutableResult::failure(new TranslatableMarkup('There are no albums before 2000.'));
+  }
+  return ExecutableResult::success(new TranslatableMarkup('Listed @year.', ['@year' => $year]), [
+    'year' => $year,
+    'albums' => $this->albums->ofYear($year),
+  ]);
+}
+```
+
 ### Value objects
 
 A plain PHP class in a return type, or inside a shape or list, is described

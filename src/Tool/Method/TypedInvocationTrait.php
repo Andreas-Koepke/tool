@@ -34,7 +34,8 @@ trait TypedInvocationTrait {
    * Calls a method with the given values and wraps its return value.
    *
    * A method that returns an ExecutableResult sets its own message, failure
-   * category, and output values, so that result is used as is.
+   * category, and output values, so that result is used as is, only
+   * normalized when "@return ExecutableResult<T>" documents its outputs.
    *
    * @param callable $method
    *   The method to call.
@@ -49,7 +50,7 @@ trait TypedInvocationTrait {
     $signature = $this->typedMethodSignature();
     $returned = $method(...$this->arguments($values));
     if ($returned instanceof ExecutableResult) {
-      return $returned;
+      return $signature->normalizesResult ? $this->normalizeResult($returned) : $returned;
     }
 
     if ($signature->returnsOutputMap) {
@@ -69,6 +70,20 @@ trait TypedInvocationTrait {
     return ExecutableResult::success($message, [
       $signature->outputName => ValueObject::normalize($returned, only: $signature->outputMembers[$signature->outputName] ?? NULL, omit_when_null: $signature->omittedWhenNull[$signature->outputName] ?? []),
     ]);
+  }
+
+  /**
+   * Publishes the declared outputs of a returned result as plain values.
+   */
+  private function normalizeResult(ExecutableResult $result): ExecutableResult {
+    $signature = $this->typedMethodSignature();
+    $values = $result->getContextValues();
+    foreach (array_intersect_key($values, $this->getOutputDefinitions()) as $name => $value) {
+      $values[$name] = ValueObject::normalize($value, only: $signature->outputMembers[$name] ?? NULL, omit_when_null: $signature->omittedWhenNull[$name] ?? []);
+    }
+    return $result->isSuccess()
+      ? ExecutableResult::success($result->getMessage(), $values)
+      : ExecutableResult::failure($result->getMessage(), $values, $result->getFailureCategory(), $result->getViolations());
   }
 
   /**

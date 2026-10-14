@@ -280,7 +280,7 @@ final class TypedMethodDescriber {
     return [
       'inputs' => $inputs,
       'outputs' => $outputs,
-      'signature' => new MethodSignature($parameter_names, $converters, $output_name, $returns_output_map, $entity_access, $output_members, $omitted_when_null, self::nullableWithoutDefault($method), self::scalarTypes($method)),
+      'signature' => new MethodSignature($parameter_names, $converters, $output_name, $returns_output_map, $entity_access, $output_members, $omitted_when_null, self::nullableWithoutDefault($method), self::scalarTypes($method), $returns_result && $this->resultDocType($doc, $where, $tool_id) !== NULL),
     ];
   }
 
@@ -730,6 +730,16 @@ final class TypedMethodDescriber {
   }
 
   /**
+   * The T of "@return ExecutableResult<T>", or NULL when not documented.
+   */
+  private function resultDocType(MethodDocBlock $doc, string $where, string $tool_id): ?DocType {
+    if ($doc->returnType === NULL || !preg_match('/^\\\\?(?:[A-Za-z0-9_]+\\\\)*ExecutableResult<(.+)>$/s', trim($doc->returnType), $matches)) {
+      return NULL;
+    }
+    return $this->parseDocType($matches[1], "the outputs of $where", $tool_id);
+  }
+
+  /**
    * Builds the output definitions from the attributes and the return type.
    *
    * @param \ReflectionMethod $method
@@ -748,7 +758,20 @@ final class TypedMethodDescriber {
     $where = sprintf('%s::%s()', $method->getDeclaringClass()->getName(), $method->getName());
 
     if ($this->returnsResult($method)) {
-      return $this->declaredOutputs($attributes, $where, $tool_id, 'it returns an ExecutableResult, so nothing can be inferred from the return type');
+      $published = $this->resultDocType($doc, $where, $tool_id);
+      if ($published === NULL) {
+        return $this->declaredOutputs($attributes, $where, $tool_id, 'it returns an ExecutableResult, so nothing can be inferred from the return type. Document what it publishes as "@return \\Drupal\\tool\\ExecutableResult<array{name: type}>"');
+      }
+      if ($published->kind === DocType::SHAPE) {
+        return $this->outputsFromShape($published, $attributes, $where, $tool_id);
+      }
+      if (count($attributes) > 1) {
+        throw new InvalidPluginDefinitionException($tool_id, "$where declares several outputs, so the type argument of its @return ExecutableResult must be an array shape with one key per output.");
+      }
+      $attribute = $attributes[0] ?? new ToolOutput();
+      $label = $attribute->label ?? self::humanize($attribute->name);
+      $description = $attribute->description ?? $doc->returnDescription;
+      return [$attribute->name => $this->refinedOutput($attribute, $published, $label, $description, !$published->nullable, $where, $tool_id)];
     }
 
     $shape = $this->returnShape($method, $doc, $where, $tool_id);

@@ -68,9 +68,12 @@ class ToolDefinition extends PluginDefinition implements DerivablePluginDefiniti
   /**
    * Whether the tool is destructive and requires confirmation.
    *
-   * @var bool
+   * NULL means the tool did not say; isDestructive() then answers from the
+   * operation (#3583086).
+   *
+   * @var bool|null
    */
-  protected bool $destructive = FALSE;
+  protected ?bool $destructive = NULL;
 
   /**
    * Input definition refiners configuration for dynamic input refinement.
@@ -463,22 +466,28 @@ class ToolDefinition extends PluginDefinition implements DerivablePluginDefiniti
   /**
    * Gets whether this tool is destructive.
    *
+   * A tool that declared nothing is destructive when its operation modifies
+   * state (Write, Trigger) and not otherwise: an undeclared write tool is
+   * treated the way MCP treats a tool without a destructive hint, rather than
+   * advertised as only adding data (#3583086).
+   *
    * @return bool
    *   TRUE if the tool is destructive and requires confirmation.
    */
   public function isDestructive(): bool {
-    return $this->destructive;
+    return $this->destructive ?? $this->getOperation()->isModifying();
   }
 
   /**
    * Sets whether this tool is destructive.
    *
-   * @param bool $destructive
-   *   TRUE if the tool is destructive and requires confirmation.
+   * @param bool|null $destructive
+   *   TRUE if the tool is destructive and requires confirmation, FALSE if it
+   *   is not, NULL to leave it to the operation.
    *
    * @return $this
    */
-  public function setDestructive(bool $destructive): static {
+  public function setDestructive(?bool $destructive): static {
     $this->destructive = $destructive;
     return $this;
   }

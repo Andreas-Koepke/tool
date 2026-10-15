@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\tool\Kernel\Tool;
 
+use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\tool\Tool\ToolDefinition;
+use Drupal\tool\Tool\ToolOperation;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
@@ -49,6 +51,37 @@ class ToolDefinitionTest extends KernelTestBase {
 
     // Unknown properties also return NULL.
     $this->assertNull($definition->get('does_not_exist'));
+  }
+
+  /**
+   * Tests an undeclared destructive flag follows the operation.
+   *
+   * A tool that says nothing counts as destructive when its operation
+   * modifies state and not otherwise, which is what an MCP client assumes of
+   * a tool without a destructive hint; a declaration either way wins
+   * (#3583086).
+   */
+  public function testDestructiveFollowsTheOperationWhenUndeclared(): void {
+    $definition = static fn (ToolOperation $operation, ?bool $destructive = NULL): ToolDefinition => new ToolDefinition([
+      'id' => 'probe',
+      'label' => new TranslatableMarkup('Probe'),
+      'description' => new TranslatableMarkup('A probe.'),
+      'operation' => $operation,
+      'destructive' => $destructive,
+    ]);
+
+    $this->assertFalse($definition(ToolOperation::Read)->isDestructive());
+    $this->assertFalse($definition(ToolOperation::Explain)->isDestructive());
+    $this->assertFalse($definition(ToolOperation::Transform)->isDestructive());
+    $this->assertTrue($definition(ToolOperation::Write)->isDestructive());
+    $this->assertTrue($definition(ToolOperation::Trigger)->isDestructive());
+
+    $this->assertFalse($definition(ToolOperation::Write, FALSE)->isDestructive(), 'A write tool that only adds data says so.');
+    $this->assertTrue($definition(ToolOperation::Read, TRUE)->isDestructive(), 'A declaration wins over the operation.');
+
+    $declared = $definition(ToolOperation::Write, FALSE);
+    $this->assertTrue($declared->setDestructive(NULL)->isDestructive(), 'Clearing the declaration hands the answer back to the operation.');
+    $this->assertFalse($declared->setDestructive(FALSE)->isDestructive());
   }
 
 }

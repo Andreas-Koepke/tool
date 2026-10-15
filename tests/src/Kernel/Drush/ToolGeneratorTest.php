@@ -85,8 +85,9 @@ final class ToolGeneratorTest extends KernelTestBase {
     $this->assertStringContainsString('final class DemoProbeTool extends ToolBase', $plugin);
     $this->assertStringContainsString("id: 'tool_demo_probe',", $plugin);
     $this->assertStringContainsString('operation: ToolOperation::Read,', $plugin);
-    // A non-destructive tool must not declare the destructive flag.
-    $this->assertStringNotContainsString('destructive: TRUE,', $plugin);
+    // "No" is a declaration, not an omission: an undeclared Write or Trigger
+    // tool counts as destructive (#3583086).
+    $this->assertStringContainsString('destructive: FALSE,', $plugin);
     // Access must be scaffolded fail-closed: it throws until access is real.
     $this->assertStringContainsString('throw new \LogicException(', $plugin);
 

@@ -76,7 +76,7 @@ final class GreetingTool extends ToolBase {
 | `label` | yes | Human readable name. |
 | `description` | yes | What the tool does. Callers and models rely on this. |
 | `operation` | yes | A `ToolOperation` case. See below. |
-| `destructive` | no | Whether the tool is destructive. Callers use it to prompt for confirmation. |
+| `destructive` | no | Whether the tool is destructive. Callers use it to prompt for confirmation. Left out, a `Write` or `Trigger` tool counts as destructive and a `Read` tool does not; a write tool that only adds data says `FALSE`. |
 | `input_definitions` | no | Inputs the tool accepts. See [Input and output definitions](input-output-definitions.md). |
 | `input_definition_refiners` | no | Config for dynamically refining inputs. Requires the class to implement `InputDefinitionRefinerInterface`. |
 | `output_definitions` | no | Outputs the tool returns. |

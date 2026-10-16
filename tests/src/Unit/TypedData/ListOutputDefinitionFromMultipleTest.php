@@ -178,6 +178,7 @@ class ListOutputDefinitionFromMultipleTest extends UnitTestCase {
    * Tests a tool definition converts a multiple output with a deprecation.
    *
    * @covers \Drupal\tool\Tool\ToolDefinition::addOutputDefinition
+   * @group legacy
    */
   #[IgnoreDeprecations]
   public function testToolDefinitionConvertsMultipleOutput(): void {

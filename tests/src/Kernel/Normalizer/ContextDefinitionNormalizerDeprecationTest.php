@@ -50,6 +50,8 @@ final class ContextDefinitionNormalizerDeprecationTest extends KernelTestBase {
 
   /**
    * Tests the old class name still resolves and says where to go.
+   *
+   * @group legacy
    */
   #[IgnoreDeprecations]
   public function testClassNameIsDeprecated(): void {
@@ -63,6 +65,8 @@ final class ContextDefinitionNormalizerDeprecationTest extends KernelTestBase {
    *
    * Compiling the container reports the consumer's reference to the alias as
    * a deprecation, which is the signal a site gets.
+   *
+   * @group legacy
    */
   #[IgnoreDeprecations]
   public function testServiceIdIsDeprecated(): void {

@@ -189,6 +189,8 @@ final class ToolPluginBaseOverrideTest extends KernelTestBase {
    *
    * The ai module reads the list a multiple input converts to (#3583049) as
    * the multiple definition it was: the item's data type, multiple TRUE.
+   *
+   * @group legacy
    */
   #[IgnoreDeprecations]
   public function testConvertedMultipleInputAdaptsAsCoreMultiple(): void {
@@ -210,6 +212,8 @@ final class ToolPluginBaseOverrideTest extends KernelTestBase {
    * The only_allow restriction of ai_agents adds Choice to a clone of the
    * adapter. On a multiple definition Choice bound each item and reached the
    * schema as items.enum, and so it must on a converted multiple input.
+   *
+   * @group legacy
    */
   #[IgnoreDeprecations]
   public function testOnlyAllowOverrideAdvertisesItemEnum(): void {
@@ -230,6 +234,8 @@ final class ToolPluginBaseOverrideTest extends KernelTestBase {
 
   /**
    * Tests execute() mirrors a converted multiple input into its context.
+   *
+   * @group legacy
    */
   #[IgnoreDeprecations]
   public function testExecuteMirrorsConvertedMultipleInput(): void {

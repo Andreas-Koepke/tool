@@ -271,6 +271,7 @@ class InputDefinitionRefinerTest extends KernelTestBase {
    *
    * @covers ::setInputValue
    * @covers ::splitRefinedMultipleConstraints
+   * @group legacy
    */
   #[IgnoreDeprecations]
   public function testRefinedChoiceBindsItemsOfConvertedMultiple(): void {

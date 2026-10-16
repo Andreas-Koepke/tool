@@ -175,6 +175,7 @@ class ListInputDefinitionFromMultipleTest extends UnitTestCase {
    * Tests a tool definition converts a multiple input with a deprecation.
    *
    * @covers \Drupal\tool\Tool\ToolDefinition::addInputDefinition
+   * @group legacy
    */
   #[IgnoreDeprecations]
   public function testToolDefinitionConvertsMultipleInput(): void {

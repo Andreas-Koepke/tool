@@ -167,6 +167,7 @@ class OutputDefinitionCreateTest extends UnitTestCase {
    *
    * @covers \Drupal\tool\Tool\ToolDefinition::__construct
    * @covers \Drupal\tool\TypedData\OutputDefinition::fromContextDefinition
+   * @group legacy
    */
   #[IgnoreDeprecations]
   public function testToolDefinitionBridgesCoreOutput(): void {

@@ -211,6 +211,7 @@ class MultipleListSchemaTest extends KernelTestBase {
    *   The declaration name.
    *
    * @dataProvider multipleOutputProvider
+   * @group legacy
    */
   #[DataProvider('multipleOutputProvider')]
   #[IgnoreDeprecations]
@@ -248,6 +249,7 @@ class MultipleListSchemaTest extends KernelTestBase {
    *   The map family: 'input' or 'output'.
    *
    * @dataProvider mapPropertyProvider
+   * @group legacy
    */
   #[DataProvider('mapPropertyProvider')]
   #[IgnoreDeprecations]

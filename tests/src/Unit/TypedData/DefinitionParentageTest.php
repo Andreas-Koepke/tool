@@ -208,6 +208,8 @@ class DefinitionParentageTest extends UnitTestCase {
    * They are data definitions, so the parameter type lets them through. An
    * accepted one would be ignored: getItemDefinition() falls back to an
    * untyped input item for anything that is not an input definition.
+   *
+   * @dataProvider outputDefinitionProvider
    */
   #[DataProvider('outputDefinitionProvider')]
   public function testListItemRejectsOutputDefinition(DataDefinitionInterface $definition): void {
@@ -248,10 +250,12 @@ class DefinitionParentageTest extends UnitTestCase {
    * The singular setter routes through setPropertyDefinitions(), so a
    * multiple property added on its own gets the same #3583049 conversion
    * and deprecation as a full set of properties.
+   *
+   * @group legacy
    */
   #[IgnoreDeprecations]
   public function testMapSinglePropertySetterConvertsMultiple(): void {
-    $this->expectUserDeprecationMessage("Declaring the 'tags' property with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListInputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049");
+    $this->expectDeprecation("Declaring the 'tags' property with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListInputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049");
     $map = new MapInputDefinition(label: 'Settings', description: 'The settings.');
     $map->setPropertyDefinition('tags', new InputDefinition(
       data_type: 'string',
@@ -287,6 +291,8 @@ class DefinitionParentageTest extends UnitTestCase {
 
   /**
    * The map constructor rejects output definitions as properties.
+   *
+   * @dataProvider outputDefinitionProvider
    */
   #[DataProvider('outputDefinitionProvider')]
   public function testMapConstructorRejectsOutputProperty(DataDefinitionInterface $definition): void {
@@ -300,6 +306,8 @@ class DefinitionParentageTest extends UnitTestCase {
    *
    * An accepted one would be ignored: input validation skips map properties
    * that are not input definitions.
+   *
+   * @dataProvider outputDefinitionProvider
    */
   #[DataProvider('outputDefinitionProvider')]
   public function testMapPropertyRejectsOutputDefinition(DataDefinitionInterface $definition): void {
@@ -314,6 +322,8 @@ class DefinitionParentageTest extends UnitTestCase {
 
   /**
    * The single-property setter enforces the same boundary as the full set.
+   *
+   * @dataProvider outputDefinitionProvider
    */
   #[DataProvider('outputDefinitionProvider')]
   public function testMapSinglePropertyRejectsOutputDefinition(DataDefinitionInterface $definition): void {

@@ -63,6 +63,8 @@ class RefinerContractTest extends KernelTestBase {
    * A multiple definition a refiner returns converts to the list it means,
    * with a deprecation (#3583049), so refining a single input to one changes
    * its data type.
+   *
+   * @group legacy
    */
   #[IgnoreDeprecations]
   public function testMultiplicityChangingRefinementThrows(): void {

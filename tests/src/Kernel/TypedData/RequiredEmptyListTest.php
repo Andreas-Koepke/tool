@@ -64,6 +64,8 @@ final class RequiredEmptyListTest extends KernelTestBase {
    * Checked on the tool, where ToolBase::execute() validates outputs, and on
    * the effective definition alone, which is what typed data built from it
    * elsewhere validates against.
+   *
+   * @dataProvider emptyOutputs
    */
   #[DataProvider('emptyOutputs')]
   public function testEmptyRequiredOutputIsValid(OutputDefinitionInterface $definition, array $value): void {
@@ -138,6 +140,8 @@ final class RequiredEmptyListTest extends KernelTestBase {
 
   /**
    * A required list or map output set to NULL is not provided.
+   *
+   * @dataProvider requiredCollectionOutputs
    */
   #[DataProvider('requiredCollectionOutputs')]
   public function testNullRequiredOutputIsNotProvided(OutputDefinitionInterface $definition): void {
@@ -172,6 +176,8 @@ final class RequiredEmptyListTest extends KernelTestBase {
    *   The value holding a NULL where a list or map is required.
    * @param string $message
    *   The expected violation message.
+   *
+   * @dataProvider nestedNullOutputs
    */
   #[DataProvider('nestedNullOutputs')]
   public function testNestedNullRequiredOutputIsInvalid(OutputDefinitionInterface $definition, array $value, string $message): void {
@@ -222,6 +228,8 @@ final class RequiredEmptyListTest extends KernelTestBase {
 
   /**
    * An empty required list input is valid; NULL is not.
+   *
+   * @dataProvider requiredListInputs
    */
   #[DataProvider('requiredListInputs')]
   public function testRequiredListInput(InputDefinitionInterface $definition): void {
@@ -263,6 +271,8 @@ final class RequiredEmptyListTest extends KernelTestBase {
    *   The value holding a NULL where a list or map is required.
    * @param string $message
    *   The expected violation message.
+   *
+   * @dataProvider nestedNullInputs
    */
   #[DataProvider('nestedNullInputs')]
   public function testNestedNullRequiredInputIsInvalid(InputDefinitionInterface $definition, array $value, string $message): void {
@@ -346,6 +356,8 @@ final class RequiredEmptyListTest extends KernelTestBase {
    *
    * The plain structure tool returns its options input as the summary output
    * and its rows input as the items output.
+   *
+   * @dataProvider executedOutputs
    */
   #[DataProvider('executedOutputs')]
   public function testExecuteWithEmptyRequiredOutput(string $output, string $input, OutputDefinitionInterface $definition): void {
@@ -360,6 +372,8 @@ final class RequiredEmptyListTest extends KernelTestBase {
 
   /**
    * A NULL required list or map output fails execute().
+   *
+   * @dataProvider executedOutputs
    */
   #[DataProvider('executedOutputs')]
   public function testExecuteWithNullRequiredOutput(string $output, string $input, OutputDefinitionInterface $definition): void {
@@ -427,6 +441,8 @@ final class RequiredEmptyListTest extends KernelTestBase {
    *
    * The same rule as lists and as map outputs (#3583069): required means
    * present and not NULL, and {} is a value.
+   *
+   * @dataProvider requiredMapInputs
    */
   #[DataProvider('requiredMapInputs')]
   public function testRequiredMapInput(InputDefinitionInterface $definition): void {
@@ -486,6 +502,8 @@ final class RequiredEmptyListTest extends KernelTestBase {
    *   The input definition.
    * @param string $keyword
    *   The schema keyword the constraint publishes.
+   *
+   * @dataProvider notBlankInputs
    */
   #[DataProvider('notBlankInputs')]
   public function testNotBlankRejectsEmpty(InputDefinitionInterface $definition, string $keyword): void {

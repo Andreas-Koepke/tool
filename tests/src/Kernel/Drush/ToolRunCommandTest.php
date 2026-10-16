@@ -572,6 +572,8 @@ class ToolRunCommandTest extends DrushCommandTestBase {
 
   /**
    * Tests that JSON output names why the command failed.
+   *
+   * @dataProvider errorTypeProvider
    */
   #[DataProvider('errorTypeProvider')]
   public function testRunToolJsonErrorType(string $tool_id, array $options, string $expected_type, string $expected_error): void {
@@ -682,6 +684,8 @@ class ToolRunCommandTest extends DrushCommandTestBase {
    *
    * That includes an exception thrown inside doExecute(): ToolBase catches
    * it and reports a failed result, so no error_type is involved.
+   *
+   * @dataProvider failedResultProvider
    */
   #[DataProvider('failedResultProvider')]
   public function testRunToolFailedResultJsonHasNoErrorType(string $tool_id): void {
@@ -907,6 +911,8 @@ class ToolRunCommandTest extends DrushCommandTestBase {
 
   /**
    * Tests valid integer UID representations and the selected account.
+   *
+   * @dataProvider validUidProvider
    */
   #[DataProvider('validUidProvider')]
   public function testRunToolValidUid(string $uid, int $expectedUid): void {
@@ -984,6 +990,8 @@ class ToolRunCommandTest extends DrushCommandTestBase {
 
   /**
    * Tests that scalar and null JSON inputs fail with an input-shape error.
+   *
+   * @dataProvider scalarJsonInputProvider
    */
   #[DataProvider('scalarJsonInputProvider')]
   public function testRunToolScalarJsonInput(string $value): void {

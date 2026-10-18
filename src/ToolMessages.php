@@ -14,12 +14,12 @@ use Symfony\Component\Validator\ConstraintViolationListInterface;
  * Formats the caller-facing text every invoker needs, in one place.
  *
  * Two pieces of text recur at every boundary that surfaces Tool API
- * outcomes: the failure list built from validateInputs() violations, and
- * the denial built from an access result. Hand-rolled copies drift - one
- * invoker printed the typed-data root prefix, two joined the lines
- * differently (#3583082) - so the shape is decided here: plain text per
- * the #3583042 convention, no typed-data root prefix, one message per
- * violation.
+ * outcomes: the failure list built from validateInputs() or
+ * validateOutputs() violations, and the denial built from an access
+ * result. Hand-rolled copies drift - one invoker printed the typed-data
+ * root prefix, two joined the lines differently (#3583082) - so the shape
+ * is decided here: plain text per the #3583042 convention, no typed-data
+ * root prefix, one message per violation.
  */
 final class ToolMessages {
 

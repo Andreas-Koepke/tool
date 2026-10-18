@@ -126,6 +126,42 @@ final class ToolGeneratorTest extends KernelTestBase {
   }
 
   /**
+   * Enter on the destructive question keeps the operation's own answer.
+   *
+   * A Write tool that accepts the default is written as destructive, so the
+   * default cannot opt a tool out of what an undeclared one gets; a Read
+   * tool that accepts it is written as not destructive (#3583086).
+   */
+  public function testDestructiveDefaultsToTheOperation(): void {
+    $this->runGenerator([
+      'tool',
+      'Save Thing',
+      'tool_save_thing',
+      'SaveThingTool',
+      'Saves a thing.',
+      'Write',
+      // Enter.
+      '',
+    ]);
+    $plugin = $this->assertGeneratedFile('src/Plugin/tool/Tool/SaveThingTool.php');
+    $this->assertStringContainsString('operation: ToolOperation::Write,', $plugin);
+    $this->assertStringContainsString('destructive: TRUE,', $plugin);
+
+    $this->runGenerator([
+      'tool',
+      'Peek Thing',
+      'tool_peek_thing',
+      'PeekThingTool',
+      'Looks at a thing.',
+      'Read',
+      '',
+    ]);
+    $plugin = $this->assertGeneratedFile('src/Plugin/tool/Tool/PeekThingTool.php');
+    $this->assertStringContainsString('operation: ToolOperation::Read,', $plugin);
+    $this->assertStringContainsString('destructive: FALSE,', $plugin);
+  }
+
+  /**
    * Runs the generator with the given interactive answers.
    *
    * @param string[] $answers

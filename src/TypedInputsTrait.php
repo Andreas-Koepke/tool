@@ -640,7 +640,7 @@ trait TypedInputsTrait {
       // items of an ItemList, so list items must be validated here against
       // the list's item definition (#3582982).
       if ($definition instanceof ListDataDefinition && is_array($value)
-        && ($list_item_definition = $this->getItemDefinitionForViolations($definition)) instanceof InputDefinitionInterface) {
+        && ($list_item_definition = $definition->getItemDefinition()) instanceof InputDefinitionInterface) {
         foreach ($value as $delta => $item) {
           $this->addItemViolations($violations, $this->validateInputValue($list_item_definition, $item), $delta);
         }

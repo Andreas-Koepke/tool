@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\tool\Unit;
 
+use Drupal\Core\TypedData\TypedDataManagerInterface;
 use Drupal\Tests\UnitTestCase;
 use Drupal\tool\ValueViolationsTrait;
 use Symfony\Component\Validator\Constraints\NotNull;
@@ -33,6 +34,13 @@ class ValueViolationsTraitTest extends UnitTestCase {
     $original = new ConstraintViolation('This value should not be null.', 'This value should not be {{ null }}.', ['{{ null }}' => 'null'], 'the-root', 'sku', 'the-value', 2, NotNull::IS_NULL_ERROR, $constraint, 'the-cause');
     $subject = new class() {
       use ValueViolationsTrait;
+
+      /**
+       * Satisfies the trait's other helpers; the rebuild never calls it.
+       */
+      protected function getTypedDataManager(): TypedDataManagerInterface {
+        throw new \LogicException('The rebuild needs no typed data manager.');
+      }
 
       /**
        * Exposes the protected rebuild.

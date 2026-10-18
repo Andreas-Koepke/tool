@@ -37,7 +37,7 @@ drush tool:list --unmet=only
 The `json` format prints one document: a list with one summary per tool, or
 `[]` when nothing matches. Each summary carries the same fields as
 `tool:info --format=json` minus the permission and the input and output
-definitions and schemas:
+definitions, schemas, and consumer metadata:
 
 ```json
 [
@@ -101,7 +101,8 @@ Options:
 The `json` format is useful for feeding a tool definition into other tooling.
 It carries the tool's JSON Schema as `input_schema` and `output_schema`, its
 declared permission as `permission` (`null` when it declares none), and its
-requirement status as `requirements`:
+requirement status as `requirements`. Consumer metadata is included as
+`meta`, with an empty map encoded as `{}`:
 
 ```json
 "requirements": {"met": false, "message": "Test API key is not configured."}

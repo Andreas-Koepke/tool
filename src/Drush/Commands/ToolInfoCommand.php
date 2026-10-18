@@ -258,6 +258,7 @@ final class ToolInfoCommand extends DrushCommands {
   private function outputInfoAsJson(string $tool_id, ToolDefinition $definition, RequirementStatus $requirements, ?array $schemas): void {
     $data = $this->buildToolSummary($tool_id, $definition, $requirements);
     $data['permission'] = $definition->getPermission();
+    $data['meta'] = $definition->getMeta() ?: new \ArrayObject();
 
     $inputDefinitions = $definition->getInputDefinitions(TRUE);
     $inputs = [];

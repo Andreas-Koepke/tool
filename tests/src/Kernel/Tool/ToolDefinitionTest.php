@@ -51,4 +51,26 @@ class ToolDefinitionTest extends KernelTestBase {
     $this->assertNull($definition->get('does_not_exist'));
   }
 
+  /**
+   * Tests attribute metadata is retained separately from typed definitions.
+   */
+  public function testMetadata(): void {
+    $definition = $this->container->get('plugin.manager.tool')->getDefinition('greeting_tool');
+    $this->assertInstanceOf(ToolDefinition::class, $definition);
+    $meta = ['mcp' => ['ui' => ['resourceUri' => 'ui://test/greeting']], 'example' => ['label' => 'Greeting']];
+    $this->assertSame($meta, $definition->getMeta());
+    $this->assertSame(['name', 'greeting'], array_keys($definition->getInputDefinitions()));
+    $this->assertSame(['message'], array_keys($definition->getOutputDefinitions()));
+    $this->assertSame([], (new ToolDefinition(['id' => 'plain']))->getMeta());
+
+    $derivative = clone $definition;
+    $this->assertSame($meta, $derivative->getMeta());
+    $replacement = ['example' => ['label' => 'Replacement']];
+    $this->assertSame($derivative, $derivative->setMeta($replacement));
+    $this->assertSame($replacement, $derivative->getMeta());
+    $derivative->setMeta([]);
+    $this->assertSame([], $derivative->getMeta());
+    $this->assertSame($meta, $definition->getMeta());
+  }
+
 }

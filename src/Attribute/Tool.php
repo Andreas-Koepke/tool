@@ -62,6 +62,10 @@ final class Tool extends Plugin {
    *   overrides can impose additional restrictions. NULL or an empty string
    *   means no declared permission, so the tool must override checkAccess()
    *   to grant access. Input validation still applies in either case.
+   * @param array<string, mixed> $meta
+   *   Optional metadata keyed by consumer (e.g. mcp). Each consumer reads
+   *   only its own entry. Stored unchanged, separate from typed definitions;
+   *   values must be JSON-encodable scalars, NULL, and arrays.
    */
   public function __construct(
     public readonly string $id,
@@ -76,6 +80,7 @@ final class Tool extends Plugin {
     public readonly ?array $forms = [],
     public readonly ?string $icon = NULL,
     public readonly ?string $permission = NULL,
+    public readonly array $meta = [],
   ) {}
 
   /**

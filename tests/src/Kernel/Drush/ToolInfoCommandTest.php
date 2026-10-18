@@ -68,6 +68,7 @@ class ToolInfoCommandTest extends DrushCommandTestBase {
     // JSON keeps inputs and outputs as maps when there are none.
     $command->toolInfo('no_requirements_tool', ['format' => 'json']);
     $content = $output->fetch();
+    $this->assertStringContainsString('"meta":{}', $content);
     $this->assertStringContainsString('"inputs":{}', $content);
     $this->assertStringContainsString('"outputs":{}', $content);
     $this->assertStringContainsString('"output_schema":{}', $content);
@@ -100,6 +101,10 @@ class ToolInfoCommandTest extends DrushCommandTestBase {
     // Output definitions.
     $this->assertStringContainsString('Output Definitions:', $content);
     $this->assertStringContainsString('message', $content);
+
+    $command->toolInfo('greeting_tool', ['format' => 'json']);
+    $data = Json::decode($output->fetch());
+    $this->assertSame(['mcp' => ['ui' => ['resourceUri' => 'ui://test/greeting']], 'example' => ['label' => 'Greeting']], $data['meta']);
   }
 
   /**

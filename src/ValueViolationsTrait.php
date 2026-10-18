@@ -18,20 +18,23 @@ use Symfony\Component\Validator\Util\PropertyPath;
 trait ValueViolationsTrait {
 
   /**
-   * Adds item-level violations with their position on the path.
+   * Adds violations with a name or position prefixed onto their path.
    *
-   * The position lets a caller correcting a long list know which element
-   * failed instead of guessing. It joins onto the property path the way core
-   * builds nested paths ("code", "rows.0.sku", "0"), so a caller grouping
-   * violations by path finds every position there, and the message stays
-   * the reason alone (#3583065).
+   * The one place a violation is rebuilt under a longer path: the input or
+   * output name at the top (#3583085), and each item index or property name
+   * below it. A position lets a caller correcting a long list know which
+   * element failed instead of guessing. It joins onto the property path the
+   * way core builds nested paths ("code", "rows.0.sku", "0"), so a caller
+   * grouping violations by path finds every position there, and the
+   * message stays the reason alone (#3583065).
    *
    * @param \Symfony\Component\Validator\ConstraintViolationList $violations
    *   The list to add to.
    * @param \Symfony\Component\Validator\ConstraintViolationListInterface $item_violations
-   *   The violations found for one item or property value.
+   *   The violations found for one input, output, item or property value.
    * @param int|string $position
-   *   The zero-based array index or the map property name.
+   *   The input or output name, the zero-based array index or the map
+   *   property name.
    */
   protected function addItemViolations(ConstraintViolationList $violations, ConstraintViolationListInterface $item_violations, int|string $position): void {
     foreach ($item_violations as $violation) {

@@ -139,21 +139,9 @@ trait TypedOutputsTrait {
         continue;
       }
       $value = $this->getTypedDataManager()->getCanonicalRepresentation($stored);
-      foreach ($this->validateOutputValue($definition, $value) as $violation) {
-        // The message is the reason alone; the output's name and any
-        // position inside it ride on the property path (#3583065).
-        $violations->add(new ConstraintViolation(
-          $violation->getMessage(),
-          $violation->getMessageTemplate(),
-          $violation->getParameters(),
-          $violation->getRoot(),
-          static::joinPath($name, $violation->getPropertyPath()),
-          $violation->getInvalidValue(),
-          $violation->getPlural(),
-          $violation->getCode(),
-          $violation->getCause()
-        ));
-      }
+      // The message is the reason alone; the output's name and any position
+      // inside it ride on the property path (#3583065).
+      $this->addItemViolations($violations, $this->validateOutputValue($definition, $value), $name);
     }
     return $violations;
   }

@@ -605,25 +605,9 @@ trait TypedInputsTrait {
     $violations = new ConstraintViolationList();
     foreach ($values as $name => $value) {
       $definition = $this->getInputDefinition($name);
-      $input_violations = $this->validateInputValue($definition, $value);
-      if ($input_violations->count() > 0) {
-        foreach ($input_violations as $key => $violation) {
-          // The message is the reason alone; the input's name rides on the
-          // property path (#3583085).
-          $input_violations[$key] = new ConstraintViolation(
-            $violation->getMessage(),
-            $violation->getMessageTemplate(),
-            $violation->getParameters(),
-            $violation->getRoot(),
-            static::joinPath($name, $violation->getPropertyPath()),
-            $violation->getInvalidValue(),
-            $violation->getPlural(),
-            $violation->getCode(),
-            $violation->getCause()
-          );
-        }
-        $violations->addAll($input_violations);
-      }
+      // The message is the reason alone; the input's name rides on the
+      // property path (#3583085).
+      $this->addItemViolations($violations, $this->validateInputValue($definition, $value), $name);
     }
     return $violations;
   }

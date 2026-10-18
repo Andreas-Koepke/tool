@@ -247,14 +247,18 @@ class InputOutputDefinitionNormalizer extends ComplexDataNormalizer {
         }
       }
       // A marker constraint says which datetime flavor the definition takes,
-      // so the schema names that format. Without one the coercion subscriber
-      // accepts an RFC 3339 date-time, which it re-emits in canonical form,
-      // and a bare Y-m-d date, which it leaves untouched. One scalar schema
-      // names one format, and a client that builds a value from the schema
-      // needs a shape, so the canonical date-time is advertised and the note
-      // says the bare date is accepted too. Core's DateTimeIso8601Normalizer
-      // would say `date`, its date-only field case, which a client would
-      // follow and never send the time it can (#3583005).
+      // so the schema names that format. Without one the input coercion
+      // subscriber accepts an RFC 3339 date-time, which it re-emits in
+      // canonical form, and a bare Y-m-d date, which it leaves untouched.
+      // One scalar schema names one format, and a client that builds a value
+      // from the schema needs a shape, so the canonical date-time is
+      // advertised and the note says the bare date is accepted too. Core's
+      // DateTimeIso8601Normalizer would say `date`, its date-only field
+      // case, which a client would follow and never send the time it can
+      // (#3583005). An unmarked output is left alone: the output transform
+      // rewrites to RFC 3339 only under the DateTime marker, so an unmarked
+      // output goes out as the tool returned it, and its schema is its own
+      // work item.
       elseif ($this->getDataDefinition($object)->getDataType() === 'datetime_iso8601') {
         $constraints = $object->getConstraints();
         if (array_key_exists('DateOnly', $constraints)) {
@@ -263,7 +267,7 @@ class InputOutputDefinitionNormalizer extends ComplexDataNormalizer {
         elseif (array_key_exists('DateTime', $constraints)) {
           $schema['format'] = 'date-time';
         }
-        else {
+        elseif (!$object instanceof OutputDefinitionInterface) {
           $schema['format'] = 'date-time';
           $type_note = 'A date alone as YYYY-MM-DD is also accepted.';
         }

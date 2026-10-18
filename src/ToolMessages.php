@@ -30,13 +30,15 @@ final class ToolMessages {
    * placeholders read as their values ("10", not an em tag), and the
    * list's root prefix (`Object(...):` or a bare leading colon) never
    * appears: it is log detail, not caller detail (#3583057). A violation
-   * that carries the input's name on its property path is prefixed with it
-   * ("code: ..."): a text surface has no form element or structured field
-   * to carry the identity, so it names the input once, here (#3583085).
-   * The output is caller-facing contract: text consumers print it as is.
+   * that carries the input's or output's name on its property path, with
+   * any position below it, is prefixed with that path ("code: ...",
+   * "codes.0: ..."): a text surface has no form element or structured
+   * field to carry the identity, so it names the value once, here
+   * (#3583085, #3583065). The output is caller-facing contract: text
+   * consumers print it as is.
    *
    * @param \Symfony\Component\Validator\ConstraintViolationListInterface $violations
-   *   The violations, as validateInputs() returns them.
+   *   The violations, as validateInputs() or validateOutputs() returns them.
    *
    * @return string
    *   The plain-text messages, newline-joined.

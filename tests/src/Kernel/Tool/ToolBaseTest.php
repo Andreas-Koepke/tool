@@ -263,6 +263,42 @@ class ToolBaseTest extends KernelTestBase {
   }
 
   /**
+   * Tests an output failure carries its violations, named by output.
+   *
+   * The violations behind an output failure ride on the result the way an
+   * input failure's do (#3583085): the output's name is the property path,
+   * the message is the reason alone, and the result message renders that
+   * same list through ToolMessages::violationList().
+   *
+   * @covers ::execute
+   */
+  public function testOutputFailureCarriesViolationsByOutput(): void {
+    $modes = [
+      'omit' => 'This output is required but was not provided.',
+      'invalid' => NULL,
+    ];
+    foreach ($modes as $mode => $reason) {
+      $tool = $this->toolManager->createInstance('required_output_tool');
+      $tool->setInputValue('mode', $mode);
+      $tool->execute();
+
+      $result = $tool->getResult();
+      $this->assertFalse($result->isSuccess(), $mode);
+      $this->assertSame(FailureCategory::Runtime, $result->getFailureCategory(), $mode);
+      $violations = $result->getViolations();
+      $this->assertCount(1, $violations, $mode);
+      $this->assertSame('answer', $violations->get(0)->getPropertyPath(), $mode);
+      $message = PlainTextOutput::renderFromHtml((string) $violations->get(0)->getMessage());
+      if ($reason !== NULL) {
+        $this->assertSame($reason, $message, $mode);
+      }
+      $this->assertStringNotContainsString('answer', $message, $mode);
+      $this->assertSame("Tool execution failed:\nanswer: $message", PlainTextOutput::renderFromHtml((string) $result->getMessage()), $mode);
+      $this->assertCount(1, $tool->getFormattedResult()->getViolations(), $mode);
+    }
+  }
+
+  /**
    * Tests an error thrown by output validation becomes a Runtime failure.
    *
    * The exception message can carry internal detail, so the result names

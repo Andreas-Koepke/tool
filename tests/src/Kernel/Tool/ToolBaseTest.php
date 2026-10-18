@@ -22,6 +22,7 @@ use Drupal\tool\Tool\ToolBase;
 use Drupal\tool\ToolResultInterface;
 use Drupal\tool\TypedData\InputDefinition;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use Symfony\Component\Validator\Constraint;
 
 /**
  * Tests ToolBase plugin behavior.
@@ -293,6 +294,10 @@ class ToolBaseTest extends KernelTestBase {
         $this->assertSame($reason, $message, $mode);
       }
       $this->assertStringNotContainsString('answer', $message, $mode);
+      // A violation typed data raised keeps its constraint through the
+      // rebuild under the output's name; the one for a missing output is
+      // built by hand and has none.
+      $this->assertSame($mode === 'invalid', $violations->get(0)->getConstraint() instanceof Constraint, $mode);
       $this->assertSame("Tool execution failed:\nanswer: $message", PlainTextOutput::renderFromHtml((string) $result->getMessage()), $mode);
       $this->assertCount(1, $tool->getFormattedResult()->getViolations(), $mode);
     }

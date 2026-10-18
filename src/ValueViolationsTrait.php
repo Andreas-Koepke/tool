@@ -46,6 +46,7 @@ trait ValueViolationsTrait {
         $violation->getInvalidValue(),
         $violation->getPlural(),
         $violation->getCode(),
+        $violation->getConstraint(),
         $violation->getCause()
       ));
     }

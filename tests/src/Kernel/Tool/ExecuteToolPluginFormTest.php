@@ -126,6 +126,39 @@ final class ExecuteToolPluginFormTest extends KernelTestBase {
   }
 
   /**
+   * Tests validation of a denied account does not process any value.
+   *
+   * Same set-up as the submit case: the widget tree exists, the account is
+   * then demoted, so only the validate-time check can keep the input from
+   * being extracted. The denial itself is reported once by the submission.
+   */
+  public function testValidateDeniedBeforeInputProcessing(): void {
+    $granted = $this->createUser(['operate test tools', 'audit test tools']);
+    $this->setCurrentUser($granted);
+    [$form_object] = $this->createFormObject();
+    $form_state = new FormState();
+    $form = $form_object->buildConfigurationForm([], $form_state);
+    $this->assertArrayHasKey('subject', $form);
+    $form_state->setValues(['subject' => ['value' => 'probe']]);
+    // The form is not run through the form builder, so give the subform
+    // extraction the #parents it would have been processed with.
+    $form['#parents'] = [];
+    $form['subject']['#parents'] = ['subject'];
+
+    // Positive control: the granted account's validation does extract.
+    $form_object->validateConfigurationForm($form, $form_state);
+    $this->assertGreaterThan(0, $this->transforms, 'A granted validation fires input transform events, proving the listener is wired.');
+
+    $this->transforms = 0;
+    $this->setCurrentUser($this->createUser());
+    $form_object->validateConfigurationForm($form, $form_state);
+
+    $this->assertSame(0, $this->transforms, 'The denial happened before any input transform event fired.');
+    $this->assertSame([], $form_state->getErrors());
+    $this->assertSame([], $this->container->get('messenger')->messagesByType('error'));
+  }
+
+  /**
    * Tests the denied Explorer page offers no Execute button.
    */
   public function testDeniedPageOffersNoExecuteButton(): void {

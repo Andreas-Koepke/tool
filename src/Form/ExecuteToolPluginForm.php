@@ -3,13 +3,18 @@
 namespace Drupal\tool\Form;
 
 use Symfony\Component\DependencyInjection\ContainerInterface;
+use Drupal\Component\Plugin\Exception\ContextException;
+use Drupal\Core\Access\AccessResultInterface;
+use Drupal\Core\Access\AccessResultReasonInterface;
 use Drupal\Core\DependencyInjection\ContainerInjectionInterface;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Form\SubformState;
 use Drupal\Core\Messenger\MessengerInterface;
-use Drupal\Core\TypedData\TypedDataTrait;
-use Drupal\Core\Access\AccessResultInterface;
+use Drupal\Core\Render\Markup;
 use Drupal\Core\Session\AccountProxyInterface;
+use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\Core\TypedData\TypedDataTrait;
+use Drupal\tool\FailureCategory;
 use Drupal\tool\Tool\ToolManager;
 use Drupal\tool\TypedData\Adapter\TypedDataAdapterTrait;
 use Drupal\tool\TypedData\EffectiveDataDefinition;
@@ -74,14 +79,92 @@ class ExecuteToolPluginForm extends ToolPluginFormBase implements ContainerInjec
   /**
    * {@inheritdoc}
    */
+  public function validateConfigurationForm(array &$form, FormStateInterface $form_state) {
+    // A denied form has no widgets and an unauthorized account's input must
+    // not be processed (#3583077). The submission reports the denial once.
+    if (!$this->checkDeclaredPermission()->isAllowed()) {
+      return;
+    }
+    $this->extractInputValues($form, $form_state);
+    foreach ($this->plugin->getInputDefinitions() as $name => $definition) {
+      if (!isset($form[$name])) {
+        continue;
+      }
+      try {
+        $value = $this->plugin->getExecutableValue($name, TRUE);
+      }
+      catch (ContextException) {
+        // An empty required input with no default already fails the
+        // element's own #required validation; nothing more to add here.
+        continue;
+      }
+      $violations = $this->plugin->validateInputValue($definition, $value);
+      if ($violations->count() === 0) {
+        continue;
+      }
+      // Single-control adapters (String, Text, Number, Boolean, Email,
+      // Select) nest the actual input under 'value'; adapters that render
+      // their own subform (Entity, List) attach errors to the wrapper.
+      $element = $form[$name]['value'] ?? $form[$name];
+      // FormState::setError() keeps the first message set on an element, so
+      // join the violations into the single error the element can carry. The
+      // messages are already escaped by their own translation.
+      $messages = [];
+      foreach ($violations as $violation) {
+        $messages[] = (string) $violation->getMessage();
+      }
+      $form_state->setError($element, Markup::create(implode(' ', $messages)));
+    }
+  }
+
+  /**
+   * {@inheritdoc}
+   */
   public function submitConfigurationForm(array &$form, FormStateInterface $form_state) {
     // The build-time check ran for the account that saw the form; this one
     // guards the submission itself, before any submitted value is extracted
     // or transformed (#3583077).
     if (!$this->checkDeclaredPermission()->isAllowed()) {
-      $this->messenger->addError($this->t('You do not have access to execute this tool.'));
+      $this->reportAccessDenied($this->t('You do not have access to execute this tool.'));
       return;
     }
+
+    $this->extractInputValues($form, $form_state);
+
+    $access = $this->plugin->access(NULL, TRUE);
+    if (!$access->isAllowed()) {
+      $reason = $access instanceof AccessResultReasonInterface ? $access->getReason() : NULL;
+      $this->reportAccessDenied($reason
+        ? $this->t('You do not have access to execute this tool: @reason', ['@reason' => $reason])
+        : $this->t('You do not have access to execute this tool.'));
+      return;
+    }
+
+    $this->plugin->execute();
+    // @todo Enhance output display.
+    // We cannot currently print outputs because of security concerns.
+    // E.g. User has access to view entity but not all fields on the entity.
+    $result = $this->plugin->getResult();
+    if ($result->isSuccess()) {
+      $this->messenger->addStatus($result->getMessage());
+    }
+    else {
+      $this->messenger->addError($this->t('Tool execution failed: @message', ['@message' => $result->getMessage()]));
+    }
+  }
+
+  /**
+   * Extracts submitted values from the form into the plugin's inputs.
+   *
+   * Shared by validation and submission so both operate on the same
+   * resolved input values.
+   *
+   * @param array $form
+   *   The plugin subform.
+   * @param \Drupal\Core\Form\FormStateInterface $form_state
+   *   The current state of the (parent) form.
+   */
+  protected function extractInputValues(array &$form, FormStateInterface $form_state): void {
     $values = $this->plugin->getInputValues();
     foreach ($this->plugin->getInputDefinitions() as $name => $definition) {
       $adapter = $this->getAdapterInstance(EffectiveDataDefinition::createFrom($definition), $name);
@@ -90,14 +173,22 @@ class ExecuteToolPluginForm extends ToolPluginFormBase implements ContainerInjec
       $adapter->extractFormValues($typed_data, $form[$name], $subform_state);
       $this->plugin->setInputValue($name, $typed_data->getValue());
     }
+  }
 
-    if ($this->plugin->access()) {
-      $this->plugin->execute();
-      $this->messenger->addMessage((string) $this->plugin->getResultMessage());
+  /**
+   * Reports an access denial through the plugin result and the messenger.
+   *
+   * @param \Drupal\Core\StringTranslation\TranslatableMarkup $message
+   *   The denial message.
+   */
+  protected function reportAccessDenied(TranslatableMarkup $message): void {
+    // The plugin never executed, so give it a failure result: callers
+    // that read the result directly get a failure instead of the
+    // BadMethodCallException getResult() throws before execute() runs.
+    if (!$this->plugin->hasResult()) {
+      $this->plugin->setFailureResult($message, FailureCategory::Access);
     }
-    else {
-      $this->messenger->addError($this->t('You do not have access to execute this tool.'));
-    }
+    $this->messenger->addError($message);
   }
 
   /**

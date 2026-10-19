@@ -321,7 +321,7 @@ final class ToolRunnerTest extends KernelTestBase {
   }
 
   /**
-   * A handle the transform cannot resolve names its input (#3583091).
+   * Tests a handle the transform cannot resolve names its input (#3583091).
    *
    * The handle exception carries no input context, so the runner records the
    * failure against the input it was setting: getViolations() covers a bad
@@ -337,7 +337,7 @@ final class ToolRunnerTest extends KernelTestBase {
     $invoker = new Invoker('test', InvokerCapability::EntitiesAsHandles);
     $runner = $this->container->get('tool.runner');
 
-    $result = $runner->run('entity_output_tool', ['entity' => 'handle:not-a-uuid', 'mode' => 'single'], invoker: $invoker)->getResult();
+    $result = $runner->run('entity_output_tool', ['entity' => 'handle:not-a-uuid', 'mode' => 'passthrough'], invoker: $invoker)->getResult();
     $this->assertSame(FailureCategory::Input, $result->getFailureCategory());
     $violations = $result->getViolations();
     $this->assertCount(1, $violations);
@@ -347,13 +347,88 @@ final class ToolRunnerTest extends KernelTestBase {
 
     $result = $runner->run('entity_output_tool', [
       'entity' => 'handle:00000000-0000-4000-8000-000000000000',
-      'mode' => 'single',
+      'mode' => 'passthrough',
     ], invoker: $invoker)->getResult();
     $this->assertSame(FailureCategory::Input, $result->getFailureCategory());
     $violations = $result->getViolations();
     $this->assertCount(1, $violations);
     $this->assertSame('entity', $violations->get(0)->getPropertyPath());
     $this->assertSame('The handle "handle:00000000-0000-4000-8000-000000000000" does not exist or has expired. A handle resolves only for the account that created it, until it expires.', PlainTextOutput::renderFromHtml((string) $violations->get(0)->getMessage()));
+  }
+
+  /**
+   * Tests every input that cannot be stored is reported in one call.
+   *
+   * Two bad handles on two inputs give two violations, each on its own
+   * path, and an input the tool does not define joins the same list, in
+   * call order, instead of cutting the loop short (#3583091).
+   */
+  public function testEveryUnstorableInputIsNamed(): void {
+    $this->enableModules(['field', 'text', 'node']);
+    $this->setCurrentUser($this->createUser(['operate test tools', 'audit test tools']));
+    $invoker = new Invoker('test', InvokerCapability::EntitiesAsHandles);
+    $runner = $this->container->get('tool.runner');
+
+    $result = $runner->run('comprehensive_types_tool', [
+      'name' => 'ok',
+      'entity' => 'handle:not-a-uuid',
+      'multiple_entities' => ['handle:00000000-0000-4000-8000-000000000000'],
+    ], invoker: $invoker)->getResult();
+    $this->assertSame(FailureCategory::Input, $result->getFailureCategory());
+    $paths = array_map(static fn ($violation) => $violation->getPropertyPath(), iterator_to_array($result->getViolations()));
+    $this->assertSame(['entity', 'multiple_entities'], $paths);
+    $message = PlainTextOutput::renderFromHtml((string) $result->getMessage());
+    $this->assertStringContainsString("\nentity: The handle \"handle:not-a-uuid\" is not a valid handle.", $message);
+    $this->assertStringContainsString("\nmultiple_entities: The handle \"handle:00000000-0000-4000-8000-000000000000\" does not exist", $message);
+
+    $result = $runner->run('entity_output_tool', [
+      'entity' => 'handle:not-a-uuid',
+      'nope' => 'x',
+      'mode' => 'passthrough',
+    ], invoker: $invoker)->getResult();
+    $this->assertSame(FailureCategory::Input, $result->getFailureCategory());
+    $paths = array_map(static fn ($violation) => $violation->getPropertyPath(), iterator_to_array($result->getViolations()));
+    $this->assertSame(['entity', 'nope'], $paths);
+    $this->assertSame('This input is not defined for the tool.', PlainTextOutput::renderFromHtml((string) $result->getViolations()->get(1)->getMessage()));
+
+    // A bare reason thrown for a later input, one that names no input, is
+    // named by the runner so the handle failure before it is not lost.
+    $this->container->get('event_dispatcher')->addListener(
+      ToolInputTransformEvent::class,
+      static function (ToolInputTransformEvent $event): void {
+        if ($event->getValue() === 'boom') {
+          throw new InputException('Boom.');
+        }
+      },
+    );
+    $result = $runner->run('entity_output_tool', [
+      'entity' => 'handle:not-a-uuid',
+      'mode' => 'boom',
+    ], invoker: $invoker)->getResult();
+    $paths = array_map(static fn ($violation) => $violation->getPropertyPath(), iterator_to_array($result->getViolations()));
+    $this->assertSame(['entity', 'mode'], $paths);
+    $this->assertSame("Invalid input:\nentity: The handle \"handle:not-a-uuid\" is not a valid handle.\nmode: Boom.", PlainTextOutput::renderFromHtml((string) $result->getMessage()));
+  }
+
+  /**
+   * Tests a refused input stage does not also validate what was stored.
+   *
+   * The input that failed was never stored, so validating would report it a
+   * second time as missing; the other inputs' constraints are checked on the
+   * retry, once every input can be stored.
+   */
+  public function testUnstorableInputSkipsValidation(): void {
+    $this->enableModules(['field', 'text', 'node']);
+    $this->setCurrentUser($this->createUser(['operate test tools', 'audit test tools']));
+    $invoker = new Invoker('test', InvokerCapability::EntitiesAsHandles);
+
+    $result = $this->container->get('tool.runner')->run('entity_output_tool', [
+      'entity' => 'handle:not-a-uuid',
+      'mode' => 'bogus',
+    ], invoker: $invoker)->getResult();
+    $this->assertSame(FailureCategory::Input, $result->getFailureCategory());
+    $this->assertCount(1, $result->getViolations());
+    $this->assertSame('entity', $result->getViolations()->get(0)->getPropertyPath());
   }
 
   /**

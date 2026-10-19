@@ -129,7 +129,13 @@ final class ToolRunner {
       // Attach point: destructive confirmation belongs here, when the
       // invoker supports elicitation - $definition->isDestructive()
       // finally has one place to be enforced.
-      $handle_violations = new ConstraintViolationList();
+      // Every input that cannot be stored is collected before the call is
+      // refused, so a caller fixing its arguments learns about all of them
+      // at once, the way validation reports them (#3583091). Validation is
+      // then skipped on purpose: an input that failed here was never stored,
+      // and validating it would report the same input a second time as
+      // missing.
+      $input_violations = new ConstraintViolationList();
       foreach ($values as $name => $value) {
         // Transforms and refiners run here, under the one identity.
         try {
@@ -140,13 +146,30 @@ final class ToolRunner {
           // the input transform before validation could name the input. The
           // exception carries no input context, but this loop knows which
           // input it was setting, so the failure is recorded against it the
-          // way a constraint violation is: on the path, where getViolations()
-          // readers find every other input failure (#3583091).
-          $handle_violations->add(self::handleViolation($name, $value, $e));
+          // way a constraint violation is: on the path. A refiner that
+          // throws lands here too, on the input whose set triggered it.
+          $input_violations->add(self::handleViolation($name, $value, $e));
+        }
+        catch (InputException $e) {
+          // An undefined, locked or un-storable input. When the exception
+          // names it (#3583085) its violations join the same list. One that
+          // carries a bare reason keeps its own message as the whole result,
+          // unless another input already failed: then it is named here, on
+          // the input being set, so nothing collected is lost.
+          $named = $e->getViolations();
+          if ($named->count() > 0) {
+            $input_violations->addAll($named);
+          }
+          elseif ($input_violations->count() > 0) {
+            $input_violations->add(new ConstraintViolation(new FormattableMarkup('@message', ['@message' => $e->getMessage()]), '', [], NULL, $name, $value));
+          }
+          else {
+            throw $e;
+          }
         }
       }
-      if ($handle_violations->count() > 0) {
-        $tool->setFailureResult(ToolMessages::invalidInput($handle_violations), FailureCategory::Input, $handle_violations);
+      if ($input_violations->count() > 0) {
+        $tool->setFailureResult(ToolMessages::invalidInput($input_violations), FailureCategory::Input, $input_violations);
         return ToolInvocation::forTool($tool);
       }
 
@@ -170,11 +193,11 @@ final class ToolRunner {
       return ToolInvocation::forTool($tool);
     }
     catch (InputException $e) {
-      // A value that cannot be stored at all, before validation gets to name
-      // it. The exception carries its violations, one per input it names,
-      // the shape the validation path produces (#3583085), and plain-text
-      // message. ToolBase::execute() already catches and categorizes
-      // everything past this point.
+      // An input rejected past the input loop, by a refiner's dependency or
+      // by instantiation. The exception carries its violations, one per
+      // input it names, the shape the validation path produces (#3583085),
+      // and a plain-text message. ToolBase::execute() already catches and
+      // categorizes everything past this point.
       assert($tool !== NULL);
       $violations = $e->getViolations();
       $tool->setFailureResult(
@@ -185,10 +208,10 @@ final class ToolRunner {
       return ToolInvocation::forTool($tool);
     }
     catch (HandleExceptionInterface $e) {
-      // A handle exception past the input loop, from a refiner or an output
-      // transform, with no input to name. Handle exceptions carry plain
-      // text, so @message escapes it exactly once, which the boundary
-      // decodes back.
+      // A handle exception past the input loop: an output transform that
+      // throws when the formatted result is materialized, with no input to
+      // name. Handle exceptions carry plain text, so @message escapes it
+      // exactly once, which the boundary decodes back.
       assert($tool !== NULL);
       $tool->setFailureResult(
         new TranslatableMarkup('Invalid input: @message', ['@message' => $e->getMessage()]),

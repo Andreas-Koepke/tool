@@ -133,7 +133,7 @@ final class ToolRunner {
       // refused, so a caller fixing its arguments learns about all of them
       // at once, the way validation reports them (#3583091).
       $input_violations = new ConstraintViolationList();
-      $unstored = [];
+      $failed_to_store = [];
       foreach ($values as $name => $value) {
         // Transforms and refiners run here, under the one identity.
         try {
@@ -147,7 +147,7 @@ final class ToolRunner {
           // way a constraint violation is: on the path. A refiner that
           // throws lands here too, on the input whose set triggered it.
           $input_violations->add(self::handleViolation($name, $value, $e));
-          $unstored[] = $name;
+          $failed_to_store[] = $name;
         }
         catch (InputException $e) {
           // An undefined, locked or un-storable input. When the exception
@@ -165,7 +165,7 @@ final class ToolRunner {
           else {
             throw $e;
           }
-          $unstored[] = $name;
+          $failed_to_store[] = $name;
         }
       }
       if ($input_violations->count() > 0) {
@@ -176,7 +176,7 @@ final class ToolRunner {
         // are left out. An input such an input refines is checked against
         // its declared definition, which can only be the wider one.
         foreach ($tool->validateInputs() as $violation) {
-          if (!in_array(self::inputNamed($violation->getPropertyPath()), $unstored, TRUE)) {
+          if (!in_array(self::inputNamed($violation->getPropertyPath()), $failed_to_store, TRUE)) {
             $input_violations->add($violation);
           }
         }

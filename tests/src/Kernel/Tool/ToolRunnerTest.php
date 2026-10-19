@@ -413,10 +413,11 @@ final class ToolRunnerTest extends KernelTestBase {
   }
 
   /**
-   * Tests the stored inputs are still validated beside an unstored one.
+   * Tests the stored inputs are still validated beside a failed one.
    *
    * A bad handle on one input and a bad value on another are reported
-   * together; the unstored input is not reported a second time as missing.
+   * together; the input that failed to store is not reported a second time
+   * as missing.
    */
   public function testInputThatCannotBeStoredDoesNotHideTheOthers(): void {
     $this->enableModules(['field', 'text', 'node']);

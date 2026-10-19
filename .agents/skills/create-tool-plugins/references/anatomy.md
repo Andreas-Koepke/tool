@@ -69,7 +69,7 @@ Declare each injected service as a typed protected property. Common ones seen in
 | `label` | `TranslatableMarkup` | Human name. |
 | `description` | `TranslatableMarkup` | One sentence; this is what an agent reads to pick the tool. Make it count. |
 | `operation` | `ToolOperation` | Required. See enum below. |
-| `destructive` | `?bool` = NULL | TRUE for irreversible actions; encourages confirmation. Undeclared, a `Write`/`Trigger` tool counts as destructive; declare FALSE for a write that only adds data. |
+| `destructive` | `?bool` = NULL | TRUE unless the tool only adds data; encourages confirmation. Undeclared, a `Write`/`Trigger` tool counts as destructive and the others do not; declare FALSE for a write that only adds data, TRUE for a non-write that is still hard to undo. |
 | `input_definitions` | `InputDefinitionInterface[]` | Keyed by input name. |
 | `input_definition_refiners` | `array` | `['input' => ['dependency_input', ...]]`. Requires the class to implement `InputDefinitionRefinerInterface` or the attribute throws. See `refiners-and-derivatives.md`. |
 | `output_definitions` | `OutputDefinitionInterface[]` | Keyed by output name. |

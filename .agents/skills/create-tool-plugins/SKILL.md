@@ -110,7 +110,8 @@ Nail down, with the user when unclear:
 
 - id — a single token or `prefix:name`, where `prefix` is a stable namespace
   (often a module family, as in `tool_belt:*`); see `references/anatomy.md`.
-- label, description, operation, destructive flag.
+- label, description, operation, destructive flag (leave it undeclared unless
+  the tool only adds data, or a non-write tool is still hard to undo).
 - **Inputs**: name, `data_type` (a list is a `ListInputDefinition`), required?,
   default, constraints.
 - **Outputs**: what the tool returns for chaining.
@@ -144,7 +145,7 @@ The seven `--answer` values, in order:
 | 4 | Plugin class | Defaults to `{Label}Tool`. |
 | 5 | Tool description | The one sentence an agent reads to pick the tool. Make it count. |
 | 6 | Operation | Exact case name: `Explain` / `Read` / `Transform` / `Trigger` / `Write`. |
-| 7 | Destructive? | `yes` / `no` — `yes` only for irreversible Write/Trigger actions. |
+| 7 | Destructive? | `yes` / `no`. The default follows the operation (`yes` for Write/Trigger, `no` otherwise) and the answer is always written out, so answer `no` on a Write/Trigger tool only when it just adds data. |
 
 - Only the long `--answer=` form works (Drush doesn't expose the `-a` short option).
 - Add `--dry-run` to print the files without writing them — handy to confirm the

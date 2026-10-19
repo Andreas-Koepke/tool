@@ -84,4 +84,29 @@ class ToolDefinitionTest extends KernelTestBase {
     $this->assertFalse($declared->setDestructive(FALSE)->isDestructive());
   }
 
+  /**
+   * Tests the #[Tool] attribute hands an undeclared flag through discovery.
+   *
+   * The attribute's default is NULL, and discovery keeps it, so a discovered
+   * Write tool that says nothing is destructive, a Read one is not, and a
+   * declaration still wins over the operation (#3583086).
+   */
+  public function testDiscoveredDestructiveFollowsTheOperationUnlessDeclared(): void {
+    $manager = $this->container->get('plugin.manager.tool');
+
+    $write = $manager->getDefinition('optional_map_tool');
+    $this->assertSame(ToolOperation::Write, $write->getOperation());
+    $this->assertNull($write->get('destructive'));
+    $this->assertTrue($write->isDestructive());
+
+    $read = $manager->getDefinition('no_requirements_tool');
+    $this->assertNull($read->get('destructive'));
+    $this->assertFalse($read->isDestructive());
+
+    $declared = $manager->getDefinition('greeting_tool');
+    $this->assertSame(ToolOperation::Transform, $declared->getOperation());
+    $this->assertTrue($declared->get('destructive'));
+    $this->assertTrue($declared->isDestructive(), 'A declaration wins over a non-modifying operation.');
+  }
+
 }

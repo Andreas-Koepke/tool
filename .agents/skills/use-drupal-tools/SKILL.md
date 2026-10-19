@@ -84,7 +84,8 @@ Rules that follow from the contract:
   passing one fails with `The <name> input is locked and cannot be changed.`
 - A `type: list` input takes a JSON list. Build each element from the
   schema's `items`.
-- `destructive: true` means the change is hard to undo. Confirm intent first.
+- `destructive: true` means the change may be hard to undo: the tool declared
+  it, or it writes and declared nothing. Confirm intent first.
 
 When a string input is an entity id or a machine name and the schema gives no
 `enum` or `examples`, a sibling `explain` or `read` tool from the same module

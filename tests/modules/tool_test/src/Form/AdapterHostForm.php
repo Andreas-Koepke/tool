@@ -8,6 +8,8 @@ use Drupal\Core\Form\FormBase;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\TypedData\DataDefinitionInterface;
 use Drupal\tool\TypedData\Adapter\TypedDataAdapterInterface;
+use Drupal\tool\TypedData\Adapter\TypedDataAdapterManager;
+use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
  * Hosts one adapter's element under a container, for the adapter tests.
@@ -16,6 +18,17 @@ use Drupal\tool\TypedData\Adapter\TypedDataAdapterInterface;
  * values anywhere but at its own #parents would read nothing.
  */
 final class AdapterHostForm extends FormBase {
+
+  public function __construct(
+    private readonly TypedDataAdapterManager $adapterManager,
+  ) {}
+
+  /**
+   * {@inheritdoc}
+   */
+  public static function create(ContainerInterface $container): static {
+    return new static($container->get('plugin.manager.tool.typed_data_adapter'));
+  }
 
   /**
    * {@inheritdoc}
@@ -61,8 +74,7 @@ final class AdapterHostForm extends FormBase {
    *   The adapter.
    */
   private function adapterFor(DataDefinitionInterface $definition): TypedDataAdapterInterface {
-    $manager = \Drupal::service('plugin.manager.tool.typed_data_adapter');
-    $adapter = $manager->createInstance($manager->getDefinitionFromDataDefinition($definition)['id']);
+    $adapter = $this->adapterManager->createInstance($this->adapterManager->getDefinitionFromDataDefinition($definition)['id']);
     assert($adapter instanceof TypedDataAdapterInterface);
     return $adapter;
   }

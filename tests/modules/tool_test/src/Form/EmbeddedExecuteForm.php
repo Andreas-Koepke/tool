@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace Drupal\tool_test\Form;
 
+use Drupal\Core\DependencyInjection\ClassResolverInterface;
 use Drupal\Core\Form\FormBase;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Form\SubformState;
 use Drupal\tool\Form\ExecuteToolPluginForm;
 use Drupal\tool\Tool\ToolInterface;
+use Drupal\tool\Tool\ToolManager;
+use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
  * Embeds a tool's execute plugin form one level down, under 'settings'.
@@ -18,6 +21,18 @@ use Drupal\tool\Tool\ToolInterface;
  * choose.
  */
 final class EmbeddedExecuteForm extends FormBase {
+
+  public function __construct(
+    private readonly ToolManager $toolManager,
+    private readonly ClassResolverInterface $classResolver,
+  ) {}
+
+  /**
+   * {@inheritdoc}
+   */
+  public static function create(ContainerInterface $container): static {
+    return new static($container->get('plugin.manager.tool'), $container->get('class_resolver'));
+  }
 
   /**
    * {@inheritdoc}
@@ -31,7 +46,7 @@ final class EmbeddedExecuteForm extends FormBase {
    */
   public function buildForm(array $form, FormStateInterface $form_state, ?string $tool_id = NULL): array {
     if (!$form_state->has('tool')) {
-      $form_state->set('tool', \Drupal::service('plugin.manager.tool')->createInstance($tool_id));
+      $form_state->set('tool', $this->toolManager->createInstance($tool_id));
     }
     $form['settings'] = [
       '#type' => 'container',
@@ -65,7 +80,8 @@ final class EmbeddedExecuteForm extends FormBase {
   private function pluginForm(FormStateInterface $form_state): ExecuteToolPluginForm {
     $tool = $form_state->get('tool');
     assert($tool instanceof ToolInterface);
-    $plugin_form = ExecuteToolPluginForm::create(\Drupal::getContainer());
+    $plugin_form = $this->classResolver->getInstanceFromDefinition(ExecuteToolPluginForm::class);
+    assert($plugin_form instanceof ExecuteToolPluginForm);
     $plugin_form->setPlugin($tool);
     return $plugin_form;
   }

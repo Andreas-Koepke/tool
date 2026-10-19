@@ -363,7 +363,7 @@ final class ToolRunnerTest extends KernelTestBase {
    * path, and an input the tool does not define joins the same list, in
    * call order, instead of cutting the loop short (#3583091).
    */
-  public function testEveryUnstorableInputIsNamed(): void {
+  public function testEveryInputThatCannotBeStoredIsNamed(): void {
     $this->enableModules(['field', 'text', 'node']);
     $this->setCurrentUser($this->createUser(['operate test tools', 'audit test tools']));
     $invoker = new Invoker('test', InvokerCapability::EntitiesAsHandles);
@@ -417,7 +417,7 @@ final class ToolRunnerTest extends KernelTestBase {
    * second time as missing; the other inputs' constraints are checked on the
    * retry, once every input can be stored.
    */
-  public function testUnstorableInputSkipsValidation(): void {
+  public function testInputThatCannotBeStoredSkipsValidation(): void {
     $this->enableModules(['field', 'text', 'node']);
     $this->setCurrentUser($this->createUser(['operate test tools', 'audit test tools']));
     $invoker = new Invoker('test', InvokerCapability::EntitiesAsHandles);

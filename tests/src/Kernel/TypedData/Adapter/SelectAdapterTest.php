@@ -9,6 +9,7 @@ use Drupal\KernelTests\KernelTestBase;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Drupal\tool\Plugin\tool\TypedData\Adapter\SelectAdapter;
 use Drupal\tool\Tool\ToolInterface;
+use Drupal\tool\TypedData\Adapter\TypedDataAdapterInterface;
 
 /**
  * Tests the select adapter and its empty option rule (#3583052, #3583055).
@@ -140,6 +141,28 @@ final class SelectAdapterTest extends KernelTestBase {
 
     $this->assertArrayHasKey('refining_tool', $options);
     $this->assertNotEmpty((string) $options['refining_tool']);
+  }
+
+  /**
+   * Tests a manager whose definitions are arrays offers and filters too.
+   *
+   * The adapter manager's definitions are arrays, so this reaches the branch
+   * that reads the class from the definition array.
+   */
+  public function testPluginExistsOffersArrayDefinitionPlugins(): void {
+    $definition = DataDefinition::create('string')->addConstraint('PluginExists', [
+      'manager' => 'plugin.manager.tool.typed_data_adapter',
+      'interface' => TypedDataAdapterInterface::class,
+    ]);
+    $options = $this->adapterFor($definition)->getOptions($definition);
+    $this->assertSame('List', (string) ($options['list'] ?? ''));
+    $this->assertSame('Entity', (string) ($options['entity'] ?? ''));
+
+    $definition = DataDefinition::create('string')->addConstraint('PluginExists', [
+      'manager' => 'plugin.manager.tool.typed_data_adapter',
+      'interface' => \Countable::class,
+    ]);
+    $this->assertSame([], $this->adapterFor($definition)->getOptions($definition), 'An interface no plugin implements filters every plugin out.');
   }
 
 }

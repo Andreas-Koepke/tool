@@ -304,6 +304,27 @@ class ToolBaseTest extends KernelTestBase {
   }
 
   /**
+   * Tests an optional output the tool sets to NULL is left out of the result.
+   *
+   * Null means absence unless the output carries null: the key is not sent,
+   * and the PHP side reads the output as its default (#3583043).
+   *
+   * @covers ::execute
+   * @covers ::getFormattedResult
+   */
+  public function testNullOnOptionalOutputIsLeftOutOfTheResult(): void {
+    $tool = $this->toolManager->createInstance('required_output_tool');
+    $tool->setInputValue('mode', 'null_link');
+    $tool->execute();
+
+    $this->assertTrue($tool->getResult()->isSuccess(), (string) $tool->getResult()->getMessage());
+    $this->assertArrayNotHasKey('link', $tool->getFormattedResult()->getContextValues());
+    $this->assertSame('forty-two', $tool->getFormattedResult()->getContextValues()['answer']);
+    $this->assertNull($tool->getOutputValue('link'));
+    $this->assertSame(['answer' => 'forty-two', 'link' => NULL], $tool->getOutputValues());
+  }
+
+  /**
    * Tests an error thrown by output validation becomes a Runtime failure.
    *
    * The exception message can carry internal detail, so the result names

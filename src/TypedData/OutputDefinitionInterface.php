@@ -49,14 +49,16 @@ interface OutputDefinitionInterface extends DataDefinitionInterface {
   /**
    * Whether the output may hold null when it is present.
    *
-   * Separate from required, which says whether the key must be present: a
-   * required output that is nullable is always sent and holds null when
-   * there is no value, published as null in its type and listed in the
-   * parent's required keys (#3583043).
+   * Separate from required, which says whether the key must be present.
+   * Null means absence unless the output says otherwise: an optional output
+   * holding null is left out of the result, and a required one counts as
+   * not provided. A nullable output carries null as a value: a required
+   * nullable output is always sent, holds null when there is no value, and
+   * is published as null in its type and listed in the parent's required
+   * keys (#3583043).
    *
    * @return bool
-   *   TRUE when the value may be null. Without an explicit setting, an
-   *   optional output may be null and a required one may not.
+   *   TRUE when null is a value this output carries. Defaults to FALSE.
    */
   public function isNullable(): bool;
 

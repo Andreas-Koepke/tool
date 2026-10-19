@@ -33,23 +33,23 @@ final class NullableOutputSchemaTest extends KernelTestBase {
     $definition = new MapOutputDefinition('Image', 'A photo.', property_definitions: [
       'id' => new OutputDefinition('integer', 'ID', 'The ID.'),
       'date' => new OutputDefinition('integer', 'Date', 'When the photo was taken.', nullable: TRUE),
-      'caption' => new OutputDefinition('string', 'Caption', 'The caption.', required: FALSE),
-      'rating' => new OutputDefinition('integer', 'Rating', 'The rating.', required: FALSE, nullable: FALSE),
+      'caption' => new OutputDefinition('string', 'Caption', 'The caption.', required: FALSE, nullable: TRUE),
+      'rating' => new OutputDefinition('integer', 'Rating', 'The rating.', required: FALSE),
     ]);
     $schema = $this->publish($definition);
 
     $this->assertSame(['id', 'date'], $schema['required'], 'required lists the keys that are always present.');
     $this->assertFalse($this->allowsNull($schema['properties']['id']));
     $this->assertTrue($this->allowsNull($schema['properties']['date']), 'A required nullable output is present and may be null.');
-    $this->assertTrue($this->allowsNull($schema['properties']['caption']), 'An optional output may be null by default.');
-    $this->assertFalse($this->allowsNull($schema['properties']['rating']), 'An optional output declared not nullable never holds null.');
+    $this->assertTrue($this->allowsNull($schema['properties']['caption']), 'An optional nullable output may be missing or null.');
+    $this->assertFalse($this->allowsNull($schema['properties']['rating']), 'An optional output is left out when null, so it never advertises null.');
   }
 
   /**
-   * Tests a declared NotNull still wins over the default on an optional output.
+   * Tests a declared NotNull wins over a nullable flag.
    */
   public function testDeclaredNotNullRemovesTheNullBranch(): void {
-    $definition = new OutputDefinition('string', 'Caption', 'The caption.', required: FALSE, constraints: ['NotNull' => []]);
+    $definition = new OutputDefinition('string', 'Caption', 'The caption.', required: FALSE, constraints: ['NotNull' => []], nullable: TRUE);
     $this->assertFalse($this->allowsNull($this->publish($definition)));
   }
 

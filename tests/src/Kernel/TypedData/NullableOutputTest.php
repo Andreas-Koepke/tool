@@ -7,6 +7,7 @@ namespace Drupal\Tests\tool\Kernel\TypedData;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\tool\Tool\ToolDefinition;
 use Drupal\tool\Tool\ToolInterface;
+use Drupal\tool\TypedData\ListOutputDefinition;
 use Drupal\tool\TypedData\MapOutputDefinition;
 use Drupal\tool\TypedData\OutputDefinition;
 use Drupal\tool\TypedData\OutputDefinitionInterface;
@@ -15,11 +16,12 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Symfony\Component\Validator\ConstraintViolationListInterface;
 
 /**
- * Tests output validation treats a present null on a nullable output as set.
+ * Tests null on an output means absence unless the output carries null.
  *
  * Definitions are added to the plugin definition inside each test, as in
  * RequiredEmptyListTest, so the discovery-wide schema matrix never feeds them
- * samples (#3583043).
+ * samples (#3583043). The expected text follows the current message shape;
+ * once #3583065 puts positions on the path it reads "codes.1: ..." instead.
  *
  * @group tool
  */
@@ -59,36 +61,64 @@ final class NullableOutputTest extends KernelTestBase {
   }
 
   /**
-   * Tests an optional output that may not be null rejects NULL.
+   * Tests an optional output set to NULL is left out.
    *
-   * It may be left out, which is what optional means, but once set it has
-   * to hold a value: its schema offers no null branch (#3583043).
+   * Null means absence: the output is not stored, reads as its default, and
+   * validation sees it as never set (#3583043).
    */
-  public function testNullOnOptionalOutputThatMayNotBeNullIsRejected(): void {
-    $definition = new OutputDefinition('integer', 'Date', 'When.', required: FALSE, nullable: FALSE);
-    $tool = $this->createPlainStructureTool('date', $definition);
-    $this->assertMessages([], $tool->validateOutputs(), 'Left out is fine.');
-
-    $tool = $this->createPlainStructureTool('date', $definition);
+  public function testNullOnOptionalOutputIsLeftOut(): void {
+    $tool = $this->createPlainStructureTool('date', new OutputDefinition('integer', 'Date', 'When.', required: FALSE));
     $tool->setOutputValue('date', NULL);
-    $this->assertMessages(['The date output may not be null.'], $tool->validateOutputs());
+    $this->assertMessages([], $tool->validateOutputs());
+    $this->assertNull($tool->getOutputValue('date'));
   }
 
   /**
-   * Tests an optional map property that may not be null rejects NULL.
+   * Tests an optional nullable output set to NULL is kept.
+   *
+   * The same null on a required output that carries null counts as
+   * provided, so nothing distinguishes the two but the required flag.
    */
-  public function testNullOnOptionalMapPropertyThatMayNotBeNullIsRejected(): void {
+  public function testNullOnOptionalNullableOutputIsKept(): void {
+    $tool = $this->createPlainStructureTool('date', new OutputDefinition('integer', 'Date', 'When.', required: FALSE, nullable: TRUE));
+    $tool->setOutputValue('date', NULL);
+    $this->assertMessages([], $tool->validateOutputs());
+    $this->assertNull($tool->getOutputValue('date'));
+  }
+
+  /**
+   * Tests a NULL in an optional map property reads as absence.
+   *
+   * The property is valid, and the output transform leaves it out of the
+   * sent value, the way a top-level output is left out (#3583043).
+   */
+  public function testNullOnOptionalMapPropertyIsAbsent(): void {
     $image = new MapOutputDefinition('Image', 'A photo.', property_definitions: [
-      'rating' => new OutputDefinition('integer', 'Rating', 'The rating.', required: FALSE, nullable: FALSE),
+      'rating' => new OutputDefinition('integer', 'Rating', 'The rating.', required: FALSE),
       'id' => new OutputDefinition('integer', 'ID', 'The ID.'),
     ]);
     $tool = $this->createPlainStructureTool('image', $image);
     $tool->setOutputValue('image', ['id' => 1]);
     $this->assertMessages([], $tool->validateOutputs(), 'Left out is fine.');
-
     $tool = $this->createPlainStructureTool('image', $image);
     $tool->setOutputValue('image', ['rating' => NULL, 'id' => 1]);
-    $this->assertMessages(['Output image: (property rating) This value should not be null.'], $tool->validateOutputs());
+    $this->assertMessages([], $tool->validateOutputs(), 'A null optional property is absent.');
+  }
+
+  /**
+   * Tests a null list item is a violation unless the item carries null.
+   *
+   * An item cannot be left out without moving the items after it, so the
+   * position stays and the value is checked (#3583043).
+   */
+  public function testNullListItemFailsUnlessTheItemIsNullable(): void {
+    $tool = $this->createPlainStructureTool('codes', new ListOutputDefinition('Codes', 'The codes.', item_definition: new OutputDefinition('string', 'Code', 'A code.')));
+    $tool->setOutputValue('codes', ['a', NULL]);
+    $this->assertMessages(['Output codes: (item 1) This value should not be null.'], $tool->validateOutputs());
+
+    $tool = $this->createPlainStructureTool('codes', new ListOutputDefinition('Codes', 'The codes.', item_definition: new OutputDefinition('string', 'Code', 'A code.', nullable: TRUE)));
+    $tool->setOutputValue('codes', ['a', NULL]);
+    $this->assertMessages([], $tool->validateOutputs());
   }
 
   /**
@@ -133,7 +163,8 @@ final class NullableOutputTest extends KernelTestBase {
   private function assertMessages(array $expected, ConstraintViolationListInterface $violations, string $message = ''): void {
     $actual = [];
     foreach ($violations as $violation) {
-      $actual[] = (string) $violation->getMessage();
+      $path = $violation->getPropertyPath();
+      $actual[] = ($path === '' ? '' : "$path: ") . $violation->getMessage();
     }
     $this->assertSame($expected, $actual, $message);
   }

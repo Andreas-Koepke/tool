@@ -288,8 +288,9 @@ class InputOutputDefinitionNormalizer extends ComplexDataNormalizer {
         ? $schema['description'] . ' ' . $type_note
         : $type_note;
     }
-    // An output says whether a present value may be null on its own; an
-    // input may be null when it is optional (#3583043).
+    // An output says on its own whether null is a value it carries; an
+    // input may be sent as null when it is optional, meaning the default
+    // (#3583043).
     $nullable = $object instanceof OutputDefinitionInterface ? $object->isNullable() : !$object->isRequired();
     if ($nullable) {
       // A nullable value may usually also be null, but NotNull (and
@@ -313,9 +314,10 @@ class InputOutputDefinitionNormalizer extends ComplexDataNormalizer {
         $schema = $this->allowNullValue($schema);
       }
     }
-    elseif ($object instanceof OutputDefinitionInterface && !$object->isRequired()) {
-      // An optional output declared not nullable: typed data offered null
-      // for the optional value, and the author said no (#3583043).
+    elseif ($object instanceof OutputDefinitionInterface) {
+      // An output that does not carry null never advertises it: typed data
+      // offers a null branch for an optional value, and the author did not
+      // declare the output nullable (#3583043).
       $schema = $this->removeNullBranch($schema);
     }
     return $schema;

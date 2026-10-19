@@ -136,18 +136,19 @@ carry a [media type](#media-types) too; `text/html` on an output is still not
 safe to render unfiltered.
 
 `required` on an output is key presence: the tool must set it. `nullable`
-says whether a present value may be null. It defaults to the opposite of
-`required`, so a declaration without it publishes the same schema as before.
-An output that is always sent but holds null when there is no value, such as
-a photo's EXIF date or a timestamp that has not happened yet, declares
+says whether null is a value the output carries. It defaults to `FALSE`, so
+null means absence: an optional output set to `NULL` is left out of the
+result and reads back as its default, and a required one set to `NULL` is
+missing. An output that is always sent but holds null when there is no value,
+such as a photo's EXIF date or a timestamp that has not happened yet, declares
 `required: TRUE, nullable: TRUE`: it is listed in the parent's `required`
-keys and its type gains `null`. `required: FALSE, nullable: FALSE` is the
-opposite, an output that may be left out but never holds null. Validation
-follows the flag: a required nullable output set to `NULL` counts as
-provided, a null in a map property declared nullable is valid, and a present
-null on an output that is not nullable is a violation whether the output is
-required or not. Inputs have no `nullable` flag; an optional input that must
-not be null declares `NotNull`.
+keys and its type gains `null`. `required: FALSE, nullable: TRUE` may be
+missing or null. The same rule applies inside a map: a null in an optional
+property is left out of the sent value unless the property is nullable. A
+list item cannot be left out without moving the items after it, so a null
+item is a violation unless the item definition is nullable. Inputs keep
+their own rule for now: an optional input sent as `null` reads as its
+default, and an optional input that must not be null declares `NotNull`.
 
 Declaring an output with a core `ContextDefinition` or
 `EntityContextDefinition` - or with an input definition class - still loads,

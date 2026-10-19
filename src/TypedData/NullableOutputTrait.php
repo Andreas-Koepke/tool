@@ -9,8 +9,10 @@ namespace Drupal\tool\TypedData;
  *
  * JSON Schema keeps key presence (the parent's required list) apart from
  * nullability (null in the property's type). required covers the first; this
- * trait covers the second, and defaults it to "not required", which is what
- * every definition published before the flag existed (#3583043).
+ * trait covers the second. It defaults to FALSE: null means absence, so an
+ * optional output holding null is left out of the result and a required one
+ * is missing. Declaring TRUE makes null a value the output carries
+ * (#3583043).
  */
 trait NullableOutputTrait {
 
@@ -18,11 +20,11 @@ trait NullableOutputTrait {
    * Whether the output may hold null when it is present.
    *
    * @return bool
-   *   TRUE when the value may be null. Without an explicit setting, an
-   *   optional output may be null and a required one may not.
+   *   TRUE when null is a value this output carries; FALSE, the default,
+   *   when null means the output is absent.
    */
   public function isNullable(): bool {
-    return $this->definition['nullable'] ?? !$this->isRequired();
+    return $this->definition['nullable'] ?? FALSE;
   }
 
   /**

@@ -22,7 +22,11 @@ use PHPUnit\Framework\Attributes\Group;
 final class OutputDefinitionNullableTest extends UnitTestCase {
 
   /**
-   * Tests the flag defaults to the opposite of required.
+   * Tests the flag defaults to FALSE whatever required says.
+   *
+   * Null means absence unless the output declares otherwise, so a
+   * declaration without the flag never advertises or carries null
+   * (#3583043).
    *
    * @param \Drupal\tool\TypedData\OutputDefinitionInterface $required
    *   A required definition without an explicit flag.
@@ -32,11 +36,11 @@ final class OutputDefinitionNullableTest extends UnitTestCase {
    * @dataProvider families
    */
   #[DataProvider('families')]
-  public function testDefaultsFollowRequired(OutputDefinitionInterface $required, OutputDefinitionInterface $optional): void {
+  public function testDefaultsToFalse(OutputDefinitionInterface $required, OutputDefinitionInterface $optional): void {
     $this->assertFalse($required->isNullable());
-    $this->assertTrue($optional->isNullable());
-    // The default tracks a later change to required.
-    $this->assertTrue($required->setRequired(FALSE)->isNullable());
+    $this->assertFalse($optional->isNullable());
+    // The default does not track a later change to required.
+    $this->assertFalse($required->setRequired(FALSE)->isNullable());
     $this->assertFalse($optional->setRequired(TRUE)->isNullable());
   }
 
@@ -52,7 +56,8 @@ final class OutputDefinitionNullableTest extends UnitTestCase {
   public function testExplicitFlagIsIndependent(OutputDefinitionInterface $required): void {
     $this->assertTrue($required->setNullable()->isNullable());
     $this->assertTrue($required->isRequired(), 'Allowing null does not make the output optional.');
-    $this->assertFalse($required->setNullable(FALSE)->setRequired(FALSE)->isNullable(), 'An explicit FALSE survives the output becoming optional.');
+    $this->assertTrue($required->setRequired(FALSE)->isNullable(), 'An explicit TRUE survives the output becoming optional.');
+    $this->assertFalse($required->setNullable(FALSE)->isNullable());
   }
 
   /**
@@ -60,7 +65,8 @@ final class OutputDefinitionNullableTest extends UnitTestCase {
    */
   public function testConstructorParameter(): void {
     $this->assertTrue((new OutputDefinition('integer', 'Date', 'When.', nullable: TRUE))->isNullable());
-    $this->assertFalse((new OutputDefinition('integer', 'Date', 'When.', required: FALSE, nullable: FALSE))->isNullable());
+    $this->assertTrue((new OutputDefinition('integer', 'Date', 'When.', required: FALSE, nullable: TRUE))->isNullable());
+    $this->assertFalse((new OutputDefinition('integer', 'Date', 'When.', required: FALSE))->isNullable());
     $this->assertTrue((new MapOutputDefinition('Image', 'A photo.', nullable: TRUE))->isNullable());
     $this->assertTrue((new ListOutputDefinition('Tags', 'The tags.', nullable: TRUE))->isNullable());
     $this->assertTrue((new EntityOutputDefinition('entity:node', 'Match', 'The match.', nullable: TRUE))->isNullable());
@@ -77,7 +83,7 @@ final class OutputDefinitionNullableTest extends UnitTestCase {
     $this->assertTrue($list->isNullable());
     $this->assertFalse($list->getItemDefinition()->isNullable());
 
-    $list = ListOutputDefinition::fromMultiple(new OutputDefinition('string', 'Tags', 'The tags.', required: FALSE, multiple: TRUE, nullable: FALSE));
+    $list = ListOutputDefinition::fromMultiple(new OutputDefinition('string', 'Tags', 'The tags.', required: FALSE, multiple: TRUE));
     $this->assertFalse($list->isNullable());
     $this->assertFalse($list->getItemDefinition()->isNullable());
   }

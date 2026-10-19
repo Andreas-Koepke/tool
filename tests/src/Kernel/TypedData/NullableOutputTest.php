@@ -20,8 +20,8 @@ use Symfony\Component\Validator\ConstraintViolationListInterface;
  *
  * Definitions are added to the plugin definition inside each test, as in
  * RequiredEmptyListTest, so the discovery-wide schema matrix never feeds them
- * samples (#3583043). The expected text follows the current message shape;
- * once #3583065 puts positions on the path it reads "codes.1: ..." instead.
+ * samples (#3583043). The expected text is the reason alone, with the
+ * output's name and any position on the property path (#3583065).
  *
  * @group tool
  */
@@ -48,7 +48,7 @@ final class NullableOutputTest extends KernelTestBase {
    */
   public function testUnsetRequiredNullableOutputIsNotProvided(): void {
     $tool = $this->createPlainStructureTool('date', new OutputDefinition('integer', 'Date', 'When.', nullable: TRUE));
-    $this->assertMessages(['The date output is required but was not provided.'], $tool->validateOutputs());
+    $this->assertMessages(['date: This output is required but was not provided.'], $tool->validateOutputs());
   }
 
   /**
@@ -57,7 +57,7 @@ final class NullableOutputTest extends KernelTestBase {
   public function testNullOnRequiredOutputIsNotProvided(): void {
     $tool = $this->createPlainStructureTool('date', new OutputDefinition('integer', 'Date', 'When.'));
     $tool->setOutputValue('date', NULL);
-    $this->assertMessages(['The date output is required but was not provided.'], $tool->validateOutputs());
+    $this->assertMessages(['date: This output is required but was not provided.'], $tool->validateOutputs());
   }
 
   /**
@@ -114,7 +114,7 @@ final class NullableOutputTest extends KernelTestBase {
   public function testNullListItemFailsUnlessTheItemIsNullable(): void {
     $tool = $this->createPlainStructureTool('codes', new ListOutputDefinition('Codes', 'The codes.', item_definition: new OutputDefinition('string', 'Code', 'A code.')));
     $tool->setOutputValue('codes', ['a', NULL]);
-    $this->assertMessages(['Output codes: (item 1) This value should not be null.'], $tool->validateOutputs());
+    $this->assertMessages(['codes.1: This value should not be null.'], $tool->validateOutputs());
 
     $tool = $this->createPlainStructureTool('codes', new ListOutputDefinition('Codes', 'The codes.', item_definition: new OutputDefinition('string', 'Code', 'A code.', nullable: TRUE)));
     $tool->setOutputValue('codes', ['a', NULL]);
@@ -135,7 +135,7 @@ final class NullableOutputTest extends KernelTestBase {
 
     $tool = $this->createPlainStructureTool('image', $image);
     $tool->setOutputValue('image', ['date' => 1, 'id' => NULL]);
-    $this->assertMessages(['Output image: (property id) This value should not be null.'], $tool->validateOutputs());
+    $this->assertMessages(['image.id: This value should not be null.'], $tool->validateOutputs());
   }
 
   /**

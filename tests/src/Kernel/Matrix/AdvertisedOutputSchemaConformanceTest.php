@@ -205,7 +205,7 @@ class AdvertisedOutputSchemaConformanceTest extends KernelTestBase {
   /**
    * An unmarked datetime output keeps the schema it had, no input note.
    *
-   * The input side advertises `date-time` and notes the bare date the
+   * The input side offers `date-time` and `date`, both of which the
    * coercion subscriber accepts (#3583005). The output transform rewrites
    * to RFC 3339 only under the DateTime marker, so an unmarked output goes
    * out as the tool returned it, in storage format, and its schema must not

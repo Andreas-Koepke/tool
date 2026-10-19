@@ -208,15 +208,14 @@ class InputSchemaMatrixTest extends KernelTestBase {
         'description' => 'A date-only input.',
         'title' => 'Datetime date',
       ],
-      // An unmarked datetime accepts an RFC 3339 date-time and a bare date.
-      // One scalar schema names one format, so the canonical date-time is
-      // advertised on both paths and the note says the bare date is accepted
-      // too; core's own `date` would stop a client sending the time it can
-      // (#3583005).
+      // An unmarked datetime accepts an RFC 3339 date-time and a bare date,
+      // so both formats are offered on both paths: a gate that checks
+      // `format` would otherwise turn the bare date away, and core's own
+      // `date` alone would stop a client sending the time it can (#3583005).
       'datetime_bare' => [
         'type' => ['string', 'null'],
-        'format' => 'date-time',
-        'description' => 'A datetime input without a format marker. A date alone as YYYY-MM-DD is also accepted.',
+        'anyOf' => [['format' => 'date-time'], ['format' => 'date']],
+        'description' => 'A datetime input without a format marker. An RFC 3339 date-time, or a date alone as YYYY-MM-DD.',
         'title' => 'Datetime bare',
       ],
       'enum_string' => static::nullableScalar('string') + [

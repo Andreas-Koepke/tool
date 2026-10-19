@@ -2,8 +2,6 @@
 
 namespace Drupal\tool;
 
-use Drupal\Core\StringTranslation\TranslatableMarkup;
-use Drupal\Core\TypedData\DataDefinition;
 use Drupal\Core\TypedData\DataDefinitionInterface;
 use Drupal\Core\TypedData\ListDataDefinition;
 use Drupal\Core\TypedData\MapDataDefinition;
@@ -19,40 +17,36 @@ use Symfony\Component\Validator\Util\PropertyPath;
 trait ValueViolationsTrait {
 
   /**
-   * Adds item-level violations with their position named.
+   * Adds violations with a name or position prefixed onto their path.
    *
-   * The position lets a caller correcting a long list know which element
-   * failed instead of guessing.
+   * The one place a violation is rebuilt under a longer path: the input or
+   * output name at the top (#3583085), and each item index or property name
+   * below it. A position lets a caller correcting a long list know which
+   * element failed instead of guessing. It joins onto the property path the
+   * way core builds nested paths ("code", "rows.0.sku", "0"), so a caller
+   * grouping violations by path finds every position there, and the
+   * message stays the reason alone (#3583065).
    *
    * @param \Symfony\Component\Validator\ConstraintViolationList $violations
    *   The list to add to.
    * @param \Symfony\Component\Validator\ConstraintViolationListInterface $item_violations
-   *   The violations found for one item or property value.
+   *   The violations found for one input, output, item or property value.
    * @param int|string $position
-   *   The zero-based array index or the map property name.
-   * @param string $kind
-   *   Either 'item' (list index) or 'property' (map key).
+   *   The input or output name, the zero-based array index or the map
+   *   property name.
    */
-  protected function addItemViolations(ConstraintViolationList $violations, ConstraintViolationListInterface $item_violations, int|string $position, string $kind = 'item'): void {
+  protected function addItemViolations(ConstraintViolationList $violations, ConstraintViolationListInterface $item_violations, int|string $position): void {
     foreach ($item_violations as $violation) {
-      $message = $kind === 'property'
-        ? new TranslatableMarkup('(property @position) @message', [
-          '@position' => $position,
-          '@message' => $violation->getMessage(),
-        ])
-        : new TranslatableMarkup('(item @position) @message', [
-          '@position' => $position,
-          '@message' => $violation->getMessage(),
-        ]);
       $violations->add(new ConstraintViolation(
-        $message,
+        $violation->getMessage(),
         $violation->getMessageTemplate(),
         $violation->getParameters(),
         $violation->getRoot(),
-        $violation->getPropertyPath(),
+        static::joinPath($position, $violation->getPropertyPath()),
         $violation->getInvalidValue(),
         $violation->getPlural(),
         $violation->getCode(),
+        $violation->getConstraint(),
         $violation->getCause()
       ));
     }
@@ -83,30 +77,6 @@ trait ValueViolationsTrait {
   }
 
   /**
-   * Gets the definition the items of a list are validated against.
-   *
-   * Violation messages name a value by the label of its definition. An item
-   * declared without a label, such as the item of a list converted from a
-   * multiple definition, would leave a blank there, so a copy of the item
-   * carrying the label of the list stands in for it. The copy is only
-   * validated against and never advertised, so no schema changes.
-   *
-   * @param \Drupal\Core\TypedData\ListDataDefinition $definition
-   *   The list definition.
-   *
-   * @return \Drupal\Core\TypedData\DataDefinitionInterface|null
-   *   The item definition, or NULL when the list has none.
-   */
-  protected function getItemDefinitionForViolations(ListDataDefinition $definition): ?DataDefinitionInterface {
-    $item_definition = $definition->getItemDefinition();
-    if ($item_definition instanceof DataDefinition && (string) $item_definition->getLabel() === '' && (string) $definition->getLabel() !== '') {
-      $item_definition = clone $item_definition;
-      $item_definition->setLabel($definition->getLabel());
-    }
-    return $item_definition;
-  }
-
-  /**
    * Clears core's typed data prototype cache before validating a map or list.
    *
    * Works around a Drupal core bug where TypedDataManager's prototype cache
@@ -128,11 +98,12 @@ trait ValueViolationsTrait {
   }
 
   /**
-   * Joins an input or property name onto a violation's inner path.
+   * Joins a name or position onto a violation's inner path.
    *
-   * The one place a path segment is prefixed, so #3583065 extends a single
-   * function when item and property positions move onto the path. Symfony's
-   * join keeps an index segment as "name[0]", not "name.[0]".
+   * The one place a path segment is prefixed: the input or output name at
+   * the top (#3583085), and each item index or property name below it
+   * (#3583065). Symfony's join keeps an index segment as "name[0]", not
+   * "name.[0]".
    *
    * @param string|int $prefix
    *   The input or property name.

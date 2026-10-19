@@ -605,25 +605,9 @@ trait TypedInputsTrait {
     $violations = new ConstraintViolationList();
     foreach ($values as $name => $value) {
       $definition = $this->getInputDefinition($name);
-      $input_violations = $this->validateInputValue($definition, $value);
-      if ($input_violations->count() > 0) {
-        foreach ($input_violations as $key => $violation) {
-          // The message is the reason alone; the input's name rides on the
-          // property path (#3583085).
-          $input_violations[$key] = new ConstraintViolation(
-            $violation->getMessage(),
-            $violation->getMessageTemplate(),
-            $violation->getParameters(),
-            $violation->getRoot(),
-            static::joinPath($name, $violation->getPropertyPath()),
-            $violation->getInvalidValue(),
-            $violation->getPlural(),
-            $violation->getCode(),
-            $violation->getCause()
-          );
-        }
-        $violations->addAll($input_violations);
-      }
+      // The message is the reason alone; the input's name rides on the
+      // property path (#3583085).
+      $this->addItemViolations($violations, $this->validateInputValue($definition, $value), $name);
     }
     return $violations;
   }
@@ -656,7 +640,7 @@ trait TypedInputsTrait {
       // items of an ItemList, so list items must be validated here against
       // the list's item definition (#3582982).
       if ($definition instanceof ListDataDefinition && is_array($value)
-        && ($list_item_definition = $this->getItemDefinitionForViolations($definition)) instanceof InputDefinitionInterface) {
+        && ($list_item_definition = $definition->getItemDefinition()) instanceof InputDefinitionInterface) {
         foreach ($value as $delta => $item) {
           $this->addItemViolations($violations, $this->validateInputValue($list_item_definition, $item), $delta);
         }
@@ -689,7 +673,7 @@ trait TypedInputsTrait {
             continue;
           }
           if ($property_definition instanceof InputDefinitionInterface) {
-            $this->addItemViolations($violations, $this->validateInputValue($property_definition, $value[$property_name]), $property_name, 'property');
+            $this->addItemViolations($violations, $this->validateInputValue($property_definition, $value[$property_name]), $property_name);
           }
         }
         $members_rejected = $violations->count() > 0;

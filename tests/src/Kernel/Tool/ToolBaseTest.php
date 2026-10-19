@@ -22,6 +22,7 @@ use Drupal\tool\Tool\ToolBase;
 use Drupal\tool\ToolResultInterface;
 use Drupal\tool\TypedData\InputDefinition;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use Symfony\Component\Validator\Constraint;
 
 /**
  * Tests ToolBase plugin behavior.
@@ -226,7 +227,7 @@ class ToolBaseTest extends KernelTestBase {
 
     $result = $tool->getResult();
     $this->assertFalse($result->isSuccess());
-    $this->assertStringContainsString('The answer output is required but was not provided.', (string) $result->getMessage());
+    $this->assertStringContainsString('answer: This output is required but was not provided.', (string) $result->getMessage());
     $this->assertSame(FailureCategory::Runtime, $result->getFailureCategory());
   }
 
@@ -242,7 +243,7 @@ class ToolBaseTest extends KernelTestBase {
 
     $result = $tool->getResult();
     $this->assertFalse($result->isSuccess());
-    $this->assertStringContainsString('The answer output is required but was not provided.', (string) $result->getMessage());
+    $this->assertStringContainsString('answer: This output is required but was not provided.', (string) $result->getMessage());
     $this->assertSame(FailureCategory::Runtime, $result->getFailureCategory());
   }
 
@@ -263,6 +264,46 @@ class ToolBaseTest extends KernelTestBase {
   }
 
   /**
+   * Tests an output failure carries its violations, named by output.
+   *
+   * The violations behind an output failure ride on the result the way an
+   * input failure's do (#3583085): the output's name is the property path,
+   * the message is the reason alone, and the result message renders that
+   * same list through ToolMessages::violationList().
+   *
+   * @covers ::execute
+   */
+  public function testOutputFailureCarriesViolationsByOutput(): void {
+    $modes = [
+      'omit' => 'This output is required but was not provided.',
+      'invalid' => NULL,
+    ];
+    foreach ($modes as $mode => $reason) {
+      $tool = $this->toolManager->createInstance('required_output_tool');
+      $tool->setInputValue('mode', $mode);
+      $tool->execute();
+
+      $result = $tool->getResult();
+      $this->assertFalse($result->isSuccess(), $mode);
+      $this->assertSame(FailureCategory::Runtime, $result->getFailureCategory(), $mode);
+      $violations = $result->getViolations();
+      $this->assertCount(1, $violations, $mode);
+      $this->assertSame('answer', $violations->get(0)->getPropertyPath(), $mode);
+      $message = PlainTextOutput::renderFromHtml((string) $violations->get(0)->getMessage());
+      if ($reason !== NULL) {
+        $this->assertSame($reason, $message, $mode);
+      }
+      $this->assertStringNotContainsString('answer', $message, $mode);
+      // A violation typed data raised keeps its constraint through the
+      // rebuild under the output's name; the one for a missing output is
+      // built by hand and has none.
+      $this->assertSame($mode === 'invalid', $violations->get(0)->getConstraint() instanceof Constraint, $mode);
+      $this->assertSame("Tool execution failed:\nanswer: $message", PlainTextOutput::renderFromHtml((string) $result->getMessage()), $mode);
+      $this->assertCount(1, $tool->getFormattedResult()->getViolations(), $mode);
+    }
+  }
+
+  /**
    * Tests an error thrown by output validation becomes a Runtime failure.
    *
    * The exception message can carry internal detail, so the result names
@@ -277,7 +318,7 @@ class ToolBaseTest extends KernelTestBase {
 
     $result = $tool->getResult();
     $this->assertFalse($result->isSuccess());
-    $this->assertStringContainsString('Output link: The Link output is invalid: TypeError.', (string) $result->getMessage());
+    $this->assertStringContainsString('link: This output is invalid: TypeError.', (string) $result->getMessage());
     $this->assertStringNotContainsString('parse_url', (string) $result->getMessage());
     $this->assertSame(FailureCategory::Runtime, $result->getFailureCategory());
   }

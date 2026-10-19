@@ -17,7 +17,7 @@ final readonly class ExecutableResult implements ToolResultInterface {
   private array $contextValues;
 
   /**
-   * The violations behind an input failure; empty when there are none.
+   * The violations behind an input or output failure; empty when none.
    */
   private ConstraintViolationListInterface $violations;
 
@@ -37,8 +37,9 @@ final readonly class ExecutableResult implements ToolResultInterface {
    *   thinking about categorization, keeps the schema-attached behavior
    *   that existed before #3582993 introduced this parameter.
    * @param \Symfony\Component\Validator\ConstraintViolationListInterface|null $violations
-   *   The violations behind an input failure, each carrying the input's
-   *   name on its property path (#3583085). NULL when there are none.
+   *   The violations behind an input or output failure, each carrying the
+   *   input's or output's name on its property path (#3583085, #3583065).
+   *   NULL when there are none.
    */
   public function __construct(
     private bool $success,
@@ -119,7 +120,7 @@ final readonly class ExecutableResult implements ToolResultInterface {
    * @param \Drupal\tool\FailureCategory $category
    *   The failure category. See the constructor for the default.
    * @param \Symfony\Component\Validator\ConstraintViolationListInterface|null $violations
-   *   The violations behind an input failure, if any.
+   *   The violations behind an input or output failure, if any.
    *
    * @return static
    */

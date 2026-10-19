@@ -51,18 +51,20 @@ interface ToolResultInterface {
   public function getFailureCategory(): ?FailureCategory;
 
   /**
-   * Gets the violations behind an input failure.
+   * Gets the violations behind an input or output failure.
    *
-   * Each violation's property path is the failing input's machine name,
-   * with any inner path appended ("product.sku"), so the input is the
-   * segment before the first dot; a list item or map property still reports
-   * its position in the message as "(item N)" or "(property x)" until
-   * #3583065 moves it onto the path. The message is the reason alone. The
+   * Each violation's property path is the machine name of the failing
+   * input, or of the failing output on a Runtime failure, with any inner
+   * path appended: a map property as "product.sku", a list item as
+   * "codes.0", both stacked as "rows.0.sku" (#3583065). The name is the
+   * segment before the first dot, and the message is the reason alone. The
    * result's own message renders the same list through
    * ToolMessages::violationList(), which prefixes each line with its path,
    * so a text consumer needs nothing more; a consumer that renders identity
    * itself - a form error on an element, a structured field for a model -
-   * reads the path from here instead of parsing the text (#3583085).
+   * reads the path from here instead of parsing the text (#3583085), and
+   * reads getFailureCategory() to tell an input it can correct from an
+   * output the tool got wrong.
    *
    * Treat the list as read-only. Only getPropertyPath() and the message,
    * rendered through PlainTextOutput::renderFromHtml(), are meant to cross

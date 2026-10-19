@@ -104,6 +104,29 @@ final class EntityAdapterTest extends KernelTestBase {
   }
 
   /**
+   * Tests a read-only input keeps its entity whatever type is posted.
+   */
+  public function testReadOnlyInputIgnoresThePostedType(): void {
+    $entity = EntityTest::create(['name' => 'Probe']);
+    $entity->save();
+    $definition = $this->definition()->setReadOnly(TRUE);
+
+    // The type switch cannot even fire: the whole fieldset is disabled, so
+    // its hidden submit is too. A crafted post is read as a plain submit.
+    $form_state = $this->submitHosted($definition, [
+      'entity_type_id' => 'user',
+      'entity_id' => '',
+    ], NULL, $entity);
+    $element = $form_state->getCompleteForm()['settings']['input'];
+
+    $this->assertTrue($element['entity_type_id']['#disabled']);
+    $this->assertSame('entity_test', $element['entity_type_id']['#value']);
+    $this->assertSame('entity_test', $element['entity_id']['#target_type']);
+    $this->assertSame([], $form_state->getErrors());
+    $this->assertSame($entity->id(), $form_state->get('extracted')->id(), 'The held entity is what the submission reads back.');
+  }
+
+  /**
    * Tests switching the type rebuilds the autocomplete for it, emptied.
    */
   public function testSwitchingTheTypeEmptiesTheAutocomplete(): void {

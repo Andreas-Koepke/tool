@@ -120,8 +120,12 @@ final class EntityAdapter extends TypedDataAdapterBase implements ContainerFacto
 
     // The type the form holds: the one posted on a rebuild, else the
     // entity's own, else the first offered. The posted input is read rather
-    // than the values, which on an AJAX rebuild are the previous build's.
-    $posted = NestedArray::getValue($form_state->getUserInput(), [...$element['#parents'], 'entity_type_id']);
+    // than the values, which on an AJAX rebuild are the previous build's. A
+    // read-only input takes no input at all, as Form API takes none for its
+    // disabled elements, so a posted type cannot retype or empty it.
+    $posted = $definition->isReadOnly()
+      ? NULL
+      : NestedArray::getValue($form_state->getUserInput(), [...$element['#parents'], 'entity_type_id']);
     $target_type = is_string($posted) && isset($options[$posted])
       ? $posted
       : ($entity?->getEntityTypeId() ?? array_key_first($options));

@@ -1297,7 +1297,7 @@ final class TypedMethodDescriber {
    *
    * Docblock return types are handled by returnDocType() before this runs.
    *
-   * @return array{data_type: string, constraints: array, required: bool, multiple: bool}|null
+   * @return array{data_type: string, constraints: array, nullable: bool, multiple: bool}|null
    *   The inferred type, or NULL when the method returns nothing.
    */
   private function inferReturn(\ReflectionMethod $method): ?array {

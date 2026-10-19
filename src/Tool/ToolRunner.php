@@ -131,11 +131,9 @@ final class ToolRunner {
       // finally has one place to be enforced.
       // Every input that cannot be stored is collected before the call is
       // refused, so a caller fixing its arguments learns about all of them
-      // at once, the way validation reports them (#3583091). Validation is
-      // then skipped on purpose: an input that failed here was never stored,
-      // and validating it would report the same input a second time as
-      // missing.
+      // at once, the way validation reports them (#3583091).
       $input_violations = new ConstraintViolationList();
+      $unstored = [];
       foreach ($values as $name => $value) {
         // Transforms and refiners run here, under the one identity.
         try {
@@ -149,6 +147,7 @@ final class ToolRunner {
           // way a constraint violation is: on the path. A refiner that
           // throws lands here too, on the input whose set triggered it.
           $input_violations->add(self::handleViolation($name, $value, $e));
+          $unstored[] = $name;
         }
         catch (InputException $e) {
           // An undefined, locked or un-storable input. When the exception
@@ -166,9 +165,21 @@ final class ToolRunner {
           else {
             throw $e;
           }
+          $unstored[] = $name;
         }
       }
       if ($input_violations->count() > 0) {
+        // The inputs that were stored are still validated, so the caller
+        // sees a bad value beside a bad handle instead of after fixing it.
+        // An input that could not be stored was never set, and validation
+        // would only report it a second time, as missing; its violations
+        // are left out. An input such an input refines is checked against
+        // its declared definition, which can only be the wider one.
+        foreach ($tool->validateInputs() as $violation) {
+          if (!in_array(self::inputNamed($violation->getPropertyPath()), $unstored, TRUE)) {
+            $input_violations->add($violation);
+          }
+        }
         $tool->setFailureResult(ToolMessages::invalidInput($input_violations), FailureCategory::Input, $input_violations);
         return ToolInvocation::forTool($tool);
       }
@@ -225,6 +236,20 @@ final class ToolRunner {
       }
       // [attach point: audit - call closed, outcome attached]
     }
+  }
+
+  /**
+   * Reads the input a violation path names: its first segment.
+   *
+   * @param string $path
+   *   The property path, the input name followed by item positions and
+   *   property names (#3583085).
+   *
+   * @return string
+   *   The input name.
+   */
+  private static function inputNamed(string $path): string {
+    return preg_split('/[\[.]/', $path, 2)[0];
   }
 
   /**

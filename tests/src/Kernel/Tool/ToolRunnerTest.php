@@ -376,7 +376,9 @@ final class ToolRunnerTest extends KernelTestBase {
     ], invoker: $invoker)->getResult();
     $this->assertSame(FailureCategory::Input, $result->getFailureCategory());
     $paths = array_map(static fn ($violation) => $violation->getPropertyPath(), iterator_to_array($result->getViolations()));
-    $this->assertSame(['entity', 'multiple_entities'], $paths);
+    // The stored inputs are validated as well, so the required input the
+    // call left out is reported in the same list.
+    $this->assertSame(['entity', 'multiple_entities', 'count'], $paths);
     $message = PlainTextOutput::renderFromHtml((string) $result->getMessage());
     $this->assertStringContainsString("\nentity: The handle \"handle:not-a-uuid\" is not a valid handle.", $message);
     $this->assertStringContainsString("\nmultiple_entities: The handle \"handle:00000000-0000-4000-8000-000000000000\" does not exist", $message);
@@ -411,13 +413,12 @@ final class ToolRunnerTest extends KernelTestBase {
   }
 
   /**
-   * Tests a refused input stage does not also validate what was stored.
+   * Tests the stored inputs are still validated beside an unstored one.
    *
-   * The input that failed was never stored, so validating would report it a
-   * second time as missing; the other inputs' constraints are checked on the
-   * retry, once every input can be stored.
+   * A bad handle on one input and a bad value on another are reported
+   * together; the unstored input is not reported a second time as missing.
    */
-  public function testInputThatCannotBeStoredSkipsValidation(): void {
+  public function testInputThatCannotBeStoredDoesNotHideTheOthers(): void {
     $this->enableModules(['field', 'text', 'node']);
     $this->setCurrentUser($this->createUser(['operate test tools', 'audit test tools']));
     $invoker = new Invoker('test', InvokerCapability::EntitiesAsHandles);
@@ -427,8 +428,11 @@ final class ToolRunnerTest extends KernelTestBase {
       'mode' => 'bogus',
     ], invoker: $invoker)->getResult();
     $this->assertSame(FailureCategory::Input, $result->getFailureCategory());
-    $this->assertCount(1, $result->getViolations());
-    $this->assertSame('entity', $result->getViolations()->get(0)->getPropertyPath());
+    $paths = array_map(static fn ($violation) => $violation->getPropertyPath(), iterator_to_array($result->getViolations()));
+    $this->assertSame(['entity', 'mode'], $paths);
+    $message = PlainTextOutput::renderFromHtml((string) $result->getMessage());
+    $this->assertStringContainsString("\nentity: The handle \"handle:not-a-uuid\" is not a valid handle.", $message);
+    $this->assertStringContainsString("\nmode: The value you selected is not a valid choice.", $message);
   }
 
   /**

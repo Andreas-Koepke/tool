@@ -101,6 +101,8 @@ final class MapAdapterTest extends KernelTestBase {
     $element = $adapter->buildElement($definition, NULL);
 
     $this->assertSame(['a' => 1], $adapter->extractValue($definition, $element, '{"a": 1}'));
+    $this->assertSame([], $adapter->extractValue($definition, $element, '{}'));
+    $this->assertNull($adapter->extractValue($definition, $element, '[1, 2]'), 'A list is not read as a map.');
     $this->assertNull($adapter->extractValue($definition, $element, ''));
     $this->assertNull($adapter->extractValue($definition, $element, "  \n"));
   }
@@ -117,15 +119,21 @@ final class MapAdapterTest extends KernelTestBase {
     $adapter->validateJson($element, $form_state);
     $this->assertSame(['fields' => 'Fields must be a JSON object.'], array_map('strval', $form_state->getErrors()));
 
-    $element['#value'] = '"a string"';
-    $form_state = new FormState();
-    $adapter->validateJson($element, $form_state);
-    $this->assertCount(1, $form_state->getErrors());
+    // Anything that is not an object: a scalar, null, a list with items.
+    foreach (['"a string"', '42', 'null', '[1, 2]'] as $raw) {
+      $element['#value'] = $raw;
+      $form_state = new FormState();
+      $adapter->validateJson($element, $form_state);
+      $this->assertCount(1, $form_state->getErrors(), $raw);
+    }
 
-    $element['#value'] = '{"ok": true}';
-    $form_state = new FormState();
-    $adapter->validateJson($element, $form_state);
-    $this->assertSame([], $form_state->getErrors());
+    // An object, or the empty value both spellings decode to.
+    foreach (['{"ok": true}', '{}', '[]'] as $raw) {
+      $element['#value'] = $raw;
+      $form_state = new FormState();
+      $adapter->validateJson($element, $form_state);
+      $this->assertSame([], $form_state->getErrors(), $raw);
+    }
   }
 
   /**

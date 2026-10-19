@@ -67,17 +67,24 @@ final class MapAdapter extends TypedDataAdapterBase {
   /**
    * Refuses text that is not a JSON object: the textarea's #element_validate.
    *
+   * The same shape the input coercion accepts for a map given as a JSON
+   * string: an associative array, or an empty one, which is what both `{}`
+   * and `[]` decode to. A list with items is not a map.
+   *
    * @param array $element
    *   The textarea.
    * @param \Drupal\Core\Form\FormStateInterface $form_state
    *   The form state.
+   *
+   * @see \Drupal\tool\EventSubscriber\InputTypeCoercionSubscriber
    */
   public function validateJson(array &$element, FormStateInterface $form_state): void {
     $raw = $element['#value'];
     if (!is_string($raw) || trim($raw) === '') {
       return;
     }
-    if (!is_array(json_decode($raw, TRUE))) {
+    $decoded = json_decode($raw, TRUE);
+    if (!is_array($decoded) || ($decoded !== [] && array_is_list($decoded))) {
       $form_state->setError($element, $this->t('@label must be a JSON object.', [
         '@label' => $element['#title'] ?? $this->t('Value'),
       ]));
@@ -99,7 +106,7 @@ final class MapAdapter extends TypedDataAdapterBase {
       // validateJson() refused anything that is not an object before the
       // value is read.
       $decoded = json_decode($submitted, TRUE);
-      return is_array($decoded) ? $decoded : NULL;
+      return is_array($decoded) && ($decoded === [] || !array_is_list($decoded)) ? $decoded : NULL;
     }
 
     $values = [];

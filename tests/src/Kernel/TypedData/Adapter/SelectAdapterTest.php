@@ -154,7 +154,9 @@ final class SelectAdapterTest extends KernelTestBase {
       'manager' => 'plugin.manager.tool.typed_data_adapter',
       'interface' => TypedDataAdapterInterface::class,
     ]);
-    $options = $this->adapterFor($definition)->getOptions($definition);
+    $adapter = $this->adapterFor($definition);
+    $this->assertInstanceOf(SelectAdapter::class, $adapter);
+    $options = $adapter->getOptions($definition);
     $this->assertSame('List', (string) ($options['list'] ?? ''));
     $this->assertSame('Entity', (string) ($options['entity'] ?? ''));
 
@@ -162,7 +164,7 @@ final class SelectAdapterTest extends KernelTestBase {
       'manager' => 'plugin.manager.tool.typed_data_adapter',
       'interface' => \Countable::class,
     ]);
-    $this->assertSame([], $this->adapterFor($definition)->getOptions($definition), 'An interface no plugin implements filters every plugin out.');
+    $this->assertSame([], $adapter->getOptions($definition), 'An interface no plugin implements filters every plugin out.');
   }
 
 }

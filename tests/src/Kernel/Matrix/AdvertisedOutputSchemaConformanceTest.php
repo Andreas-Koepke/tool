@@ -209,10 +209,11 @@ class AdvertisedOutputSchemaConformanceTest extends KernelTestBase {
    * coercion subscriber accepts (#3583005). The output transform rewrites
    * to RFC 3339 only under the DateTime marker, so an unmarked output goes
    * out as the tool returned it, in storage format, and its schema must not
-   * promise `date-time`. What it does get today is core's `date`, which a
-   * stored datetime does not satisfy either; that is its own work item, so
-   * the definition is added here rather than to a fixture the conformance
-   * sweep above would then fail on.
+   * carry the input note. What it does get today is the base shape for the
+   * type: core's `date` from 11.1, which a stored datetime does not satisfy
+   * either, and `date-time` from the legacy normalizer below that. That is
+   * its own work item (#3583105), so the definition is added here rather
+   * than to a fixture the conformance sweep above would then fail on.
    */
   public function testUnmarkedDatetimeOutputKeepsItsSchema(): void {
     $this->container->get('plugin.manager.tool')->getDefinition('timestamp_output_tool')->addOutputDefinition('updated_at', new OutputDefinition(
@@ -222,7 +223,8 @@ class AdvertisedOutputSchemaConformanceTest extends KernelTestBase {
     ));
     $tool = $this->container->get('plugin.manager.tool')->createInstance('timestamp_output_tool');
     $schemas = $this->container->get('tool.definition_serializer')->normalizeOutputDefinitions($tool);
-    $this->assertNotSame('date-time', $schemas['updated_at']['format'] ?? NULL);
+    $expected_format = version_compare(\Drupal::VERSION, '11.1', '>=') ? 'date' : 'date-time';
+    $this->assertSame($expected_format, $schemas['updated_at']['format'], 'The base shape for the type, untouched by the input branch.');
     $this->assertStringNotContainsString('YYYY-MM-DD', $schemas['updated_at']['description']);
     // The marked sibling still names its format.
     $this->assertSame('date-time', $schemas['scheduled_for']['format']);

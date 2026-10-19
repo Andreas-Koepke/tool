@@ -29,18 +29,16 @@ class ListOutputDefinition extends ListDefinitionBase implements OutputDefinitio
    *   array constraint options or a NULL.
    * @param \Drupal\tool\TypedData\OutputDefinitionInterface|null $item_definition
    *   The definition for list items.
-   * @param bool|null $nullable
-   *   Whether a present value may be null. NULL keeps the default: an
-   *   optional output may be null, a required one may not.
+   * @param bool $nullable
+   *   Whether a present value may be null. Defaults to FALSE: null means
+   *   the output is absent.
    */
-  public function __construct(string|TranslatableMarkup $label, string|TranslatableMarkup $description, $required = TRUE, $default_value = NULL, array $constraints = [], ?OutputDefinitionInterface $item_definition = NULL, ?bool $nullable = NULL) {
+  public function __construct(string|TranslatableMarkup $label, string|TranslatableMarkup $description, $required = TRUE, $default_value = NULL, array $constraints = [], ?OutputDefinitionInterface $item_definition = NULL, bool $nullable = FALSE) {
     parent::__construct(['type' => 'list']);
     // @phpstan-ignore assign.propertyType
     $this->itemDefinition = $item_definition;
     $this->initializeDefinition($label, $description, $required, FALSE, $default_value, $constraints);
-    if ($nullable !== NULL) {
-      $this->setNullable($nullable);
-    }
+    $this->setNullable($nullable);
   }
 
   /**

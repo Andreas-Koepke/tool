@@ -32,17 +32,15 @@ class EntityOutputDefinition extends EntityDefinitionBase implements OutputDefin
    * @param array $examples
    *   Illustrative example values emitted as the JSON Schema examples
    *   keyword.
-   * @param bool|null $nullable
-   *   Whether a present value may be null. NULL keeps the default: an
-   *   optional output may be null, a required one may not.
+   * @param bool $nullable
+   *   Whether a present value may be null. Defaults to FALSE: null means
+   *   the output is absent.
    */
-  public function __construct($data_type, string|TranslatableMarkup $label, string|TranslatableMarkup $description, $required = TRUE, $multiple = FALSE, $default_value = NULL, array $constraints = [], array $examples = [], ?bool $nullable = NULL) {
+  public function __construct($data_type, string|TranslatableMarkup $label, string|TranslatableMarkup $description, $required = TRUE, $multiple = FALSE, $default_value = NULL, array $constraints = [], array $examples = [], bool $nullable = FALSE) {
     parent::__construct(['type' => static::normalizeEntityDataType($data_type)]);
     $this->initializeDefinition($label, $description, $required, $multiple, $default_value, $constraints);
     $this->examples = $examples;
-    if ($nullable !== NULL) {
-      $this->setNullable($nullable);
-    }
+    $this->setNullable($nullable);
   }
 
   /**

@@ -23,8 +23,8 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 final class EmbeddedExecuteForm extends FormBase {
 
   public function __construct(
-    private readonly ToolManager $toolManager,
-    private readonly ClassResolverInterface $classResolver,
+    protected ToolManager $toolManager,
+    protected ClassResolverInterface $classResolver,
   ) {}
 
   /**

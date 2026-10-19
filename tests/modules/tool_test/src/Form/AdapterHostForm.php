@@ -20,7 +20,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 final class AdapterHostForm extends FormBase {
 
   public function __construct(
-    private readonly TypedDataAdapterManager $adapterManager,
+    protected TypedDataAdapterManager $adapterManager,
   ) {}
 
   /**

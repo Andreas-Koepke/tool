@@ -230,7 +230,9 @@ array $settings = [],
 
 `#[ToolMethod]` itself carries `id`, which is required, `label`,
 `description`, `operation`, `destructive`, and the access options. Outputs
-have their own attribute.
+have their own attribute. A method that leaves `destructive` out counts as
+destructive when its operation is `Write`, the default, or `Trigger`; one
+that only adds data says `destructive: FALSE`.
 
 ### Outputs
 

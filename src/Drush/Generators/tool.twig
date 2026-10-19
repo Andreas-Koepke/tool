@@ -22,9 +22,7 @@ use Drupal\tool\TypedData\MapOutputDefinition;
   label: new TranslatableMarkup('{{ plugin_label }}'),
   description: new TranslatableMarkup('{{ description }}'),
   operation: ToolOperation::{{ operation }},
-  {% if destructive %}
-  destructive: TRUE,
-  {% endif %}
+  destructive: {{ destructive ? 'TRUE' : 'FALSE' }},
   // @todo Replace this example input with the inputs your tool needs.
   input_definitions: [
     'example' => new InputDefinition(

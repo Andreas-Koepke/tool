@@ -247,6 +247,31 @@ final class MethodToolTest extends KernelTestBase {
   }
 
   /**
+   * Tests an undeclared destructive flag follows the method's operation.
+   *
+   * The attribute hands NULL to the definition, so an undeclared Write
+   * method counts as destructive and an undeclared Read one does not; a
+   * declaration either way survives the builder (#3583086).
+   */
+  public function testDestructiveFollowsTheOperationUnlessDeclared(): void {
+    $archive = $this->toolManager->getDefinition('tool_test.notebook.archive');
+    $this->assertNull($archive->get('destructive'));
+    $this->assertTrue($archive->isDestructive(), 'An undeclared Write method is destructive.');
+
+    $count = $this->toolManager->getDefinition('notebook_count');
+    $this->assertNull($count->get('destructive'));
+    $this->assertFalse($count->isDestructive(), 'An undeclared Read method is not.');
+
+    $export = $this->toolManager->getDefinition('tool_test.notebook.export');
+    $this->assertFalse($export->get('destructive'));
+    $this->assertFalse($export->isDestructive(), 'A Write method that only adds data says so.');
+
+    $touch = $this->toolManager->getDefinition('tool_test.notebook.touch');
+    $this->assertTrue($touch->get('destructive'));
+    $this->assertTrue($touch->isDestructive());
+  }
+
+  /**
    * An untyped parameter falls back to its @param type; void has no output.
    */
   public function testDocblockTypeAndVoidReturn(): void {

@@ -69,8 +69,12 @@ final class ToolMethod {
    *   The nature of the operation. Defaults to Write, the most conservative
    *   choice, because a method with side effects that is described as Read
    *   would be retried freely by callers.
-   * @param bool $destructive
-   *   Whether callers should confirm before running the tool.
+   * @param bool|null $destructive
+   *   Whether callers should confirm before running the tool. NULL, the
+   *   default, leaves it undeclared: a Write or Trigger tool then counts as
+   *   destructive, which is what MCP clients assume of a tool that says
+   *   nothing, and a Read tool does not. A method that only adds data
+   *   declares FALSE.
    * @param string|null $permission
    *   The permission the calling account must hold, with the same syntax
    *   and meaning as the permission on #[Tool]: names joined with "," are all
@@ -85,7 +89,7 @@ final class ToolMethod {
     public readonly TranslatableMarkup|string|null $label = NULL,
     public readonly TranslatableMarkup|string|null $description = NULL,
     public readonly ToolOperation $operation = ToolOperation::Write,
-    public readonly bool $destructive = FALSE,
+    public readonly ?bool $destructive = NULL,
     public readonly ?string $permission = NULL,
     public readonly ?string $access = NULL,
   ) {

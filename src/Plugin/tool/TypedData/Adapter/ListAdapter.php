@@ -95,15 +95,28 @@ final class ListAdapter extends TypedDataAdapterBase {
     // The rows posted, as the buttons left them, win over the value the form
     // was first built with.
     $posted = NestedArray::getValue($form_state->getUserInput(), $element['#parents'], $exists);
-    $rows = $exists && is_array($posted) ? static::rows($posted) : $element['#tool_list_value'];
+    $rows = $exists && is_array($posted) ? static::postedRows($posted) : $element['#tool_list_value'];
     if (!$rows) {
       // One empty row to type into.
       $rows = [NULL];
+    }
+    $max = static::maximumRows($definition);
+    if ($max !== NULL) {
+      // A post that carries more rows than the Count allows is cut to the
+      // bound before anything is drawn or read.
+      $rows = array_slice($rows, 0, $max);
     }
 
     $id = Html::getId('tool-list-' . implode('-', $element['#array_parents']));
     $element['#prefix'] = '<div id="' . $id . '">' . ($element['#prefix'] ?? '');
     $element['#suffix'] = ($element['#suffix'] ?? '') . '</div>';
+    // The row count travels with the post: a row that posts nothing, such
+    // as an unchecked checkbox, must keep its place, so the rows are read by
+    // delta below the count rather than by whichever keys were posted.
+    $element['count'] = [
+      '#type' => 'hidden',
+      '#default_value' => count($rows),
+    ];
     $ajax = [
       'callback' => [static::class, 'rowsAjax'],
       'wrapper' => $id,
@@ -124,7 +137,6 @@ final class ListAdapter extends TypedDataAdapterBase {
         '#weight' => 2 * $delta + 1,
       ];
     }
-    $max = static::maximumRows($definition);
     if ($max === NULL || count($rows) < $max) {
       $element['add'] = [
         '#type' => 'submit',
@@ -225,9 +237,36 @@ final class ListAdapter extends TypedDataAdapterBase {
     $state = $form_state instanceof SubformStateInterface ? $form_state->getCompleteFormState() : $form_state;
     $parents = array_slice($state->getTriggeringElement()['#parents'] ?? [], 0, -1);
     $input = $state->getUserInput();
-    NestedArray::setValue($input, $parents, $rewrite(static::rows(NestedArray::getValue($input, $parents))), TRUE);
+    $posted = NestedArray::getValue($input, $parents);
+    $rows = $rewrite(is_array($posted) ? static::postedRows($posted) : []);
+    NestedArray::setValue($input, $parents, $rows + ['count' => count($rows)], TRUE);
     $state->setUserInput($input);
     $state->setRebuild();
+  }
+
+  /**
+   * Reads the rows a list posted, in order, as the buttons left them.
+   *
+   * A browser posts the hidden count with the rows, and a row that posts
+   * nothing (an unchecked checkbox) is read as NULL at its delta. A post
+   * without the count, from a programmed submission, is read by the deltas
+   * it carries.
+   *
+   * @param array $posted
+   *   The posted subtree at the list's own position.
+   *
+   * @return array
+   *   The rows, from zero.
+   */
+  protected static function postedRows(array $posted): array {
+    if (!is_numeric($posted['count'] ?? NULL)) {
+      return static::rows($posted);
+    }
+    $rows = [];
+    for ($delta = 0; $delta < (int) $posted['count']; $delta++) {
+      $rows[] = $posted[$delta] ?? NULL;
+    }
+    return $rows;
   }
 
   /**

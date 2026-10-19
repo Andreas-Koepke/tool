@@ -71,6 +71,7 @@ final class ListAdapterTest extends KernelTestBase {
     $this->assertArrayNotHasKey('value', $element[0]);
     $this->assertSame('submit', $element['remove_1']['#type']);
     $this->assertSame('submit', $element['add']['#type']);
+    $this->assertSame('hidden', $element['count']['#type']);
     $this->assertStringContainsString('id="' . self::BUTTONS . '"', $element['#prefix']);
 
     $element = $this->buildHosted($definition, NULL);
@@ -119,6 +120,48 @@ final class ListAdapterTest extends KernelTestBase {
     $this->assertSame([0, 1], $this->rows($element));
     $this->assertSame('first', $element[0]['#value']);
     $this->assertSame('third', $element[1]['#value']);
+  }
+
+  /**
+   * Tests a row that posts nothing keeps its place through add and remove.
+   *
+   * An unchecked checkbox posts no key at all, so the rows are read by delta
+   * below the posted count, never by which keys arrived.
+   */
+  public function testUncheckedRowsKeepTheirPlace(): void {
+    $definition = ListDataDefinition::create('boolean')->setLabel('Flags');
+
+    $element = $this->buildHosted($definition, [TRUE, FALSE, TRUE]);
+    $this->assertSame([0, 1, 2], $this->rows($element));
+    $this->assertSame('checkbox', $element[1]['#type']);
+    $this->assertSame('hidden', $element['count']['#type']);
+    $this->assertSame(3, $element['count']['#value']);
+
+    // What a browser posts for [checked, unchecked, checked] plus "Add".
+    $form_state = $this->submitHosted($definition, [0 => '1', 2 => '1', 'count' => '3'], self::BUTTONS . '-add');
+    $element = $this->rebuildHosted($form_state);
+    $this->assertSame([0, 1, 2, 3], $this->rows($element));
+    $this->assertSame([1, 0, 1, 0], array_map(static fn (int $delta) => (int) $element[$delta]['#value'], [0, 1, 2, 3]));
+    $this->assertSame(4, (int) $element['count']['#value']);
+
+    // Removing the first row moves the unchecked one up, still unchecked.
+    $form_state = $this->submitHosted($definition, [0 => '1', 2 => '1', 'count' => '3'], self::BUTTONS . '-remove-0');
+    $element = $this->rebuildHosted($form_state);
+    $this->assertSame([0, 1], $this->rows($element));
+    $this->assertSame([0, 1], array_map(static fn (int $delta) => (int) $element[$delta]['#value'], [0, 1]));
+
+    $form_state = $this->submitHosted($definition, [0 => '1', 2 => '1', 'count' => '3']);
+    $this->assertSame([], $form_state->getErrors());
+    $this->assertSame([1, 0, 1], $form_state->get('extracted'), 'An unchecked row is a value, not an empty row.');
+  }
+
+  /**
+   * Tests rows posted past the Count maximum are cut to it.
+   */
+  public function testRowsPastTheMaximumAreCut(): void {
+    $form_state = $this->submitHosted($this->strings(2), [0 => 'a', 1 => 'b', 2 => 'c', 'count' => '3']);
+    $this->assertSame(['a', 'b'], $form_state->get('extracted'));
+    $this->assertSame([0, 1], $this->rows($form_state->getCompleteForm()['settings']['input']));
   }
 
   /**

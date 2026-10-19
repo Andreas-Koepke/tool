@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace Drupal\tool\Plugin\tool\TypedData\Adapter;
 
+use Drupal\Component\Utility\Html;
 use Drupal\Component\Utility\NestedArray;
 use Drupal\Core\Form\FormStateInterface;
-use Drupal\Core\Form\SubformState;
 use Drupal\Core\Form\SubformStateInterface;
+use Drupal\Core\Render\Element;
+use Drupal\Core\Render\Element\Fieldset;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\TypedData\DataDefinitionInterface;
+use Drupal\Core\TypedData\ListDataDefinitionInterface;
 use Drupal\Core\TypedData\MapDataDefinition;
 use Drupal\Core\TypedData\TypedDataInterface;
 use Drupal\tool\TypedData\Adapter\TypedDataAdapterBase;
@@ -38,231 +41,255 @@ final class ListAdapter extends TypedDataAdapterBase {
 
   /**
    * {@inheritdoc}
+   *
+   * The list is a fieldset of rows: one item element per row, keyed by
+   * delta, each followed by its "Remove" button, then "Add another item".
+   * The rows are drawn in a #process callback, where the element's position
+   * and the posted input are known: on a rebuild the rows are the ones
+   * posted, as the buttons left them, not the value the form was first
+   * built with.
    */
-  public function formElement(TypedDataInterface $data, array $element, SubformStateInterface $form_state): array {
-    $element['#typed_data'] = $data;
-    // There is some discrepancy between how propertyDefinitions are handled
-    // during serialization(vs 'list' itemDefinition), so we store them here for
-    // map item definitions.
+  public function buildElement(DataDefinitionInterface $definition, mixed $value, array $element = []): array {
+    assert($definition instanceof ListDataDefinitionInterface);
+    $element = $this->describeElement($definition, $element) + [
+      '#type' => 'fieldset',
+      '#tree' => TRUE,
+      // Setting #process replaces the fieldset's own callbacks, so they are
+      // repeated ahead of this one.
+      '#process' => [
+        [Fieldset::class, 'processGroup'],
+        [Fieldset::class, 'processAjaxForm'],
+        [$this, 'processList'],
+      ],
+      '#tool_list_definition' => $definition,
+      '#tool_list_value' => static::rows($value),
+    ];
+    // A map item definition loses its property definitions when the form is
+    // cached, so they travel beside the definition.
     // @see https://www.drupal.org/project/drupal/issues/3557455
-    /** @var \Drupal\Core\TypedData\ListDataDefinitionInterface $list_definition */
-    $list_definition = $data->getDataDefinition();
-    $item_definition = $list_definition->getItemDefinition();
+    $item_definition = $definition->getItemDefinition();
     if ($item_definition instanceof MapDataDefinition) {
-      $element['#typed_data_properties'] = $item_definition->getPropertyDefinitions();
+      $element['#tool_list_item_properties'] = $item_definition->getPropertyDefinitions();
     }
-    $element['#process'][] = [$this, 'processListAdapter'];
     return $element;
   }
 
   /**
-   * Form process callback for the list adapter.
+   * Draws the rows and their buttons: the fieldset's #process callback.
+   *
+   * @param array $element
+   *   The fieldset.
+   * @param \Drupal\Core\Form\FormStateInterface $form_state
+   *   The complete form's state.
+   * @param array $complete_form
+   *   The complete form.
+   *
+   * @return array
+   *   The fieldset, with its rows.
    */
-  public function processListAdapter(array &$element, FormStateInterface $form_state, array &$complete_form) {
-    $data = $element['#typed_data'];
-    $list_definition = $data->getDataDefinition();
-    $item_definition = $list_definition->getItemDefinition();
+  public function processList(array &$element, FormStateInterface $form_state, array &$complete_form): array {
+    $definition = $this->getListDefinition($element);
+    $item_definition = $definition->getItemDefinition();
+    $item_adapter = $this->getAdapterInstance($item_definition, 'item');
 
-    // There is some discrepancy between how propertyDefinitions are handled
-    // during serialization(vs 'list' itemDefinition), so we get them here for
-    // map item definitions.
-    // @see https://www.drupal.org/project/drupal/issues/3557455
-    if ($item_definition->getDataType() == 'map'
-      && !empty($element['#typed_data_properties'])
-      && !$item_definition->getPropertyDefinitions()) {
-      foreach ($element['#typed_data_properties'] as $property_name => $property_definition) {
-        $item_definition->setPropertyDefinition($property_name, $property_definition);
-      }
+    // The rows posted, as the buttons left them, win over the value the form
+    // was first built with.
+    $posted = NestedArray::getValue($form_state->getUserInput(), $element['#parents'], $exists);
+    $rows = $exists && is_array($posted) ? static::rows($posted) : $element['#tool_list_value'];
+    if (!$rows) {
+      // One empty row to type into.
+      $rows = [NULL];
     }
 
-    // Generate unique field name for form state storage.
-    $name = implode('_', $element['#array_parents']);
-
-    // Get or initialize the item count in form state.
-    $items_count = $form_state->get(['list_adapter_items_count', $name]);
-    if ($items_count === NULL) {
-      // Initial state - count existing items in data.
-      $items_count = count($data);
-      // Always show at least one item (empty).
-      if ($items_count === 0) {
-        $items_count = 1;
-      }
-      $form_state->set(['list_adapter_items_count', $name], $items_count);
-    }
-
-    // Check if there's a delta to remove from this rebuild.
-    $remove_delta = $form_state->get(['list_adapter_remove_delta', $name]);
-
-    // Build the values array, skipping the removed delta.
-    $values = [];
-    $delta = 0;
-
-    // First, add existing data items.
-    foreach ($data as $item) {
-      $values[$delta] = $item;
-      $delta++;
-    }
-
-    // Fill remaining slots with empty items up to items_count.
-    $max_items = $list_definition->getSetting('max_items');
-    while ($delta < $items_count && ($max_items === NULL || $delta < $max_items)) {
-      $new_item = $item_definition->getClass()::createInstance($item_definition);
-      $values[$delta] = $new_item;
-      $delta++;
-    }
-
-    // Now remove the item at the specified delta if requested.
-    if ($remove_delta !== NULL && isset($values[$remove_delta])) {
-      unset($values[$remove_delta]);
-      // Re-index the array to avoid gaps.
-      $values = array_values($values);
-      // Clear the remove flag after processing.
-      $form_state->set(['list_adapter_remove_delta', $name], NULL);
-    }
-    $element['#tree'] = TRUE;
-    $element['#type'] = 'fieldset';
-    $element['#title'] = $list_definition->getLabel();
-    $element['#description'] = $list_definition->getDescription();
-    $element['#prefix'] = '<div id="' . $name . '">';
-    $element['#suffix'] = '</div>';
-
-    // Create form elements for each item.
-    foreach ($values as $delta => $item) {
-      $element['items'][$delta] = [
-        '#type' => 'container',
-        'value' => [],
+    $id = Html::getId('tool-list-' . implode('-', $element['#array_parents']));
+    $element['#prefix'] = '<div id="' . $id . '">' . ($element['#prefix'] ?? '');
+    $element['#suffix'] = ($element['#suffix'] ?? '') . '</div>';
+    $ajax = [
+      'callback' => [static::class, 'rowsAjax'],
+      'wrapper' => $id,
+    ];
+    foreach ($rows as $delta => $row) {
+      $element[$delta] = $item_adapter->buildElement($item_definition, $row) + [
+        '#weight' => 2 * $delta,
       ];
-
-      // Get the appropriate adapter for the item type.
-      $item_adapter = $this->getAdapterInstance($item_definition, "items][{$delta}");
-      $item_form_state = SubformState::createForSubform($element['items'][$delta], $element, $form_state);
-
-      $element['items'][$delta] = $item_adapter->formElement($item, $element['items'][$delta], $item_form_state);
-
-      // Build validation parents for limit_validation_errors.
-      $validation_parents = $element['#array_parents'];
-      $validation_parents[] = 'items';
-      $validation_parents[] = $delta;
-
-      // Add remove button for existing items (except the last empty one).
-      $element['items'][$delta]['remove'] = [
+      $element['remove_' . $delta] = [
         '#type' => 'submit',
         '#value' => $this->t('Remove'),
-        '#name' => "remove_item_{$name}_{$delta}",
-        '#submit' => [[$this, 'removeItem']],
-        '#ajax' => [
-          'callback' => [$this, 'removeItemAjax'],
-          'wrapper' => $name,
-        ],
-        '#delta' => $delta,
-        '#limit_validation_errors' => [$validation_parents],
+        '#name' => $id . '-remove-' . $delta,
+        '#submit' => [[static::class, 'removeRow']],
+        '#ajax' => $ajax,
+        // Nothing is judged: every value is still mid-edit.
+        '#limit_validation_errors' => [],
+        '#tool_list_delta' => $delta,
+        '#weight' => 2 * $delta + 1,
       ];
     }
-
-    // Build validation parents for the add more button.
-    $validation_parents = $element['#array_parents'];
-    $validation_parents[] = 'add_more';
-
-    // Add "Add more" button if not at max capacity.
-    if ($max_items === NULL || count($values) - 1 < $max_items) {
-      $element['add_more'] = [
+    $max = static::maximumRows($definition);
+    if ($max === NULL || count($rows) < $max) {
+      $element['add'] = [
         '#type' => 'submit',
         '#value' => $this->t('Add another item'),
-        '#name' => "add_more_{$name}",
-        '#submit' => [[$this, 'addMore']],
-        '#ajax' => [
-          'callback' => [$this, 'addMoreAjax'],
-          'wrapper' => $name,
-        ],
-        '#limit_validation_errors' => [$validation_parents],
+        '#name' => $id . '-add',
+        '#submit' => [[static::class, 'addRow']],
+        '#ajax' => $ajax,
+        '#limit_validation_errors' => [],
+        '#weight' => 2 * count($rows),
       ];
     }
     return $element;
   }
 
   /**
-   * Submit handler for "Add more" button.
+   * Adds an empty row: the "Add another item" button's submit.
+   *
+   * @param array $form
+   *   The complete form.
+   * @param \Drupal\Core\Form\FormStateInterface $form_state
+   *   The form state.
    */
-  public function addMore(array &$form, FormStateInterface $form_state): void {
-    $triggering_element = $form_state->getTriggeringElement();
-    $parents = array_slice($triggering_element['#array_parents'], 0, -1);
-    $name = implode('_', $parents);
-
-    // Increment the item count.
-    $items_count = $form_state->get(['list_adapter_items_count', $name]) ?? 1;
-    $form_state->set(['list_adapter_items_count', $name], $items_count + 1);
-
-    // Trigger form rebuild to add another item.
-    $form_state->setRebuild();
+  public static function addRow(array &$form, FormStateInterface $form_state): void {
+    static::rewriteRows($form_state, static fn (array $rows): array => [...$rows, NULL]);
   }
 
   /**
-   * Submit handler for "Remove" button.
+   * Takes one row out: its "Remove" button's submit.
+   *
+   * The rows after it move up one, in the posted input too, so the rebuilt
+   * rows show the values that were typed into them.
+   *
+   * @param array $form
+   *   The complete form.
+   * @param \Drupal\Core\Form\FormStateInterface $form_state
+   *   The form state.
    */
-  public function removeItem(array &$form, FormStateInterface $form_state): void {
-    $triggering_element = $form_state->getTriggeringElement();
-    $delta = $triggering_element['#delta'];
-    // Remove 'items', delta, and 'remove' from the end to get the list
-    // element's parents.
-    $parents = array_slice($triggering_element['#array_parents'], 0, -3);
-    $name = implode('_', $parents);
-
-    // Track which delta to remove.
-    $form_state->set(['list_adapter_remove_delta', $name], $delta);
-
-    // Decrement the item count.
-    $items_count = $form_state->get(['list_adapter_items_count', $name]) ?? 1;
-    if ($items_count > 1) {
-      $form_state->set(['list_adapter_items_count', $name], $items_count - 1);
+  public static function removeRow(array &$form, FormStateInterface $form_state): void {
+    $delta = $form_state->getTriggeringElement()['#tool_list_delta'] ?? NULL;
+    if (!is_int($delta)) {
+      return;
     }
-
-    $form_state->setRebuild();
+    static::rewriteRows($form_state, static function (array $rows) use ($delta): array {
+      unset($rows[$delta]);
+      return array_values($rows);
+    });
   }
 
   /**
-   * AJAX callback for add operations.
+   * Returns the list a button belongs to: the buttons' AJAX callback.
+   *
+   * @param array $form
+   *   The complete form.
+   * @param \Drupal\Core\Form\FormStateInterface $form_state
+   *   The form state.
+   *
+   * @return array
+   *   The fieldset.
    */
-  public function addMoreAjax(array &$form, FormStateInterface $form_state): array {
-    $triggering_element = $form_state->getTriggeringElement();
-    $parents = array_slice($triggering_element['#array_parents'], 0, -1);
-    return NestedArray::getValue($form, $parents);
-  }
-
-  /**
-   * AJAX callback for remove operations.
-   */
-  public function removeItemAjax(array &$form, FormStateInterface $form_state): array {
-    $triggering_element = $form_state->getTriggeringElement();
-    $parents = array_slice($triggering_element['#array_parents'], 0, -3);
+  public static function rowsAjax(array &$form, FormStateInterface $form_state): array {
+    $parents = array_slice($form_state->getTriggeringElement()['#array_parents'], 0, -1);
     return NestedArray::getValue($form, $parents);
   }
 
   /**
    * {@inheritdoc}
+   *
+   * Each row is read through the item's adapter, in the order drawn, and a
+   * row left empty is dropped. The list is always an array, so an empty
+   * list is a list, not nothing.
    */
-  public function extractFormValues(TypedDataInterface $data, array &$form, FormStateInterface $form_state): void {
-    $values = $form_state->getValues();
-    /** @var \Drupal\Core\TypedData\ListDataDefinitionInterface $list_definition */
-    $list_definition = $data->getDataDefinition();
-    $item_definition = $list_definition->getItemDefinition();
-    $result = [];
-    if (!empty($values['items'])) {
-      foreach ($values['items'] as $delta => $item_value) {
-        // Get the appropriate adapter for the item type.
-        $item_adapter = $this->getAdapterInstance($item_definition, "items][{$delta}");
-        $item_form_state = SubformState::createForSubform($form['items'][$delta], $form, $form_state);
-        $item_data = $item_definition->getClass()::createInstance($item_definition);
-        $item_adapter->extractFormValues($item_data, $form['items'][$delta], $item_form_state);
-        $value = $item_data->getValue();
-        // Skip NULL or empty values - don't add empty items to the list.
-        if ($value !== NULL && $value !== '') {
-          $result[] = $value;
-        }
+  public function extractValue(DataDefinitionInterface $definition, array $element, mixed $submitted): mixed {
+    assert($definition instanceof ListDataDefinitionInterface);
+    $item_definition = $definition->getItemDefinition();
+    $item_adapter = $this->getAdapterInstance($item_definition, 'item');
+    $items = [];
+    foreach (Element::children($element) as $delta) {
+      if (!is_int($delta)) {
+        continue;
+      }
+      $held = $item_adapter->extractValue($item_definition, $element[$delta], is_array($submitted) ? ($submitted[$delta] ?? NULL) : NULL);
+      if ($held !== NULL && $held !== []) {
+        $items[] = $held;
       }
     }
-    // Always set an array, even if empty. This ensures config schema
-    // consistency and avoids NULL values for sequences.
-    $data->setValue($result);
+    return $items;
+  }
+
+  /**
+   * Rewrites the posted rows of the list a button belongs to, and rebuilds.
+   *
+   * @param \Drupal\Core\Form\FormStateInterface $form_state
+   *   The form state.
+   * @param callable $rewrite
+   *   Takes the posted rows, in order, and returns the new ones.
+   */
+  protected static function rewriteRows(FormStateInterface $form_state, callable $rewrite): void {
+    $state = $form_state instanceof SubformStateInterface ? $form_state->getCompleteFormState() : $form_state;
+    $parents = array_slice($state->getTriggeringElement()['#parents'] ?? [], 0, -1);
+    $input = $state->getUserInput();
+    NestedArray::setValue($input, $parents, $rewrite(static::rows(NestedArray::getValue($input, $parents))), TRUE);
+    $state->setUserInput($input);
+    $state->setRebuild();
+  }
+
+  /**
+   * Reads a list's rows, in order, from a value or from posted input.
+   *
+   * @param mixed $value
+   *   The list as held, or as its rows posted it, beside the buttons.
+   *
+   * @return array
+   *   The rows, from zero.
+   */
+  protected static function rows(mixed $value): array {
+    if (!is_array($value)) {
+      return [];
+    }
+    $rows = [];
+    foreach ($value as $delta => $row) {
+      if (is_int($delta)) {
+        $rows[] = $row;
+      }
+    }
+    return $rows;
+  }
+
+  /**
+   * Reads the most rows a list's Count constraint allows.
+   *
+   * @param \Drupal\Core\TypedData\ListDataDefinitionInterface $definition
+   *   The list.
+   *
+   * @return int|null
+   *   The most rows, or NULL for no maximum.
+   */
+  protected static function maximumRows(ListDataDefinitionInterface $definition): ?int {
+    $count = $definition->getConstraints()['Count'] ?? NULL;
+    if (!is_array($count)) {
+      return is_numeric($count) ? (int) $count : NULL;
+    }
+    $max = $count['max'] ?? $count['exactly'] ?? NULL;
+    return is_numeric($max) ? (int) $max : NULL;
+  }
+
+  /**
+   * Returns the list definition an element was built for.
+   *
+   * @param array $element
+   *   The fieldset.
+   *
+   * @return \Drupal\Core\TypedData\ListDataDefinitionInterface
+   *   The definition, with a map item's property definitions restored.
+   */
+  protected function getListDefinition(array $element): ListDataDefinitionInterface {
+    $definition = $element['#tool_list_definition'];
+    $item_definition = $definition->getItemDefinition();
+    if ($item_definition instanceof MapDataDefinition
+      && !empty($element['#tool_list_item_properties'])
+      && !$item_definition->getPropertyDefinitions()) {
+      foreach ($element['#tool_list_item_properties'] as $name => $property_definition) {
+        $item_definition->setPropertyDefinition($name, $property_definition);
+      }
+    }
+    return $definition;
   }
 
   /**

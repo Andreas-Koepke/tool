@@ -160,7 +160,7 @@ output transforms are not applied to them.
 
 Each data type is mapped to a **typed data adapter**, a plugin under
 `Plugin/tool/TypedData/Adapter/`. An adapter knows how to render a form element for
-the type, how to extract a submitted value, and how to build a config schema
+the type, how to read a submitted value back, and how to build a config schema
 definition for it. The module ships adapters for:
 
 | Adapter | Types it handles |
@@ -179,6 +179,44 @@ definition for it. The module ships adapters for:
 To support a new data type, add an adapter plugin with the `#[TypedDataAdapter]`
 attribute. The `plugin.manager.tool.typed_data_adapter` manager resolves the adapter
 for a given data definition.
+
+### The widget contract
+
+An adapter works on plain values. `buildElement($definition, $value)` returns the
+form element for a definition holding a value, and `extractValue($definition,
+$element, $submitted)` reads the value back out of what Form API submitted for
+that element. No typed data object and no subform state is threaded through a
+widget:
+
+- The element an adapter returns **is** the input, or the container of a
+  composite value: a string is a textfield, a map with declared properties is a
+  fieldset whose children are keyed by property name, a list is a fieldset whose
+  rows are keyed by delta. Nothing is nested under a `value` key, so the submitted
+  tree already has the shape of the value.
+- A host places the element where it likes and reads the submission at the
+  element's own `#parents`, which Form API assigns once the form is processed and
+  which are absolute in the complete form. The plugin forms do this through the
+  complete form state even when a host hands them a `SubformState`, so a plugin
+  form embedded under a container of the host's works the same as one at the
+  root.
+- An adapter turns its element's own spelling of "nothing" into `NULL` (an empty
+  textfield, the empty option of a select, an empty row of a list) and nothing
+  more. Casts between types, such as a numeric string to an integer, are the
+  host's, done once where it hands the values to the tool.
+- `errorElement($element, $violation)` names the element a violation on the
+  value is reported against; the element itself unless the adapter has a better
+  place, such as the autocomplete inside the entity adapter's fieldset.
+
+Two behaviors follow from the definition alone. A select drawn for a `Choice` or
+`PluginExists` constraint applies the empty option rule: an optional select
+offers "- None -", a required one offers "- Select -" until it holds a valid
+choice, and a value the options do not include is never put back into the list.
+A `Length` constraint sets `#maxlength` on text inputs and a `Range` constraint
+sets `#min` and `#max` on number inputs.
+
+The previous methods, `formElement()` and `extractFormValues()`, which took typed
+data and a subform state and nested the element under `value`, are deprecated in
+beta12 and removed in rc1. They wrap the new ones.
 
 ## Config schema
 

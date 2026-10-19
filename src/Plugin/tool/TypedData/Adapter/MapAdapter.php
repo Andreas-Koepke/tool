@@ -5,9 +5,8 @@ declare(strict_types=1);
 namespace Drupal\tool\Plugin\tool\TypedData\Adapter;
 
 use Drupal\Core\Form\FormStateInterface;
-use Drupal\Core\Form\SubformState;
-use Drupal\Core\Form\SubformStateInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\Core\TypedData\ComplexDataDefinitionInterface;
 use Drupal\Core\TypedData\DataDefinitionInterface;
 use Drupal\Core\TypedData\TypedDataInterface;
 use Drupal\tool\TypedData\Adapter\TypedDataAdapterBase;
@@ -35,74 +34,99 @@ final class MapAdapter extends TypedDataAdapterBase {
 
   /**
    * {@inheritdoc}
+   *
+   * A map with declared properties is a fieldset holding each property's
+   * own element, keyed by property name. A map without is one textarea that
+   * takes the map as a JSON object, under the definition's own label and
+   * description (#3583026).
    */
-  public function formElement(TypedDataInterface $data, array $element, SubformStateInterface $form_state): array {
-    /** @var \Drupal\Core\TypedData\MapDataDefinition $map_definition */
-    $map_definition = $data->getDataDefinition();
-    $property_definitions = $map_definition->getPropertyDefinitions();
-
-    // If no property definitions exist, provide a textarea for raw input.
-    if (empty($property_definitions)) {
-      $current_value = $data->getValue();
-      $element['value'] = [
+  public function buildElement(DataDefinitionInterface $definition, mixed $value, array $element = []): array {
+    $property_definitions = $this->getPropertyDefinitions($definition);
+    if (!$property_definitions) {
+      $element = $this->describeElement($definition, $element) + [
         '#type' => 'textarea',
-        '#title' => $this->t('Value'),
-        '#description' => $this->t('Enter a JSON object representation of the map data.'),
-        '#default_value' => $current_value ? json_encode($current_value, JSON_PRETTY_PRINT) : '',
         '#rows' => 10,
+        '#element_validate' => [[$this, 'validateJson']],
       ];
+      $element['#description'] ??= $this->t('Enter a JSON object representation of the map data.');
+      $element['#default_value'] = is_array($value) && $value ? json_encode($value, JSON_PRETTY_PRINT) : '';
       return $element;
     }
 
-    // Otherwise, build form elements for each property.
-    $element['value'] = [
-      '#type' => 'container',
+    $element = $this->describeElement($definition, $element) + [
+      '#type' => 'fieldset',
+      '#tree' => TRUE,
     ];
-    foreach ($property_definitions as $property_name => $property_definition) {
-      $adapter = $this->getAdapterInstance($property_definition, (string) $property_name);
-      $property_data = $property_definition->getClass()::createInstance($property_definition);
-      if (!isset($element['value'][$property_name])) {
-        $element['value'][$property_name] = [];
-      }
-      $property_form_state = SubformState::createForSubform($element['value'][$property_name], $element, $form_state);
-      $element['value'][$property_name] = $adapter->formElement($property_data, $element['value'][$property_name], $property_form_state);
+    foreach ($property_definitions as $name => $property_definition) {
+      $element[$name] = $this->getAdapterInstance($property_definition, (string) $name)
+        ->buildElement($property_definition, is_array($value) ? ($value[$name] ?? NULL) : NULL);
     }
     return $element;
   }
 
   /**
-   * {@inheritdoc}
+   * Refuses text that is not a JSON object: the textarea's #element_validate.
+   *
+   * @param array $element
+   *   The textarea.
+   * @param \Drupal\Core\Form\FormStateInterface $form_state
+   *   The form state.
    */
-  public function extractFormValues(TypedDataInterface $data, array &$form, FormStateInterface $form_state): void {
-    /** @var \Drupal\Core\TypedData\MapDataDefinition $map_definition */
-    $map_definition = $data->getDataDefinition();
-    $property_definitions = $map_definition->getPropertyDefinitions();
-
-    // If no property definitions exist, parse the textarea input.
-    if (empty($property_definitions)) {
-      $raw_value = $form_state->getValue('value');
-      $decoded_value = json_decode($raw_value, TRUE);
-      if (json_last_error() === JSON_ERROR_NONE) {
-        $data->setValue($decoded_value);
-      }
-      else {
-        // If JSON parsing fails, set as empty array.
-        $data->setValue([]);
-      }
+  public function validateJson(array &$element, FormStateInterface $form_state): void {
+    $raw = $element['#value'];
+    if (!is_string($raw) || trim($raw) === '') {
       return;
     }
-
-    // Otherwise, extract values from property form elements.
-    $result = [];
-    foreach ($property_definitions as $property_name => $property_definition) {
-      $adapter = $this->getAdapterInstance($property_definition, (string) $property_name);
-      $property_data = $property_definition->getClass()::createInstance($property_definition);
-      $property_form_state = SubformState::createForSubform($form['value'][$property_name], $form, $form_state);
-      $form[$property_name] = $adapter->formElement($property_data, $form['value'][$property_name], $property_form_state);
-      $adapter->extractFormValues($property_data, $form['value'][$property_name], $property_form_state);
-      $result[$property_name] = $property_data->getValue();
+    if (!is_array(json_decode($raw, TRUE))) {
+      $form_state->setError($element, $this->t('@label must be a JSON object.', [
+        '@label' => $element['#title'] ?? $this->t('Value'),
+      ]));
     }
-    $data->setValue($result);
+  }
+
+  /**
+   * {@inheritdoc}
+   *
+   * A property whose element holds nothing is not in the map, so the host
+   * sees it as not provided rather than as NULL.
+   */
+  public function extractValue(DataDefinitionInterface $definition, array $element, mixed $submitted): mixed {
+    $property_definitions = $this->getPropertyDefinitions($definition);
+    if (!$property_definitions) {
+      if (!is_string($submitted) || trim($submitted) === '') {
+        return NULL;
+      }
+      // validateJson() refused anything that is not an object before the
+      // value is read.
+      $decoded = json_decode($submitted, TRUE);
+      return is_array($decoded) ? $decoded : NULL;
+    }
+
+    $values = [];
+    foreach ($property_definitions as $name => $property_definition) {
+      if (!is_array($element[$name] ?? NULL)) {
+        continue;
+      }
+      $held = $this->getAdapterInstance($property_definition, (string) $name)
+        ->extractValue($property_definition, $element[$name], is_array($submitted) ? ($submitted[$name] ?? NULL) : NULL);
+      if ($held !== NULL) {
+        $values[$name] = $held;
+      }
+    }
+    return $values;
+  }
+
+  /**
+   * Returns the property definitions a map declares.
+   *
+   * @param \Drupal\Core\TypedData\DataDefinitionInterface $definition
+   *   The map definition.
+   *
+   * @return \Drupal\Core\TypedData\DataDefinitionInterface[]
+   *   The property definitions, keyed by name; empty for a free-form map.
+   */
+  protected function getPropertyDefinitions(DataDefinitionInterface $definition): array {
+    return $definition instanceof ComplexDataDefinitionInterface ? $definition->getPropertyDefinitions() : [];
   }
 
   /**
@@ -112,9 +136,7 @@ final class MapAdapter extends TypedDataAdapterBase {
     $schema = parent::getSchemaDefinition($data_definition);
     $schema['type'] = 'mapping';
 
-    /** @var \Drupal\Core\TypedData\MapDataDefinition $map_definition */
-    $map_definition = $data_definition;
-    $property_definitions = $map_definition->getPropertyDefinitions();
+    $property_definitions = $this->getPropertyDefinitions($data_definition);
 
     if (!empty($property_definitions)) {
       $schema['mapping'] = [];
@@ -146,9 +168,7 @@ final class MapAdapter extends TypedDataAdapterBase {
       return ['value' => NULL];
     }
 
-    /** @var \Drupal\Core\TypedData\MapDataDefinition $map_definition */
-    $map_definition = $data->getDataDefinition();
-    $property_definitions = $map_definition->getPropertyDefinitions();
+    $property_definitions = $this->getPropertyDefinitions($data->getDataDefinition());
 
     // If no property definitions, store the value as-is (for raw JSON maps).
     if (empty($property_definitions)) {
@@ -198,9 +218,7 @@ final class MapAdapter extends TypedDataAdapterBase {
       return;
     }
 
-    /** @var \Drupal\Core\TypedData\MapDataDefinition $map_definition */
-    $map_definition = $data->getDataDefinition();
-    $property_definitions = $map_definition->getPropertyDefinitions();
+    $property_definitions = $this->getPropertyDefinitions($data->getDataDefinition());
 
     // If no property definitions, set the value as-is (for raw JSON maps).
     if (empty($property_definitions)) {

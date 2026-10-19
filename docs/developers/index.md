@@ -15,7 +15,8 @@ the tool manager.
   [Exposing service methods as tools](tool-methods.md).
 - **Typed data adapters.** The type system that maps input and output definitions to
   form elements and config schema is itself a plugin type,
-  `Plugin/tool/TypedData/Adapter/`. Add an adapter to support a new data type. See
+  `Plugin/tool/TypedData/Adapter/`. An adapter builds the element for a plain value
+  and reads the value back; add one to support a new data type. See
   [Input and output definitions](input-output-definitions.md).
 - **Events.** Subscribe to input and output transform events to change values based
   on the invoker, and to normalize events to change how definitions are serialized.

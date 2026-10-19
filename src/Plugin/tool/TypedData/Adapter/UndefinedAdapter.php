@@ -4,11 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\tool\Plugin\tool\TypedData\Adapter;
 
-use Drupal\Core\Form\FormStateInterface;
-use Drupal\Core\Form\SubformStateInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\TypedData\DataDefinitionInterface;
-use Drupal\Core\TypedData\TypedDataInterface;
 use Drupal\tool\TypedData\Adapter\TypedDataAdapterBase;
 use Drupal\tool\Attribute\TypedDataAdapter;
 
@@ -32,20 +29,19 @@ final class UndefinedAdapter extends TypedDataAdapterBase {
   /**
    * {@inheritdoc}
    */
-  public function formElement(TypedDataInterface $data, array $element, SubformStateInterface $form_state): array {
-    $form['content'] = [
-      '#type' => 'markup',
-      '#markup' => $this->t('This data type "%type" is not defined.', ['%type' => $data->getDataDefinition()->getDataType()]),
-      '#disabled' => $data->getDataDefinition()->isReadOnly(),
+  public function buildElement(DataDefinitionInterface $definition, mixed $value, array $element = []): array {
+    return $element + [
+      '#type' => 'item',
+      '#markup' => $this->t('This data type "%type" is not defined.', ['%type' => $definition->getDataType()]),
+      '#disabled' => $definition->isReadOnly(),
     ];
-    return $form;
   }
 
   /**
    * {@inheritdoc}
    */
-  public function extractFormValues(TypedDataInterface $data, array &$form, FormStateInterface $form_state): void {
-
+  public function extractValue(DataDefinitionInterface $definition, array $element, mixed $submitted): mixed {
+    return NULL;
   }
 
 }

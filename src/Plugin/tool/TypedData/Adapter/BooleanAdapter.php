@@ -4,10 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\tool\Plugin\tool\TypedData\Adapter;
 
-use Drupal\Core\Form\SubformStateInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\TypedData\DataDefinitionInterface;
-use Drupal\Core\TypedData\TypedDataInterface;
 use Drupal\tool\TypedData\Adapter\TypedDataAdapterBase;
 use Drupal\tool\Attribute\TypedDataAdapter;
 
@@ -31,17 +29,12 @@ final class BooleanAdapter extends TypedDataAdapterBase {
   /**
    * {@inheritdoc}
    */
-  public function formElement(TypedDataInterface $data, array $element, SubformStateInterface $form_state): array {
-    $form['value'] = [
+  public function buildElement(DataDefinitionInterface $definition, mixed $value, array $element = []): array {
+    $element = $this->describeElement($definition, $element) + [
       '#type' => 'checkbox',
-      '#title' => $data->getDataDefinition()->getLabel(),
-      '#default_value' => $data->getValue(),
-      '#description' => $data->getDataDefinition()->getDescription(),
-      '#required' => $data->getDataDefinition()->isRequired(),
-      '#description_display' => 'after',
-      '#disabled' => $data->getDataDefinition()->isReadOnly(),
     ];
-    return $form;
+    $element['#default_value'] = $value;
+    return $element;
   }
 
 }

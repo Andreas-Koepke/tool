@@ -4,15 +4,19 @@ declare(strict_types=1);
 
 namespace Drupal\tool\Plugin\tool\TypedData\Adapter;
 
+use Drupal\Component\Plugin\Exception\InvalidPluginDefinitionException;
+use Drupal\Component\Plugin\Exception\PluginNotFoundException;
 use Drupal\Component\Utility\Html;
 use Drupal\Component\Utility\NestedArray;
 use Drupal\Core\Entity\ContentEntityInterface;
+use Drupal\Core\Entity\Element\EntityAutocomplete;
+use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Entity\TypedData\EntityDataDefinitionInterface;
 use Drupal\Core\Form\FormStateInterface;
-use Drupal\Core\Form\SubformState;
 use Drupal\Core\Form\SubformStateInterface;
 use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
+use Drupal\Core\Render\Element\Fieldset;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\TypedData\DataDefinitionInterface;
 use Drupal\Core\TypedData\TypedDataInterface;
@@ -56,65 +60,98 @@ final class EntityAdapter extends TypedDataAdapterBase implements ContainerFacto
 
   /**
    * {@inheritdoc}
+   *
+   * The element is a fieldset under the definition's label holding an
+   * entity type select and an autocomplete for one entity of that type. The
+   * inputs are drawn in a #process callback, where the element's position
+   * and the posted type are known: switching the type rebuilds the
+   * autocomplete for it.
    */
-  public function formElement(TypedDataInterface $data, array $element, SubformStateInterface $form_state): array {
-    $element['#typed_data'] = $data;
-    $element['#process'][] = [$this, 'processEntityAdapter'];
+  public function buildElement(DataDefinitionInterface $definition, mixed $value, array $element = []): array {
+    $element = $this->describeElement($definition, $element) + [
+      '#type' => 'fieldset',
+      '#tree' => TRUE,
+      // Setting #process replaces the fieldset's own callbacks, so they are
+      // repeated ahead of this one.
+      '#process' => [
+        [Fieldset::class, 'processGroup'],
+        [Fieldset::class, 'processAjaxForm'],
+        [$this, 'processEntity'],
+      ],
+      '#tool_entity_definition' => $definition,
+      '#tool_entity_value' => $value instanceof EntityInterface ? $value : NULL,
+    ];
+    // The autocomplete is the input that must be filled, not the legend.
+    unset($element['#required']);
     return $element;
   }
 
   /**
-   * Form process callback for the entity adapter.
+   * Draws the type select and the autocomplete: the #process callback.
+   *
+   * @param array $element
+   *   The fieldset.
+   * @param \Drupal\Core\Form\FormStateInterface $form_state
+   *   The complete form's state.
+   * @param array $complete_form
+   *   The complete form.
+   *
+   * @return array
+   *   The fieldset, with its inputs.
    */
-  public function processEntityAdapter(array &$element, FormStateInterface $form_state, array &$complete_form) {
-    $subform_state = SubformState::createForSubform($element, $form_state->getCompleteForm(), $form_state);
-    $data = $element['#typed_data'];
-    $entity_definitions = array_filter($this->entityTypeManager->getDefinitions(), function ($definition) {
-      return $definition->getClass() && is_subclass_of($definition->getClass(), ContentEntityInterface::class);
-    });
-
+  public function processEntity(array &$element, FormStateInterface $form_state, array &$complete_form): array {
+    /** @var \Drupal\Core\TypedData\DataDefinitionInterface $definition */
+    $definition = $element['#tool_entity_definition'];
+    /** @var \Drupal\Core\Entity\EntityInterface|null $entity */
+    $entity = $element['#tool_entity_value'];
     $options = [];
-    foreach ($entity_definitions as $entity_definition) {
-      $options[$entity_definition->id()] = $entity_definition->getLabel();
+    foreach ($this->entityTypeManager->getDefinitions() as $entity_type_id => $entity_type) {
+      if ($entity_type->getClass() && is_subclass_of($entity_type->getClass(), ContentEntityInterface::class)) {
+        $options[$entity_type_id] = $entity_type->getLabel();
+      }
     }
-    // @todo handle target type when fixed value.
-    $target_type = $data->getValue()?->getEntityTypeId() ?? $subform_state->getValue('entity_type_id', 'node');
+    if (!$options) {
+      $element['entity_id'] = [
+        '#type' => 'item',
+        '#markup' => $this->t('No content entity types are installed.'),
+      ];
+      return $element;
+    }
 
-    if (!$id = $subform_state->get('wrapper_id')) {
-      $id = Html::getId('wrapper__tool__entity_adapter');
-      $subform_state->set('wrapper_id', $id);
-    }
+    // The type the form holds: the one posted on a rebuild, else the
+    // entity's own, else the first offered. The posted input is read rather
+    // than the values, which on an AJAX rebuild are the previous build's.
+    $posted = NestedArray::getValue($form_state->getUserInput(), [...$element['#parents'], 'entity_type_id']);
+    $target_type = is_string($posted) && isset($options[$posted])
+      ? $posted
+      : ($entity?->getEntityTypeId() ?? array_key_first($options));
+    $id = Html::getId('tool-entity-' . implode('-', $element['#array_parents']));
 
     $element['entity_type_id'] = [
-      '#title' => $this->t('Entity type'),
       '#type' => 'select',
+      '#title' => $this->t('Entity type'),
       '#options' => $options,
       '#default_value' => $target_type,
+      '#disabled' => $definition->isReadOnly(),
       '#ajax' => [
-        'callback' => [$this, 'setEntityTypeId'],
+        'callback' => [static::class, 'entityTypeAjax'],
         'wrapper' => $id,
         'trigger_as' => [
-          'name' => 'wrapper__tool__entity_adapter',
+          'name' => $id . '-set',
         ],
       ],
     ];
-
-    $validation_parents = $element['#array_parents'];
-    $validation_parents[] = 'entity_type_id';
     $element['entity_type_id_save'] = [
-      '#title' => $this->t('Entity type'),
       '#type' => 'submit',
       '#value' => $this->t('Set'),
-      '#options' => $options,
-      '#submit' => [[$this, 'setEntityTypeId']],
-      '#name' => 'wrapper__tool__entity_adapter',
+      '#name' => $id . '-set',
+      '#submit' => [[static::class, 'setEntityType']],
       '#ajax' => [
-        'callback' => [static::class, 'setEntityTypeIdAjax'],
+        'callback' => [static::class, 'entityTypeAjax'],
         'wrapper' => $id,
         'method' => 'replaceWith',
-        'trigger_key' => 'entity_type_id',
       ],
-      '#limit_validation_errors' => [$validation_parents],
+      '#limit_validation_errors' => [[...$element['#parents'], 'entity_type_id']],
       '#attributes' => [
         'class' => ['js-hide'],
       ],
@@ -122,58 +159,101 @@ final class EntityAdapter extends TypedDataAdapterBase implements ContainerFacto
     $element['entity_id'] = [
       '#type' => 'entity_autocomplete',
       '#target_type' => $target_type,
-      '#title' => $this->t('Select @type entity', ['@type' => $entity_definitions[$target_type]->getLabel()]),
-      '#default_value' => $data->getValue(),
-      '#description' => $data->getDataDefinition()->getDescription(),
-      '#required' => $data->getDataDefinition()->isRequired(),
-      '#description_display' => 'after',
-      '#disabled' => $data->getDataDefinition()->isReadOnly(),
+      '#title' => $this->t('Select @type entity', ['@type' => $options[$target_type]]),
+      // An entity of another type is not shown as the choice for this one.
+      '#default_value' => $entity?->getEntityTypeId() === $target_type ? $entity : NULL,
+      '#required' => $definition->isRequired(),
+      '#disabled' => $definition->isReadOnly(),
       '#prefix' => '<div id="' . $id . '">',
       '#suffix' => '</div>',
     ];
-
-    if ($subform_state->getValue('entity_type_id') && !$subform_state->getValue('entity_id')) {
-      $element['entity_id']['#value'] = NULL;
-    }
     return $element;
   }
 
   /**
-   * Ajax callback to rebuild the form when the entity type is changed.
+   * Rebuilds the autocomplete for the posted type: the hidden submit.
+   *
+   * What was typed into the autocomplete named an entity of the type
+   * before, so it is discarded from the posted input too.
+   *
+   * @param array $form
+   *   The complete form.
+   * @param \Drupal\Core\Form\FormStateInterface $form_state
+   *   The form state.
    */
-  public static function setEntityTypeIdAjax(array $form, FormStateInterface $form_state) {
-    // $form_state->setRebuild(TRUE);
-    $triggering_element = $form_state->getTriggeringElement();
-    $parents = array_slice($triggering_element['#array_parents'], 0, -1);
-    $parents[] = 'entity_id';
-    return NestedArray::getValue($form, $parents);
+  public static function setEntityType(array &$form, FormStateInterface $form_state): void {
+    $state = $form_state instanceof SubformStateInterface ? $form_state->getCompleteFormState() : $form_state;
+    $parents = array_slice($state->getTriggeringElement()['#parents'] ?? [], 0, -1);
+    $input = $state->getUserInput();
+    NestedArray::setValue($input, [...$parents, 'entity_id'], '', TRUE);
+    $state->setUserInput($input);
+    $state->setRebuild();
   }
 
   /**
-   * Handles switching the available regions based on the selected theme.
+   * Returns the autocomplete of the fieldset a button belongs to.
+   *
+   * @param array $form
+   *   The complete form.
+   * @param \Drupal\Core\Form\FormStateInterface $form_state
+   *   The form state.
+   *
+   * @return array
+   *   The autocomplete element.
    */
-  public function setEntityTypeId($form, FormStateInterface $form_state) {
-    $form_state->setRebuild(TRUE);
+  public static function entityTypeAjax(array &$form, FormStateInterface $form_state): array {
+    $parents = array_slice($form_state->getTriggeringElement()['#array_parents'], 0, -1);
+    return NestedArray::getValue($form, [...$parents, 'entity_id']);
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function extractValue(DataDefinitionInterface $definition, array $element, mixed $submitted): mixed {
+    if (!is_array($submitted)) {
+      return NULL;
+    }
+    $entity_type_id = $submitted['entity_type_id'] ?? NULL;
+    $entity_id = $submitted['entity_id'] ?? NULL;
+    if (!is_string($entity_type_id) || $entity_type_id === '' || $entity_id === NULL || $entity_id === '') {
+      return NULL;
+    }
+    if (is_string($entity_id)) {
+      // Before the autocomplete's own validation ran, the value is still
+      // the "Label (id)" text typed into it.
+      $entity_id = EntityAutocomplete::extractEntityIdFromAutocompleteInput($entity_id) ?? $entity_id;
+    }
+    try {
+      return $this->entityTypeManager->getStorage($entity_type_id)->load($entity_id);
+    }
+    catch (InvalidPluginDefinitionException | PluginNotFoundException) {
+      return NULL;
+    }
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function errorElement(array $element, ConstraintViolationInterface $violation): array {
+    return $element['entity_id'] ?? $element;
+  }
+
+  /**
+   * {@inheritdoc}
+   *
+   * The legacy element was the composite itself, never nested under 'value'.
+   */
+  public function formElement(TypedDataInterface $data, array $element, SubformStateInterface $form_state): array {
+    @trigger_error(sprintf('%s::formElement() is deprecated in tool:1.0.0-beta12 and is removed from tool:1.0.0-rc1. Use buildElement() instead. See https://git.drupalcode.org/project/tool/-/work_items/3583052', static::class), E_USER_DEPRECATED);
+    return $this->buildElement($data->getDataDefinition(), $data->getValue(), $element);
   }
 
   /**
    * {@inheritdoc}
    */
   public function extractFormValues(TypedDataInterface $data, array &$form, FormStateInterface $form_state): void {
-    // Ensure empty values correctly end up as NULL value.
-    $values = $form_state->getValues();
-    if (isset($values['entity_type_id'], $values['entity_id'])) {
-      $entity = $this->entityTypeManager->getStorage($values['entity_type_id'])->load($values['entity_id']);
-      if ($entity) {
-        $data->setValue($entity);
-      }
-      else {
-        $data->setValue(NULL);
-      }
-    }
-    else {
-      $data->setValue(NULL);
-    }
+    @trigger_error(sprintf('%s::extractFormValues() is deprecated in tool:1.0.0-beta12 and is removed from tool:1.0.0-rc1. Use extractValue() instead. See https://git.drupalcode.org/project/tool/-/work_items/3583052', static::class), E_USER_DEPRECATED);
+    $data->setValue($this->extractValue($data->getDataDefinition(), $form, $form_state->getValues()));
   }
 
   /**
@@ -221,13 +301,6 @@ final class EntityAdapter extends TypedDataAdapterBase implements ContainerFacto
 
     // Fallback: set NULL.
     $data->setValue(NULL);
-  }
-
-  /**
-   * {@inheritdoc}
-   */
-  public function errorElement(array $element, ConstraintViolationInterface $violation, FormStateInterface $form_state) {
-    return $element['entity_id'];
   }
 
   /**

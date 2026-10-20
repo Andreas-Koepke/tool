@@ -93,8 +93,9 @@ lists what is valid. Search for it before you guess.
 
 An input whose `type` is `entity` or starts with `entity:` cannot be passed from
 the command line (#3582977). An id, a map, or a string fails with
-`The <name> input must be an entity.` Use a tool that takes the entity type and
-id as scalars instead, such as Tool Belt's `tool_belt:entity_update`, which
+`<name>: This input must be an entity.`, followed by
+`drush tool:run cannot pass entities; use a tool that takes an entity type and ID instead.`
+Use a tool that takes the entity type and id as scalars instead, such as Tool Belt's `tool_belt:entity_update`, which
 takes `entity_type_id` and `entity_id`. Search for one before you fall back to
 core Drush commands.
 

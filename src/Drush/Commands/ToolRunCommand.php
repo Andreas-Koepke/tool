@@ -17,6 +17,7 @@ use Drupal\tool\FailureCategory;
 use Drupal\tool\Handle\EntityHandleTransformer;
 use Drupal\tool\Tool\ToolManager;
 use Drupal\tool\Tool\ToolRunner;
+use Drupal\tool\TypedInputsInterface;
 use Drush\Attributes\Argument;
 use Drush\Attributes\Command;
 use Drush\Attributes\Option;
@@ -24,6 +25,7 @@ use Drush\Attributes\Usage;
 use Drush\Commands\AutowireTrait;
 use Drush\Commands\DrushCommands;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\Validator\ConstraintViolationListInterface;
 
 /**
  * Run a tool with the specified inputs.
@@ -189,6 +191,13 @@ final class ToolRunCommand extends DrushCommands {
       if ($denied && ($options['uid'] ?? NULL) === NULL) {
         $message .= ' Ran as anonymous (uid 0); pass --uid=<id> to run as a user.';
       }
+      // The command passes strings and JSON, never an entity, so a value
+      // that is not an entity on an entity input gets the command's own
+      // advice (#3583083). Validation states the reason only: it cannot know
+      // what an invoker can supply.
+      if (!$denied && self::hasNotAnEntityViolation($result->getViolations())) {
+        $message .= "\ndrush tool:run cannot pass entities; use a tool that takes an entity type and ID instead.";
+      }
       $this->writeError($message, $options['json'], $denied ? RunErrorType::AccessDenied : RunErrorType::InvalidInput);
       return self::EXIT_FAILURE;
     }
@@ -233,6 +242,25 @@ final class ToolRunCommand extends DrushCommands {
     }
 
     return $success ? self::EXIT_SUCCESS : self::EXIT_FAILURE;
+  }
+
+  /**
+   * Checks whether a value that is not an entity failed an entity input.
+   *
+   * @param \Symfony\Component\Validator\ConstraintViolationListInterface $violations
+   *   The violations on the failed call.
+   *
+   * @return bool
+   *   TRUE when a violation carries the entity type check's code, on any
+   *   entity input, a list item or a map property included.
+   */
+  private static function hasNotAnEntityViolation(ConstraintViolationListInterface $violations): bool {
+    foreach ($violations as $violation) {
+      if ($violation->getCode() === TypedInputsInterface::NOT_AN_ENTITY_ERROR) {
+        return TRUE;
+      }
+    }
+    return FALSE;
   }
 
   /**

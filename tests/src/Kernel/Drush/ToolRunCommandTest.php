@@ -426,10 +426,11 @@ class ToolRunCommandTest extends DrushCommandTestBase {
   }
 
   /**
-   * Tests the entity violation names the invoker's workaround.
+   * Tests the command advises on an entity input it cannot fill.
    *
-   * The drush invoker declares no handle capability, so a scalar passed for
-   * an entity input gets the hint alongside the violation (#3583046).
+   * Validation states the reason only; the command, which passes strings and
+   * JSON, adds the workaround (#3583083). A violation on another input gets
+   * no advice.
    */
   public function testEntityViolationNamesTheWorkaround(): void {
     // The fixture's entity input is node-typed; the data type plugin needs
@@ -447,7 +448,18 @@ class ToolRunCommandTest extends DrushCommandTestBase {
 
     $content = $output->fetch();
     $this->assertSame(DrushCommands::EXIT_FAILURE, $result);
-    $this->assertStringContainsString('This input must be an entity. The drush invoker cannot pass entities; use a tool that takes an entity type and ID instead.', $content);
+    $this->assertStringContainsString('entity: This input must be an entity.', $content);
+    $this->assertStringContainsString('drush tool:run cannot pass entities; use a tool that takes an entity type and ID instead.', $content);
+
+    $result = $command->runTool('account_output_tool', [
+      'input' => ['account_id=not-a-number'],
+      'json' => TRUE,
+      'uid' => 1,
+    ]);
+    $content = $output->fetch();
+    $this->assertSame(DrushCommands::EXIT_FAILURE, $result);
+    $this->assertStringContainsString('account_id:', $content);
+    $this->assertStringNotContainsString('cannot pass entities', $content);
   }
 
   /**

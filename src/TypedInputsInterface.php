@@ -13,6 +13,14 @@ use Symfony\Component\Validator\ConstraintViolationListInterface;
 interface TypedInputsInterface extends ConfigurableInterface {
 
   /**
+   * The code of the violation for a value on an entity input that is not one.
+   *
+   * An invoker that wants to add advice of its own matches on this code
+   * rather than on the message, as drush tool:run does (#3583083).
+   */
+  public const NOT_AN_ENTITY_ERROR = '8f8aeba5-991f-4a7d-a0ca-5cf036310f8e';
+
+  /**
    * Sets the input definitions.
    *
    * @param \Drupal\tool\TypedData\InputDefinitionInterface[] $input_definitions

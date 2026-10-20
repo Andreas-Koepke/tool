@@ -8,9 +8,13 @@ use Drupal\Core\Entity\Plugin\DataType\EntityAdapter;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
+use Drupal\tool\Tool\Invoker;
+use Drupal\tool\Tool\InvokerCapability;
 use Drupal\tool\Tool\ToolInterface;
 use Drupal\tool\TypedData\EntityInputDefinition;
 use Drupal\tool\TypedData\InputDefinition;
+use Drupal\tool\TypedData\ListInputDefinition;
+use Drupal\tool\TypedInputsInterface;
 use Drupal\user\Entity\Role;
 use Drupal\user\Entity\User;
 use PHPUnit\Framework\Attributes\Group;
@@ -208,6 +212,37 @@ final class EntityInputTypeCheckTest extends KernelTestBase {
     $this->assertCount(0, $tool->validateInputValue($any, User::create(['name' => 'sample'])));
     $this->assertCount(0, $tool->validateInputValue($any, Role::create(['id' => 'sample', 'label' => 'Sample'])));
     $this->assertCount(0, $tool->validateInputValue($any, Node::create(['type' => 'page', 'title' => 'Sample'])));
+  }
+
+  /**
+   * The entity violation is the reason alone, whatever the invoker.
+   *
+   * Validation cannot know whether an invoker can supply an entity: any
+   * module may turn what an invoker sent into one. An invoker that knows its
+   * own boundary adds its own advice, as Drush does (#3583083).
+   */
+  public function testEntityViolationIsTheReasonForEveryInvoker(): void {
+    $manager = $this->container->get('plugin.manager.tool');
+    $account = new EntityInputDefinition('entity:user', 'Account', 'An account.');
+    $invokers = [
+      'no invoker' => NULL,
+      'no capabilities' => new Invoker('scalars_only'),
+      'entity handles' => new Invoker('handles', InvokerCapability::EntitiesAsHandles),
+    ];
+    foreach ($invokers as $case => $invoker) {
+      $violations = $manager->createInstance('no_requirements_tool', [], $invoker)
+        ->validateInputValue($account, 'sample');
+      $this->assertCount(1, $violations, $case);
+      $this->assertSame('This input must be an entity.', (string) $violations->get(0)->getMessage(), $case);
+      $this->assertSame(TypedInputsInterface::NOT_AN_ENTITY_ERROR, $violations->get(0)->getCode(), $case);
+    }
+
+    // The code survives the rebuild that puts an item's position on the path.
+    $accounts = new ListInputDefinition(label: 'Accounts', description: 'Accounts.', item_definition: $account);
+    $violations = $manager->createInstance('no_requirements_tool')->validateInputValue($accounts, ['sample']);
+    $this->assertCount(1, $violations);
+    $this->assertSame('0', $violations->get(0)->getPropertyPath());
+    $this->assertSame(TypedInputsInterface::NOT_AN_ENTITY_ERROR, $violations->get(0)->getCode());
   }
 
   /**

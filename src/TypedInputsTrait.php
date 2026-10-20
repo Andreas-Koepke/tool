@@ -12,7 +12,6 @@ use Drupal\Core\TypedData\TypedDataTrait;
 use Drupal\Core\TypedData\Validation\ContextualValidatorInterface;
 use Drupal\Core\TypedData\Validation\RecursiveValidator;
 use Drupal\tool\Exception\InputException;
-use Drupal\tool\Tool\InvokerCapability;
 use Drupal\tool\TypedData\EffectiveDataDefinition;
 use Drupal\tool\TypedData\InputDefinitionInterface;
 use Drupal\tool\TypedData\InputDefinitionRefinerInterface;
@@ -698,23 +697,20 @@ trait TypedInputsTrait {
             // Content and config entities both satisfy an entity input: core
             // derives "entity:TYPE" for every entity type.
             if (!$typed_data->getValue() instanceof EntityInterface) {
-              // An invoker without the handle capability has no way to
-              // supply an entity, so the violation says what to do, not
-              // only what is wrong (#3583046). Tool does not know which
-              // sibling tool fits, so the hint stays generic.
-              $invoker = $this->invoker;
-              $message = $invoker !== NULL && !$invoker->has(InvokerCapability::EntitiesAsHandles)
-                ? new TranslatableMarkup('This input must be an entity. The @invoker invoker cannot pass entities; use a tool that takes an entity type and ID instead.', [
-                  '@invoker' => $invoker->id,
-                ])
-                : new TranslatableMarkup('This input must be an entity.');
+              // The reason alone, whatever the invoker. Validation cannot tell
+              // whether an invoker can supply an entity: any module may turn
+              // what an invoker sent into one through an input transform. An
+              // invoker that knows its own boundary adds its own advice, as
+              // Drush does, matching on the violation's code (#3583083).
               $violations->add(new ConstraintViolation(
-                $message,
+                new TranslatableMarkup('This input must be an entity.'),
                 '',
                 [],
                 NULL,
                 '',
-                NULL
+                NULL,
+                NULL,
+                TypedInputsInterface::NOT_AN_ENTITY_ERROR,
               ));
             }
             else {

@@ -245,6 +245,26 @@ class AdvertisedSchemaAcceptanceTest extends KernelTestBase {
   }
 
   /**
+   * Tests that a timestamp input accepts integer seconds on both paths.
+   *
+   * The sampler takes a schema's first type, which on the core path is the
+   * RFC 3339 string, so the integer branch the widened type adds (#3583005)
+   * never round-trips through the sampled run above. Check it directly: the
+   * advertised schema accepts an integer, and so does Tool API's validation.
+   */
+  public function testIntegerTimestampIsAccepted(): void {
+    $tool = $this->container->get('plugin.manager.tool')->createInstance('schema_matrix_tool');
+    $schema = $this->container->get('tool.definition_serializer')->normalizeInputSchema($tool);
+    $property_schema = (array) $schema['properties']['plain_timestamp'];
+    // The validator takes the value by reference.
+    $value = 1700000000;
+    $validator = new Validator();
+    $validator->validate($value, json_decode(json_encode($property_schema, JSON_THROW_ON_ERROR), FALSE, 512, JSON_THROW_ON_ERROR));
+    $this->assertSame([], $validator->getErrors());
+    $this->assertCount(0, $tool->validateInputValue($tool->getInputDefinition('plain_timestamp'), 1700000000));
+  }
+
+  /**
    * Checks whether a schema's type allows null, on either scalar path.
    *
    * @param array $schema

@@ -53,6 +53,17 @@ trait SchemaSampleGeneratorTrait {
       }
       return NULL;
     }
+    // A union of alternatives, such as the two formats an unmarked datetime
+    // input offers: the first alternative, with the keywords beside it.
+    if (isset($schema['anyOf']) && is_array($schema['anyOf'])) {
+      $keywords = $schema;
+      unset($keywords['anyOf']);
+      foreach ($schema['anyOf'] as $branch) {
+        if (is_array($branch) && ($branch['type'] ?? NULL) !== 'null') {
+          return $this->sampleFromSchema($branch + $keywords, $path);
+        }
+      }
+    }
 
     $type = $schema['type'] ?? NULL;
     if (is_array($type)) {

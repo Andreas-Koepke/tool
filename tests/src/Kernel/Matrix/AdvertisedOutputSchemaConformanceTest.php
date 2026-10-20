@@ -11,6 +11,7 @@ use Drupal\Tests\tool\Traits\SchemaSampleGeneratorTrait;
 use Drupal\tool\Tool\Invoker;
 use Drupal\tool\Tool\InvokerCapability;
 use Drupal\tool\Tool\ToolInterface;
+use Drupal\tool\TypedData\OutputDefinition;
 use JsonSchema\Validator;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
@@ -199,6 +200,55 @@ class AdvertisedOutputSchemaConformanceTest extends KernelTestBase {
     // The PHP values are untouched for callers that compute with them.
     $this->assertSame(1785606907, $tool->getOutputValue('occurred_at'));
     $this->assertSame(19.99, $tool->getOutputValue('amount'));
+  }
+
+  /**
+   * An unmarked datetime output keeps the schema it had, no input note.
+   *
+   * The input side offers `date-time` and `date`, both of which the
+   * coercion subscriber accepts (#3583005). The output transform rewrites
+   * to RFC 3339 only under the DateTime marker, so an unmarked output goes
+   * out as the tool returned it, in storage format, and its schema must not
+   * carry the input note. What it does get today is the base shape for the
+   * type: core's `date` from 11.1, which a stored datetime does not satisfy
+   * either, and `date-time` from the legacy normalizer below that. That is
+   * its own work item (#3583105), so the definition is added here rather
+   * than to a fixture the conformance sweep above would then fail on.
+   */
+  public function testUnmarkedDatetimeOutputKeepsItsSchema(): void {
+    $this->container->get('plugin.manager.tool')->getDefinition('timestamp_output_tool')->addOutputDefinition('updated_at', new OutputDefinition(
+      data_type: 'datetime_iso8601',
+      label: 'Updated at',
+      description: 'When the thing was updated, as stored.',
+    ));
+    $tool = $this->container->get('plugin.manager.tool')->createInstance('timestamp_output_tool');
+    $schemas = $this->container->get('tool.definition_serializer')->normalizeOutputDefinitions($tool);
+    $expected_format = version_compare(\Drupal::VERSION, '11.1', '>=') ? 'date' : 'date-time';
+    $this->assertSame($expected_format, $schemas['updated_at']['format'], 'The base shape for the type, untouched by the input branch.');
+    $this->assertStringNotContainsString('YYYY-MM-DD', $schemas['updated_at']['description']);
+    // The marked sibling still names its format.
+    $this->assertSame('date-time', $schemas['scheduled_for']['format']);
+  }
+
+  /**
+   * The timestamp output schema says what the wire carries, per path.
+   *
+   * Inputs widen to accept integer seconds (#3583005); an output is sent as
+   * core describes it, so its schema is not widened and the Unix-seconds
+   * note appears only where integer seconds are what arrives.
+   */
+  public function testTimestampOutputAdvertisesWhatTheWireCarries(): void {
+    $tool = $this->container->get('plugin.manager.tool')->createInstance('timestamp_output_tool');
+    $schema = $this->container->get('tool.definition_serializer')->normalizeOutputDefinitions($tool)['occurred_at'];
+    if (version_compare(\Drupal::VERSION, '11.1', '>=')) {
+      $this->assertSame('string', $schema['type'], 'Core sends an RFC 3339 string.');
+      $this->assertSame('date-time', $schema['format']);
+      $this->assertStringNotContainsString('Unix timestamp', $schema['description']);
+    }
+    else {
+      $this->assertSame('integer', $schema['type'], 'The legacy path sends integer seconds.');
+      $this->assertStringContainsString('A Unix timestamp in seconds.', $schema['description']);
+    }
   }
 
   /**

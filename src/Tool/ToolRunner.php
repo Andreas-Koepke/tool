@@ -281,8 +281,8 @@ final class ToolRunner {
   /**
    * Builds the denial message for either access stage.
    *
-   * The reason is rendered by the shared formatter, so the placeholder
-   * escapes plain text exactly once (#3583082); a result with no reason
+   * The reason comes from the shared formatter as plain text, so the
+   * placeholder escapes it exactly once (#3583082); a result with no reason
    * gets its own shape instead of a dangling separator.
    */
   private static function denialMessage(string $tool_id, AccessResultInterface $access): TranslatableMarkup {

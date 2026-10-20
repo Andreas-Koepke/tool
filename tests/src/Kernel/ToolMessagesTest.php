@@ -58,17 +58,17 @@ final class ToolMessagesTest extends KernelTestBase {
   }
 
   /**
-   * Tests denial reasons format as plain text, with a generic fallback.
+   * Tests denial reasons pass through unchanged, with a generic fallback.
    */
   public function testDenialReason(): void {
     $this->assertSame(
       "The 'administer example' permission is required.",
       ToolMessages::denialReason(AccessResult::neutral("The 'administer example' permission is required.")),
     );
-    // A reason that arrives as escaped markup reads as plain text.
+    // A reason is plain text: what looks like a tag or an entity is kept.
     $this->assertSame(
-      "The 'audit' permission is required.",
-      ToolMessages::denialReason(AccessResult::neutral('The &#039;audit&#039; permission is required.')),
+      'About <us> &amp; "team" is locked.',
+      ToolMessages::denialReason(AccessResult::neutral('About <us> &amp; "team" is locked.')),
     );
     // No reason attached: the generic denial, never an empty string.
     $this->assertSame('Access denied.', ToolMessages::denialReason(AccessResult::neutral()));

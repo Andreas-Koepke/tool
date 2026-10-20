@@ -75,21 +75,21 @@ final class ToolMessages {
   }
 
   /**
-   * Formats an access result's denial as plain text.
+   * Formats an access result's denial reason.
+   *
+   * A reason is plain text, as core's AccessResultReasonInterface::getReason()
+   * returns it, so it is passed through unchanged: text that looks like a tag
+   * or an entity is literal. The placeholder that carries it escapes it once.
    *
    * @param \Drupal\Core\Access\AccessResultInterface $access
    *   The denying access result.
    *
    * @return string
-   *   The plain-text reason the result carries, or "Access denied." when
-   *   it carries none.
+   *   The reason the result carries, or "Access denied." when it carries none.
    */
   public static function denialReason(AccessResultInterface $access): string {
     $reason = $access instanceof AccessResultReasonInterface ? (string) $access->getReason() : '';
-    if ($reason === '') {
-      return 'Access denied.';
-    }
-    return PlainTextOutput::renderFromHtml($reason);
+    return $reason === '' ? 'Access denied.' : $reason;
   }
 
 }

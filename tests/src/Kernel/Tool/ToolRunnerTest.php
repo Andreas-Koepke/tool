@@ -14,6 +14,7 @@ use Drupal\tool\Exception\InputException;
 use Drupal\tool\FailureCategory;
 use Drupal\tool\Tool\Invoker;
 use Drupal\tool\Tool\InvokerCapability;
+use Drupal\tool_test\Plugin\tool\Tool\LockedTool;
 use Drupal\user\Entity\User;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
@@ -253,6 +254,23 @@ final class ToolRunnerTest extends KernelTestBase {
     // The reason rides inside the markup-safe message; text consumers
     // decode it at their boundary (#3583042).
     $this->assertStringContainsString("'administer users' permission is required", PlainTextOutput::renderFromHtml((string) $result->getMessage()));
+  }
+
+  /**
+   * Tests a denial reason keeps text that looks like a tag or an entity.
+   */
+  public function testDenialReasonKeepsLiteralText(): void {
+    $this->setCurrentUser($this->createUser());
+
+    $result = $this->container->get('tool.runner')
+      ->run('locked_tool')
+      ->getResult();
+
+    $this->assertSame(FailureCategory::Access, $result->getFailureCategory());
+    // The message stays markup-safe: the placeholder escapes the reason once.
+    $this->assertSame('Access denied for tool locked_tool. About &lt;us&gt; &amp;amp; &quot;team&quot; is locked.', (string) $result->getMessage());
+    // A text consumer gets the reason back exactly as the tool gave it.
+    $this->assertSame('Access denied for tool locked_tool. ' . LockedTool::REASON, PlainTextOutput::renderFromHtml((string) $result->getMessage()));
   }
 
   /**

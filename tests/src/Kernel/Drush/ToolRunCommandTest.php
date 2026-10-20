@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\tool\Kernel\Drush;
 
+use Drupal\node\Entity\Node;
+use Drupal\node\Entity\NodeType;
+use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\tool\Drush\Commands\ToolRunCommand;
 use Drupal\tool\Event\ToolInputTransformEvent;
 use Drupal\user\Entity\Role;
@@ -20,6 +23,23 @@ use Symfony\Component\Console\Output\BufferedOutput;
  */
 #[RunTestsInSeparateProcesses]
 class ToolRunCommandTest extends DrushCommandTestBase {
+
+  use UserCreationTrait;
+
+  /**
+   * {@inheritdoc}
+   */
+  protected static $modules = [
+    'tool',
+    'tool_test',
+    'user',
+    // The entity label case runs a tool that returns nodes; "access content"
+    // is defined by system.
+    'system',
+    'node',
+    'field',
+    'text',
+  ];
 
   /**
    * {@inheritdoc}
@@ -55,9 +75,53 @@ class ToolRunCommandTest extends DrushCommandTestBase {
       $this->toolManager,
       $this->container->get('entity_type.manager'),
       $this->container->get('tool.runner'),
+      $this->container->get('tool.entity_handle_transformer'),
     );
     $this->configureCommand($command, $input, $output);
     return $command;
+  }
+
+  /**
+   * Tests an entity reference carries a label only the run-as account sees.
+   *
+   * The command prints after the run, so the label is checked for the
+   * account the tool ran as, with the entity's view label operation.
+   */
+  public function testEntityReferenceLabelFollowsTheRunAsAccount(): void {
+    $this->installEntitySchema('node');
+    $this->installSchema('node', ['node_access']);
+    NodeType::create(['type' => 'article', 'name' => 'Article'])->save();
+    $author = $this->createUser(['access content']);
+    $reader = $this->createUser(['access content']);
+    foreach (['Published title' => 1, 'Unpublished title' => 0] as $title => $status) {
+      Node::create(['type' => 'article', 'title' => $title, 'uid' => $author->id(), 'status' => $status])->save();
+    }
+
+    $input = new ArrayInput([]);
+    $output = new BufferedOutput();
+    $command = $this->createCommand($input, $output);
+
+    $command->runTool('entity_list_output_tool', ['input' => ['{"count":2}'], 'json' => TRUE, 'uid' => $reader->id()]);
+    $entities = json_decode($output->fetch(), TRUE)['outputs']['entities'];
+    $this->assertSame(['Published title', NULL], array_column($entities, 'label'));
+    $this->assertCount(2, array_filter(array_column($entities, 'id')), 'Both references keep their identity.');
+
+    $command->runTool('entity_list_output_tool', ['input' => ['{"count":2}'], 'json' => FALSE, 'uid' => $reader->id()]);
+    $content = $output->fetch();
+    $this->assertStringContainsString('"label":"Published title"', $content);
+    $this->assertStringNotContainsString('Unpublished title', $content);
+
+    $command->runTool('entity_list_output_tool', ['input' => ['{"count":2}'], 'json' => TRUE, 'uid' => 1]);
+    $entities = json_decode($output->fetch(), TRUE)['outputs']['entities'];
+    $this->assertSame(['Published title', 'Unpublished title'], array_column($entities, 'label'));
+
+    // A site that denies the title field hides the label too, as handle
+    // hints do (tool_test.module).
+    $this->container->get('state')->set('tool_test.deny_node_title', TRUE);
+    $command->runTool('entity_list_output_tool', ['input' => ['{"count":2}'], 'json' => TRUE, 'uid' => $reader->id()]);
+    $content = $output->fetch();
+    $this->assertSame([NULL, NULL], array_column(json_decode($content, TRUE)['outputs']['entities'], 'label'));
+    $this->assertStringNotContainsString('Published title', $content);
   }
 
   /**

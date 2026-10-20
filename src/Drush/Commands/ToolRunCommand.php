@@ -6,12 +6,15 @@ namespace Drupal\tool\Drush\Commands;
 
 use Drupal\Component\Render\PlainTextOutput;
 use Drupal\Component\Serialization\Json;
+use Drupal\Core\Entity\ContentEntityInterface;
+use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\Session\AnonymousUserSession;
 use Drupal\tool\Drush\DrushInvoker;
 use Drupal\tool\Drush\RunErrorType;
 use Drupal\tool\FailureCategory;
+use Drupal\tool\Handle\EntityHandleTransformer;
 use Drupal\tool\Tool\ToolManager;
 use Drupal\tool\Tool\ToolRunner;
 use Drush\Attributes\Argument;
@@ -39,6 +42,8 @@ final class ToolRunCommand extends DrushCommands {
    *   The entity type manager.
    * @param \Drupal\tool\Tool\ToolRunner $toolRunner
    *   The tool runner.
+   * @param \Drupal\tool\Handle\EntityHandleTransformer $entityHandleTransformer
+   *   The entity handle transformer, which owns the entity label rule.
    */
   public function __construct(
     #[Autowire(service: 'plugin.manager.tool')]
@@ -46,6 +51,8 @@ final class ToolRunCommand extends DrushCommands {
     private readonly EntityTypeManagerInterface $entityTypeManager,
     #[Autowire(service: 'tool.runner')]
     private readonly ToolRunner $toolRunner,
+    #[Autowire(service: 'tool.entity_handle_transformer')]
+    private readonly EntityHandleTransformer $entityHandleTransformer,
   ) {
     parent::__construct();
   }
@@ -204,7 +211,7 @@ final class ToolRunCommand extends DrushCommands {
       $result = [
         'success' => $success,
         'message' => $message,
-        'outputs' => $this->serializeOutputs($outputs),
+        'outputs' => $this->serializeOutputs($outputs, $account),
       ];
       $this->io()->writeln(Json::encode($result));
     }
@@ -220,7 +227,7 @@ final class ToolRunCommand extends DrushCommands {
         $this->io()->writeln('');
         $this->io()->writeln('<info>Outputs:</info>');
         foreach ($outputs as $name => $value) {
-          $this->io()->writeln("  <comment>$name:</comment> " . $this->formatOutputValue($value));
+          $this->io()->writeln("  <comment>$name:</comment> " . $this->formatOutputValue($value, $account));
         }
       }
     }
@@ -326,14 +333,16 @@ final class ToolRunCommand extends DrushCommands {
    *
    * @param array $outputs
    *   The output values.
+   * @param \Drupal\Core\Session\AccountInterface $account
+   *   The account the tool ran as.
    *
    * @return array
    *   Serialized outputs.
    */
-  private function serializeOutputs(array $outputs): array {
+  private function serializeOutputs(array $outputs, AccountInterface $account): array {
     $result = [];
     foreach ($outputs as $name => $value) {
-      $value = $this->referenceEntities($value);
+      $value = $this->referenceEntities($value, $account);
       // A map, which Json::encode() writes as an object.
       if ($value instanceof \ArrayObject) {
         $result[$name] = $value;
@@ -377,6 +386,85 @@ final class ToolRunCommand extends DrushCommands {
     else {
       $this->io()->writeln("<error>$message</error>");
     }
+  }
+
+  /**
+   * Format an output value for display.
+   *
+   * @param mixed $value
+   *   The value to format.
+   * @param \Drupal\Core\Session\AccountInterface $account
+   *   The account the tool ran as, which decides whether an entity's label
+   *   is shown.
+   *
+   * @return string
+   *   Formatted string.
+   */
+  private function formatOutputValue(mixed $value, AccountInterface $account): string {
+    $value = $this->referenceEntities($value, $account);
+    if (is_null($value)) {
+      return 'null';
+    }
+    if (is_bool($value)) {
+      return $value ? 'true' : 'false';
+    }
+    // An \ArrayObject is a map, which Json::encode() writes as an object.
+    if (is_array($value) || $value instanceof \ArrayObject) {
+      return Json::encode($value);
+    }
+    if (is_object($value)) {
+      if (method_exists($value, '__toString')) {
+        return (string) $value;
+      }
+      return get_class($value);
+    }
+    return (string) $value;
+  }
+
+  /**
+   * Replaces each entity in an output value with a reference to it.
+   *
+   * An entity's field values can hold secrets, such as a user's password
+   * hash, so an entity leaves the command as its type, ID, UUID and label
+   * only. Entities inside a list or map are replaced too. The label follows
+   * the rule handle hints follow, for the account the tool ran as: the
+   * command prints after the run, so the account is passed in rather than
+   * read from the current user. A content entity goes through
+   * EntityHandleTransformer::getAccessibleLabel(), which also checks field
+   * access on its label field; a config entity has no field access, so its
+   * `view label` operation alone decides, the split JSON:API makes.
+   *
+   * @param mixed $value
+   *   The output value.
+   * @param \Drupal\Core\Session\AccountInterface $account
+   *   The account the tool ran as.
+   *
+   * @return mixed
+   *   The value, with every entity replaced by its reference.
+   */
+  private function referenceEntities(mixed $value, AccountInterface $account): mixed {
+    if ($value instanceof EntityInterface) {
+      $label = match (TRUE) {
+        $value instanceof ContentEntityInterface => $this->entityHandleTransformer->getAccessibleLabel($value, $account),
+        $value->access('view label', $account) => $value->label(),
+        default => NULL,
+      };
+      return [
+        'entity_type' => $value->getEntityTypeId(),
+        'id' => $value->id(),
+        'uuid' => $value->uuid(),
+        'label' => $label === NULL ? NULL : (string) $label,
+      ];
+    }
+    if (is_array($value)) {
+      return array_map(fn (mixed $item): mixed => $this->referenceEntities($item, $account), $value);
+    }
+    // A map keyed from zero arrives wrapped, so it serializes as an object
+    // (#3583073); its members still need the entity replacement.
+    if ($value instanceof \ArrayObject) {
+      return new \ArrayObject(array_map(fn (mixed $item): mixed => $this->referenceEntities($item, $account), $value->getArrayCopy()));
+    }
+    return $value;
   }
 
 }

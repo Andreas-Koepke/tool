@@ -6,6 +6,7 @@ namespace Drupal\Tests\tool\Kernel\Handle;
 
 use Drupal\Core\Plugin\Context\EntityContextDefinition;
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
 use Drupal\tool\Handle\EntityHandleTransformer;
@@ -28,6 +29,8 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
  */
 #[RunTestsInSeparateProcesses]
 class EntityHandleTransformerTest extends KernelTestBase {
+
+  use UserCreationTrait;
 
   /**
    * {@inheritdoc}
@@ -267,6 +270,89 @@ class EntityHandleTransformerTest extends KernelTestBase {
     $this->assertStringContainsString('bundle: article', $result->hint);
     $this->assertStringContainsString('language:', $result->hint);
     $this->assertStringNotContainsString('new, unsaved', $result->hint);
+  }
+
+  /**
+   * Tests a hint leaves out a label the account may not see.
+   *
+   * Field access to the title allows it on an unpublished node, but the
+   * entity's view label operation does not, so the hint keeps the identity
+   * lines and drops the label.
+   *
+   * @covers ::transformOutput
+   * @covers ::getAccessibleLabel
+   */
+  public function testHintLeavesOutLabelTheAccountMayNotSee(): void {
+    // The first account is uid 1, which passes every check.
+    $this->createUser();
+    $author = $this->createUser(['access content']);
+    $unpublished = Node::create([
+      'type' => 'article',
+      'title' => 'Unpublished title',
+      'uid' => $author->id(),
+      'status' => 0,
+    ]);
+    $unpublished->save();
+    $published = Node::create([
+      'type' => 'article',
+      'title' => 'Published title',
+      'uid' => $author->id(),
+      'status' => 1,
+    ]);
+    $published->save();
+
+    $this->setCurrentUser($this->createUser(['access content']));
+    $this->assertTrue($unpublished->get('title')->access('view'), 'Field access alone would allow the title.');
+    $hint = $this->transformer->transformOutput('entity', $unpublished)->hint;
+    $this->assertStringContainsString('id: ' . $unpublished->id(), $hint);
+    $this->assertStringNotContainsString('label:', $hint);
+    $this->assertStringNotContainsString('Unpublished title', $hint);
+    $this->assertStringContainsString('label: Published title', $this->transformer->transformOutput('entity', $published)->hint);
+
+    // The check is for the account given, the current user by default.
+    $this->assertNull($this->transformer->getAccessibleLabel($unpublished));
+    $this->assertSame('Unpublished title', $this->transformer->getAccessibleLabel($unpublished, $this->createUser(['bypass node access'])));
+  }
+
+  /**
+   * Tests a hint leaves out a label whose field the account may not see.
+   *
+   * The node passes view label, but a site denies its title field, so the
+   * label stays hidden as the field is (tool_test.module).
+   *
+   * @covers ::getAccessibleLabel
+   */
+  public function testHintLeavesOutLabelWhoseFieldIsHidden(): void {
+    $this->createUser();
+    $node = Node::create(['type' => 'article', 'title' => 'Published title', 'status' => 1]);
+    $node->save();
+    $this->setCurrentUser($this->createUser(['access content']));
+    $this->assertStringContainsString('label: Published title', $this->transformer->transformOutput('entity', $node)->hint);
+
+    $this->container->get('state')->set('tool_test.deny_node_title', TRUE);
+    $this->assertTrue($node->access('view label'));
+    $hint = $this->transformer->transformOutput('entity', $node)->hint;
+    $this->assertStringContainsString('id: ' . $node->id(), $hint);
+    $this->assertStringNotContainsString('Published title', $hint);
+    $this->assertNull($this->transformer->getAccessibleLabel($node));
+  }
+
+  /**
+   * Tests a user's label follows its view label operation.
+   *
+   * A user has no label field, so view label alone decides, and core allows
+   * it for every account: the name shows although the profile does not.
+   *
+   * @covers ::getAccessibleLabel
+   */
+  public function testUserLabelFollowsViewLabel(): void {
+    $this->createUser();
+    $subject = $this->createUser([], 'subject_name');
+    $this->setCurrentUser($this->createUser(['access content']));
+
+    $this->assertFalse($subject->access('view'));
+    $this->assertSame('subject_name', $this->transformer->getAccessibleLabel($subject));
+    $this->assertStringContainsString('label: subject_name', $this->transformer->transformOutput('account', $subject)->hint);
   }
 
   /**

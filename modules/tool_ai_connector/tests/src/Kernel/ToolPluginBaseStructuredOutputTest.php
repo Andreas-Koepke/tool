@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\Tests\tool_ai_connector\Kernel;
 
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\ai\Service\FunctionCalling\StructuredExecutableFunctionCallInterface;
 use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
@@ -19,6 +20,8 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
  */
 #[RunTestsInSeparateProcesses]
 final class ToolPluginBaseStructuredOutputTest extends KernelTestBase {
+
+  use UserCreationTrait;
 
   /**
    * {@inheritdoc}
@@ -75,6 +78,18 @@ final class ToolPluginBaseStructuredOutputTest extends KernelTestBase {
     $this->functionCallManager = $this->container->get('plugin.manager.ai.function_calls');
     $this->definitionSerializer = $this->container->get('tool.definition_serializer');
     $this->handleStore = $this->container->get('tool.handle_store');
+  }
+
+  /**
+   * Makes the current user an account that may view published content.
+   *
+   * A hint carries an entity's label only for an account that passes its
+   * view label check (#3583108).
+   */
+  private function setUpViewingAccount(): void {
+    // The first account is uid 1, which would pass every check.
+    $this->createUser();
+    $this->setCurrentUser($this->createUser(['access content']));
   }
 
   /**
@@ -523,6 +538,7 @@ final class ToolPluginBaseStructuredOutputTest extends KernelTestBase {
    * metadata, rather than one hint per entity.
    */
   public function testEntityListOutputProducesBatchHint(): void {
+    $this->setUpViewingAccount();
     $node1 = Node::create([
       'type' => 'article',
       'title' => 'First article',
@@ -571,7 +587,7 @@ final class ToolPluginBaseStructuredOutputTest extends KernelTestBase {
     $this->assertStringContainsString('id: ' . $node2->id(), $message);
     $this->assertStringContainsString('id: ' . $node3->id(), $message);
 
-    // Labels should be included (access is granted in test).
+    // Labels are included: the current account may view the nodes.
     $this->assertStringContainsString('label: First article', $message);
     $this->assertStringContainsString('label: Second article', $message);
     $this->assertStringContainsString('label: Third article', $message);
@@ -643,6 +659,7 @@ final class ToolPluginBaseStructuredOutputTest extends KernelTestBase {
    * whose item is bare, as the item of a converted multiple output is.
    */
   public function testListOutputDefinitionProducesBatchHint(): void {
+    $this->setUpViewingAccount();
     $node1 = Node::create([
       'type' => 'article',
       'title' => 'List Node 1',

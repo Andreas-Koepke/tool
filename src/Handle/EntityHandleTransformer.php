@@ -7,6 +7,7 @@ namespace Drupal\tool\Handle;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Plugin\Context\ContextDefinitionInterface;
+use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\TypedData\DataDefinitionInterface;
 use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\TypedData\InputDefinitionInterface;
@@ -266,21 +267,35 @@ class EntityHandleTransformer {
   }
 
   /**
-   * Gets the entity label if the user has view access to the label field.
+   * Gets the entity label if the account may see it.
+   *
+   * The account must pass the entity's `view label` operation, as core asks
+   * before it prints a label it does not otherwise show (an entity reference
+   * label, an autocomplete value); handlers without a dedicated operation
+   * answer it with `view`, so the title of an unpublished node stays hidden.
+   * Where the label is read from a field, the account must also pass field
+   * access on it, so a site that hides the field hides the label; JSON:API
+   * checks both for a label-only resource as well. An entity type without a
+   * label field, such as the user entity, has only the entity check.
+   *
+   * Handle hints are built while the tool runner has made the run-as account
+   * the current user, so they omit the account. Drush prints after the run
+   * and passes the account the tool ran as.
    *
    * @param \Drupal\Core\Entity\ContentEntityInterface $entity
    *   The entity to get the label from.
+   * @param \Drupal\Core\Session\AccountInterface|null $account
+   *   (optional) The account to check for; the current user by default.
    *
    * @return string|null
-   *   The entity label, or NULL if no label key exists or access is denied.
+   *   The entity label, or NULL when it is empty or access is denied.
    */
-  public function getAccessibleLabel(ContentEntityInterface $entity): ?string {
-    $label_key = $entity->getEntityType()->getKey('label');
-    if (!$label_key || !$entity->hasField($label_key)) {
+  public function getAccessibleLabel(ContentEntityInterface $entity, ?AccountInterface $account = NULL): ?string {
+    if (!$entity->access('view label', $account)) {
       return NULL;
     }
-
-    if (!$entity->get($label_key)->access('view')) {
+    $label_key = $entity->getEntityType()->getKey('label');
+    if ($label_key && $entity->hasField($label_key) && !$entity->get($label_key)->access('view', $account)) {
       return NULL;
     }
 

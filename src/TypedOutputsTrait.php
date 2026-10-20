@@ -42,6 +42,13 @@ trait TypedOutputsTrait {
    */
   public function setOutputValue(string $name, mixed $value): static {
     $definition = $this->getOutputDefinition($name);
+    if ($value === NULL && !$definition->isRequired() && !$definition->isNullable()) {
+      // Null means absence unless the output carries null as a value, so an
+      // optional output set to NULL is left out: not stored, not sent, and
+      // read back as its default (#3583043).
+      unset($this->outputs[$name]);
+      return $this;
+    }
     $this->outputs[$name] = $value === NULL
       ? NULL
       : $this->getTypedDataManager()->create(EffectiveDataDefinition::createFrom($definition), $value);
@@ -122,11 +129,15 @@ trait TypedOutputsTrait {
   public function validateOutputs(): ConstraintViolationList {
     $violations = new ConstraintViolationList();
     foreach ($this->getOutputDefinitions() as $name => $definition) {
-      $stored = $this->outputs[$name] ?? NULL;
+      $provided = array_key_exists($name, $this->outputs);
+      $stored = $provided ? $this->outputs[$name] : NULL;
       if ($stored === NULL) {
-        // Never set, or explicitly set to NULL: value-less either way. The
-        // output's name rides on the path, as an input's does (#3583085).
-        if ($definition->isRequired()) {
+        // Never set, or set to NULL. A required output that carries null
+        // counts as provided once it is set; a required one that does not
+        // is not provided either way; an optional one is simply absent
+        // (#3583043). The output's name rides on the path, as an input's
+        // does (#3583085).
+        if ($definition->isRequired() && !($provided && $definition->isNullable())) {
           $violations->add(new ConstraintViolation(
             new TranslatableMarkup('This output is required but was not provided.'),
             '',
@@ -168,7 +179,12 @@ trait TypedOutputsTrait {
    */
   private function validateOutputValue(OutputDefinitionInterface $definition, mixed $value): ConstraintViolationList {
     $violations = new ConstraintViolationList();
-    if (!$definition->isRequired() && $value === NULL) {
+    // A nested NULL is valid where the definition carries null, and reads
+    // as absence on an optional property, which the output transform leaves
+    // out of the sent value. A required one that does not carry null
+    // reaches typed data's NotNull; an item slot is always required, so a
+    // null item fails unless the item definition is nullable (#3583043).
+    if ($value === NULL && ($definition->isNullable() || !$definition->isRequired())) {
       return $violations;
     }
     if ($definition->isMultiple() && is_array($value)) {

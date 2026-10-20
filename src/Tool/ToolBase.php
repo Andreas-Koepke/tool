@@ -448,6 +448,12 @@ abstract class ToolBase extends PluginBase implements ToolInterface, ContainerFa
         $transformed_values[$name] = $value;
         continue;
       }
+      // An optional output holding null is absent, not a null value, unless
+      // the output carries null; it is left out the way execute() left it
+      // unset (#3583043).
+      if ($value === NULL && !$output_definitions[$name]->isRequired() && !$output_definitions[$name]->isNullable()) {
+        continue;
+      }
       $output_event = new ToolOutputTransformEvent($name, $value, $this, $this->invoker, $output_definitions[$name]);
       $this->eventDispatcher->dispatch($output_event);
       $transformed_values[$name] = $output_event->getValue();

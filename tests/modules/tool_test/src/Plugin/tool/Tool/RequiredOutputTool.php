@@ -36,7 +36,7 @@ use Drupal\tool\TypedData\OutputDefinition;
       data_type: 'string',
       label: new TranslatableMarkup('Mode'),
       description: new TranslatableMarkup('One of complete, omit, null, invalid, or url_object.'),
-      constraints: ['Choice' => ['choices' => ['complete', 'omit', 'null', 'invalid', 'url_object']]],
+      constraints: ['Choice' => ['choices' => ['complete', 'omit', 'null', 'invalid', 'url_object', 'null_link']]],
     ),
   ],
   output_definitions: [
@@ -65,6 +65,7 @@ final class RequiredOutputTool extends ToolBase {
       'null' => ['answer' => NULL],
       'invalid' => ['answer' => ['not' => 'a string']],
       'url_object' => ['answer' => 'forty-two', 'link' => Url::fromRoute('<front>')],
+      'null_link' => ['answer' => 'forty-two', 'link' => NULL],
     };
     return ExecutableResult::success(
       new TranslatableMarkup('Required output tool executed.'),

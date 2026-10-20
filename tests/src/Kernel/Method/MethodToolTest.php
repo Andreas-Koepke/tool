@@ -1011,7 +1011,8 @@ final class MethodToolTest extends KernelTestBase {
 
     $filter = $definitions['fixture.filter_tags'];
     $this->assertFalse($filter->getInputDefinition('tags')->isRequired());
-    $this->assertFalse($filter->getOutputDefinition('result')->isRequired());
+    $this->assertTrue($filter->getOutputDefinition('result')->isRequired(), 'A nullable return is always present (#3583043).');
+    $this->assertTrue($filter->getOutputDefinition('result')->isNullable());
 
     $chosen = $definitions['fixture.chosen_tags']->getOutputDefinition('result');
     $this->assertInstanceOf(MapOutputDefinition::class, $chosen);
@@ -1451,7 +1452,8 @@ final class MethodToolTest extends KernelTestBase {
     $this->assertSame('The album title.', (string) $properties['title']->getDescription());
     $this->assertSame('integer', $properties['year']->getDataType());
     $this->assertSame('any', $properties['parent']->getDataType(), 'A self reference stops the recursion.');
-    $this->assertFalse($properties['parent']->isRequired());
+    $this->assertTrue($properties['parent']->isRequired(), 'A nullable member is always present (#3583043).');
+    $this->assertTrue($properties['parent']->isNullable());
 
     $images = $properties['images'];
     $this->assertInstanceOf(ListOutputDefinition::class, $images);
@@ -1464,8 +1466,10 @@ final class MethodToolTest extends KernelTestBase {
     $this->assertSame(['title', 'url', 'caption', 'date', 'credit', 'has_caption', 'width', 'expensive'], array_keys($image));
     $this->assertSame('uri', $image['url']->getDataType());
     $this->assertStringStartsWith("The image's own page.", (string) $image['url']->getDescription());
-    $this->assertFalse($image['caption']->isRequired());
-    $this->assertFalse($image['credit']->isRequired());
+    $this->assertTrue($image['caption']->isRequired(), 'A nullable member is always present and may be null.');
+    $this->assertTrue($image['caption']->isNullable());
+    $this->assertFalse($image['credit']->isRequired(), 'A member marked omit_when_null is optional and never null.');
+    $this->assertFalse($image['credit']->isNullable());
     $this->assertSame('boolean', $image['has_caption']->getDataType());
 
     $this->setUpCurrentUser([], ['access content']);
@@ -1611,7 +1615,8 @@ final class MethodToolTest extends KernelTestBase {
     $properties = $covers->getItemDefinition()->getPropertyDefinitions();
     $this->assertSame(['title', 'caption', 'url', 'date', 'credit'], array_keys($properties), 'Only the listed members, in order.');
     $this->assertSame('timestamp', $properties['date']->getDataType());
-    $this->assertFalse($properties['date']->isRequired(), 'A data_type refinement keeps the nullability of the getter.');
+    $this->assertTrue($properties['date']->isRequired(), 'A data_type refinement keeps the nullability of the getter: present and nullable.');
+    $this->assertTrue($properties['date']->isNullable());
     $this->assertSame('Where the image lives.', (string) $properties['url']->getDescription(), 'The call site refined the description.');
     $this->assertSame('uri', $properties['url']->getDataType(), 'The class attribute still applies where the call site is silent.');
     $this->assertSame(['type' => 'text/html'], $properties['caption']->getConstraint('MediaType'));

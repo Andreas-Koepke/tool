@@ -150,9 +150,6 @@ final class EffectiveDataDefinition {
    * @param \Drupal\Core\TypedData\DataDefinitionInterface $effective
    *   The freshly rebuilt definition, or the item definition of the list
    *   wrapping a multiple declared definition.
-   *
-   * @internal
-   *   Rebuild plumbing for createFrom(); not part of the supported API.
    */
   private static function copyPropertyDefinitions(DataDefinitionInterface $declared, DataDefinitionInterface $effective): void {
     if ($declared instanceof MapDataDefinition && $effective instanceof MapDataDefinition) {

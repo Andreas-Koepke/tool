@@ -39,6 +39,9 @@ class EffectiveDataDefinitionTest extends KernelTestBase {
     $this->assertSame(['Range' => ['min' => 1]], $definition->getConstraints());
 
     $data_definition = EffectiveDataDefinition::createFrom($definition);
+    $this->assertSame(['Range' => ['min' => 1]], $definition->getConstraints());
+    $this->assertTrue($definition->isRequired());
+    $this->assertNotSame($data_definition, EffectiveDataDefinition::createFrom($definition));
     $this->assertNotSame($definition, $data_definition);
     $constraints = $data_definition->getConstraints();
     $this->assertArrayHasKey('PrimitiveType', $constraints);

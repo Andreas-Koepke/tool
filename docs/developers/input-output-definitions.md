@@ -10,7 +10,7 @@ Inputs are declared with `InputDefinition`, a typed-data definition (it extends
 core's `DataDefinition`). Its constructor takes:
 
 | Argument | Default | Purpose |
-|---|---|---|
+| --- | --- | --- |
 | `data_type` | required | The typed data type, for example `string`, `integer`, `boolean`, `email`, `entity`. |
 | `label` | required | Human readable label. |
 | `description` | required | What the input is for. |
@@ -227,7 +227,7 @@ the type, how to extract a submitted value, and how to build a config schema
 definition for it. The module ships adapters for:
 
 | Adapter | Types it handles |
-|---|---|
+| --- | --- |
 | `StringAdapter` | Strings. |
 | `TextAdapter` | Long text. |
 | `NumberAdapter` | Integers and floats. |
@@ -246,10 +246,10 @@ for a given data definition.
 ### Which data definition to pass
 
 An input or output definition is a data definition in its own right, but it
-reports only what the tool author declared. The adapter manager and
-`TypedDataManager::create()` want the *effective* definition — the one a value is
-actually stored and validated against, rebuilt from the typed data registry with
-the author's constraints merged in. Build it with
+reports only what the tool author declared. `TypedDataManager::create()` needs
+the *effective* definition — the one a value is actually stored and validated
+against, rebuilt from the typed data registry with the author's constraints
+merged in. Build it with
 `EffectiveDataDefinition::createFrom()`, which returns a fresh core definition and
 never modifies the declared one:
 
@@ -265,10 +265,12 @@ $typed_data = \Drupal::typedDataManager()->create($effective, $value, 'nodes');
 $element = $adapter->formElement($typed_data, $element, $subform_state);
 ```
 
-A definition that still reports `multiple: TRUE` rebuilds as a *list* of its data
-type, so the adapter resolved from the effective definition is `ListAdapter` and
-not the scalar adapter its declared data type would suggest. Resolving from the
-declared definition there gives the wrong widget.
+Adapters match on data type, so the declared and effective definitions resolve
+to the same adapter. The effective definition matters when creating typed data:
+a plain `'map'`- or `'list'`-typed `InputDefinition` is not a `MapDataDefinition`
+or `ListDataDefinition`, and the declared definition carries none of the
+typed-data defaults (`PrimitiveType`, `NotNull`, entity type and bundle) that
+validation of the widget's value relies on.
 
 `EffectiveDataDefinition::createFrom()` replaces the `getDataDefinition()` method
 removed from the input and output definition interfaces in

@@ -71,7 +71,7 @@ final class DatetimeAdapterTest extends KernelTestBase {
   /**
    * Tests a submitted date and time reach the tool in the declared format.
    */
-  public function testSubmitPassesDatetimes(): void {
+  public function testSubmitPassesDateAndTime(): void {
     $form_state = new FormState();
     $form_state->setValues([
       'published_at' => ['value' => ['date' => '2026-10-23', 'time' => '14:30:00']],
@@ -93,7 +93,7 @@ final class DatetimeAdapterTest extends KernelTestBase {
   }
 
   /**
-   * Tests empty optional datetimes reach the tool as NULL.
+   * Tests empty optional datetime inputs reach the tool as NULL.
    */
   public function testSubmitEmptyPassesNull(): void {
     $form_state = new FormState();

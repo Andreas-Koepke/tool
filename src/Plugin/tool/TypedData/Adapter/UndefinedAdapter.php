@@ -33,10 +33,20 @@ final class UndefinedAdapter extends TypedDataAdapterBase {
    * {@inheritdoc}
    */
   public function formElement(TypedDataInterface $data, array $element, SubformStateInterface $form_state): array {
+    // A warning, so an input the form cannot take is not missed (#3583117).
     $form['content'] = [
-      '#type' => 'markup',
-      '#markup' => $this->t('This data type "%type" is not defined.', ['%type' => $data->getDataDefinition()->getDataType()]),
-      '#disabled' => $data->getDataDefinition()->isReadOnly(),
+      '#theme' => 'status_messages',
+      '#message_list' => [
+        'warning' => [
+          $this->t('%label cannot be set here: the data type %type has no form widget.', [
+            '%label' => $data->getDataDefinition()->getLabel(),
+            '%type' => $data->getDataDefinition()->getDataType(),
+          ]),
+        ],
+      ],
+      '#status_headings' => [
+        'warning' => $this->t('Warning message'),
+      ],
     ];
     return $form;
   }

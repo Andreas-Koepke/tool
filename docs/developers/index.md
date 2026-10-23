@@ -63,8 +63,9 @@ $result = $invocation->getResult();
 An explicit `account:` argument means "run as": the runner switches the
 current user for the duration, so access, per-result filtering, and
 attribution all see one identity. The returned invocation carries the
-result, the formatted result (message, hints, wire-shaped values), and the
-input values as the transform pipeline resolved them.
+result, the formatted result (message, hints, wire-shaped values), the
+output values in their PHP form (`getOutputValue()`, `getOutputValues()`),
+and the input values as the transform pipeline resolved them.
 
 An invoker that drives the stages itself - such as the Explorer's execute
 form, which builds widgets and collects values interactively - follows the

@@ -14,8 +14,9 @@ use Drupal\tool\ToolResultInterface;
  *
  * ToolRunner::run() returns one of these for every call, denied or
  * completed: the result, the formatted result the wire consumers read
- * (message, hints, transformed context values), and the resolved input
- * values as the transform pipeline left them.
+ * (message, hints, transformed context values), the output values in their
+ * PHP form for in-process consumers, and the resolved input values as the
+ * transform pipeline left them.
  *
  * In this phase the invocation is a view over the tool instance the runner
  * drove (https://git.drupalcode.org/project/tool/-/work_items/3583078,
@@ -153,6 +154,65 @@ final class ToolInvocation {
       throw new \BadMethodCallException('The call was denied before the tool was instantiated; no input was processed.');
     }
     return $this->tool->getInputDefinitions();
+  }
+
+  /**
+   * Gets an output value in its PHP form.
+   *
+   * The value the tool set, not the wire-shaped one the formatted result
+   * carries: an entity stays an entity and a timestamp an integer, for
+   * in-process consumers such as ECA that work with real objects. An
+   * optional output the tool did not set reads as its default.
+   *
+   * @throws \BadMethodCallException
+   *   When the call was denied before the tool was instantiated.
+   * @throws \Drupal\Component\Plugin\Exception\ContextException
+   *   When the output is not declared, or is required and was not set. A
+   *   call that did not reach execute() set no outputs.
+   *
+   * @see \Drupal\tool\TypedOutputsInterface::getOutputValue()
+   */
+  public function getOutputValue(string $name): mixed {
+    if ($this->tool === NULL) {
+      throw new \BadMethodCallException('The call was denied before the tool was instantiated; no output was produced.');
+    }
+    return $this->tool->getOutputValue($name);
+  }
+
+  /**
+   * Gets all output values in their PHP form, keyed by output name.
+   *
+   * @return array<string, mixed>
+   *   The output values, as getOutputValue() reads each one.
+   *
+   * @throws \BadMethodCallException
+   *   When the call was denied before the tool was instantiated.
+   * @throws \Drupal\Component\Plugin\Exception\ContextException
+   *   When a required output was not set.
+   *
+   * @see \Drupal\tool\TypedOutputsInterface::getOutputValues()
+   */
+  public function getOutputValues(): array {
+    if ($this->tool === NULL) {
+      throw new \BadMethodCallException('The call was denied before the tool was instantiated; no output was produced.');
+    }
+    return $this->tool->getOutputValues();
+  }
+
+  /**
+   * Gets the output definitions.
+   *
+   * @return \Drupal\tool\TypedData\OutputDefinitionInterface[]
+   *   The output definitions, keyed by name.
+   *
+   * @throws \BadMethodCallException
+   *   When the call was denied before the tool was instantiated.
+   */
+  public function getOutputDefinitions(): array {
+    if ($this->tool === NULL) {
+      throw new \BadMethodCallException('The call was denied before the tool was instantiated; no output was produced.');
+    }
+    return $this->tool->getOutputDefinitions();
   }
 
 }

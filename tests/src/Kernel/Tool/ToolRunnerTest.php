@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\Tests\tool\Kernel\Tool;
 
 use ColinODell\PsrTestLogger\TestLogger;
+use Drupal\Component\Plugin\Exception\ContextException;
 use Drupal\Component\Plugin\Exception\PluginNotFoundException;
 use Drupal\Component\Render\PlainTextOutput;
 use Drupal\Core\Logger\RfcLogLevel;
@@ -297,6 +298,62 @@ final class ToolRunnerTest extends KernelTestBase {
     $this->assertSame('Done.', (string) $invocation->getResult()->getMessage());
     $this->assertSame('probe', $invocation->getInputValue('subject'));
     $this->assertSame([], $invocation->getFormattedResult()->getContextValues());
+  }
+
+  /**
+   * Tests the output values are read in their PHP form, not the wire form.
+   */
+  public function testOutputValuesKeepTheirPhpForm(): void {
+    $invocation = $this->container->get('tool.runner')
+      ->run('timestamp_output_tool');
+
+    $this->assertSame('19.99', $invocation->getFormattedResult()->getContextValues()['amount']);
+    $this->assertSame(19.99, $invocation->getOutputValue('amount'));
+    $this->assertSame(1785606907, $invocation->getOutputValue('occurred_at'));
+    $this->assertSame(['last_seen' => 1785606907], $invocation->getOutputValues()['summary']);
+    $this->assertArrayHasKey('occurred_at', $invocation->getOutputDefinitions());
+  }
+
+  /**
+   * Tests a call stopped before execute() has set no outputs.
+   */
+  public function testOutputValuesBeforeExecute(): void {
+    $invocation = $this->container->get('tool.runner')
+      ->run('required_output_tool', ['mode' => 'unknown']);
+
+    $this->assertFalse($invocation->hasExecuted());
+    $this->assertArrayHasKey('answer', $invocation->getOutputDefinitions());
+    $this->assertNull($invocation->getOutputValue('link'), 'An optional output reads as its default.');
+    $this->expectException(ContextException::class);
+    $invocation->getOutputValue('answer');
+  }
+
+  /**
+   * Tests the output readers throw for a call denied before instantiation.
+   *
+   * @dataProvider outputReaders
+   */
+  #[DataProvider('outputReaders')]
+  public function testOutputValuesNeedAnInstance(string $method, array $arguments): void {
+    $this->setCurrentUser($this->createUser());
+
+    $invocation = $this->container->get('tool.runner')
+      ->run('declared_permission_tool', ['subject' => 'probe']);
+
+    $this->expectException(\BadMethodCallException::class);
+    $invocation->$method(...$arguments);
+  }
+
+  /**
+   * The invocation's output readers.
+   *
+   * @return iterable<string, array{string, array}>
+   *   The method name and its arguments.
+   */
+  public static function outputReaders(): iterable {
+    yield 'getOutputValue' => ['getOutputValue', ['answer']];
+    yield 'getOutputValues' => ['getOutputValues', []];
+    yield 'getOutputDefinitions' => ['getOutputDefinitions', []];
   }
 
   /**

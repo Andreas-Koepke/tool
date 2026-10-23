@@ -15,6 +15,8 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests FileInputNormalizer.
+ *
+ * @group tool
  */
 #[Group('tool')]
 #[CoversClass(FileInputNormalizer::class)]

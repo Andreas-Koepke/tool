@@ -15,6 +15,8 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests the FileAdapter typed data adapter plugin.
+ *
+ * @group tool
  */
 #[Group('tool')]
 #[CoversClass(FileAdapter::class)]

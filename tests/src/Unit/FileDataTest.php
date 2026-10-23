@@ -13,6 +13,8 @@ use PHPUnit\Framework\Attributes\Group;
 
 /**
  * Tests FileData typed data plugin.
+ *
+ * @group tool
  */
 #[Group('tool')]
 #[CoversClass(FileData::class)]

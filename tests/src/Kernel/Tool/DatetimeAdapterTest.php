@@ -159,11 +159,11 @@ final class DatetimeAdapterTest extends KernelTestBase {
    * Tests an input without a widget is named in a warning.
    */
   public function testInputWithoutWidgetShowsWarning(): void {
-    [, $form] = $this->buildRequiredUriForm(new FormState());
+    [, $form] = $this->buildRequiredBinaryForm(new FormState());
 
-    $this->assertSame('status_messages', $form['link']['content']['#theme']);
-    $warnings = array_map('strval', $form['link']['content']['#message_list']['warning']);
-    $this->assertSame(['<em class="placeholder">Link</em> cannot be set here: the data type <em class="placeholder">uri</em> has no form widget.'], $warnings);
+    $this->assertSame('status_messages', $form['payload']['content']['#theme']);
+    $warnings = array_map('strval', $form['payload']['content']['#message_list']['warning']);
+    $this->assertSame(['<em class="placeholder">Payload</em> cannot be set here: the data type <em class="placeholder">binary</em> has no form widget.'], $warnings);
   }
 
   /**
@@ -174,11 +174,11 @@ final class DatetimeAdapterTest extends KernelTestBase {
    */
   public function testRequiredInputWithoutWidgetFailsValidation(): void {
     $form_state = new FormState();
-    [$form_object, $form] = $this->buildRequiredUriForm($form_state);
+    [$form_object, $form] = $this->buildRequiredBinaryForm($form_state);
 
     $form_object->validateConfigurationForm($form, $form_state);
 
-    $this->assertSame(['link' => 'Link field is required.'], array_map('strval', $form_state->getErrors()));
+    $this->assertSame(['payload' => 'Payload field is required.'], array_map('strval', $form_state->getErrors()));
   }
 
   /**
@@ -190,12 +190,12 @@ final class DatetimeAdapterTest extends KernelTestBase {
    */
   public function testErrorWithinInputIsNotRepeated(): void {
     $form_state = new FormState();
-    [$form_object, $form] = $this->buildRequiredUriForm($form_state);
-    $form_state->setErrorByName('link][entity_id', 'Select an entity.');
+    [$form_object, $form] = $this->buildRequiredBinaryForm($form_state);
+    $form_state->setErrorByName('payload][entity_id', 'Select an entity.');
 
     $form_object->validateConfigurationForm($form, $form_state);
 
-    $this->assertSame(['link][entity_id' => 'Select an entity.'], array_map('strval', $form_state->getErrors()));
+    $this->assertSame(['payload][entity_id' => 'Select an entity.'], array_map('strval', $form_state->getErrors()));
   }
 
   /**
@@ -210,9 +210,9 @@ final class DatetimeAdapterTest extends KernelTestBase {
   }
 
   /**
-   * Builds the execute form for a tool whose only input is a required uri.
+   * Builds the execute form for a tool whose only input is required binary.
    *
-   * No adapter renders a widget for a uri input.
+   * No adapter renders a widget for binary data.
    *
    * @param \Drupal\Core\Form\FormState $form_state
    *   The form state to build with.
@@ -220,10 +220,10 @@ final class DatetimeAdapterTest extends KernelTestBase {
    * @return array{0: \Drupal\tool\Form\ExecuteToolPluginForm, 1: array}
    *   The form object and the built form.
    */
-  private function buildRequiredUriForm(FormState $form_state): array {
+  private function buildRequiredBinaryForm(FormState $form_state): array {
     $tool = $this->container->get('plugin.manager.tool')->createInstance('plain_structure_tool');
     $tool->setInputDefinitions([
-      'link' => new InputDefinition(data_type: 'uri', label: 'Link', description: 'A link.', required: TRUE),
+      'payload' => new InputDefinition(data_type: 'binary', label: 'Payload', description: 'A payload.', required: TRUE),
     ]);
     $form_object = ExecuteToolPluginForm::create($this->container);
     $form_object->setPlugin($tool);
@@ -231,7 +231,7 @@ final class DatetimeAdapterTest extends KernelTestBase {
     // The form is not run through the form builder, so give the subform
     // extraction the #parents it would have been processed with.
     $form['#parents'] = [];
-    $form['link']['#parents'] = ['link'];
+    $form['payload']['#parents'] = ['payload'];
     return [$form_object, $form];
   }
 

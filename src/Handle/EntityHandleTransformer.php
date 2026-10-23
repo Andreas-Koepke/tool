@@ -218,6 +218,7 @@ class EntityHandleTransformer {
       $description,
       $definition->isRequired(),
       $definition->isMultiple(),
+      nullable: $definition->isNullable(),
     );
   }
 

@@ -443,6 +443,11 @@ class EntityHandleTransformerTest extends KernelTestBase {
     $this->assertEquals('Loaded entity', (string) $result->getLabel());
     $this->assertSame('The loaded node. (returns a handle for use in subsequent tool calls)', (string) $result->getDescription());
     $this->assertTrue($result->isRequired());
+    $this->assertFalse($result->isNullable());
+
+    // A handle carries null when the entity output does (#3583120).
+    $nullable = new EntityOutputDefinition('node', 'Loaded entity', 'The loaded node.', required: FALSE, nullable: TRUE);
+    $this->assertTrue($this->transformer->transformOutputDefinition($nullable)->isNullable());
   }
 
   /**

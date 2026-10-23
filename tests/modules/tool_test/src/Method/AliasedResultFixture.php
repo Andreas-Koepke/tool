@@ -13,6 +13,9 @@ use Drupal\tool\ExecutableResult as Result;
  */
 final class AliasedResultFixture {
 
+  // The alias is the point of the fixture.
+  // phpcs:disable Drupal.Commenting.DataTypeNamespace.DataTypeNamespace
+
   /**
    * Counts the words of a text.
    *
@@ -23,5 +26,7 @@ final class AliasedResultFixture {
   public function countWords(string $text): Result {
     return Result::success(new TranslatableMarkup('Counted.'), ['count' => str_word_count($text)]);
   }
+
+  // phpcs:enable Drupal.Commenting.DataTypeNamespace.DataTypeNamespace
 
 }

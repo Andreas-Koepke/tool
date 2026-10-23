@@ -378,7 +378,7 @@ Or document what the result publishes as the type argument of `@return`, and
 the outputs are inferred from it the way they are from a plain return type:
 an array shape is one output per key, any other type is the single output.
 `#[ToolOutput]` refines them as usual, `members` included, and value objects,
-enums, and dates in the result are normalized:
+enums, and dates in the result are normalized, on a failure too:
 
 ```php
 /**

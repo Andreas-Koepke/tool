@@ -731,9 +731,21 @@ final class TypedMethodDescriber {
 
   /**
    * The T of "@return ExecutableResult<T>", or NULL when not documented.
+   *
+   * The native return type already pins the class, so the name before "<" is
+   * not checked, and an import alias reads like the fully qualified name.
+   *
+   * @throws \Drupal\Component\Plugin\Exception\InvalidPluginDefinitionException
+   *   When a space before "<" left the type argument in the description.
    */
   private function resultDocType(MethodDocBlock $doc, string $where, string $tool_id): ?DocType {
-    if ($doc->returnType === NULL || !preg_match('/^\\\\?(?:[A-Za-z0-9_]+\\\\)*ExecutableResult<(.+)>$/s', trim($doc->returnType), $matches)) {
+    if ($doc->returnType === NULL) {
+      return NULL;
+    }
+    if (str_starts_with($doc->returnDescription, '<')) {
+      throw new InvalidPluginDefinitionException($tool_id, "The @return of $where has a space before its type argument. Write it as \"ExecutableResult<...>\".");
+    }
+    if (!preg_match('/^[^<\\s]+<(.+)>$/s', trim($doc->returnType), $matches)) {
       return NULL;
     }
     return $this->parseDocType($matches[1], "the outputs of $where", $tool_id);

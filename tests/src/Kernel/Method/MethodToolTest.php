@@ -28,6 +28,7 @@ use Drupal\tool\TypedData\MapInputDefinition;
 use Drupal\tool\Tool\ToolManager;
 use Drupal\tool\Tool\ToolOperation;
 use Drupal\tool_test\Method\Album;
+use Drupal\tool_test\Method\AliasedResultFixture;
 use Drupal\tool_test\Method\AlbumLister;
 use Drupal\tool_test\Method\AmbiguousReturnFixture;
 use Drupal\tool_test\Method\BundleClassFixture;
@@ -65,6 +66,7 @@ use Drupal\tool_test\Method\OmitOnRequiredFixture;
 use Drupal\tool_test\Method\OptionalEntityAccessFixture;
 use Drupal\tool_test\Method\PermissionSyntaxFixture;
 use Drupal\tool_test\Method\SeveralOutputsResultFixture;
+use Drupal\tool_test\Method\SpacedResultFixture;
 use Drupal\tool_test\Method\Shelf;
 use Drupal\tool_test\Method\ShortClassNameFixture;
 use Drupal\tool_test\Method\StaffAccount;
@@ -863,6 +865,26 @@ final class MethodToolTest extends KernelTestBase {
     $this->expectException(InvalidPluginDefinitionException::class);
     $this->expectExceptionMessage(SeveralOutputsResultFixture::class . '::count() declares several outputs, so the type argument of its @return ExecutableResult must be an array shape with one key per output.');
     $builder->build(['fixture' => SeveralOutputsResultFixture::class]);
+  }
+
+  /**
+   * The native return type pins the class before "<", so an alias reads.
+   */
+  public function testAliasedResultTypesItsOutputs(): void {
+    $definitions = $this->createBuilder()->build(['fixture' => AliasedResultFixture::class]);
+    $outputs = $definitions['fixture.count_words_aliased']->getOutputDefinitions();
+    $this->assertSame(['count'], array_keys($outputs));
+    $this->assertSame('integer', $outputs['count']->getDataType());
+  }
+
+  /**
+   * A space before "<" would drop the documented outputs, so it is rejected.
+   */
+  public function testSpaceBeforeResultTypeArgumentIsRejected(): void {
+    $builder = $this->createBuilder();
+    $this->expectException(InvalidPluginDefinitionException::class);
+    $this->expectExceptionMessage('The @return of ' . SpacedResultFixture::class . '::countWords() has a space before its type argument. Write it as "ExecutableResult<...>".');
+    $builder->build(['fixture' => SpacedResultFixture::class]);
   }
 
   /**

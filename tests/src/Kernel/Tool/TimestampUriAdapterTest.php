@@ -6,6 +6,7 @@ namespace Drupal\Tests\tool\Kernel\Tool;
 
 use Drupal\Core\Datetime\DrupalDateTime;
 use Drupal\Core\Form\FormState;
+use Drupal\Core\Form\FormStateInterface;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\tool\Form\ConfigureToolPluginForm;
@@ -128,10 +129,10 @@ final class TimestampUriAdapterTest extends KernelTestBase {
    * @param array $values
    *   The submitted values.
    *
-   * @return \Drupal\Core\Form\FormState
+   * @return \Drupal\Core\Form\FormStateInterface
    *   The form state after submission.
    */
-  private function submit(array $values): FormState {
+  private function submit(array $values): FormStateInterface {
     $form_state = new FormState();
     $form_state->setValues($values);
     $this->container->get('form_builder')

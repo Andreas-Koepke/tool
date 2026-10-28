@@ -311,49 +311,59 @@ final class ToolRunnerTest extends KernelTestBase {
     $this->assertSame(19.99, $invocation->getOutputValue('amount'));
     $this->assertSame(1785606907, $invocation->getOutputValue('occurred_at'));
     $this->assertSame(['last_seen' => 1785606907], $invocation->getOutputValues()['summary']);
-    $this->assertArrayHasKey('occurred_at', $invocation->getOutputDefinitions());
   }
 
   /**
-   * Tests a call stopped before execute() has set no outputs.
-   */
-  public function testOutputValuesBeforeExecute(): void {
-    $invocation = $this->container->get('tool.runner')
-      ->run('required_output_tool', ['mode' => 'unknown']);
-
-    $this->assertFalse($invocation->hasExecuted());
-    $this->assertArrayHasKey('answer', $invocation->getOutputDefinitions());
-    $this->assertNull($invocation->getOutputValue('link'), 'An optional output reads as its default.');
-    $this->expectException(ContextException::class);
-    $invocation->getOutputValue('answer');
-  }
-
-  /**
-   * Tests the output readers throw for a call denied before instantiation.
+   * Tests the output readers throw for every call that did not execute.
    *
-   * @dataProvider outputReaders
+   * @dataProvider stoppedCalls
    */
-  #[DataProvider('outputReaders')]
-  public function testOutputValuesNeedAnInstance(string $method, array $arguments): void {
+  #[DataProvider('stoppedCalls')]
+  public function testOutputValuesNeedAnExecutedCall(string $tool_id, array $input, string $method, array $arguments): void {
     $this->setCurrentUser($this->createUser());
 
     $invocation = $this->container->get('tool.runner')
-      ->run('declared_permission_tool', ['subject' => 'probe']);
+      ->run($tool_id, $input);
 
+    $this->assertFalse($invocation->hasExecuted());
     $this->expectException(\BadMethodCallException::class);
     $invocation->$method(...$arguments);
   }
 
   /**
-   * The invocation's output readers.
+   * Calls that stop before execute(), paired with each output reader.
    *
-   * @return iterable<string, array{string, array}>
-   *   The method name and its arguments.
+   * @return iterable<string, array{string, array, string, array}>
+   *   The tool ID, its input, the reader method and the reader's arguments.
    */
-  public static function outputReaders(): iterable {
-    yield 'getOutputValue' => ['getOutputValue', ['answer']];
-    yield 'getOutputValues' => ['getOutputValues', []];
-    yield 'getOutputDefinitions' => ['getOutputDefinitions', []];
+  public static function stoppedCalls(): iterable {
+    $calls = [
+      'denied before instantiation' => ['declared_permission_tool', ['subject' => 'probe']],
+      'invalid input' => ['required_output_tool', ['mode' => 'unknown']],
+      'access denied' => ['permission_gated_tool', []],
+    ];
+    $readers = [
+      'getOutputValue' => ['answer'],
+      'getOutputValues' => [],
+    ];
+    foreach ($calls as $call => [$tool_id, $input]) {
+      foreach ($readers as $method => $arguments) {
+        yield "$call, $method" => [$tool_id, $input, $method, $arguments];
+      }
+    }
+  }
+
+  /**
+   * Tests an executed failure reaches the tool's own output readers.
+   */
+  public function testOutputValuesAfterAnExecutedFailure(): void {
+    $invocation = $this->container->get('tool.runner')
+      ->run('required_output_tool', ['mode' => 'omit']);
+
+    $this->assertTrue($invocation->hasExecuted());
+    $this->assertFalse($invocation->getResult()->isSuccess());
+    $this->expectException(ContextException::class);
+    $invocation->getOutputValue('answer');
   }
 
   /**

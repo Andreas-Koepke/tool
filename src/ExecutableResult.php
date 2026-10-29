@@ -18,7 +18,7 @@ use Symfony\Component\Validator\ConstraintViolationListInterface;
  * caller may run the tool at all is cached separately: merge the access
  * result's own cacheability with this one.
  *
- * @template-covariant T
+ * @template-covariant T = mixed
  *   What a #[ToolMethod] returning this publishes, such as array{count: int}.
  */
 final readonly class ExecutableResult implements CacheableDependencyInterface {

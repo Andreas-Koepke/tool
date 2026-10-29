@@ -399,6 +399,11 @@ public function albumsOfYear(int $year): ExecutableResult {
 }
 ```
 
+The values are still keyed by output name. A single output is named `result`
+unless `#[ToolOutput]` names it, so a method documented as
+`ExecutableResult<int>` publishes `['result' => $count]`. Any other key only
+fails output validation when the tool runs.
+
 ### Value objects
 
 A plain PHP class in a return type, or inside a shape or list, is described

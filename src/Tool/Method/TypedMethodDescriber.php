@@ -736,7 +736,8 @@ final class TypedMethodDescriber {
    * not checked, and an import alias reads like the fully qualified name.
    *
    * @throws \Drupal\Component\Plugin\Exception\InvalidPluginDefinitionException
-   *   When a space before "<" left the type argument in the description.
+   *   When a space before "<" left the type argument in the description, or
+   *   the type argument cannot be read, as with a missing ">".
    */
   private function resultDocType(MethodDocBlock $doc, string $where, string $tool_id): ?DocType {
     if ($doc->returnType === NULL) {
@@ -746,6 +747,9 @@ final class TypedMethodDescriber {
       throw new InvalidPluginDefinitionException($tool_id, "The @return of $where has a space before its type argument. Write it as \"ExecutableResult<...>\".");
     }
     if (!preg_match('/^[^<\\s]+<(.+)>$/s', trim($doc->returnType), $matches)) {
+      if (str_contains($doc->returnType, '<')) {
+        throw new InvalidPluginDefinitionException($tool_id, "The @return of $where has a type argument that cannot be read. Write it as \"ExecutableResult<...>\".");
+      }
       return NULL;
     }
     return $this->parseDocType($matches[1], "the outputs of $where", $tool_id);

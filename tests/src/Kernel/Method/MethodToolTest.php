@@ -28,8 +28,8 @@ use Drupal\tool\TypedData\MapInputDefinition;
 use Drupal\tool\Tool\ToolManager;
 use Drupal\tool\Tool\ToolOperation;
 use Drupal\tool_test\Method\Album;
-use Drupal\tool_test\Method\AliasedResultFixture;
 use Drupal\tool_test\Method\AlbumLister;
+use Drupal\tool_test\Method\AliasedResultFixture;
 use Drupal\tool_test\Method\AmbiguousReturnFixture;
 use Drupal\tool_test\Method\BundleClassFixture;
 use Drupal\tool_test\Method\CoercionMethods;
@@ -77,6 +77,7 @@ use Drupal\tool_test\Method\UnknownMemberFixture;
 use Drupal\tool_test\Method\UnmarkedFixture;
 use Drupal\tool_test\Method\UnmarkedSession;
 use Drupal\tool_test\Method\UnreadableAttributesFixture;
+use Drupal\tool_test\Method\UnclosedResultFixture;
 use Drupal\tool_test\Method\UnknownConfigFixture;
 use Drupal\tool_test\Method\UnknownShapeKeyFixture;
 use Drupal\tool_test\Method\UnknownTypeFixture;
@@ -885,6 +886,16 @@ final class MethodToolTest extends KernelTestBase {
     $this->expectException(InvalidPluginDefinitionException::class);
     $this->expectExceptionMessage('The @return of ' . SpacedResultFixture::class . '::countWords() has a space before its type argument. Write it as "ExecutableResult<...>".');
     $builder->build(['fixture' => SpacedResultFixture::class]);
+  }
+
+  /**
+   * A type argument that does not parse would drop the outputs, so it throws.
+   */
+  public function testUnreadableResultTypeArgumentIsRejected(): void {
+    $builder = $this->createBuilder();
+    $this->expectException(InvalidPluginDefinitionException::class);
+    $this->expectExceptionMessage('The @return of ' . UnclosedResultFixture::class . '::countWords() has a type argument that cannot be read. Write it as "ExecutableResult<...>".');
+    $builder->build(['fixture' => UnclosedResultFixture::class]);
   }
 
   /**

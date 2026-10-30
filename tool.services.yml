@@ -17,6 +17,8 @@ services:
     class: Drupal\tool\Tool\ToolRunner
     arguments: ['@plugin.manager.tool', '@account_switcher', '@current_user', '@logger.channel.tool']
 
+  Drupal\tool\Tool\ToolRunner: '@tool.runner'
+
   tool.normalizer.input_output_definition:
     class: Drupal\tool\Normalizer\InputOutputDefinitionNormalizer
     arguments: ['@event_dispatcher']

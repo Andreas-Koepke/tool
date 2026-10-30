@@ -610,9 +610,9 @@ class ToolBaseTest extends KernelTestBase {
     $violations = $result->getViolations();
     $this->assertCount(1, $violations);
     $this->assertSame('number', $violations->get(0)->getPropertyPath());
-    $this->assertSame('This value should not be null.', PlainTextOutput::renderFromHtml((string) $violations->get(0)->getMessage()));
+    $this->assertSame('This input is required.', PlainTextOutput::renderFromHtml((string) $violations->get(0)->getMessage()));
     // The text rendering names the input once, from the path.
-    $this->assertStringContainsString('number: This value should not be null.', PlainTextOutput::renderFromHtml((string) $result->getMessage()));
+    $this->assertStringContainsString('number: This input is required.', PlainTextOutput::renderFromHtml((string) $result->getMessage()));
   }
 
   /**

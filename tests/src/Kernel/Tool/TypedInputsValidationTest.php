@@ -416,7 +416,7 @@ class TypedInputsValidationTest extends KernelTestBase {
     yield 'property of the wrong type' => [
       $sku_length,
       ['sku' => ['x']],
-      [['sku', 'This value should be of the correct primitive type.']],
+      [['sku', 'This input must be a string.']],
     ];
     yield 'nested map that is not an array' => [
       ['ComplexData' => ['settings' => ['NotNull' => []]]],
@@ -429,7 +429,7 @@ class TypedInputsValidationTest extends KernelTestBase {
       $sku_length + ['Count' => ['min' => 2]],
       ['sku' => ['x']],
       [
-        ['sku', 'This value should be of the correct primitive type.'],
+        ['sku', 'This input must be a string.'],
         ['', 'This collection should contain 2 elements or more.'],
       ],
     ];
@@ -680,13 +680,10 @@ class TypedInputsValidationTest extends KernelTestBase {
   /**
    * Tests the caller message for an array sent to a constrained string input.
    *
-   * Reproduces the report in #3583082: a constraint validator rejects the
-   * wrong primitive type with a quoted Symfony message ("Expected argument of
-   * type ... given"). Two things are pinned.
-   *
-   * The quoted type names reach the caller as plain text, not entities.
-   * ToolMessages renders each violation once (#3583082), so a single boundary
-   * decode is enough and the quotes never arrive as &amp;quot;.
+   * Reproduces the report in #3583082: the Regex validator throws on the
+   * array, and its Symfony text ("Expected argument of type ... given")
+   * reached the caller. The type is now checked before any other constraint
+   * (#3583098), so the caller reads which type the input takes instead.
    *
    * The input is named once: its identity rides on the violation's property
    * path and the message is the reason alone; the text rendering prefixes
@@ -707,14 +704,80 @@ class TypedInputsValidationTest extends KernelTestBase {
     $violations = $tool->validateInputs();
     $this->assertCount(1, $violations);
 
-    $formatted = ToolMessages::violationList($violations);
-    $this->assertStringContainsString('Expected argument of type "string", "array" given', $formatted);
-    $this->assertStringNotContainsString('&quot;', $formatted);
-    $this->assertStringNotContainsString('&amp;', $formatted);
     // The input is named once, from the property path (#3583085).
     $this->assertSame('code', $violations->get(0)->getPropertyPath());
-    $this->assertStringStartsWith('code: ', $formatted);
-    $this->assertStringNotContainsString('input is invalid', $formatted);
+    $this->assertSame('code: This input must be a string.', ToolMessages::violationList($violations));
+  }
+
+  /**
+   * Tests a value of the wrong type names the type the input takes.
+   *
+   * The wording is the input schema's, so an agent is asked for what the
+   * schema it read advertises.
+   *
+   * @covers ::validateInputValue
+   * @dataProvider wrongPrimitiveTypeProvider
+   */
+  #[DataProvider('wrongPrimitiveTypeProvider')]
+  public function testWrongPrimitiveTypeNamesTheType(string $data_type, mixed $value, string $expected, array $constraints = []): void {
+    $tool = $this->getTool();
+    $tool->setInputDefinitions([
+      'value' => new InputDefinition(
+        data_type: $data_type,
+        label: 'Value',
+        description: 'A typed value.',
+        constraints: $constraints,
+      ),
+    ]);
+    $tool->setInputValue('value', $value);
+
+    $this->assertSame("value: $expected", ToolMessages::violationList($tool->validateInputs()));
+  }
+
+  /**
+   * Provides values that do not fit their data type.
+   */
+  public static function wrongPrimitiveTypeProvider(): array {
+    return [
+      'string' => ['string', ['x'], 'This input must be a string.'],
+      'email' => ['email', ['x'], 'This input must be a string.'],
+      'integer' => ['integer', 'many', 'This input must be an integer.'],
+      'timestamp' => ['timestamp', ['x'], 'This input must be an RFC 3339 date-time or a Unix timestamp in seconds.'],
+      'timespan' => ['timespan', 'many', 'This input must be an integer.'],
+      'float' => ['float', 'many', 'This input must be a number.'],
+      'decimal' => ['decimal', 'many', 'This input must be a decimal number formatted as a string.'],
+      'boolean' => ['boolean', 'maybe', 'This input must be true or false.'],
+      'uri' => ['uri', 'example.com', 'This input must be a URI with a scheme.'],
+      'datetime_iso8601' => [
+        'datetime_iso8601',
+        'not a date',
+        'This input must be an RFC 3339 date-time, or a date alone as YYYY-MM-DD.',
+      ],
+      'datetime_iso8601 date only' => [
+        'datetime_iso8601',
+        'not a date',
+        'This input must be a date as YYYY-MM-DD.',
+        ['DateOnly' => []],
+      ],
+      'datetime_iso8601 date-time' => [
+        'datetime_iso8601',
+        'not a date',
+        'This input must be an RFC 3339 date-time.',
+        ['DateTime' => []],
+      ],
+      'duration_iso8601' => ['duration_iso8601', 'not a duration', 'This input must be an ISO 8601 duration.'],
+      // Core's validator throws on an array for these, so it never sees one.
+      'decimal array' => ['decimal', ['1.5'], 'This input must be a decimal number formatted as a string.'],
+      'float array' => ['float', ['1.5'], 'This input must be a number.'],
+      'boolean array' => ['boolean', [TRUE], 'This input must be true or false.'],
+      'uri array' => ['uri', ['https://example.com'], 'This input must be a URI with a scheme.'],
+      'datetime_iso8601 array' => [
+        'datetime_iso8601',
+        ['2026-10-22'],
+        'This input must be an RFC 3339 date-time, or a date alone as YYYY-MM-DD.',
+      ],
+      'duration_iso8601 array' => ['duration_iso8601', ['P1D'], 'This input must be an ISO 8601 duration.'],
+    ];
   }
 
   /**

@@ -246,6 +246,31 @@ final class EntityInputTypeCheckTest extends KernelTestBase {
   }
 
   /**
+   * A required entity input left out is reported as required.
+   *
+   * A single entity input keeps the entity type check's code, so an invoker
+   * that adds its own advice for that code, as Drush does, still adds it. A
+   * list of entities is a list, and gets no code (#3583098).
+   */
+  public function testMissingEntityInputIsRequired(): void {
+    $tool = $this->tool();
+    $account = new EntityInputDefinition('entity:user', 'Account', 'An account.');
+    $tool->setInputDefinitions([
+      'account' => $account,
+      'accounts' => new ListInputDefinition(label: 'Accounts', description: 'Accounts.', item_definition: $account),
+    ]);
+
+    $violations = $tool->validateInputs();
+    $this->assertCount(2, $violations);
+    $this->assertSame('account', $violations->get(0)->getPropertyPath());
+    $this->assertSame('This input is required.', (string) $violations->get(0)->getMessage());
+    $this->assertSame(TypedInputsInterface::NOT_AN_ENTITY_ERROR, $violations->get(0)->getCode());
+    $this->assertSame('accounts', $violations->get(1)->getPropertyPath());
+    $this->assertSame('This input is required.', (string) $violations->get(1)->getMessage());
+    $this->assertNull($violations->get(1)->getCode());
+  }
+
+  /**
    * Any tool instance; validateInputValue() takes the definition to check.
    */
   private function tool(): ToolInterface {

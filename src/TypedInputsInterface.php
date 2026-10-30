@@ -13,10 +13,12 @@ use Symfony\Component\Validator\ConstraintViolationListInterface;
 interface TypedInputsInterface extends ConfigurableInterface {
 
   /**
-   * The code of the violation for a value on an entity input that is not one.
+   * The code of the violation for an entity input that got no entity.
    *
-   * An invoker that wants to add advice of its own matches on this code
-   * rather than on the message, as drush tool:run does (#3583083).
+   * It marks a value that is not an entity, and a required single entity
+   * input left out. An invoker that wants to add advice of its own matches
+   * on this code rather than on the message, as drush tool:run does
+   * (#3583083, #3583098).
    */
   public const NOT_AN_ENTITY_ERROR = '8f8aeba5-991f-4a7d-a0ca-5cf036310f8e';
 

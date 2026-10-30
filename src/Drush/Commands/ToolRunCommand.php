@@ -201,10 +201,10 @@ final class ToolRunCommand extends DrushCommands {
       if ($denied && ($options['uid'] ?? NULL) === NULL) {
         $message .= ' Ran as anonymous (uid 0); pass --uid=<id> to run as a user.';
       }
-      // The command passes strings and JSON, never an entity, so a value
-      // that is not an entity on an entity input gets the command's own
-      // advice (#3583083). Validation states the reason only: it cannot know
-      // what an invoker can supply.
+      // The command passes strings and JSON, never an entity, so an entity
+      // input given a value that is not an entity, or left out, gets the
+      // command's own advice (#3583083, #3583098). Validation states the
+      // reason only: it cannot know what an invoker can supply.
       if (!$denied && self::hasNotAnEntityViolation($result->getViolations())) {
         $message .= "\ndrush tool:run cannot pass entities; use a tool that takes an entity type and ID instead.";
       }
@@ -262,7 +262,7 @@ final class ToolRunCommand extends DrushCommands {
   }
 
   /**
-   * Checks whether a value that is not an entity failed an entity input.
+   * Checks whether an entity input got no entity.
    *
    * @param \Symfony\Component\Validator\ConstraintViolationListInterface $violations
    *   The violations on the failed call.

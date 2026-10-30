@@ -167,6 +167,7 @@ trait SchemaSampleGeneratorTrait {
       '^[A-Z]{2}$' => 'US',
       // Patterns used by this module's test tools.
       '^[a-z]{3}-\d{2}$' => 'abc-12',
+      '^field_[a-z0-9_]+$' => 'field_tags',
     ];
     if (isset($known[$pattern])) {
       return $known[$pattern];

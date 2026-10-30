@@ -7,6 +7,15 @@ use Drupal\Core\DependencyInjection\DependencySerializationTrait;
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\TypedData\DataDefinition;
+use Drupal\Core\TypedData\PrimitiveInterface;
+use Drupal\Core\TypedData\Type\BooleanInterface;
+use Drupal\Core\TypedData\Type\DateTimeInterface;
+use Drupal\Core\TypedData\Type\DecimalInterface;
+use Drupal\Core\TypedData\Type\DurationInterface;
+use Drupal\Core\TypedData\Type\FloatInterface;
+use Drupal\Core\TypedData\Type\IntegerInterface;
+use Drupal\Core\TypedData\Type\StringInterface;
+use Drupal\Core\TypedData\Type\UriInterface;
 use Drupal\Core\TypedData\TypedDataInterface;
 use Drupal\Core\TypedData\TypedDataTrait;
 use Drupal\Core\TypedData\Validation\ContextualValidatorInterface;
@@ -245,7 +254,13 @@ trait TypedInputsTrait {
     if (isset($inputs[$name])) {
       return $inputs[$name];
     }
-    throw new InputException(new TranslatableMarkup('This input is not defined for the tool.'), 0, NULL, inputNames: [$name]);
+    // Name the inputs a caller can set, so the next call can be corrected
+    // from the message alone. Locked inputs cannot be set and are left out.
+    $accepted = array_keys($this->getInputDefinitions());
+    $message = $accepted
+      ? new TranslatableMarkup('This input is not defined for the tool. It takes @inputs.', ['@inputs' => implode(', ', $accepted)])
+      : new TranslatableMarkup('This input is not defined for the tool. It takes no inputs.');
+    throw new InputException($message, 0, NULL, inputNames: [$name]);
   }
 
   /**
@@ -604,6 +619,25 @@ trait TypedInputsTrait {
     $violations = new ConstraintViolationList();
     foreach ($values as $name => $value) {
       $definition = $this->getInputDefinition($name);
+      // A required input without a value gets an instruction in place of the
+      // typed-data detail its NotNull constraint would report. On a single
+      // entity input it carries the entity type check's code, which Drush
+      // reads to add its advice (#3583083).
+      $data_type = $definition->getDataType();
+      $single_entity = !$definition->isMultiple() && ($data_type === 'entity' || str_starts_with($data_type, 'entity:'));
+      if ($value === NULL && $definition->isRequired()) {
+        $violations->add(new ConstraintViolation(
+          new TranslatableMarkup('This input is required.'),
+          '',
+          [],
+          NULL,
+          $name,
+          NULL,
+          NULL,
+          $single_entity ? TypedInputsInterface::NOT_AN_ENTITY_ERROR : NULL,
+        ));
+        continue;
+      }
       // The message is the reason alone; the input's name rides on the
       // property path (#3583085).
       $this->addItemViolations($violations, $this->validateInputValue($definition, $value), $name);
@@ -736,6 +770,12 @@ trait TypedInputsTrait {
               }
             }
           }
+          elseif ($typed_data instanceof PrimitiveInterface && ($type_violations = $this->validatePrimitiveType($typed_data, $definition))->count() > 0) {
+            // A value of the wrong type is reported alone: the other
+            // constraints assume the right type, and a Regex given an array
+            // throws.
+            $violations->addAll($type_violations);
+          }
           else {
             $violations->addAll($typed_data->validate());
           }
@@ -756,6 +796,58 @@ trait TypedInputsTrait {
       }
     }
     return $violations;
+  }
+
+  /**
+   * Checks a primitive value against its data type alone.
+   *
+   * Only core's PrimitiveType constraint runs. Its own message names no type,
+   * so a failure is reported as the type the input takes, in the words the
+   * input schema uses for it (InputOutputDefinitionNormalizer). An array never
+   * reaches it: the validator hands the value to preg_match() and
+   * parse_url(), which throw on one.
+   *
+   * @param \Drupal\Core\TypedData\PrimitiveInterface $typed_data
+   *   The typed data holding the value.
+   * @param \Drupal\tool\TypedData\InputDefinitionInterface $definition
+   *   The input definition, whose DateOnly or DateTime marker narrows a
+   *   datetime to one format.
+   *
+   * @return \Symfony\Component\Validator\ConstraintViolationListInterface
+   *   One violation naming the expected type, core's message for a type
+   *   without a wording here, or none when the type is right.
+   */
+  protected function validatePrimitiveType(PrimitiveInterface $typed_data, InputDefinitionInterface $definition): ConstraintViolationListInterface {
+    if (!is_array($typed_data->getValue())) {
+      $typed_data_manager = $this->getTypedDataManager();
+      $constraint = $typed_data_manager->getValidationConstraintManager()->create('PrimitiveType', []);
+      $violations = $typed_data_manager->getValidator()->validate($typed_data, $constraint);
+      if ($violations->count() === 0) {
+        return $violations;
+      }
+    }
+    // Timestamp and TimeSpan are integers; Uri, Email and the ISO 8601 types
+    // are strings, so the narrower interfaces are matched first. A timestamp
+    // is both an integer and a datetime, and the input coercion takes a date
+    // string for it as well as integer seconds.
+    $constraints = $definition->getConstraints();
+    $message = match (TRUE) {
+      $typed_data instanceof IntegerInterface && $typed_data instanceof DateTimeInterface => new TranslatableMarkup('This input must be an RFC 3339 date-time or a Unix timestamp in seconds.'),
+      $typed_data instanceof IntegerInterface => new TranslatableMarkup('This input must be an integer.'),
+      $typed_data instanceof UriInterface => new TranslatableMarkup('This input must be a URI with a scheme.'),
+      $typed_data instanceof DateTimeInterface && array_key_exists('DateOnly', $constraints) => new TranslatableMarkup('This input must be a date as YYYY-MM-DD.'),
+      $typed_data instanceof DateTimeInterface && array_key_exists('DateTime', $constraints) => new TranslatableMarkup('This input must be an RFC 3339 date-time.'),
+      $typed_data instanceof DateTimeInterface => new TranslatableMarkup('This input must be an RFC 3339 date-time, or a date alone as YYYY-MM-DD.'),
+      $typed_data instanceof DurationInterface => new TranslatableMarkup('This input must be an ISO 8601 duration.'),
+      $typed_data instanceof DecimalInterface => new TranslatableMarkup('This input must be a decimal number formatted as a string.'),
+      $typed_data instanceof FloatInterface => new TranslatableMarkup('This input must be a number.'),
+      $typed_data instanceof BooleanInterface => new TranslatableMarkup('This input must be true or false.'),
+      $typed_data instanceof StringInterface => new TranslatableMarkup('This input must be a string.'),
+      default => new TranslatableMarkup('This value should be of the correct primitive type.'),
+    };
+    return new ConstraintViolationList([
+      new ConstraintViolation($message, '', [], NULL, '', $typed_data->getValue()),
+    ]);
   }
 
   /**

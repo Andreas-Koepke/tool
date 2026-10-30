@@ -319,7 +319,7 @@ final class RequiredEmptyListTest extends KernelTestBase {
    * A required list input set to NULL fails validateInputs().
    *
    * Inputs have no value-less marker check of their own: the NULL reaches
-   * the value walker, which rejects it.
+   * validateInputValues(), which reports the input as required.
    */
   public function testNullRequiredInputFailsValidateInputs(): void {
     $tool = $this->container->get('plugin.manager.tool')->createInstance('plain_structure_tool');
@@ -328,11 +328,11 @@ final class RequiredEmptyListTest extends KernelTestBase {
       'tags' => new InputDefinition('list', 'Tags', 'The tags.'),
     ]);
 
-    $this->assertMessages(['tags: This value should not be null.'], $tool->validateInputs(), 'A required input never set.');
+    $this->assertMessages(['tags: This input is required.'], $tool->validateInputs(), 'A required input never set.');
     $this->assertSame('tags', $tool->validateInputs()->get(0)->getPropertyPath());
 
     $tool->setInputValue('tags', NULL);
-    $this->assertMessages(['tags: This value should not be null.'], $tool->validateInputs(), 'A required input set to NULL.');
+    $this->assertMessages(['tags: This input is required.'], $tool->validateInputs(), 'A required input set to NULL.');
     $this->assertSame('tags', $tool->validateInputs()->get(0)->getPropertyPath());
 
     $tool->setInputValue('tags', []);

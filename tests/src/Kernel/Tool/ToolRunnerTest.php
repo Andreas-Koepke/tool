@@ -19,7 +19,9 @@ use Drupal\tool\FailureCategory;
 use Drupal\tool\Handle\HandleNotFoundException;
 use Drupal\tool\Tool\Invoker;
 use Drupal\tool\Tool\InvokerCapability;
+use Drupal\tool\Tool\ToolRunner;
 use Drupal\tool_test\Plugin\tool\Tool\LockedTool;
+use Drupal\tool_test\Plugin\tool\Tool\QuotedConstraintTool;
 use Drupal\user\Entity\User;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -313,7 +315,7 @@ final class ToolRunnerTest extends KernelTestBase {
     $this->assertCount(1, $violations);
     $violation = $violations->get(0);
     $this->assertSame('subject', $violation->getPropertyPath());
-    $this->assertSame('This value should not be null.', PlainTextOutput::renderFromHtml((string) $violation->getMessage()));
+    $this->assertSame('This input is required.', PlainTextOutput::renderFromHtml((string) $violation->getMessage()));
   }
 
   /**
@@ -416,7 +418,7 @@ final class ToolRunnerTest extends KernelTestBase {
     $this->assertSame(FailureCategory::Input, $result->getFailureCategory());
     $paths = array_map(static fn ($violation) => $violation->getPropertyPath(), iterator_to_array($result->getViolations()));
     $this->assertSame(['entity', 'nope'], $paths);
-    $this->assertSame('This input is not defined for the tool.', PlainTextOutput::renderFromHtml((string) $result->getViolations()->get(1)->getMessage()));
+    $this->assertSame('This input is not defined for the tool. It takes entity, mode.', PlainTextOutput::renderFromHtml((string) $result->getViolations()->get(1)->getMessage()));
 
     // A bare reason thrown for a later input, one that names no input, is
     // named by the runner so the handle failure before it is not lost.
@@ -652,6 +654,102 @@ final class ToolRunnerTest extends KernelTestBase {
     );
     $logged = array_column($logger->cleanLogs(), 2);
     $this->assertContains('input boom', array_column($logged, '@message'));
+  }
+
+  /**
+   * Tests an unknown input is answered with the inputs the tool takes.
+   *
+   * Locked inputs cannot be set, so they are not offered (#3583098).
+   */
+  public function testUnknownInputNamesTheInputsTheToolTakes(): void {
+    $runner = $this->container->get('tool.runner');
+
+    $result = $runner->run('locked_input_tool', ['nope' => 'x'])->getResult();
+    $this->assertSame(FailureCategory::Input, $result->getFailureCategory());
+    $this->assertCount(1, $result->getViolations());
+    $this->assertSame('nope', $result->getViolations()->get(0)->getPropertyPath());
+    $this->assertSame("Invalid input:\nnope: This input is not defined for the tool. It takes name.", PlainTextOutput::renderFromHtml((string) $result->getMessage()));
+
+    $result = $runner->run('extra_output_tool', ['nope' => 'x'])->getResult();
+    $this->assertSame("Invalid input:\nnope: This input is not defined for the tool. It takes no inputs.", PlainTextOutput::renderFromHtml((string) $result->getMessage()));
+  }
+
+  /**
+   * Tests a missing required input is reported as required.
+   *
+   * Left out or sent as NULL, the input reads the same (#3583098).
+   */
+  public function testMissingRequiredInputIsReportedAsRequired(): void {
+    $runner = $this->container->get('tool.runner');
+
+    foreach ([[], ['number' => NULL]] as $values) {
+      $result = $runner->run('numeric_input_tool', $values)->getResult();
+      $this->assertSame(FailureCategory::Input, $result->getFailureCategory());
+      $this->assertCount(1, $result->getViolations());
+      $this->assertSame("Invalid input:\nnumber: This input is required.", PlainTextOutput::renderFromHtml((string) $result->getMessage()));
+    }
+  }
+
+  /**
+   * Tests a value of the wrong type is reported before other constraints.
+   *
+   * The message names the type the input takes, and no other constraint of
+   * that input reports (#3583098).
+   *
+   * @dataProvider wrongTypeProvider
+   */
+  #[DataProvider('wrongTypeProvider')]
+  public function testWrongTypeIsReportedBeforeOtherConstraints(string $tool_id, array $values, string $expected): void {
+    $result = $this->container->get('tool.runner')->run($tool_id, $values)->getResult();
+
+    $this->assertSame(FailureCategory::Input, $result->getFailureCategory());
+    $this->assertCount(1, $result->getViolations());
+    $this->assertSame("Invalid input:\n$expected", PlainTextOutput::renderFromHtml((string) $result->getMessage()));
+  }
+
+  /**
+   * Provides values of the wrong type for typed inputs.
+   */
+  public static function wrongTypeProvider(): array {
+    return [
+      'string with a Regex and a Length' => [
+        'multi_constraint_tool',
+        ['code' => ['a']],
+        'code: This input must be a string.',
+      ],
+      'integer' => [
+        'numeric_input_tool',
+        ['number' => 'many'],
+        'number: This input must be an integer.',
+      ],
+    ];
+  }
+
+  /**
+   * Tests a constraint message with quotes reaches a text caller unchanged.
+   *
+   * The violation holds the plain text. The result message stays
+   * markup-safe for HTML callers, escaped once by its placeholder, and a
+   * text boundary decodes it back to the same text (#3583042, #3583098).
+   */
+  public function testQuotedConstraintMessageStaysPlainText(): void {
+    $invocation = $this->container->get('tool.runner')
+      ->run('quoted_constraint_tool', ['field_name' => 'say "hi"']);
+
+    foreach ([$invocation->getResult(), $invocation->getFormattedResult()] as $result) {
+      $this->assertSame(FailureCategory::Input, $result->getFailureCategory());
+      $this->assertCount(1, $result->getViolations());
+      $this->assertSame(QuotedConstraintTool::MESSAGE, (string) $result->getViolations()->get(0)->getMessage());
+      $this->assertSame("Invalid input:\nfield_name: Field name must start with &quot;field_&quot; &amp; use only lowercase letters, digits and underscores.", (string) $result->getMessage());
+      $this->assertSame("Invalid input:\nfield_name: " . QuotedConstraintTool::MESSAGE, PlainTextOutput::renderFromHtml((string) $result->getMessage()));
+    }
+  }
+
+  /**
+   * Tests the runner can be autowired by its class name.
+   */
+  public function testRunnerCanBeAutowired(): void {
+    $this->assertSame($this->container->get('tool.runner'), $this->container->get(ToolRunner::class));
   }
 
 }

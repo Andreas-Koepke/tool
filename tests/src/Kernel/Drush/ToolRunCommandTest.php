@@ -452,6 +452,17 @@ class ToolRunCommandTest extends DrushCommandTestBase {
     $this->assertStringContainsString('entity: This input must be an entity.', $content);
     $this->assertStringContainsString('drush tool:run cannot pass entities; use a tool that takes an entity type and ID instead.', $content);
 
+    // A required entity input left out gets the same advice (#3583098).
+    $result = $command->runTool('comprehensive_types_tool', [
+      'input' => ['name=a', 'count=1'],
+      'json' => FALSE,
+      'uid' => 1,
+    ]);
+    $content = $output->fetch();
+    $this->assertSame(DrushCommands::EXIT_FAILURE, $result);
+    $this->assertStringContainsString("Invalid input:\nentity: This input is required.\n", $content);
+    $this->assertStringContainsString('drush tool:run cannot pass entities; use a tool that takes an entity type and ID instead.', $content);
+
     $result = $command->runTool('account_output_tool', [
       'input' => ['account_id=not-a-number'],
       'json' => TRUE,
@@ -642,7 +653,7 @@ class ToolRunCommandTest extends DrushCommandTestBase {
 
     $content = $output->fetch();
     $this->assertSame(DrushCommands::EXIT_FAILURE, $result);
-    $this->assertStringContainsString("Invalid input:\nnumber: This value should not be null.", $content);
+    $this->assertStringContainsString("Invalid input:\nnumber: This input is required.", $content);
     $this->assertStringNotContainsString('Access denied', $content);
     $this->assertStringNotContainsString('Running tool:', $content);
   }
@@ -708,7 +719,7 @@ class ToolRunCommandTest extends DrushCommandTestBase {
         'numeric_input_tool',
         ['input' => [], 'json' => TRUE, 'uid' => 1],
         'invalid_input',
-        "Invalid input:\nnumber: This value should not be null.",
+        "Invalid input:\nnumber: This input is required.",
       ],
       'access denied' => [
         'access_denied_tool',

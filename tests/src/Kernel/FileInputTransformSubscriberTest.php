@@ -138,7 +138,8 @@ class FileInputTransformSubscriberTest extends KernelTestBase {
     $this->assertStringContainsString('base64 data URI', $description);
     $this->assertStringContainsString('file entity ID', $description);
     $this->assertStringContainsString('stream wrapper URI', $description);
-    $this->assertSame(['type' => 'application/pdf'], $advertised->getConstraints()['MediaType']);
+    // The media type is the file's, not the advertised string's.
+    $this->assertArrayNotHasKey('MediaType', $advertised->getConstraints());
     // The tool's own definition is not changed.
     $this->assertSame('entity:file', $definition->getDataType());
   }

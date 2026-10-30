@@ -113,14 +113,10 @@ final class FileInputTransformSubscriber implements EventSubscriberInterface {
     if (!$transformed instanceof InputDefinition) {
       return;
     }
-    // A data URI is not base64 as a whole, so no contentEncoding: the
-    // spellings are described instead. A declared media type still says
-    // what the file holds.
+    // The spellings are described, not encoded in keywords: the string is a
+    // handle, data URI, ID or URI, so neither contentEncoding nor a media
+    // type of the file it names describes the string's own content.
     $transformed->setDescription($transformed->getDescription() . ' (or pass a base64 data URI such as data:text/plain;base64,SGk=, a numeric file entity ID such as "42", or a stream wrapper URI such as public://example.txt)');
-    $constraints = $definition->getConstraints();
-    if (isset($constraints['MediaType'])) {
-      $transformed->addConstraint('MediaType', $constraints['MediaType']);
-    }
     $event->setDefinition($transformed);
   }
 

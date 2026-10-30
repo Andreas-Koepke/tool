@@ -29,6 +29,8 @@ class FileInputNormalizerTest extends KernelTestBase {
    */
   protected static $modules = [
     'file',
+    // Provides the dummy-remote:// wrapper, which has no local path.
+    'file_test',
     'system',
     'tool',
     'user',
@@ -305,6 +307,28 @@ class FileInputNormalizerTest extends KernelTestBase {
   public function testNormalizeNullInput(): void {
     $this->expectException(FileInputException::class);
     $this->normalizer->normalize(NULL, $this->account);
+  }
+
+  /**
+   * Tests a file on a stream wrapper without a local path is found.
+   *
+   * The dummy-remote wrapper stores files like public:// but its realpath()
+   * is FALSE, as on remote storage such as s3fs.
+   */
+  public function testNormalizeUriWithoutLocalPath(): void {
+    $uri = 'dummy-remote://remote.txt';
+    $this->assertFalse(\Drupal::service('file_system')->realpath($uri));
+    file_put_contents($uri, 'remote');
+    $file = File::create([
+      'uri' => $uri,
+      'status' => 1,
+      'uid' => $this->account->id(),
+      'filename' => 'remote.txt',
+    ]);
+    $file->save();
+
+    $result = $this->normalizer->normalize($uri, $this->account);
+    $this->assertSame($file->id(), $result->id());
   }
 
   /**

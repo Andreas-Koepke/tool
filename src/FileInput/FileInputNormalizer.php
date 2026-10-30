@@ -103,8 +103,9 @@ final class FileInputNormalizer implements FileInputNormalizerInterface {
       throw FileInputException::invalidInput('Invalid file URI: scheme not allowed or malformed.');
     }
 
-    $realpath = $this->fileSystem->realpath($uri);
-    if ($realpath === FALSE || !is_file($realpath)) {
+    // Asked through the stream wrapper: realpath() is FALSE for wrappers
+    // without a local path, such as remote storage.
+    if (!is_file($uri)) {
       throw FileInputException::notFound(
         $this->t('File not found at the given URI.')
       );

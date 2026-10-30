@@ -291,9 +291,7 @@ final class ToolInfoCommand extends DrushCommands {
 
     if ($schemas !== NULL) {
       $data['input_schema'] = $schemas['input'];
-      // The output schemas are keyed by name too, so they need the same
-      // treatment as the outputs map.
-      $data['output_schema'] = $schemas['output'] ?: new \ArrayObject();
+      $data['output_schema'] = $schemas['output'];
     }
 
     $this->output()->writeln(Json::encode($data));
@@ -310,8 +308,8 @@ final class ToolInfoCommand extends DrushCommands {
    *   The tool plugin ID.
    *
    * @return array{input: array, output: array}|null
-   *   The input object schema and the output schemas keyed by name, or NULL
-   *   when the tool cannot be instantiated.
+   *   The input and output object schemas, or NULL when the tool cannot be
+   *   instantiated.
    */
   private function buildSchemas(string $tool_id): ?array {
     try {
@@ -324,7 +322,7 @@ final class ToolInfoCommand extends DrushCommands {
     }
     return [
       'input' => $this->definitionSerializer->normalizeInputSchema($tool, include_locked: TRUE),
-      'output' => $this->definitionSerializer->normalizeOutputDefinitions($tool),
+      'output' => $this->definitionSerializer->normalizeOutputSchema($tool),
     ];
   }
 

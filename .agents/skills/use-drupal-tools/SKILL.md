@@ -70,7 +70,9 @@ The JSON carries:
 - `inputs`: one entry per input with `type`, `required`, and `locked`. Use it
   to spot locked inputs, which the schema also lists. A list input reports
   `type: list`; do not rely on its `multiple` flag, which stays false.
-- `output_schema` and `outputs`: what a successful run returns.
+- `output_schema`: a JSON Schema object, shaped like `input_schema`. Its
+  `properties` are what a successful run returns.
+- `outputs`: one entry per output with `type` and `required`.
 - `operation`, `destructive`, `requirements`: as in the listing.
 - `permission`: the permission the tool declares, or `null`. Run as an account
   that holds it: `,` joins permissions that are all required, `+` ones of which

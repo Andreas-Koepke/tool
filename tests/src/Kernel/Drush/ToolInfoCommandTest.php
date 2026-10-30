@@ -70,7 +70,7 @@ class ToolInfoCommandTest extends DrushCommandTestBase {
     $content = $output->fetch();
     $this->assertStringContainsString('"inputs":{}', $content);
     $this->assertStringContainsString('"outputs":{}', $content);
-    $this->assertStringContainsString('"output_schema":{}', $content);
+    $this->assertStringContainsString('"output_schema":{"type":"object","properties":{}}', $content);
   }
 
   /**
@@ -321,8 +321,9 @@ class ToolInfoCommandTest extends DrushCommandTestBase {
     $this->assertSame(1, $properties['range_integer']['minimum']);
     $this->assertSame(10, $properties['range_integer']['maximum']);
 
-    $this->assertSame(['received'], array_keys($data['output_schema']));
-    $this->assertSame('Received', $data['output_schema']['received']['title']);
+    $this->assertSame('object', $data['output_schema']['type']);
+    $this->assertSame(['received'], array_keys($data['output_schema']['properties']));
+    $this->assertSame('Received', $data['output_schema']['properties']['received']['title']);
   }
 
   /**

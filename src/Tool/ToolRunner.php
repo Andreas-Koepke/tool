@@ -205,6 +205,7 @@ final class ToolRunner {
       // Materialize output transforms at execute time, not render time, the
       // way the ai connector already does: handles downcast now, so later
       // calls in a batch can resolve them regardless of when output is read.
+      // A transform that throws becomes the tool's failure result there.
       $tool->getFormattedResult();
       return ToolInvocation::forTool($tool);
     }
@@ -224,10 +225,10 @@ final class ToolRunner {
       return ToolInvocation::forTool($tool);
     }
     catch (HandleExceptionInterface $e) {
-      // A handle exception past the input loop: an output transform that
-      // throws when the formatted result is materialized, with no input to
-      // name. Handle exceptions carry plain text, so @message escapes it
-      // exactly once, which the boundary decodes back.
+      // A handle exception past the input loop and before execute(), from a
+      // tool's own access check, with no input to name. Handle exceptions
+      // carry plain text, so @message escapes it exactly once, which the
+      // boundary decodes back.
       assert($tool !== NULL);
       $tool->setFailureResult(
         new TranslatableMarkup('Invalid input: @message', ['@message' => $e->getMessage()]),
@@ -237,8 +238,11 @@ final class ToolRunner {
     }
     catch (\Throwable $e) {
       // Anything else before execute() is a bug, not bad input: log it and
-      // surface only the type, as ToolBase::execute() does (#3583121). A
-      // throw after execute() is left to #3583104.
+      // surface only the type, as ToolBase::execute() does (#3583121). After
+      // execute(), getFormattedResult() turns a throwing output transform
+      // into the tool's failure result itself (#3583104), so nothing is
+      // expected here; what does arrive is rethrown rather than replace a
+      // result the tool already has.
       if ($tool?->hasExecuted()) {
         throw $e;
       }

@@ -4,18 +4,24 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\tool\Kernel\Tool;
 
+use ColinODell\PsrTestLogger\TestLogger;
 use Drupal\Component\Render\PlainTextOutput;
+use Drupal\Core\Logger\RfcLogLevel;
+use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\Session\AnonymousUserSession;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\tool\Event\ToolInputTransformEvent;
+use Drupal\tool\Event\ToolOutputTransformEvent;
 use Drupal\tool\Exception\InputException;
 use Drupal\tool\FailureCategory;
+use Drupal\tool\Handle\HandleNotFoundException;
 use Drupal\tool\Tool\Invoker;
 use Drupal\tool\Tool\InvokerCapability;
 use Drupal\tool_test\Plugin\tool\Tool\LockedTool;
 use Drupal\user\Entity\User;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Symfony\Component\ErrorHandler\BufferingLogger;
 
@@ -489,6 +495,112 @@ final class ToolRunnerTest extends KernelTestBase {
     $message = PlainTextOutput::renderFromHtml((string) $result->getMessage());
     $this->assertSame("Invalid input:\nsubject: The 'x' value is not usable.\nother: The 'x' value is not usable.", $message);
     $this->assertCount(2, $invocation->getFormattedResult()->getViolations());
+  }
+
+  /**
+   * Tests an output transform that throws after execute() keeps the call.
+   *
+   * The tool has run, so the invocation comes back with a Runtime failure
+   * that names only the exception type, the way a throwing doExecute() does,
+   * and the full exception goes to the log.
+   *
+   * @dataProvider throwingTransformProvider
+   */
+  #[DataProvider('throwingTransformProvider')]
+  public function testThrowingOutputTransformKeepsTheInvocation(string $exception_class): void {
+    $this->throwFromOutputTransform(new $exception_class('Internal detail: /var/www/secret'), 'amount');
+    $logger = new TestLogger();
+    $this->container->get('logger.channel.tool')->addLogger($logger);
+
+    $invocation = $this->container->get('tool.runner')->run('timestamp_output_tool');
+
+    $this->assertTrue($invocation->hasExecuted());
+    $result = $invocation->getResult();
+    $this->assertFalse($result->isSuccess());
+    $this->assertSame(FailureCategory::Runtime, $result->getFailureCategory());
+    $this->assertSame('Tool execution failed: ' . $exception_class . '. The full error has been logged.', (string) $result->getMessage());
+    $this->assertSame([
+      'occurred_at' => 1785606907,
+      'amount' => 19.99,
+      'scheduled_for' => '2026-08-01T12:35:07',
+      'updated_at' => '2026-07-30T08:15:00',
+      'due_on' => '2026-08-15',
+      'summary' => ['last_seen' => 1785606907],
+    ], $result->getContextValues());
+    $this->assertSame([], $invocation->getFormattedResult()->getContextValues());
+    $this->assertTrue($logger->hasRecordThatPasses(
+      fn (array $record): bool => $record['context']['%type'] === $exception_class && $record['context']['@message'] === 'Internal detail: /var/www/secret',
+      RfcLogLevel::ERROR,
+    ));
+  }
+
+  /**
+   * Provides exceptions an output transform can throw.
+   */
+  public static function throwingTransformProvider(): array {
+    return [
+      'exception' => [\RuntimeException::class],
+      'error' => [\TypeError::class],
+      'handle exception' => [HandleNotFoundException::class],
+    ];
+  }
+
+  /**
+   * Tests a throwing output transform keeps a failure the tool returned.
+   */
+  public function testThrowingOutputTransformKeepsTheToolsOwnFailure(): void {
+    $this->throwFromOutputTransform(new \RuntimeException('Internal detail: /var/www/secret'), 'archived');
+    $account = $this->createUser(['access content']);
+
+    $invocation = $this->container->get('tool.runner')->run('tool_test.notebook.archive', ['limit' => 0], account: $account);
+
+    $this->assertTrue($invocation->hasExecuted());
+    $result = $invocation->getResult();
+    $this->assertSame('There is nothing to archive.', (string) $result->getMessage());
+    $this->assertSame(FailureCategory::Runtime, $result->getFailureCategory());
+    $this->assertSame(['archived' => 0], $result->getContextValues());
+  }
+
+  /**
+   * Tests a handle exception from an access check is an Input failure.
+   *
+   * The runner's own permission check passes; the one inside access(), after
+   * the input loop and before execute(), throws.
+   */
+  public function testAccessCheckHandleExceptionKeepsTheInvocation(): void {
+    $calls = 0;
+    $account = $this->createMock(AccountInterface::class);
+    $account->method('id')->willReturn(7);
+    $account->method('hasPermission')->willReturnCallback(function () use (&$calls): bool {
+      if (++$calls > 1) {
+        throw new HandleNotFoundException('The handle "node:9" has expired.');
+      }
+      return TRUE;
+    });
+
+    $invocation = $this->container->get('tool.runner')->run('boolean_access_tool', account: $account);
+
+    $this->assertFalse($invocation->hasExecuted());
+    $result = $invocation->getResult();
+    $this->assertSame(FailureCategory::Input, $result->getFailureCategory());
+    $this->assertSame('Invalid input: The handle "node:9" has expired.', PlainTextOutput::renderFromHtml((string) $result->getMessage()));
+  }
+
+  /**
+   * Makes the output transform for the declared output throw.
+   *
+   * @param \Throwable $exception
+   *   The exception to throw.
+   * @param string $output_name
+   *   The output name whose transform should throw.
+   */
+  private function throwFromOutputTransform(\Throwable $exception, string $output_name = 'declared'): void {
+    $this->container->get('event_dispatcher')
+      ->addListener(ToolOutputTransformEvent::class, function (ToolOutputTransformEvent $event) use ($exception, $output_name): void {
+        if ($event->getOutputName() === $output_name) {
+          throw $exception;
+        }
+      });
   }
 
   /**

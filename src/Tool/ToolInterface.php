@@ -107,6 +107,8 @@ interface ToolInterface extends ExecutableResultInterface, TypedInputsInterface,
    * 2. Full result transforms (e.g., encoding/reducing for LLMs).
    *
    * Use getResult() to access the raw, untransformed result.
+   * An output-transform failure replaces a successful raw result with a
+   * failure result.
    *
    * @return \Drupal\tool\FormattedToolResultInterface
    *   The transformed result ready for the invoker.

@@ -437,25 +437,40 @@ abstract class ToolBase extends PluginBase implements ToolInterface, ContainerFa
     $transformed_values = [];
     $hints = [];
     $output_definitions = $this->getOutputDefinitions();
-    foreach ($context_values as $name => $value) {
-      // Result values without a declared output definition pass through
-      // untransformed, mirroring the isset() filter in execute().
-      if (!isset($output_definitions[$name])) {
-        $transformed_values[$name] = $value;
-        continue;
+    try {
+      foreach ($context_values as $name => $value) {
+        // Result values without a declared output definition pass through
+        // untransformed, mirroring the isset() filter in execute().
+        if (!isset($output_definitions[$name])) {
+          $transformed_values[$name] = $value;
+          continue;
+        }
+        // An optional output holding null is absent, not a null value, unless
+        // the output carries null; it is left out the way execute() left it
+        // unset (#3583043).
+        if ($value === NULL && !$output_definitions[$name]->isRequired() && !$output_definitions[$name]->isNullable()) {
+          continue;
+        }
+        $output_event = new ToolOutputTransformEvent($name, $value, $this, $this->invoker, $output_definitions[$name]);
+        $this->eventDispatcher->dispatch($output_event);
+        $transformed_values[$name] = $output_event->getValue();
+        if ($output_event->getMessages()) {
+          $hints = array_merge($hints, $output_event->getMessages());
+        }
       }
-      // An optional output holding null is absent, not a null value, unless
-      // the output carries null; it is left out the way execute() left it
-      // unset (#3583043).
-      if ($value === NULL && !$output_definitions[$name]->isRequired() && !$output_definitions[$name]->isNullable()) {
-        continue;
+    }
+    catch (\Throwable $e) {
+      // The tool has run, so a transform failure is not an input problem,
+      // even for a handle exception. It is handled the way execute() handles
+      // a throwing doExecute(): log the detail and surface only the type. The
+      // tool has a result, which setFailureResult() refuses to replace, so the
+      // result is set here. A failure the tool returned itself is kept: its
+      // reason is more useful than the exception type.
+      Error::logException($this->logger, $e);
+      if ($result->isSuccess()) {
+        $this->result = ExecutableResult::failure(ToolMessages::unexpectedFailure($e), $context_values, FailureCategory::Runtime);
       }
-      $output_event = new ToolOutputTransformEvent($name, $value, $this, $this->invoker, $output_definitions[$name]);
-      $this->eventDispatcher->dispatch($output_event);
-      $transformed_values[$name] = $output_event->getValue();
-      if ($output_event->getMessages()) {
-        $hints = array_merge($hints, $output_event->getMessages());
-      }
+      return $this->formattedResult = new FormattedExecutableResult($this->result);
     }
 
     return $this->formattedResult = new FormattedExecutableResult(

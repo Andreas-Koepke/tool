@@ -119,8 +119,9 @@ final class FileInputNormalizer implements FileInputNormalizerInterface {
    * Decodes a base64 data URI and saves it as a temporary file entity.
    *
    * Accepts the RFC 2397 data URI format used by AI providers to pass file
-   * content inline: data:<mediatype>;base64,<data>
-   * The mediatype is optional (defaults to application/octet-stream).
+   * content inline: data:[<media type>][;<parameter>=<value>]*;base64,<data>
+   * Parameters such as charset are accepted and ignored. The media type is
+   * optional; a missing or malformed one becomes application/octet-stream.
    *
    * @param string $dataUri
    *   A data URI starting with "data:".
@@ -134,15 +135,17 @@ final class FileInputNormalizer implements FileInputNormalizerInterface {
    *   If the data URI is malformed or the base64 payload cannot be decoded.
    */
   private function normalizeBase64DataUri(string $dataUri, AccountInterface $account): FileInterface {
-    // Expected format: data:[<mediatype>];base64,<data>.
-    if (!preg_match('/^data:([^;,]*)?;base64,(.+)$/s', $dataUri, $matches)) {
+    // The header runs up to the first comma; the payload follows it. RFC 2397
+    // puts the base64 marker last among the header's segments.
+    [$header, $encoded] = explode(',', substr($dataUri, 5), 2) + [1 => ''];
+    $segments = explode(';', $header);
+    if (count($segments) < 2 || strtolower(array_pop($segments)) !== 'base64' || $encoded === '') {
       throw FileInputException::invalidInput(
-        'Invalid base64 data URI. Expected format: data:<mediatype>;base64,<data>.'
+        'Invalid base64 data URI. Expected format: data:<media type>;base64,<data>.'
       );
     }
 
-    $mime = $matches[1] !== '' ? $matches[1] : 'application/octet-stream';
-    $encoded = $matches[2];
+    $mime = $this->parseMediaType($segments[0]);
 
     // Reject oversized payloads before decoding: base64 decodes to at most
     // 3/4 of its encoded length, so the bound needs no decode and no
@@ -200,6 +203,27 @@ final class FileInputNormalizer implements FileInputNormalizerInterface {
     $file->setMimeType($mime);
     $file->save();
     return $file;
+  }
+
+  /**
+   * Returns the media type of a data URI, or the default when it has none.
+   *
+   * The value is stored as the file's MIME type, so anything that is not a
+   * bare type/subtype pair of RFC 6838 tokens falls back to the default
+   * rather than reaching the file entity.
+   *
+   * @param string $segment
+   *   The first segment of the data URI header, before any parameter.
+   *
+   * @return string
+   *   The lowercased media type, or "application/octet-stream".
+   */
+  private function parseMediaType(string $segment): string {
+    $token = '[a-z0-9][a-z0-9!#$&^_.+-]{0,126}';
+    if (preg_match('~^' . $token . '/' . $token . '$~i', $segment)) {
+      return strtolower($segment);
+    }
+    return 'application/octet-stream';
   }
 
   /**

@@ -147,6 +147,27 @@ class FileInputNormalizerTest extends KernelTestBase {
   }
 
   /**
+   * Tests that RFC 2397 parameters before the base64 marker are accepted.
+   */
+  public function testNormalizeByBase64DataUriWithParameters(): void {
+    $dataUri = 'data:text/plain;charset=utf-8;base64,' . base64_encode('hi');
+    $result = $this->normalizer->normalize($dataUri, $this->account);
+    $this->assertSame('text/plain', $result->getMimeType());
+    $this->assertStringEndsWith('.txt', $result->getFileUri());
+    $this->assertSame('hi', file_get_contents($result->getFileUri()));
+  }
+
+  /**
+   * Tests that a media type without the type/subtype shape is not stored.
+   */
+  public function testNormalizeByBase64DataUriJunkMediaType(): void {
+    $dataUri = 'data:<b>x</b>;base64,' . base64_encode('hi');
+    $result = $this->normalizer->normalize($dataUri, $this->account);
+    $this->assertSame('application/octet-stream', $result->getMimeType());
+    $this->assertStringEndsWith('.bin', $result->getFileUri());
+  }
+
+  /**
    * Tests that a base64 data URI with an image MIME type is accepted.
    */
   public function testNormalizeByBase64DataUriImage(): void {

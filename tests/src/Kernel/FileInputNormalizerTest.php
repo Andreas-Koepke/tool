@@ -66,7 +66,7 @@ class FileInputNormalizerTest extends KernelTestBase {
     // Create an authenticated user with UID > 0 so access checks pass.
     /** @var \Drupal\user\Entity\User $user */
     $user = \Drupal::entityTypeManager()->getStorage('user')->create([
-      'name' => 'testuser',
+      'name' => 'test_user',
       'status' => 1,
     ]);
     $user->save();
@@ -236,6 +236,7 @@ class FileInputNormalizerTest extends KernelTestBase {
    * account's temporary file entity.
    */
   public function testBase64DataUriDestinationsArePerAccount(): void {
+    /** @var \Drupal\user\Entity\User $other */
     $other = \Drupal::entityTypeManager()->getStorage('user')->create([
       'name' => 'second_user',
       'status' => 1,

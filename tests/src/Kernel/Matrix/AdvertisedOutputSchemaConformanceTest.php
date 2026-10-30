@@ -181,7 +181,7 @@ class AdvertisedOutputSchemaConformanceTest extends KernelTestBase {
    *
    * The sweep proves conformance. This pins the values, so a conversion
    * that happens to validate but changes meaning (a shifted timezone, a
-   * rounded decimal) is still caught.
+   * rounded decimal, a date given a time) is still caught.
    */
   public function testConvertedOutputsKeepTheirValue(): void {
     $manager = $this->container->get('plugin.manager.tool');
@@ -194,6 +194,8 @@ class AdvertisedOutputSchemaConformanceTest extends KernelTestBase {
       'occurred_at' => $timestamp,
       'amount' => '19.99',
       'scheduled_for' => '2026-08-01T12:35:07+00:00',
+      'updated_at' => '2026-07-30T08:15:00+00:00',
+      'due_on' => '2026-08-15',
       'summary' => ['last_seen' => $timestamp],
     ], $values);
 
@@ -203,31 +205,48 @@ class AdvertisedOutputSchemaConformanceTest extends KernelTestBase {
   }
 
   /**
-   * An unmarked datetime output keeps the schema it had, no input note.
+   * An unmarked datetime output advertises a date-time or a date, per path.
    *
-   * The input side offers `date-time` and `date`, both of which the
-   * coercion subscriber accepts (#3583005). The output transform rewrites
-   * to RFC 3339 only under the DateTime marker, so an unmarked output goes
-   * out as the tool returned it, in storage format, and its schema must not
-   * carry the input note. What it does get today is the base shape for the
-   * type: core's `date` from 11.1, which a stored datetime does not satisfy
-   * either, and `date-time` from the legacy normalizer below that. That is
-   * its own work item (#3583105), so the definition is added here rather
-   * than to a fixture the conformance sweep above would then fail on.
+   * The same two shapes the input side offers (#3583005). Core's `date`
+   * from 11.1, or the legacy normalizer's `date-time` below that, each
+   * named one, and a datetime in storage format matched neither: the
+   * output transform now sends that as RFC 3339 and leaves a bare date as
+   * it is, which the sweep above checks against this schema (#3583105).
    */
-  public function testUnmarkedDatetimeOutputKeepsItsSchema(): void {
-    $this->container->get('plugin.manager.tool')->getDefinition('timestamp_output_tool')->addOutputDefinition('updated_at', new OutputDefinition(
-      data_type: 'datetime_iso8601',
-      label: 'Updated at',
-      description: 'When the thing was updated, as stored.',
-    ));
+  public function testUnmarkedDatetimeOutputAdvertisesBothShapes(): void {
     $tool = $this->container->get('plugin.manager.tool')->createInstance('timestamp_output_tool');
     $schemas = $this->container->get('tool.definition_serializer')->normalizeOutputDefinitions($tool);
-    $expected_format = version_compare(\Drupal::VERSION, '11.1', '>=') ? 'date' : 'date-time';
-    $this->assertSame($expected_format, $schemas['updated_at']['format'], 'The base shape for the type, untouched by the input branch.');
-    $this->assertStringNotContainsString('YYYY-MM-DD', $schemas['updated_at']['description']);
-    // The marked sibling still names its format.
+    $this->assertEquals([
+      'type' => 'string',
+      'anyOf' => [['format' => 'date-time'], ['format' => 'date']],
+      'title' => 'Updated at',
+      'description' => 'When the thing was updated, without a format marker. An RFC 3339 date-time, or a date alone as YYYY-MM-DD.',
+    ], $schemas['updated_at']);
+    // The marked sibling still names its one format.
     $this->assertSame('date-time', $schemas['scheduled_for']['format']);
+    $this->assertArrayNotHasKey('anyOf', $schemas['scheduled_for']);
+  }
+
+  /**
+   * A nullable unmarked datetime output still sends null.
+   *
+   * JSON Schema applies `format` to strings only, so each `anyOf` branch
+   * lets null through once the type does.
+   */
+  public function testNullableUnmarkedDatetimeOutputAllowsNull(): void {
+    $definition = new OutputDefinition(
+      data_type: 'datetime_iso8601',
+      label: 'Published at',
+      description: 'When the thing was published, if it was.',
+      nullable: TRUE,
+    );
+    $this->container->get('plugin.manager.tool')->getDefinition('timestamp_output_tool')->addOutputDefinition('published_at', $definition);
+    $tool = $this->container->get('plugin.manager.tool')->createInstance('timestamp_output_tool');
+    $schema = $this->container->get('tool.definition_serializer')->normalizeOutputDefinitions($tool)['published_at'];
+    $this->assertSame(['string', 'null'], $schema['type']);
+    $this->assertSame([], $this->validationErrors(NULL, $schema));
+    $this->assertSame([], $this->validationErrors('2026-07-30T08:15:00+00:00', $schema));
+    $this->assertNotSame([], $this->validationErrors('2026-07-30T08:15:00', $schema), 'The storage spelling alone matches neither format.');
   }
 
   /**

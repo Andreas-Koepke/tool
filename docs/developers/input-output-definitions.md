@@ -150,6 +150,13 @@ item is a violation unless the item definition is nullable. Inputs keep
 their own rule for now: an optional input sent as `null` reads as its
 default, and an optional input that must not be null declares `NotNull`.
 
+A `datetime_iso8601` output says what it holds with a marker constraint:
+`DateTime` is advertised as `date-time` and `DateOnly` as `date`. Without a
+marker it is advertised as either, the same as an unmarked input. A value in
+the UTC storage format, such as `2026-08-01T12:35:07`, is sent as RFC 3339
+(`2026-08-01T12:35:07+00:00`) unless the output is `DateOnly`. A bare date, or
+a value that already carries an offset, is sent as the tool returned it.
+
 Declaring an output with a core `ContextDefinition` or
 `EntityContextDefinition` - or with an input definition class - still loads,
 with a deprecation notice. The plugin definition converts it to the matching

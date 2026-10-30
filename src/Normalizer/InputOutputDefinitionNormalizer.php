@@ -255,10 +255,11 @@ class InputOutputDefinitionNormalizer extends ComplexDataNormalizer {
       // only the canonical date-time turned the bare date away at the gate.
       // Core's DateTimeIso8601Normalizer would say `date` alone, its
       // date-only field case, which a client would follow and never send
-      // the time it can (#3583005). An unmarked output is left alone: the
-      // output transform rewrites to RFC 3339 only under the DateTime
-      // marker, so an unmarked output goes out as the tool returned it, and
-      // its schema is its own work item.
+      // the time it can (#3583005). An unmarked output promises the same
+      // two shapes: the output transform sends a datetime in storage format
+      // as RFC 3339 and leaves a bare date as it is, so neither a datetime
+      // nor a date a tool returns breaks the schema, and no date gains a
+      // time it never had (#3583105).
       elseif ($this->getDataDefinition($object)->getDataType() === 'datetime_iso8601') {
         $constraints = $object->getConstraints();
         if (array_key_exists('DateOnly', $constraints)) {
@@ -267,7 +268,7 @@ class InputOutputDefinitionNormalizer extends ComplexDataNormalizer {
         elseif (array_key_exists('DateTime', $constraints)) {
           $schema['format'] = 'date-time';
         }
-        elseif (!$object instanceof OutputDefinitionInterface) {
+        else {
           unset($schema['format']);
           $schema['anyOf'] = [['format' => 'date-time'], ['format' => 'date']];
           $type_note = 'An RFC 3339 date-time, or a date alone as YYYY-MM-DD.';

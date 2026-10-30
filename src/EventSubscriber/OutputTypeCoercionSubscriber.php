@@ -20,7 +20,9 @@ use Symfony\Component\EventDispatcher\EventSubscriberInterface;
  * - decimal: described as a patterned string on every core, returned as a
  *   float or an int.
  * - datetime_iso8601 with the DateTime constraint: described as an RFC 3339
- *   date-time string, returned in the offset-less storage format.
+ *   date-time string, returned in the offset-less storage format. Without a
+ *   marker constraint it is described as a date-time or a bare date, so the
+ *   storage format is converted the same way and a bare date is left as is.
  * - map: described as an object, and a PHP array whose keys run 0, 1, 2
  *   in order, including an empty one, encodes as a JSON array.
  *
@@ -99,7 +101,9 @@ final class OutputTypeCoercionSubscriber implements EventSubscriberInterface {
         return;
 
       case 'datetime_iso8601':
-        if (\is_string($value) && \array_key_exists('DateTime', $definition->getConstraints())) {
+        // A DateOnly output is described as a date, which no conversion of a
+        // datetime would satisfy (#3583105).
+        if (\is_string($value) && !\array_key_exists('DateOnly', $definition->getConstraints())) {
           $parsed = \DateTimeImmutable::createFromFormat(
             '!' . self::DATETIME_STORAGE_FORMAT,
             $value,

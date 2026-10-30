@@ -89,7 +89,7 @@ class FileAdapterTest extends KernelTestBase {
   }
 
   /**
-   * Tests extractFormValues() converts numeric string to integer.
+   * Tests extractFormValues() keeps a file entity ID a string.
    */
   public function testExtractFormValuesNumeric(): void {
     $adapter = $this->createAdapter();
@@ -98,11 +98,11 @@ class FileAdapterTest extends KernelTestBase {
     $typed_data = \Drupal::typedDataManager()->create($definition);
 
     $form_state = new FormState();
-    $form_state->setValue('value', '1');
+    $form_state->setValue('value', ' 42.5 ');
 
     $form = [];
     $adapter->extractFormValues($typed_data, $form, $form_state);
-    $this->assertSame(1, $typed_data->getValue());
+    $this->assertSame('42.5', $typed_data->getValue());
   }
 
   /**

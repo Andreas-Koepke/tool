@@ -40,14 +40,19 @@ final class FileInputNormalizer implements FileInputNormalizerInterface {
       return $this->validateFileEntity($input, $account);
     }
 
-    if (is_int($input) || (is_string($input) && is_numeric($input))) {
-      return $this->normalizeFileId((int) $input, $account);
+    if (is_int($input)) {
+      return $this->normalizeFileId($input, $account);
     }
 
     if (is_string($input)) {
       $input = trim($input);
       if ($input === '') {
         throw FileInputException::invalidInput('File input cannot be empty.');
+      }
+      // Digits only: is_numeric() would also accept "42.5" and "1e3", which
+      // an integer cast silently turns into files 42 and 1000.
+      if (ctype_digit($input)) {
+        return $this->normalizeFileId((int) $input, $account);
       }
       if (str_starts_with($input, 'data:')) {
         return $this->normalizeBase64DataUri($input, $account);

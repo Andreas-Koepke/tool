@@ -63,12 +63,9 @@ final class FileAdapter extends TypedDataAdapterBase {
       $data->setValue(NULL);
       return;
     }
-    $value = trim((string) $value);
-    if (is_numeric($value)) {
-      $data->setValue((int) $value);
-      return;
-    }
-    $data->setValue($value);
+    // Always a string, as the data type declares: a file entity ID stays a
+    // numeric string for the normalizer to check.
+    $data->setValue(trim((string) $value));
   }
 
 }

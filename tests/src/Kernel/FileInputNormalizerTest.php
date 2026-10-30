@@ -117,6 +117,25 @@ class FileInputNormalizerTest extends KernelTestBase {
   }
 
   /**
+   * Tests that numeric strings other than digits do not select a file.
+   *
+   * An integer cast would turn "1.5" into file 1 and "1e0" into file 1.
+   */
+  public function testNormalizeRejectsLossyFileIds(): void {
+    $file = $this->createManagedFile('lossy_id.txt');
+    $this->assertSame('1', (string) $file->id());
+    foreach (['1.5', '1e0', '+1', '0x1'] as $input) {
+      try {
+        $this->normalizer->normalize($input, $this->account);
+        $this->fail("'$input' selected a file.");
+      }
+      catch (FileInputException $e) {
+        $this->assertStringStartsWith('File input must be', $e->getMessage());
+      }
+    }
+  }
+
+  /**
    * Tests normalizing by a public stream wrapper URI.
    */
   public function testNormalizeByUri(): void {

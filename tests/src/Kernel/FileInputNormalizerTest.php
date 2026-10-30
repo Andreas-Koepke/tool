@@ -340,6 +340,60 @@ class FileInputNormalizerTest extends KernelTestBase {
   }
 
   /**
+   * Tests a file the account may not view is refused by ID, URI and entity.
+   *
+   * The setUp() account is user 1, which bypasses entity access, so the
+   * denial needs a second account. Without "access content" it cannot view
+   * a public file.
+   */
+  public function testNormalizeDeniesFileWithoutViewAccess(): void {
+    $file = $this->createManagedFile('denied.txt');
+    /** @var \Drupal\user\Entity\User $other */
+    $other = \Drupal::entityTypeManager()->getStorage('user')->create([
+      'name' => 'no_access_user',
+      'status' => 1,
+    ]);
+    $other->save();
+    $this->assertFalse($file->access('view', $other));
+
+    foreach ([$file->id(), $file->getFileUri(), $file] as $input) {
+      try {
+        $this->normalizer->normalize($input, $other);
+        $this->fail('A file without view access was returned.');
+      }
+      catch (FileInputException $e) {
+        $this->assertSame('Access denied to file.', $e->getMessage());
+      }
+    }
+  }
+
+  /**
+   * Tests a file on disk with no file entity is refused.
+   *
+   * Access is checked on the entity, so without one it cannot be verified.
+   */
+  public function testNormalizeDeniesUriWithoutFileEntity(): void {
+    $directory = 'public://';
+    \Drupal::service('file_system')->prepareDirectory($directory, FileSystemInterface::CREATE_DIRECTORY);
+    $uri = 'public://unmanaged.txt';
+    file_put_contents($uri, 'unmanaged');
+    $this->assertTrue(is_file($uri));
+
+    $this->expectException(FileInputException::class);
+    $this->expectExceptionMessage('No file entity found for this URI. Access cannot be verified.');
+    $this->normalizer->normalize($uri, $this->account);
+  }
+
+  /**
+   * Tests a remote URL is refused rather than fetched.
+   */
+  public function testNormalizeRejectsRemoteUrl(): void {
+    $this->expectException(FileInputException::class);
+    $this->expectExceptionMessage('File input must be');
+    $this->normalizer->normalize('https://example.com/file.pdf', $this->account);
+  }
+
+  /**
    * Tests that a FileInterface passed directly is returned after access check.
    */
   public function testNormalizeFileEntityDirectly(): void {

@@ -7,9 +7,11 @@ namespace Drupal\tool\Tool;
 use Drupal\Component\Render\FormattableMarkup;
 use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Access\AccessResultReasonInterface;
+use Drupal\Core\Logger\LoggerChannelInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\Session\AccountSwitcherInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\Core\Utility\Error;
 use Drupal\tool\ExecutableResult;
 use Drupal\tool\Exception\InputException;
 use Drupal\tool\FailureCategory;
@@ -49,11 +51,14 @@ final class ToolRunner {
    *   The account switcher, used to run as an explicit account.
    * @param \Drupal\Core\Session\AccountInterface $currentUser
    *   The current user.
+   * @param \Drupal\Core\Logger\LoggerChannelInterface $logger
+   *   The tool logger channel.
    */
   public function __construct(
     private readonly ToolManager $toolManager,
     private readonly AccountSwitcherInterface $accountSwitcher,
     private readonly AccountInterface $currentUser,
+    private readonly LoggerChannelInterface $logger,
   ) {
   }
 
@@ -228,6 +233,21 @@ final class ToolRunner {
         new TranslatableMarkup('Invalid input: @message', ['@message' => $e->getMessage()]),
         FailureCategory::Input,
       );
+      return ToolInvocation::forTool($tool);
+    }
+    catch (\Throwable $e) {
+      // Anything else before execute() is a bug, not bad input: log it and
+      // surface only the type, as ToolBase::execute() does (#3583121). A
+      // throw after execute() is left to #3583104.
+      if ($tool?->hasExecuted()) {
+        throw $e;
+      }
+      Error::logException($this->logger, $e);
+      $message = ToolMessages::unexpectedFailure($e);
+      if ($tool === NULL) {
+        return ToolInvocation::forFailure(ExecutableResult::failure($message, NULL, FailureCategory::Runtime));
+      }
+      $tool->setFailureResult($message, FailureCategory::Runtime);
       return ToolInvocation::forTool($tool);
     }
     finally {

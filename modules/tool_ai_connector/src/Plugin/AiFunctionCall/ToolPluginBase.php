@@ -5,9 +5,11 @@ namespace Drupal\tool_ai_connector\Plugin\AiFunctionCall;
 use Drupal\Component\Plugin\Exception\ContextException;
 use Drupal\Component\Render\PlainTextOutput;
 use Drupal\Core\Plugin\Context\Context;
+use Drupal\Core\Logger\LoggerChannelInterface;
 use Drupal\Core\Plugin\Context\ContextDefinitionInterface;
 use Drupal\Core\Session\AccountProxyInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\Core\Utility\Error;
 use Drupal\ai\Attribute\FunctionCall;
 use Drupal\ai\Base\FunctionCallBase;
 use Drupal\ai\OperationType\Chat\Tools\ToolsFunctionInput;
@@ -18,6 +20,7 @@ use Drupal\tool\Normalizer\ToolDefinitionSerializer;
 use Drupal\tool\Tool\ToolInterface;
 use Drupal\tool\Tool\ToolManager;
 use Drupal\tool\Tool\ToolRunner;
+use Drupal\tool\ToolMessages;
 use Drupal\tool\TypedData\InputDefinitionInterface;
 use Drupal\tool_ai_connector\Context\ToolContextDefinition;
 use Drupal\tool_ai_connector\Context\ToolContextDefinitionInterface;
@@ -137,6 +140,13 @@ final class ToolPluginBase extends FunctionCallBase implements StructuredExecuta
   protected ToolRunner $toolRunner;
 
   /**
+   * The tool logger channel.
+   *
+   * @var \Drupal\Core\Logger\LoggerChannelInterface
+   */
+  protected LoggerChannelInterface $toolLogger;
+
+  /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition): FunctionCallInterface|static {
@@ -151,6 +161,7 @@ final class ToolPluginBase extends FunctionCallBase implements StructuredExecuta
     $instance->schemaToolsPropertyConverter = $container->get('tool_ai_connector.schema_tools_property_converter');
     $instance->currentUser = $container->get('current_user');
     $instance->toolRunner = $container->get('tool.runner');
+    $instance->toolLogger = $container->get('logger.channel.tool');
     return $instance;
   }
 
@@ -195,15 +206,12 @@ final class ToolPluginBase extends FunctionCallBase implements StructuredExecuta
         invoker: ToolAiConnectorInvoker::create(),
       );
     }
-    catch (\Exception $e) {
-      // Input-shaped exceptions never reach here - the runner categorizes
-      // them into the result. What escapes is a bug in the pipeline (for
-      // example the output transforms), not in the tool's business logic
-      // or the model's arguments.
-      $this->recordFailure(
-        new TranslatableMarkup('Tool plugin execution failed: @message', ['@message' => $e->getMessage()]),
-        FailureCategory::Runtime,
-      );
+    catch (\Throwable $e) {
+      // The runner catches everything before and during execute(). What gets
+      // here is a bug after it, for example in the output transforms: log it
+      // and give the model only the type.
+      Error::logException($this->toolLogger, $e);
+      $this->recordFailure(ToolMessages::unexpectedFailure($e), FailureCategory::Runtime);
       return;
     }
 

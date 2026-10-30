@@ -75,6 +75,23 @@ final class ToolMessages {
   }
 
   /**
+   * Builds the failure message for an unexpected exception.
+   *
+   * Names only the exception class: the exception's own message can carry
+   * internals (paths, service names, query fragments) that must not reach
+   * end users or LLMs. The caller logs the detail.
+   *
+   * @param \Throwable $e
+   *   The exception.
+   *
+   * @return \Drupal\Core\StringTranslation\TranslatableMarkup
+   *   The failure message.
+   */
+  public static function unexpectedFailure(\Throwable $e): TranslatableMarkup {
+    return new TranslatableMarkup('Tool execution failed: @type. The full error has been logged.', ['@type' => get_class($e)]);
+  }
+
+  /**
    * Formats an access result's denial reason.
    *
    * A reason is plain text, as core's AccessResultReasonInterface::getReason()

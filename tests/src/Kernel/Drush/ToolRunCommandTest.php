@@ -76,6 +76,7 @@ class ToolRunCommandTest extends DrushCommandTestBase {
       $this->container->get('entity_type.manager'),
       $this->container->get('tool.runner'),
       $this->container->get('tool.entity_handle_transformer'),
+      $this->container->get('logger.channel.tool'),
     );
     $this->configureCommand($command, $input, $output);
     return $command;
@@ -719,7 +720,7 @@ class ToolRunCommandTest extends DrushCommandTestBase {
         'invalid_output_tool',
         ['input' => [], 'json' => TRUE, 'uid' => 1],
         'execution_failed',
-        "Error running tool 'invalid_output_tool': Invalid values given. Values must be represented as an associative array.",
+        'Tool execution failed: InvalidArgumentException. The full error has been logged.',
       ],
     ];
   }
@@ -1226,6 +1227,33 @@ class ToolRunCommandTest extends DrushCommandTestBase {
     $this->assertNotNull($decoded);
     $this->assertTrue($decoded['success']);
     $this->assertStringContainsString('Name: Alice', $decoded['outputs']['result']);
+  }
+
+  /**
+   * Tests a transform's unexpected throw reports execution_failed, type only.
+   *
+   * A Runtime failure before execute() is not invalid input, and the
+   * exception's own message stays in the log (#3583121).
+   */
+  public function testThrowingTransformReportsExecutionFailed(): void {
+    $this->container->get('event_dispatcher')
+      ->addListener(ToolInputTransformEvent::class, static function (): void {
+        throw new \TypeError('input boom');
+      });
+    $input = new ArrayInput([]);
+    $output = new BufferedOutput();
+    $command = $this->createCommand($input, $output);
+
+    $result = $command->runTool('declared_permission_tool', [
+      'input' => ['subject=probe'],
+      'json' => TRUE,
+      'uid' => 1,
+    ]);
+
+    $this->assertSame(DrushCommands::EXIT_FAILURE, $result);
+    $decoded = json_decode($output->fetch(), TRUE);
+    $this->assertSame('execution_failed', $decoded['error_type']);
+    $this->assertSame('Tool execution failed: TypeError. The full error has been logged.', $decoded['error']);
   }
 
 }

@@ -9,14 +9,17 @@ use Drupal\Component\Serialization\Json;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\Core\Logger\LoggerChannelInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\Session\AnonymousUserSession;
+use Drupal\Core\Utility\Error;
 use Drupal\tool\Drush\DrushInvoker;
 use Drupal\tool\Drush\RunErrorType;
 use Drupal\tool\FailureCategory;
 use Drupal\tool\Handle\EntityHandleTransformer;
 use Drupal\tool\Tool\ToolManager;
 use Drupal\tool\Tool\ToolRunner;
+use Drupal\tool\ToolMessages;
 use Drupal\tool\TypedInputsInterface;
 use Drush\Attributes\Argument;
 use Drush\Attributes\Command;
@@ -46,6 +49,8 @@ final class ToolRunCommand extends DrushCommands {
    *   The tool runner.
    * @param \Drupal\tool\Handle\EntityHandleTransformer $entityHandleTransformer
    *   The entity handle transformer, which owns the entity label rule.
+   * @param \Drupal\Core\Logger\LoggerChannelInterface $toolLogger
+   *   The tool logger channel.
    */
   public function __construct(
     #[Autowire(service: 'plugin.manager.tool')]
@@ -55,6 +60,8 @@ final class ToolRunCommand extends DrushCommands {
     private readonly ToolRunner $toolRunner,
     #[Autowire(service: 'tool.entity_handle_transformer')]
     private readonly EntityHandleTransformer $entityHandleTransformer,
+    #[Autowire(service: 'logger.channel.tool')]
+    private readonly LoggerChannelInterface $toolLogger,
   ) {
     parent::__construct();
   }
@@ -170,11 +177,13 @@ final class ToolRunCommand extends DrushCommands {
     try {
       $invocation = $this->toolRunner->run($tool_id, $inputValues, invoker: DrushInvoker::create(), account: $account);
     }
-    catch (\Exception $e) {
-      // Input-shaped exceptions never reach here - the runner categorizes
-      // them into the result. What escapes is a tool bug, such as an output
-      // value its definition cannot store.
-      $this->writeError("Error running tool '$tool_id': " . $e->getMessage(), $options['json'], RunErrorType::ExecutionFailed);
+    catch (\Throwable $e) {
+      // The runner catches everything before and during execute(). What gets
+      // here is a bug after it, such as an output value its definition
+      // cannot store: log it and print only the type.
+      Error::logException($this->toolLogger, $e);
+      $message = PlainTextOutput::renderFromHtml((string) ToolMessages::unexpectedFailure($e));
+      $this->writeError($message, $options['json'], RunErrorType::ExecutionFailed);
       return self::EXIT_FAILURE;
     }
     $result = $invocation->getResult();
@@ -185,7 +194,8 @@ final class ToolRunCommand extends DrushCommands {
       // Result messages are HTML-safe markup; the terminal needs plain
       // text, or escaped placeholders print as entities (#3583042).
       $message = PlainTextOutput::renderFromHtml((string) $result->getMessage());
-      $denied = $result->getFailureCategory() === FailureCategory::Access;
+      $category = $result->getFailureCategory();
+      $denied = $category === FailureCategory::Access;
       // Without --uid the command runs as anonymous, which the caller may
       // not know. An explicit --uid=0 is a deliberate choice, no hint.
       if ($denied && ($options['uid'] ?? NULL) === NULL) {
@@ -198,7 +208,14 @@ final class ToolRunCommand extends DrushCommands {
       if (!$denied && self::hasNotAnEntityViolation($result->getViolations())) {
         $message .= "\ndrush tool:run cannot pass entities; use a tool that takes an entity type and ID instead.";
       }
-      $this->writeError($message, $options['json'], $denied ? RunErrorType::AccessDenied : RunErrorType::InvalidInput);
+      // Runtime here means the runner caught a bug before execute(); other
+      // arguments would not fix it.
+      $error_type = match ($category) {
+        FailureCategory::Access => RunErrorType::AccessDenied,
+        FailureCategory::Runtime => RunErrorType::ExecutionFailed,
+        default => RunErrorType::InvalidInput,
+      };
+      $this->writeError($message, $options['json'], $error_type);
       return self::EXIT_FAILURE;
     }
 

@@ -198,11 +198,7 @@ abstract class ToolBase extends PluginBase implements ToolInterface, ContainerFa
       // query fragments) that must not flow into results read by end users
       // or LLMs. Log the detail and surface only the exception type.
       Error::logException($this->logger, $e);
-      $this->result = ExecutableResult::failure(
-        new TranslatableMarkup('Tool execution failed: @type. The full error has been logged.', ['@type' => get_class($e)]),
-        NULL,
-        FailureCategory::Runtime,
-      );
+      $this->result = ExecutableResult::failure(ToolMessages::unexpectedFailure($e), NULL, FailureCategory::Runtime);
       return $this;
     }
     // If result is successful, we need to check for provided context values.

@@ -32,9 +32,9 @@ enum RunErrorType: string {
   // The account may not run the tool with these inputs.
   case AccessDenied = 'access_denied';
 
-  // The tool's execute() threw. ToolBase turns anything doExecute() throws
-  // into a failed result, so with it this only happens when the result holds
-  // an output value its output definition cannot store.
+  // Something other than the inputs or access failed: code that runs before
+  // execute() threw, or the result holds an output value its output
+  // definition cannot store.
   case ExecutionFailed = 'execution_failed';
 
 }

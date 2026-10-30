@@ -141,7 +141,7 @@ Branch on `error_type`:
 | `user_not_found`, `user_blocked` | The `--uid` account is missing or blocked. | Pick another account. |
 | `invalid_input` | An input was rejected or failed validation. `error` names the input. | Fix the input against `input_schema`. |
 | `access_denied` | The account may not run the tool with these inputs. | If you ran without `--uid`, rerun as the task's account. Otherwise report the reason. |
-| `execution_failed` | The tool's `execute()` threw. A bug in the tool, not the call. | Report it; do not retry. |
+| `execution_failed` | A bug in the tool or the site, not the call. `error` names only the exception class. | Report it; do not retry. |
 
 A failed result is not an error: it has `message` and no `error_type`.
 

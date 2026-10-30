@@ -17,6 +17,7 @@ use Drupal\tool\Tool\InvokerCapability;
 use Drupal\tool_test\Plugin\tool\Tool\LockedTool;
 use Drupal\user\Entity\User;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use Symfony\Component\ErrorHandler\BufferingLogger;
 
 /**
  * Tests the runner owns the invoker contract by construction.
@@ -488,6 +489,57 @@ final class ToolRunnerTest extends KernelTestBase {
     $message = PlainTextOutput::renderFromHtml((string) $result->getMessage());
     $this->assertSame("Invalid input:\nsubject: The 'x' value is not usable.\nother: The 'x' value is not usable.", $message);
     $this->assertCount(2, $invocation->getFormattedResult()->getViolations());
+  }
+
+  /**
+   * Tests an \Error thrown by an input transform becomes a Runtime failure.
+   *
+   * Invokers catch \Exception at most, so an \Error that escaped run() was
+   * a fatal at the CLI and aborted the AI connector's batch (#3583121).
+   */
+  public function testThrowingTransformErrorBecomesRuntimeFailure(): void {
+    $this->assertUnexpectedTransformThrowIsCaught(new \TypeError('input boom'));
+  }
+
+  /**
+   * Tests an \Exception thrown by an input transform keeps its message out.
+   *
+   * Invokers used to print the message of an \Exception that escaped run()
+   * (#3583121).
+   */
+  public function testThrowingTransformExceptionBecomesRuntimeFailure(): void {
+    $this->assertUnexpectedTransformThrowIsCaught(new \RuntimeException('input boom'));
+  }
+
+  /**
+   * Asserts a transform's unexpected throw is logged and named by type only.
+   *
+   * @param \Throwable $throwable
+   *   What the transform throws.
+   */
+  private function assertUnexpectedTransformThrowIsCaught(\Throwable $throwable): void {
+    $logger = new BufferingLogger();
+    $this->container->get('logger.factory')->addLogger($logger);
+    $this->setCurrentUser($this->createUser(['operate test tools', 'audit test tools']));
+    $this->container->get('event_dispatcher')->addListener(
+      ToolInputTransformEvent::class,
+      static function () use ($throwable): void {
+        throw $throwable;
+      },
+    );
+
+    $invocation = $this->container->get('tool.runner')
+      ->run('declared_permission_tool', ['subject' => 'probe']);
+
+    $this->assertFalse($invocation->hasExecuted());
+    $result = $invocation->getResult();
+    $this->assertSame(FailureCategory::Runtime, $result->getFailureCategory());
+    $this->assertSame(
+      'Tool execution failed: ' . get_class($throwable) . '. The full error has been logged.',
+      (string) $result->getMessage(),
+    );
+    $logged = array_column($logger->cleanLogs(), 2);
+    $this->assertContains('input boom', array_column($logged, '@message'));
   }
 
 }

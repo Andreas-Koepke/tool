@@ -9,6 +9,7 @@ use Drupal\Core\DependencyInjection\ServiceProviderBase;
 use Drupal\tool\DependencyInjection\ToolMethodPass;
 use Drupal\tool\EventSubscriber\FileInputTransformSubscriber;
 use Drupal\tool\FileInput\FileInputNormalizer;
+use Drupal\tool\FileInput\FileInputNormalizerInterface;
 use Symfony\Component\DependencyInjection\Reference;
 
 /**
@@ -28,7 +29,7 @@ final class ToolServiceProvider extends ServiceProviderBase {
     $container->addCompilerPass(new ToolMethodPass());
     $modules = $container->getParameter('container.modules');
     if (isset($modules['file'])) {
-      $container->register('file_input.normalizer', FileInputNormalizer::class)
+      $container->register('tool.file_input_normalizer', FileInputNormalizer::class)
         ->setArguments([
           new Reference('entity_type.manager'),
           new Reference('file.repository'),
@@ -37,9 +38,10 @@ final class ToolServiceProvider extends ServiceProviderBase {
           new Reference('logger.channel.tool'),
           '%tool.file_input.max_bytes%',
         ]);
+      $container->setAlias(FileInputNormalizerInterface::class, 'tool.file_input_normalizer');
       $container->register('tool.file_input_transform_subscriber', FileInputTransformSubscriber::class)
         ->setArguments([
-          new Reference('file_input.normalizer'),
+          new Reference('tool.file_input_normalizer'),
           new Reference('tool.entity_handle_transformer'),
           new Reference('current_user'),
         ])

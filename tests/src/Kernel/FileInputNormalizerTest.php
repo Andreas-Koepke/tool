@@ -10,6 +10,7 @@ use Drupal\KernelTests\KernelTestBase;
 use Drupal\tool\Exception\InputException;
 use Drupal\tool\FileInput\Exception\FileInputException;
 use Drupal\tool\FileInput\FileInputNormalizer;
+use Drupal\tool\FileInput\FileInputNormalizerInterface;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -60,7 +61,7 @@ class FileInputNormalizerTest extends KernelTestBase {
     $this->installSchema('file', ['file_usage']);
     $this->installConfig(['system']);
 
-    $this->normalizer = $this->container->get('file_input.normalizer');
+    $this->normalizer = $this->container->get('tool.file_input_normalizer');
 
     // Create an authenticated user with UID > 0 so access checks pass.
     /** @var \Drupal\user\Entity\User $user */
@@ -98,6 +99,13 @@ class FileInputNormalizerTest extends KernelTestBase {
     ]);
     $file->save();
     return $file;
+  }
+
+  /**
+   * Tests the service can be injected by its interface.
+   */
+  public function testServiceIsAliasedByInterface(): void {
+    $this->assertSame($this->normalizer, $this->container->get(FileInputNormalizerInterface::class));
   }
 
   /**

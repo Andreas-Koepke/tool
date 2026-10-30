@@ -6,7 +6,7 @@ parameters:
   # Maximum decoded size in bytes for base64 data URI file inputs.
   tool.file_input.max_bytes: 10485760
 
-# The file_input.normalizer service is registered by ToolServiceProvider,
+# The tool.file_input_normalizer service is registered by ToolServiceProvider,
 # conditionally on the file module being enabled.
 services:
 

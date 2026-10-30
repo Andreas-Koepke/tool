@@ -165,6 +165,43 @@ carries markup, not that the markup is safe or was filtered. An input marked
 whatever your tool returned. Filter it before you render it, through a text
 format or `Xss::filterAdmin()`.
 
+### File inputs
+
+A tool that takes a file declares an `entity:file` input, like any other
+entity input, and its `doExecute()` receives a `FileInterface`:
+
+```php
+'document' => new EntityInputDefinition(
+  data_type: 'entity:file',
+  label: new TranslatableMarkup('Document'),
+  description: new TranslatableMarkup('The document to summarize.'),
+),
+```
+
+A tool method declares it with `#[ToolEntityInput(op: 'view')] FileInterface
+$document`. The tool owns the dependency on the `file` module; Tool itself
+only registers its file services when `file` is enabled.
+
+A caller from PHP passes the file entity. An invoker that carries
+`InvokerCapability::EntitiesAsHandles`, such as an AI agent or MCP client,
+cannot, so for it the input is advertised as a string and may be any of:
+
+| Spelling | Example | Result |
+|---|---|---|
+| Entity handle | a handle from an earlier tool call | The file the handle names. |
+| Base64 data URI | `data:text/plain;charset=utf-8;base64,SGk=` | A new temporary file owned by the account, at most `tool.file_input.max_bytes` (10 MB) decoded. |
+| File entity ID | `"42"` | That file. Digits only. |
+| Stream wrapper URI | `public://reports/q3.pdf` | The managed file at that URI. |
+
+The `tool.file_input_normalizer` service (`FileInputNormalizerInterface`)
+resolves the last three. It checks `view` access for the account the call
+runs as, refuses a file on disk that has no file entity, and never fetches a
+URL: download a remote file with a dedicated tool that can restrict hosts.
+A data URI's media type is stored on the new file only when it is a
+well-formed `type/subtype`, and browser-executable types such as HTML and SVG
+get a `.bin` extension. A failure is an `InputException` with the input's
+name on the violation path, so the caller is told to correct the argument.
+
 ## Output definitions
 
 Outputs are declared with `OutputDefinition`. It mirrors `InputDefinition`: the

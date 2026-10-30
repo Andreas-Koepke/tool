@@ -7,9 +7,11 @@ namespace Drupal\tool\FileInput;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\File\FileExists;
 use Drupal\Core\File\FileSystemInterface;
+use Drupal\Core\Logger\LoggerChannelInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StreamWrapper\StreamWrapperManagerInterface;
 use Drupal\Core\StringTranslation\StringTranslationTrait;
+use Drupal\Core\Utility\Error;
 use Drupal\file\FileInterface;
 use Drupal\file\FileRepositoryInterface;
 use Drupal\tool\FileInput\Exception\FileInputException;
@@ -26,6 +28,7 @@ final class FileInputNormalizer implements FileInputNormalizerInterface {
     private readonly FileRepositoryInterface $fileRepository,
     private readonly StreamWrapperManagerInterface $streamWrapperManager,
     private readonly FileSystemInterface $fileSystem,
+    private readonly LoggerChannelInterface $logger,
     private readonly int $maxBytes = 10485760,
   ) {}
 
@@ -66,7 +69,7 @@ final class FileInputNormalizer implements FileInputNormalizerInterface {
       return $file;
     }
     throw FileInputException::accessDenied(
-      (string) $this->t('Access denied to file. You may need the "access content" permission or ownership of the file.')
+      $this->t('Access denied to file.')
     );
   }
 
@@ -80,7 +83,7 @@ final class FileInputNormalizer implements FileInputNormalizerInterface {
     $file = $this->entityTypeManager->getStorage('file')->load($fid);
     if (!$file instanceof FileInterface) {
       throw FileInputException::notFound(
-        (string) $this->t('File not found for the given file ID.')
+        $this->t('File not found for the given file ID.')
       );
     }
     return $this->validateFileEntity($file, $account);
@@ -98,7 +101,7 @@ final class FileInputNormalizer implements FileInputNormalizerInterface {
     $realpath = $this->fileSystem->realpath($uri);
     if ($realpath === FALSE || !is_file($realpath)) {
       throw FileInputException::notFound(
-        (string) $this->t('File not found at the given URI.')
+        $this->t('File not found at the given URI.')
       );
     }
 
@@ -111,7 +114,7 @@ final class FileInputNormalizer implements FileInputNormalizerInterface {
     // must deny; for public we could allow with a generic check. Deny by
     // default for consistency and security.
     throw FileInputException::accessDenied(
-      (string) $this->t('No file entity found for this URI. Access cannot be verified.')
+      $this->t('No file entity found for this URI. Access cannot be verified.')
     );
   }
 
@@ -160,7 +163,7 @@ final class FileInputNormalizer implements FileInputNormalizerInterface {
     $decoded = base64_decode($encoded, TRUE);
     if ($decoded === FALSE) {
       throw FileInputException::invalidInput(
-        (string) $this->t('Base64 data URI contains invalid base64 payload.')
+        $this->t('Base64 data URI contains invalid base64 payload.')
       );
     }
 
@@ -176,9 +179,10 @@ final class FileInputNormalizer implements FileInputNormalizerInterface {
       $saved = $this->fileSystem->saveData($decoded, $destination, FileExists::Replace);
     }
     catch (\Exception $e) {
-      throw FileInputException::invalidInput(
-        (string) $this->t('Could not save decoded file: @message', ['@message' => $e->getMessage()])
-      );
+      // The filesystem error carries paths, which stay out of the reason the
+      // caller reads.
+      Error::logException($this->logger, $e);
+      throw FileInputException::invalidInput($this->t('Could not save decoded file.'));
     }
 
     if ($saved === FALSE) {

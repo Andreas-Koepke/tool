@@ -7,6 +7,7 @@ namespace Drupal\Tests\tool\Kernel;
 use Drupal\Core\File\FileSystemInterface;
 use Drupal\file\Entity\File;
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\tool\Exception\InputException;
 use Drupal\tool\FileInput\Exception\FileInputException;
 use Drupal\tool\FileInput\FileInputNormalizer;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -189,6 +190,7 @@ class FileInputNormalizerTest extends KernelTestBase {
       $this->container->get('file.repository'),
       $this->container->get('stream_wrapper_manager'),
       $this->container->get('file_system'),
+      $this->container->get('logger.channel.tool'),
       16,
     );
     $dataUri = 'data:text/plain;base64,' . base64_encode(str_repeat('x', 17));
@@ -256,7 +258,9 @@ class FileInputNormalizerTest extends KernelTestBase {
    * Tests that a non-existent file ID throws FileInputException.
    */
   public function testNormalizeFileNotFound(): void {
-    $this->expectException(FileInputException::class);
+    // An input failure, so the runner reports it to the caller as one.
+    $this->expectException(InputException::class);
+    $this->expectExceptionMessage('File not found for the given file ID.');
     $this->normalizer->normalize(99999, $this->account);
   }
 

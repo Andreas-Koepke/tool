@@ -32,6 +32,7 @@ final class ToolServiceProvider extends ServiceProviderBase {
           new Reference('file.repository'),
           new Reference('stream_wrapper_manager'),
           new Reference('file_system'),
+          new Reference('logger.channel.tool'),
           '%tool.file_input.max_bytes%',
         ]);
     }

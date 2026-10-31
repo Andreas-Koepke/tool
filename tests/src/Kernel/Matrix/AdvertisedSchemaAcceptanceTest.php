@@ -163,6 +163,10 @@ class AdvertisedSchemaAcceptanceTest extends KernelTestBase {
       'tool_test.notebook.describe_role' => [
         'role' => Role::create(['id' => 'sample', 'label' => 'Sample']),
       ],
+      'config_entity_tool' => [
+        'role' => Role::create(['id' => 'sample', 'label' => 'Sample']),
+        'roles' => [Role::create(['id' => 'sample', 'label' => 'Sample'])],
+      ],
       // The bundle input refines to the entity type's bundles once
       // entity_type arrives; the pre-refinement schema cannot know them.
       'refining_tool' => [

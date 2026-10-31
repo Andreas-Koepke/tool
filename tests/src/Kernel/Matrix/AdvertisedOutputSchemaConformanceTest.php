@@ -12,6 +12,7 @@ use Drupal\tool\Tool\Invoker;
 use Drupal\tool\Tool\InvokerCapability;
 use Drupal\tool\Tool\ToolInterface;
 use Drupal\tool\TypedData\OutputDefinition;
+use Drupal\user\Entity\Role;
 use JsonSchema\Validator;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
@@ -75,6 +76,10 @@ class AdvertisedOutputSchemaConformanceTest extends KernelTestBase {
     ]);
     $node->save();
     $this->nodeHandle = $this->container->get('tool.handle_store')->store($node);
+    Role::create([
+      'id' => 'editor',
+      'label' => 'Editor',
+    ])->save();
   }
 
   /**
@@ -102,7 +107,8 @@ class AdvertisedOutputSchemaConformanceTest extends KernelTestBase {
    * Values for inputs whose schema cannot produce them generically.
    *
    * The tools run under an invoker with the EntitiesAsHandles capability,
-   * so entity inputs are handle strings, matching the MCP bridge.
+   * so content entity inputs are handle strings and config entity inputs are
+   * machine names, matching the MCP bridge.
    *
    * @return array
    *   Override values keyed by tool ID, then input name.
@@ -116,6 +122,10 @@ class AdvertisedOutputSchemaConformanceTest extends KernelTestBase {
       ],
       'entity_list_input_output_tool' => [
         'entities' => [$this->nodeHandle],
+      ],
+      'config_entity_tool' => [
+        'role' => 'editor',
+        'roles' => ['editor'],
       ],
       'refining_tool' => [
         'bundle' => 'article',

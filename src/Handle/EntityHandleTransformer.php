@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\tool\Handle;
 
+use Drupal\Core\Config\Entity\ConfigEntityInterface;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Plugin\Context\ContextDefinitionInterface;
@@ -158,24 +159,30 @@ class EntityHandleTransformer {
   /**
    * Transforms an entity input definition to a string for schema.
    *
-   * If the definition is a content entity type, returns a string
-   * InputDefinition describing it as a handle. Otherwise, returns NULL. The
-   * transform is local to the definition: the normalizer dispatches the item
-   * of a list and each property of a map on their own, so an entity becomes
-   * a handle wherever it sits, and a definition without a label keeps none.
+   * A content entity type becomes a string InputDefinition describing a
+   * handle, and a config entity type one describing a machine name. Any
+   * other definition returns NULL. The transform is local to the definition:
+   * the normalizer dispatches the item of a list and each property of a map
+   * on their own, so an entity becomes a handle wherever it sits, and a
+   * definition without a label keeps none.
    *
    * @param \Drupal\tool\TypedData\InputDefinitionInterface $definition
    *   The input definition.
    *
    * @return \Drupal\tool\TypedData\InputDefinitionInterface|null
-   *   The transformed definition, or NULL if not a content entity type.
+   *   The transformed definition, or NULL if not an entity type the
+   *   transform covers.
    */
   public function transformInputDefinition(InputDefinitionInterface $definition): ?InputDefinitionInterface {
-    if (!$this->isContentEntityDefinition($definition)) {
+    if ($this->isConfigEntityDefinition($definition)) {
+      $description = $this->appendHandleNote($definition, 'pass the machine name of the ' . substr($definition->getDataType(), strlen('entity:')));
+    }
+    elseif ($this->isContentEntityDefinition($definition)) {
+      $description = $this->appendHandleNote($definition, 'pass a handle from a previous tool call');
+    }
+    else {
       return NULL;
     }
-
-    $description = $this->appendHandleNote($definition, 'pass a handle from a previous tool call');
 
     return new InputDefinition(
       'string',
@@ -192,22 +199,28 @@ class EntityHandleTransformer {
   /**
    * Transforms an entity output definition to a string for schema.
    *
-   * If the definition is a content entity type, returns a string output
-   * definition describing it as a handle. Otherwise, returns NULL. Like
-   * transformInputDefinition(), the transform is local to the definition.
+   * A content entity type becomes a string output definition describing a
+   * handle, and a config entity type one describing a machine name. Any
+   * other definition returns NULL. Like transformInputDefinition(), the
+   * transform is local to the definition.
    *
    * @param \Drupal\tool\TypedData\OutputDefinitionInterface $definition
    *   The output definition.
    *
    * @return \Drupal\tool\TypedData\OutputDefinitionInterface|null
-   *   The transformed definition, or NULL if not a content entity type.
+   *   The transformed definition, or NULL if not an entity type the
+   *   transform covers.
    */
   public function transformOutputDefinition(OutputDefinitionInterface $definition): ?OutputDefinitionInterface {
-    if (!$this->isContentEntityDefinition($definition)) {
+    if ($this->isConfigEntityDefinition($definition)) {
+      $description = $this->appendHandleNote($definition, 'the machine name of the ' . substr($definition->getDataType(), strlen('entity:')));
+    }
+    elseif ($this->isContentEntityDefinition($definition)) {
+      $description = $this->appendHandleNote($definition, 'returns a handle for use in subsequent tool calls');
+    }
+    else {
       return NULL;
     }
-
-    $description = $this->appendHandleNote($definition, 'returns a handle for use in subsequent tool calls');
 
     return new OutputDefinition(
       'string',
@@ -238,6 +251,75 @@ class EntityHandleTransformer {
   private function appendHandleNote(DataDefinitionInterface|ContextDefinitionInterface $definition, string $note): string {
     $description = (string) $definition->getDescription();
     return ($description === '' ? '' : $description . ' ') . '(' . $note . ')';
+  }
+
+  /**
+   * Determines whether a definition represents a specific config entity type.
+   *
+   * Config entities have no handles: their machine name is already a stable,
+   * human-readable identifier, so that is what crosses the wire. The bare
+   * "entity" type is not covered, since the type is needed to load by ID.
+   *
+   * @param \Drupal\Core\TypedData\DataDefinitionInterface|\Drupal\Core\Plugin\Context\ContextDefinitionInterface $definition
+   *   The definition.
+   *
+   * @return bool
+   *   TRUE if the definition is an "entity:TYPE" of a config entity type.
+   */
+  public function isConfigEntityDefinition(DataDefinitionInterface|ContextDefinitionInterface $definition): bool {
+    $data_type = $definition->getDataType();
+    if (!str_starts_with($data_type, 'entity:')) {
+      return FALSE;
+    }
+    $entity_type = $this->entityTypeManager->getDefinition(substr($data_type, strlen('entity:')), FALSE);
+    return $entity_type !== NULL && is_subclass_of($entity_type->getClass(), ConfigEntityInterface::class);
+  }
+
+  /**
+   * Resolves a machine name to the config entity a definition expects.
+   *
+   * @param \Drupal\Core\TypedData\DataDefinitionInterface|\Drupal\Core\Plugin\Context\ContextDefinitionInterface $definition
+   *   A config entity definition, as isConfigEntityDefinition() accepts.
+   * @param mixed $value
+   *   The input value: a machine name, or already an entity.
+   *
+   * @return mixed
+   *   The loaded config entity, or the value untouched when it is not a
+   *   string.
+   *
+   * @throws \Drupal\tool\Handle\MachineNameNotFoundException
+   *   When no config entity of that type has the given machine name.
+   */
+  public function resolveConfigInput(DataDefinitionInterface|ContextDefinitionInterface $definition, mixed $value): mixed {
+    if (!is_string($value)) {
+      return $value;
+    }
+    $entity_type_id = substr($definition->getDataType(), strlen('entity:'));
+    $entity = $this->entityTypeManager->getStorage($entity_type_id)->load($value);
+    if ($entity === NULL) {
+      throw new MachineNameNotFoundException(sprintf('No %s with the machine name "%s" exists.', $entity_type_id, $value));
+    }
+    return $entity;
+  }
+
+  /**
+   * Transforms a config entity output into its machine name.
+   *
+   * @param string $output_name
+   *   The output key name.
+   * @param mixed $value
+   *   The output value.
+   *
+   * @return \Drupal\tool\Handle\HandleTransformResult|null
+   *   The machine name with a hint, or NULL when the value is not a config
+   *   entity.
+   */
+  public function transformConfigOutput(string $output_name, mixed $value): ?HandleTransformResult {
+    if (!$value instanceof ConfigEntityInterface) {
+      return NULL;
+    }
+    $hint = sprintf('Output `%s` is the machine name of a %s. Pass it to tool inputs that take one.', $output_name, $value->getEntityTypeId());
+    return new HandleTransformResult($value->id(), $hint);
   }
 
   /**

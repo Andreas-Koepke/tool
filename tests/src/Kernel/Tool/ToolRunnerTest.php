@@ -384,6 +384,25 @@ final class ToolRunnerTest extends KernelTestBase {
   }
 
   /**
+   * Tests an unknown machine name gets no handle advice.
+   *
+   * A config entity input takes a machine name, not a handle, so the advice
+   * about handle ownership and expiry would point the model the wrong way.
+   */
+  public function testUnknownMachineNameNamesTheInputWithoutHandleAdvice(): void {
+    $this->setCurrentUser($this->createUser(['operate test tools', 'audit test tools']));
+    $invoker = new Invoker('test', InvokerCapability::EntitiesAsHandles);
+
+    $result = $this->container->get('tool.runner')->run('config_entity_tool', ['role' => 'missing'], invoker: $invoker)->getResult();
+
+    $this->assertSame(FailureCategory::Input, $result->getFailureCategory());
+    $violations = $result->getViolations();
+    $this->assertCount(1, $violations);
+    $this->assertSame('role', $violations->get(0)->getPropertyPath());
+    $this->assertSame('No user_role with the machine name "missing" exists.', PlainTextOutput::renderFromHtml((string) $violations->get(0)->getMessage()));
+  }
+
+  /**
    * Tests every input that cannot be stored is reported in one call.
    *
    * Two bad handles on two inputs give two violations, each on its own

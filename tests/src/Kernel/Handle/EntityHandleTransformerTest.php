@@ -111,15 +111,26 @@ class EntityHandleTransformerTest extends KernelTestBase {
   }
 
   /**
-   * Tests transformOutput ignores config entities.
+   * Tests config entities transform to and from their machine name.
+   *
+   * The handle transform, transformOutput(), leaves them alone, and
+   * transformConfigOutput() and resolveConfigInput() handle them instead.
    *
    * @covers ::transformOutput
+   * @covers ::transformConfigOutput
+   * @covers ::resolveConfigInput
    */
-  public function testTransformOutputIgnoresConfigEntities(): void {
+  public function testConfigEntitiesTransformAsMachineNames(): void {
     $node_type = NodeType::load('article');
 
-    $result = $this->transformer->transformOutput('node_type', $node_type);
-    $this->assertNull($result);
+    $this->assertNull($this->transformer->transformOutput('node_type', $node_type));
+
+    $result = $this->transformer->transformConfigOutput('node_type', $node_type);
+    $this->assertSame('article', $result->value);
+    $this->assertSame('Output `node_type` is the machine name of a node_type. Pass it to tool inputs that take one.', (string) $result->hint);
+
+    $definition = new EntityInputDefinition('node_type', 'Node type', 'A node type.');
+    $this->assertSame($node_type->id(), $this->transformer->resolveConfigInput($definition, 'article')->id());
   }
 
   /**
@@ -496,13 +507,28 @@ class EntityHandleTransformerTest extends KernelTestBase {
   public function testNonContentEntityDefinitionsAreNotTransformed(): void {
     $input = new InputDefinition('string', 'Message', 'A plain string.');
     $output = new OutputDefinition('string', 'Message', 'A plain string.');
-    $config_entity_input = new EntityInputDefinition('node_type', 'Node type', 'A node type.');
-    $config_entity_output = new EntityOutputDefinition('node_type', 'Node type', 'A node type.');
 
     $this->assertNull($this->transformer->transformInputDefinition($input));
     $this->assertNull($this->transformer->transformOutputDefinition($output));
-    $this->assertNull($this->transformer->transformInputDefinition($config_entity_input));
-    $this->assertNull($this->transformer->transformOutputDefinition($config_entity_output));
+  }
+
+  /**
+   * Tests config entity definitions are described as machine names.
+   *
+   * @covers ::transformInputDefinition
+   * @covers ::transformOutputDefinition
+   * @covers ::isConfigEntityDefinition
+   */
+  public function testConfigEntityDefinitionsBecomeMachineNames(): void {
+    $config_entity_input = new EntityInputDefinition('node_type', 'Node type', 'A node type.');
+    $config_entity_output = new EntityOutputDefinition('node_type', 'Node type', 'A node type.');
+
+    $input = $this->transformer->transformInputDefinition($config_entity_input);
+    $this->assertSame('string', $input->getDataType());
+    $this->assertSame('A node type. (pass the machine name of the node_type)', (string) $input->getDescription());
+    $output = $this->transformer->transformOutputDefinition($config_entity_output);
+    $this->assertSame('string', $output->getDataType());
+    $this->assertStringContainsString('machine name of the node_type', (string) $output->getDescription());
   }
 
 }

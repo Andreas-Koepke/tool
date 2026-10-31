@@ -13,6 +13,7 @@ use Drupal\Core\Utility\Error;
 use Drupal\ai\Attribute\FunctionCall;
 use Drupal\ai\Base\FunctionCallBase;
 use Drupal\ai\OperationType\Chat\Tools\ToolsFunctionInput;
+use Drupal\ai\OperationType\Chat\Tools\ToolsFunctionOutput;
 use Drupal\ai\Service\FunctionCalling\FunctionCallInterface;
 use Drupal\ai\Service\FunctionCalling\StructuredExecutableFunctionCallInterface;
 use Drupal\tool\FailureCategory;
@@ -185,13 +186,8 @@ final class ToolPluginBase extends FunctionCallBase implements StructuredExecuta
     $this->structuredOutputOverride = NULL;
     $this->stringOutput = '';
 
-    // Only values matching declared input definitions are forwarded.
-    $values = [];
-    foreach (array_keys($this->getPluginInstance()->getInputDefinitions()) as $name) {
-      if (array_key_exists($name, $this->values)) {
-        $values[$name] = $this->unescapePropertyKeys($this->values[$name]);
-      }
-    }
+    // Every name is forwarded; the runner rejects undeclared and locked ones.
+    $values = array_map($this->unescapePropertyKeys(...), $this->values);
 
     try {
       // The runner owns the sequence (#3583078): the declared permission
@@ -236,9 +232,11 @@ final class ToolPluginBase extends FunctionCallBase implements StructuredExecuta
     // entities, not handle strings); an explicit NULL reads as the
     // definition default rather than a typed-data empty shape. Each input
     // is read on its own: a required input that cannot resolve mirrors as
-    // a value-less context, and validation already reported it.
-    foreach (array_keys($values) as $name) {
-      $context_definition = ToolContextDefinition::fromToolDefinition($invocation->getInputDefinitions()[$name]);
+    // a value-less context, and validation already reported it. Undeclared
+    // and locked names have no definition here and are skipped.
+    $definitions = $invocation->getInputDefinitions();
+    foreach (array_keys(array_intersect_key($values, $definitions)) as $name) {
+      $context_definition = ToolContextDefinition::fromToolDefinition($definitions[$name]);
       try {
         $context_value = $invocation->getInputValue($name);
       }
@@ -497,6 +495,18 @@ final class ToolPluginBase extends FunctionCallBase implements StructuredExecuta
   public function setContextValue($name, $value) {
     $this->values[$name] = $value;
     return $this;
+  }
+
+  /**
+   * {@inheritdoc}
+   *
+   * Sets every argument, so the runner can reject undeclared and locked
+   * names (#3582994). The __colon__ unescape mirrors the parent's.
+   */
+  public function populateValues(ToolsFunctionOutput $output) {
+    foreach ($output->getArguments() as $argument) {
+      $this->setContextValue(str_replace('__colon__', ':', $argument->getName()), $argument->getValue());
+    }
   }
 
   /**

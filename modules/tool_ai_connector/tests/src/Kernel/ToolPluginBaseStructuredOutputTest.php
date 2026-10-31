@@ -6,6 +6,7 @@ namespace Drupal\Tests\tool_ai_connector\Kernel;
 
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
+use Drupal\ai\OperationType\Chat\Tools\ToolsFunctionOutput;
 use Drupal\ai\Service\FunctionCalling\StructuredExecutableFunctionCallInterface;
 use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
@@ -13,6 +14,7 @@ use Drupal\tool\Handle\ToolHandleStore;
 use Drupal\tool_ai_connector\Plugin\AiFunctionCall\ToolPluginBase;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
+// cspell:ignore numbr
 /**
  * Tests structured output from wrapped tool plugins.
  *
@@ -203,6 +205,52 @@ final class ToolPluginBaseStructuredOutputTest extends KernelTestBase {
     $this->assertFalse($structured_output['success']);
     $this->assertStringContainsString('number', $structured_output['message']);
     $this->assertSame('object', $structured_output['input_schema']['type']);
+  }
+
+  /**
+   * Tests a misspelled input name fails the call with a named violation.
+   *
+   * See #3582994.
+   */
+  public function testUnrecognizedInputIsRejected(): void {
+    $function_call = $this->functionCallManager->createInstance('tool:numeric_input_tool');
+    $function_call->populateValues(new ToolsFunctionOutput(NULL, 'call_1', ['numbr' => 4]));
+    $function_call->execute();
+
+    $structured_output = $function_call->getStructuredOutput();
+    $this->assertFalse($structured_output['success']);
+    $this->assertStringContainsString('numbr: This input is not defined for the tool.', $structured_output['message']);
+    $this->assertArrayHasKey('input_schema', $structured_output);
+  }
+
+  /**
+   * Tests a name set directly as a context value is rejected the same way.
+   */
+  public function testUnrecognizedContextValueIsRejected(): void {
+    $function_call = $this->functionCallManager->createInstance('tool:numeric_input_tool');
+    $function_call->setContextValue('number', 4);
+    $function_call->setContextValue('extra', 'x');
+    $function_call->execute();
+
+    $structured_output = $function_call->getStructuredOutput();
+    $this->assertFalse($structured_output['success']);
+    $this->assertStringContainsString('extra: This input is not defined for the tool.', $structured_output['message']);
+  }
+
+  /**
+   * Tests a value for a locked input is rejected, not silently dropped.
+   */
+  public function testLockedInputIsRejected(): void {
+    $function_call = $this->functionCallManager->createInstance('tool:locked_input_tool');
+    $function_call->populateValues(new ToolsFunctionOutput(NULL, 'call_1', [
+      'api_mode' => 'changed',
+      'name' => 'x',
+    ]));
+    $function_call->execute();
+
+    $structured_output = $function_call->getStructuredOutput();
+    $this->assertFalse($structured_output['success']);
+    $this->assertStringContainsString('api_mode: This input is locked and cannot be changed.', $structured_output['message']);
   }
 
   /**

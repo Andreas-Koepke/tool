@@ -10,6 +10,7 @@ use Drupal\KernelTests\KernelTestBase;
 use Drupal\tool\TypedData\EffectiveDataDefinition;
 use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\TypedData\MapInputDefinition;
+use Drupal\tool\TypedData\MapOutputDefinition;
 use Drupal\tool\TypedData\OutputDefinition;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
@@ -78,6 +79,27 @@ class EffectiveDataDefinitionTest extends KernelTestBase {
     $item = $data_definition->getItemDefinition();
     $this->assertInstanceOf(MapDataDefinition::class, $item);
     $this->assertSame('integer', $item->getPropertyDefinition('count')->getDataType());
+  }
+
+  /**
+   * A map input property carries its declared default; others carry none.
+   */
+  public function testMapPropertyCarriesDeclaredDefault(): void {
+    $definition = new MapInputDefinition('Map', 'Map.', property_definitions: [
+      'count' => new InputDefinition('integer', 'Count', 'Count.', default_value: 5),
+      'label' => new InputDefinition('string', 'Label', 'Label.'),
+    ]);
+    $data_definition = EffectiveDataDefinition::createFrom($definition);
+    $this->assertInstanceOf(MapDataDefinition::class, $data_definition);
+    $this->assertSame(5, $data_definition->getPropertyDefinition('count')->getSetting(EffectiveDataDefinition::DEFAULT_VALUE_SETTING));
+    $this->assertArrayNotHasKey(EffectiveDataDefinition::DEFAULT_VALUE_SETTING, $data_definition->getPropertyDefinition('label')->getSettings());
+
+    $output = new MapOutputDefinition('Map', 'Map.', property_definitions: [
+      'count' => new OutputDefinition('integer', 'Count', 'Count.', default_value: 5),
+    ]);
+    $data_definition = EffectiveDataDefinition::createFrom($output);
+    $this->assertInstanceOf(MapDataDefinition::class, $data_definition);
+    $this->assertArrayNotHasKey(EffectiveDataDefinition::DEFAULT_VALUE_SETTING, $data_definition->getPropertyDefinition('count')->getSettings());
   }
 
 }

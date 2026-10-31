@@ -77,8 +77,9 @@ final class EntityAdapter extends TypedDataAdapterBase implements ContainerFacto
     foreach ($entity_definitions as $entity_definition) {
       $options[$entity_definition->id()] = $entity_definition->getLabel();
     }
+    $entity = $this->getEntity($data);
     // @todo handle target type when fixed value.
-    $target_type = $data->getValue()?->getEntityTypeId() ?? $subform_state->getValue('entity_type_id', 'node');
+    $target_type = $entity?->getEntityTypeId() ?? $subform_state->getValue('entity_type_id', 'node');
 
     if (!$id = $subform_state->get('wrapper_id')) {
       $id = Html::getId('wrapper__tool__entity_adapter');
@@ -123,7 +124,7 @@ final class EntityAdapter extends TypedDataAdapterBase implements ContainerFacto
       '#type' => 'entity_autocomplete',
       '#target_type' => $target_type,
       '#title' => $this->t('Select @type entity', ['@type' => $entity_definitions[$target_type]->getLabel()]),
-      '#default_value' => $data->getValue(),
+      '#default_value' => $entity,
       '#description' => $data->getDataDefinition()->getDescription(),
       '#required' => $data->getDataDefinition()->isRequired(),
       '#description_display' => 'after',
@@ -136,6 +137,30 @@ final class EntityAdapter extends TypedDataAdapterBase implements ContainerFacto
       $element['entity_id']['#value'] = NULL;
     }
     return $element;
+  }
+
+  /**
+   * Gets the entity the typed data holds, loading it when it holds an ID.
+   *
+   * A stored value or a declared default can be an entity ID. The element
+   * only offers content entity types, so a config entity gives NULL, as do
+   * an ID that does not load and any other value.
+   */
+  private function getEntity(TypedDataInterface $data): ?ContentEntityInterface {
+    $value = $data->getValue();
+    if ($value instanceof ContentEntityInterface) {
+      return $value;
+    }
+    $definition = $data->getDataDefinition();
+    if ((!is_int($value) && !is_string($value)) || !$definition instanceof EntityDataDefinitionInterface) {
+      return NULL;
+    }
+    $entity_type_id = $definition->getEntityTypeId();
+    if ($entity_type_id === NULL) {
+      return NULL;
+    }
+    $entity = $this->entityTypeManager->getStorage($entity_type_id)->load($value);
+    return $entity instanceof ContentEntityInterface ? $entity : NULL;
   }
 
   /**

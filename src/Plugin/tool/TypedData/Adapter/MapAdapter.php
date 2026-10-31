@@ -13,6 +13,7 @@ use Drupal\Core\TypedData\TypedDataInterface;
 use Drupal\tool\TypedData\Adapter\TypedDataAdapterBase;
 use Drupal\tool\Attribute\TypedDataAdapter;
 use Drupal\tool\TypedData\Adapter\TypedDataAdapterTrait;
+use Drupal\tool\TypedData\EffectiveDataDefinition;
 
 /**
  * Plugin implementation of the data_type_adapter.
@@ -58,9 +59,26 @@ final class MapAdapter extends TypedDataAdapterBase {
     $element['value'] = [
       '#type' => 'container',
     ];
+    $map_value = $data->getValue();
+    if (!is_array($map_value)) {
+      $map_value = [];
+    }
     foreach ($property_definitions as $property_name => $property_definition) {
       $adapter = $this->getAdapterInstance($property_definition, (string) $property_name);
       $property_data = $property_definition->getClass()::createInstance($property_definition);
+      // Fill the element with the stored value, else the declared default. A
+      // property stored as NULL stays empty. A nested map stored as NULL is
+      // built like an empty map, so its own properties show their defaults.
+      $property_value = array_key_exists($property_name, $map_value)
+        ? $map_value[$property_name]
+        : $property_definition->getSetting(EffectiveDataDefinition::DEFAULT_VALUE_SETTING);
+      try {
+        $property_data->setValue($property_value);
+      }
+      catch (\InvalidArgumentException) {
+        // A value the property cannot hold, such as a string for a nested
+        // map, is dropped, so the element is built as if it were NULL.
+      }
       if (!isset($element['value'][$property_name])) {
         $element['value'][$property_name] = [];
       }

@@ -11,6 +11,8 @@ use Drupal\tool\Drush\RequirementStatus;
 use Drupal\tool\Normalizer\ToolDefinitionSerializer;
 use Drupal\tool\Tool\ToolDefinition;
 use Drupal\tool\Tool\ToolManager;
+use Drupal\tool\TypedData\InputDefinitionInterface;
+use Drupal\tool\TypedData\ListInputDefinition;
 use Drupal\user\PermissionHandlerInterface;
 use Drush\Attributes\Argument;
 use Drush\Attributes\Command;
@@ -589,7 +591,7 @@ final class ToolInfoCommand extends DrushCommands {
     $exampleInputs = [];
     foreach ($inputDefinitions as $name => $inputDef) {
       /** @var string $name */
-      $exampleInputs[$name] = $this->getExampleValue($inputDef->getDataType(), $name);
+      $exampleInputs[$name] = $this->getExampleValue($inputDef, $name);
     }
 
     $jsonInput = Json::encode($exampleInputs);
@@ -597,17 +599,27 @@ final class ToolInfoCommand extends DrushCommands {
   }
 
   /**
-   * Get an example value for a data type.
+   * Get a declared example value or a fallback for an input definition.
    *
-   * @param string $dataType
-   *   The data type.
+   * @param \Drupal\tool\TypedData\InputDefinitionInterface $definition
+   *   The input definition.
    * @param string $name
    *   The input name.
    *
    * @return mixed
    *   Example value.
    */
-  private function getExampleValue(string $dataType, string $name): mixed {
+  private function getExampleValue(InputDefinitionInterface $definition, string $name): mixed {
+    $examples = $definition->getExamples();
+    if ($examples !== []) {
+      return reset($examples);
+    }
+
+    if ($definition instanceof ListInputDefinition) {
+      return [$this->getExampleValue($definition->getItemDefinition(), $name)];
+    }
+
+    $dataType = $definition->getDataType();
     return match ($dataType) {
       'email' => 'example@example.com',
       'string', 'text' => "example_$name",

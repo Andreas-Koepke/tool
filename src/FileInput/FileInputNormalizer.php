@@ -107,22 +107,16 @@ final class FileInputNormalizer implements FileInputNormalizerInterface {
 
     // Asked through the stream wrapper: realpath() is FALSE for wrappers
     // without a local path, such as remote storage.
-    if (!is_file($uri)) {
-      throw FileInputException::notFound(
-        $this->t('File not found at the given URI.')
-      );
-    }
-
-    $file = $this->fileRepository->loadByUri($uri);
+    $file = is_file($uri) ? $this->fileRepository->loadByUri($uri) : NULL;
     if ($file instanceof FileInterface) {
       return $this->validateFileEntity($file, $account);
     }
 
-    // URI exists on filesystem but no file entity. For private/temporary we
-    // must deny; for public we could allow with a generic check. Deny by
-    // default for consistency and security.
-    throw FileInputException::accessDenied(
-      $this->t('No file entity found for this URI. Access cannot be verified.')
+    // Access is checked on the file entity, so a file on disk without one is
+    // refused. It gets the same reason as a missing file: a different one
+    // would let a caller probe private:// for file names.
+    throw FileInputException::notFound(
+      $this->t('File not found at the given URI.')
     );
   }
 

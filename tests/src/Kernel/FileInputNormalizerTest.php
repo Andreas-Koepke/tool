@@ -377,9 +377,11 @@ class FileInputNormalizerTest extends KernelTestBase {
   }
 
   /**
-   * Tests a file on disk with no file entity is refused.
+   * Tests a file on disk with no file entity is refused like a missing one.
    *
    * Access is checked on the entity, so without one it cannot be verified.
+   * A reason of its own would tell a caller the file exists, which lets it
+   * probe private:// for file names.
    */
   public function testNormalizeDeniesUriWithoutFileEntity(): void {
     $directory = 'public://';
@@ -388,9 +390,17 @@ class FileInputNormalizerTest extends KernelTestBase {
     file_put_contents($uri, 'unmanaged');
     $this->assertTrue(is_file($uri));
 
-    $this->expectException(FileInputException::class);
-    $this->expectExceptionMessage('No file entity found for this URI. Access cannot be verified.');
-    $this->normalizer->normalize($uri, $this->account);
+    $reasons = [];
+    foreach ([$uri, 'public://missing.txt'] as $input) {
+      try {
+        $this->normalizer->normalize($input, $this->account);
+        $this->fail("'$input' was resolved.");
+      }
+      catch (FileInputException $e) {
+        $reasons[] = $e->getMessage();
+      }
+    }
+    $this->assertSame(['File not found at the given URI.', 'File not found at the given URI.'], $reasons);
   }
 
   /**

@@ -107,9 +107,6 @@ final class EntityInputTypeCheckTest extends KernelTestBase {
    * other than the type checks narrows even the bare "entity" type.
    */
   public function testDeclaredConstraintsAreChecked(): void {
-    if (version_compare(\Drupal::VERSION, '11.0.0', '<')) {
-      $this->markTestSkipped('Core 10 recurses into map properties and entity fields on a non-root validation with explicit constraints; see https://www.drupal.org/project/tool/issues/3583093');
-    }
     $tool = $this->tool();
     $article = new EntityInputDefinition('entity:node', 'Article', 'An article.', constraints: [
       'Bundle' => ['bundle' => ['article']],

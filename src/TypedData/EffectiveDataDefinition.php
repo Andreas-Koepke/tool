@@ -112,7 +112,15 @@ final class EffectiveDataDefinition {
     $effective->setLabel($definition->getLabel())
       ->setDescription($definition->getDescription())
       ->setRequired($definition->isRequired() && !$may_be_empty && !$nullable);
-    $effective->setConstraints($effective->getConstraints() + $definition->getConstraints());
+    $constraints = $definition->getConstraints();
+    // Core 11.4 reads the bundles of an entity definition's Bundle constraint
+    // from its 'bundle' option. Older cores read the bare list of bundles
+    // and turn the option array into a data type ending in ':Array', which
+    // rejects every entity (#3583093).
+    if (isset($constraints['Bundle']['bundle']) && version_compare(\Drupal::VERSION, '11.4', '<')) {
+      $constraints['Bundle'] = $constraints['Bundle']['bundle'];
+    }
+    $effective->setConstraints($effective->getConstraints() + $constraints);
 
     if ($is_multiple) {
       assert($effective instanceof ListDataDefinitionInterface);
@@ -121,7 +129,7 @@ final class EffectiveDataDefinition {
       // Scalar input definitions applied their declared constraints to each
       // item of a multiple value; keep that scope unchanged.
       if ($definition instanceof InputDefinition) {
-        foreach ($definition->getConstraints() as $constraint_name => $options) {
+        foreach ($constraints as $constraint_name => $options) {
           $item->addConstraint($constraint_name, $options);
         }
       }

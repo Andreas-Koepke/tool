@@ -203,6 +203,13 @@ well-formed `type/subtype`, and browser-executable types such as HTML and SVG
 get a `.bin` extension. A failure is an `InputException` with the input's
 name on the violation path, so the caller is told to correct the argument.
 
+A data URI is written to `temporary://` while the inputs are set, so the file
+exists before the tool runs. `ToolRunner` checks the tool's declared
+permission first, but validation, `access()`, and `execute()` all come after
+the write, so a call that fails any of them, or a read-only tool, still leaves
+the file behind. It is a temporary file entity, and cron deletes it once it is
+older than `system.file:temporary_maximum_age` (six hours by default).
+
 ## Output definitions
 
 Outputs are declared with `OutputDefinition`. It mirrors `InputDefinition`: the

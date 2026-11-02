@@ -198,9 +198,11 @@ resolves the last three. It checks `view` access for the account the call
 runs as, refuses a file on disk that has no file entity as if it were
 missing, and never fetches a
 URL: download a remote file with a dedicated tool that can restrict hosts.
-A data URI's media type is stored on the new file only when it is a
-well-formed `type/subtype`, and browser-executable types such as HTML and SVG
-get a `.bin` extension. A failure is an `InputException` with the input's
+A data URI's media type only picks the new file's extension, and only when it
+is a well-formed `type/subtype` the normalizer knows. Anything else, including
+browser-executable types such as HTML and SVG, gets a `.bin` extension. The
+stored MIME type always follows the extension, so such a file is stored as
+`application/octet-stream`. A failure is an `InputException` with the input's
 name on the violation path, so the caller is told to correct the argument.
 
 A data URI is written to `temporary://` while the inputs are set, so the file

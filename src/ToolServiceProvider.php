@@ -36,6 +36,7 @@ final class ToolServiceProvider extends ServiceProviderBase {
           new Reference('stream_wrapper_manager'),
           new Reference('file_system'),
           new Reference('logger.channel.tool'),
+          new Reference('file.mime_type.guesser'),
           '%tool.file_input.max_bytes%',
         ]);
       $container->setAlias(FileInputNormalizerInterface::class, 'tool.file_input_normalizer');

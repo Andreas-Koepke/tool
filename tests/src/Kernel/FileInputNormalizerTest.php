@@ -234,6 +234,7 @@ class FileInputNormalizerTest extends KernelTestBase {
       $this->container->get('stream_wrapper_manager'),
       $this->container->get('file_system'),
       $this->container->get('logger.channel.tool'),
+      $this->container->get('file.mime_type.guesser'),
       16,
     );
     $dataUri = 'data:text/plain;base64,' . base64_encode(str_repeat('x', 17));
@@ -268,16 +269,24 @@ class FileInputNormalizerTest extends KernelTestBase {
   }
 
   /**
-   * Tests browser-executable MIME types fall back to the bin extension.
+   * Tests browser-executable MIME types are neutralized, extension and type.
    *
    * Deliberate: an svg or html extension becomes a stored XSS vector the
-   * moment a consuming tool publishes the file to a web-served directory.
+   * moment a consuming tool publishes the file to a web-served directory,
+   * and Drupal serves private and temporary files with the stored type as
+   * the Content-Type. The second call for the same content reuses the file
+   * entity, so the stored type is checked on both paths.
    */
   public function testBase64DataUriExecutableTypesGetBinExtension(): void {
-    $dataUri = 'data:image/svg+xml;base64,' . base64_encode('<svg xmlns="http://www.w3.org/2000/svg"/>');
-    $result = $this->normalizer->normalize($dataUri, $this->account);
-    $this->assertStringEndsWith('.bin', $result->getFileUri());
-    $this->assertSame('image/svg+xml', $result->getMimeType());
+    $inputs = [
+      'data:image/svg+xml;base64,' . base64_encode('<svg xmlns="http://www.w3.org/2000/svg"/>'),
+      'data:text/html;base64,' . base64_encode('<script>alert(1)</script>'),
+    ];
+    foreach ([...$inputs, ...$inputs] as $dataUri) {
+      $result = $this->normalizer->normalize($dataUri, $this->account);
+      $this->assertStringEndsWith('.bin', $result->getFileUri());
+      $this->assertSame('application/octet-stream', $result->getMimeType());
+    }
   }
 
   /**

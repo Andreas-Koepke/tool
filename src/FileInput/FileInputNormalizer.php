@@ -15,6 +15,7 @@ use Drupal\Core\Utility\Error;
 use Drupal\file\FileInterface;
 use Drupal\file\FileRepositoryInterface;
 use Drupal\tool\FileInput\Exception\FileInputException;
+use Symfony\Component\Mime\MimeTypeGuesserInterface;
 
 /**
  * Normalizes and validates file inputs for tools.
@@ -29,6 +30,7 @@ final class FileInputNormalizer implements FileInputNormalizerInterface {
     private readonly StreamWrapperManagerInterface $streamWrapperManager,
     private readonly FileSystemInterface $fileSystem,
     private readonly LoggerChannelInterface $logger,
+    private readonly MimeTypeGuesserInterface $mimeTypeGuesser,
     private readonly int $maxBytes = 10485760,
   ) {}
 
@@ -191,11 +193,16 @@ final class FileInputNormalizer implements FileInputNormalizerInterface {
       throw FileInputException::invalidInput('Could not save decoded file.');
     }
 
+    // The stored MIME type follows the extension chosen above, not the
+    // caller's claim: Drupal serves private and temporary files with it as
+    // the Content-Type, so a ".bin" file must not keep "image/svg+xml".
+    $stored_mime = $this->mimeTypeGuesser->guessMimeType($saved) ?? 'application/octet-stream';
+
     $file = $this->fileRepository->loadByUri($saved);
     if ($file instanceof FileInterface) {
       $file->setTemporary();
       $file->setOwnerId($account->id());
-      $file->setMimeType($mime);
+      $file->setMimeType($stored_mime);
       $file->save();
       return $file;
     }
@@ -205,8 +212,8 @@ final class FileInputNormalizer implements FileInputNormalizerInterface {
       'status' => 0,
       'uid' => $account->id(),
       'filename' => $filename,
+      'filemime' => $stored_mime,
     ]);
-    $file->setMimeType($mime);
     $file->save();
     return $file;
   }
@@ -214,9 +221,9 @@ final class FileInputNormalizer implements FileInputNormalizerInterface {
   /**
    * Returns the media type of a data URI, or the default when it has none.
    *
-   * The value is stored as the file's MIME type, so anything that is not a
-   * bare type/subtype pair of RFC 6838 tokens falls back to the default
-   * rather than reaching the file entity.
+   * The value only picks the file's extension; the stored MIME type follows
+   * that extension. Anything that is not a bare type/subtype pair of RFC 6838
+   * tokens falls back to the default.
    *
    * @param string $segment
    *   The first segment of the data URI header, before any parameter.

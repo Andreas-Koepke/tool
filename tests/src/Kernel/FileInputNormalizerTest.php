@@ -398,7 +398,8 @@ class FileInputNormalizerTest extends KernelTestBase {
    */
   public function testNormalizeRejectsRemoteUrl(): void {
     $this->expectException(FileInputException::class);
-    $this->expectExceptionMessage('File input must be');
+    // The reason asks for a string ID, which is what the schema advertises.
+    $this->expectExceptionMessage('File input must be a numeric file entity ID such as "42",');
     $this->normalizer->normalize('https://example.com/file.pdf', $this->account);
   }
 

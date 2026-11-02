@@ -63,7 +63,9 @@ final class FileInputNormalizer implements FileInputNormalizerInterface {
       }
     }
 
-    throw FileInputException::invalidInput('File input must be a file entity ID (integer), a Drupal stream wrapper URI (e.g. public:// or private://), or a base64 data URI (e.g. data:text/plain;base64,...).');
+    // Worded like the advertised schema: an invoker sends a string, so an ID
+    // is a numeric string, and asking for an integer would be refused.
+    throw FileInputException::invalidInput('File input must be a numeric file entity ID such as "42", a stream wrapper URI such as public://example.txt, or a base64 data URI such as data:text/plain;base64,SGk=.');
   }
 
   /**

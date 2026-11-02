@@ -7,6 +7,7 @@ namespace Drupal\Tests\tool\Kernel;
 use Drupal\Core\File\FileSystemInterface;
 use Drupal\file\Entity\File;
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\Tests\tool\Traits\IsolatedTemporaryDirectoryTrait;
 use Drupal\tool\Exception\InputException;
 use Drupal\tool\FileInput\Exception\FileInputException;
 use Drupal\tool\FileInput\FileInputNormalizer;
@@ -24,6 +25,8 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 #[CoversClass(FileInputNormalizer::class)]
 #[RunTestsInSeparateProcesses]
 class FileInputNormalizerTest extends KernelTestBase {
+
+  use IsolatedTemporaryDirectoryTrait;
 
   /**
    * {@inheritdoc}
@@ -56,6 +59,7 @@ class FileInputNormalizerTest extends KernelTestBase {
    */
   protected function setUp(): void {
     parent::setUp();
+    $this->setUpTemporaryDirectory();
     $this->installEntitySchema('file');
     $this->installEntitySchema('user');
     $this->installSchema('file', ['file_usage']);
@@ -71,6 +75,14 @@ class FileInputNormalizerTest extends KernelTestBase {
     ]);
     $user->save();
     $this->account = $user;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  protected function tearDown(): void {
+    $this->tearDownTemporaryDirectory();
+    parent::tearDown();
   }
 
   /**
@@ -164,6 +176,8 @@ class FileInputNormalizerTest extends KernelTestBase {
     $this->assertNotNull($result->id());
     $this->assertEquals('text/plain', $result->getMimeType());
     $this->assertTrue($result->isTemporary());
+    // Written to this test's own directory, which tearDown() removes.
+    $this->assertStringStartsWith(realpath($this->temporaryDirectory) . '/', \Drupal::service('file_system')->realpath($result->getFileUri()));
   }
 
   /**

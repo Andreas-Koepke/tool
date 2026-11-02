@@ -9,6 +9,7 @@ use Drupal\file\Entity\File;
 use Drupal\file\FileInterface;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
+use Drupal\Tests\tool\Traits\IsolatedTemporaryDirectoryTrait;
 use Drupal\tool\Event\ToolInputDefinitionNormalizeEvent;
 use Drupal\tool\Event\ToolInputTransformEvent;
 use Drupal\tool\EventSubscriber\FileInputTransformSubscriber;
@@ -36,6 +37,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 #[RunTestsInSeparateProcesses]
 class FileInputTransformSubscriberTest extends KernelTestBase {
 
+  use IsolatedTemporaryDirectoryTrait;
   use UserCreationTrait;
 
   /**
@@ -54,6 +56,7 @@ class FileInputTransformSubscriberTest extends KernelTestBase {
    */
   protected function setUp(): void {
     parent::setUp();
+    $this->setUpTemporaryDirectory();
     $this->installEntitySchema('file');
     $this->installEntitySchema('user');
     $this->installSchema('file', ['file_usage']);
@@ -61,6 +64,14 @@ class FileInputTransformSubscriberTest extends KernelTestBase {
 
     // User 1 bypasses entity access; denial tests switch to another account.
     $this->setCurrentUser($this->createUser());
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  protected function tearDown(): void {
+    $this->tearDownTemporaryDirectory();
+    parent::tearDown();
   }
 
   /**

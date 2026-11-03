@@ -200,8 +200,8 @@ missing, and never fetches a
 URL: download a remote file with a dedicated tool that can restrict hosts.
 A data URI's media type only picks the new file's extension, and only when it
 is a well-formed `type/subtype` the normalizer knows. Anything else, including
-browser-executable types such as HTML and SVG, gets a `.bin` extension. The
-stored MIME type always follows the extension, so such a file is stored as
+browser-executable types such as HTML, SVG and XML, gets a `.bin` extension.
+The stored MIME type always follows the extension, so such a file is stored as
 `application/octet-stream`. A failure is an `InputException` with the input's
 name on the violation path, so the caller is told to correct the argument.
 

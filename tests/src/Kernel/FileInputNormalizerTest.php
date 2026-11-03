@@ -281,6 +281,8 @@ class FileInputNormalizerTest extends KernelTestBase {
     $inputs = [
       'data:image/svg+xml;base64,' . base64_encode('<svg xmlns="http://www.w3.org/2000/svg"/>'),
       'data:text/html;base64,' . base64_encode('<script>alert(1)</script>'),
+      'data:application/xml;base64,' . base64_encode('<html xmlns="http://www.w3.org/1999/xhtml"><script>alert(1)</script></html>'),
+      'data:text/xml;base64,' . base64_encode('<html xmlns="http://www.w3.org/1999/xhtml"><script>alert(2)</script></html>'),
     ];
     foreach ([...$inputs, ...$inputs] as $dataUri) {
       $result = $this->normalizer->normalize($dataUri, $this->account);

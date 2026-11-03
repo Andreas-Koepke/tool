@@ -251,17 +251,16 @@ final class FileInputNormalizer implements FileInputNormalizerInterface {
    *   A file extension without a leading dot (e.g. "png").
    */
   private function extensionFromMime(string $mime): string {
-    // Browser-executable types (html, svg) are deliberately absent: they
+    // Browser-executable types (html, svg, xml) are deliberately absent: they
     // fall back to "bin" so a consuming tool that later publishes the file
     // to a web-served directory does not create a stored XSS vector by
-    // accident. A tool that genuinely needs those extensions owns that
+    // accident. XML counts because a browser runs the scripts in XHTML
+    // served as XML. A tool that genuinely needs those extensions owns that
     // decision — and the revalidation — itself.
     $map = [
       'text/plain' => 'txt',
       'text/csv' => 'csv',
-      'text/xml' => 'xml',
       'application/json' => 'json',
-      'application/xml' => 'xml',
       'application/pdf' => 'pdf',
       'application/zip' => 'zip',
       'application/octet-stream' => 'bin',

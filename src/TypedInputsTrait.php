@@ -7,6 +7,9 @@ use Drupal\Core\DependencyInjection\DependencySerializationTrait;
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\TypedData\DataDefinition;
+use Drupal\Core\TypedData\ListDataDefinition;
+use Drupal\Core\TypedData\ListDataDefinitionInterface;
+use Drupal\Core\TypedData\MapDataDefinition;
 use Drupal\Core\TypedData\PrimitiveInterface;
 use Drupal\Core\TypedData\Type\BooleanInterface;
 use Drupal\Core\TypedData\Type\DateTimeInterface;
@@ -26,9 +29,7 @@ use Drupal\tool\TypedData\InputDefinitionInterface;
 use Drupal\tool\TypedData\InputDefinitionRefinerInterface;
 use Drupal\tool\TypedData\ListDefinitionBase;
 use Drupal\tool\TypedData\ListInputDefinition;
-use Drupal\Core\TypedData\ListDataDefinition;
-use Drupal\Core\TypedData\ListDataDefinitionInterface;
-use Drupal\Core\TypedData\MapDataDefinition;
+use Symfony\Component\Validator\Constraints\NotNull;
 use Symfony\Component\Validator\ConstraintViolation;
 use Symfony\Component\Validator\ConstraintViolationList;
 use Symfony\Component\Validator\ConstraintViolationListInterface;
@@ -620,9 +621,11 @@ trait TypedInputsTrait {
     foreach ($values as $name => $value) {
       $definition = $this->getInputDefinition($name);
       // A required input without a value gets an instruction in place of the
-      // typed-data detail its NotNull constraint would report. On a single
-      // entity input it carries the entity type check's code, which Drush
-      // reads to add its advice (#3583083).
+      // typed-data detail its NotNull constraint would report. The violation
+      // still carries a NotNull constraint, so a caller that branches on
+      // getConstraint() can tell it from a Choice or a type failure
+      // (#3583097). On a single entity input it carries the entity type
+      // check's code, which Drush reads to add its advice (#3583083).
       $data_type = $definition->getDataType();
       $single_entity = !$definition->isMultiple() && ($data_type === 'entity' || str_starts_with($data_type, 'entity:'));
       if ($value === NULL && $definition->isRequired()) {
@@ -635,6 +638,7 @@ trait TypedInputsTrait {
           NULL,
           NULL,
           $single_entity ? TypedInputsInterface::NOT_AN_ENTITY_ERROR : NULL,
+          new NotNull(),
         ));
         continue;
       }

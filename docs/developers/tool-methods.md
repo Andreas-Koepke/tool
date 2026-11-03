@@ -364,9 +364,10 @@ The return type says nothing about the outputs, so each one is declared with
 outputs. Values are published as returned, so normalize value objects
 yourself; a `members` list on such an output fails discovery.
 
-Output values on a failure are reachable through
-`$tool->getResult()->getContextValues()`, not `getOutputValue()`, which only
-reads the outputs of a successful run.
+The values a failure carries become outputs the same way, so
+`$tool->getOutputValue('files')` reads them after the export above fails. A
+failure may be partial: a required output it leaves out still throws from
+`getOutputValue()`, and `getOutputValues()` leaves it out.
 
 ### Value objects
 

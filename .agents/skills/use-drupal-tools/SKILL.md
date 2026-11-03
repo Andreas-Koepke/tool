@@ -125,8 +125,9 @@ fine; later values win. A `key=value` value that parses as JSON is decoded, so
 {"success":true,"message":"Added component.","outputs":{"uuid":"…"}}
 ```
 
-Branch on `success`. Outputs are populated only when it is `true`. When the
-tool runs and fails, `message` holds the reason and `outputs` is empty. When
+Branch on `success`. When the tool runs and fails, `message` holds the reason
+and `outputs` holds whatever the tool returned with the failure, often
+nothing; a required output may be missing. When
 the command stops before running the tool, the document has `error` and
 `error_type` instead of `message` and `outputs`:
 

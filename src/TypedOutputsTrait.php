@@ -9,6 +9,7 @@ use Drupal\Core\TypedData\ListDataDefinitionInterface;
 use Drupal\Core\TypedData\MapDataDefinition;
 use Drupal\Core\TypedData\TypedDataInterface;
 use Drupal\Core\TypedData\TypedDataTrait;
+use Drupal\tool\Tool\ToolInterface;
 use Drupal\tool\TypedData\EffectiveDataDefinition;
 use Drupal\tool\TypedData\ListOutputDefinition;
 use Drupal\tool\TypedData\MapOutputDefinition;
@@ -92,9 +93,19 @@ trait TypedOutputsTrait {
    * {@inheritdoc}
    */
   public function getOutputValues(): array {
+    // A failure may be partial (#3583039): a required output it did not
+    // carry is left out, so a caller can always read what the tool returned.
+    $failed = $this instanceof ToolInterface && $this->hasResult() && !$this->getResultStatus();
     $values = [];
     foreach ($this->getOutputDefinitions() as $name => $definition) {
-      $values[$name] = $this->getOutputValue($name);
+      try {
+        $values[$name] = $this->getOutputValue($name);
+      }
+      catch (ContextException $e) {
+        if (!$failed) {
+          throw $e;
+        }
+      }
     }
     return $values;
   }

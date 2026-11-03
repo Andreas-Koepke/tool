@@ -56,6 +56,11 @@ interface TypedOutputsInterface {
    * keyed from zero (including empty ones) the way the advertised schema
    * describes them.
    *
+   * After execute(), the outputs are the declared values the result carries,
+   * on a failure as well as a success. A failure may be partial: it carries
+   * what the tool had when it failed, so a required output can be missing.
+   * A failure from the output check carries none.
+   *
    * @param string $name
    *   The name of the output context.
    *
@@ -65,7 +70,7 @@ interface TypedOutputsInterface {
    *
    * @throws \Drupal\Component\Plugin\Exception\ContextException
    *   If the output is not declared by the tool, or is required but was
-   *   never set.
+   *   never set. A failure can leave a required output unset.
    *
    * @see \Drupal\tool\Tool\ToolInterface::getFormattedResult()
    */
@@ -79,10 +84,13 @@ interface TypedOutputsInterface {
    *
    * @return array<string, mixed>
    *   An array of output values keyed by their names. Optional outputs the
-   *   tool did not set read as their default values (usually NULL).
+   *   tool did not set read as their default values (usually NULL). When the
+   *   tool's result is a failure, a required output the tool did not return
+   *   is left out instead of throwing, so what it returned is always
+   *   readable.
    *
    * @throws \Drupal\Component\Plugin\Exception\ContextException
-   *   If a required output was never set.
+   *   If a required output was never set and the tool has no failed result.
    *
    * @see \Drupal\tool\Tool\ToolInterface::getFormattedResult()
    */

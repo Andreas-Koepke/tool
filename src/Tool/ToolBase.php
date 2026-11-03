@@ -185,13 +185,11 @@ abstract class ToolBase extends PluginBase implements ToolInterface, ContainerFa
         FailureCategory::Input,
         $violations,
       );
-      return $this;
     }
     catch (\InvalidArgumentException $e) {
       // An \InvalidArgumentException a tool throws itself: curated reason
       // text invokers surface so the caller can correct their input.
       $this->result = ExecutableResult::failure(new TranslatableMarkup('Invalid input: @message', ['@message' => $e->getMessage()]), NULL, FailureCategory::Input);
-      return $this;
     }
     catch (\Throwable $e) {
       // Unexpected exceptions may carry internals (paths, service names,
@@ -199,19 +197,36 @@ abstract class ToolBase extends PluginBase implements ToolInterface, ContainerFa
       // or LLMs. Log the detail and surface only the exception type.
       Error::logException($this->logger, $e);
       $this->result = ExecutableResult::failure(ToolMessages::unexpectedFailure($e), NULL, FailureCategory::Runtime);
-      return $this;
     }
-    // If result is successful, we need to check for provided context values.
-    if ($this->result->isSuccess()) {
-      // If the action provides context values, we need to set the values.
-      if ($provided_definitions = $this->getOutputDefinitions()) {
-        $this->outputs = [];
-        foreach ($this->result->getContextValues() as $context_name => $value) {
-          if (isset($provided_definitions[$context_name])) {
-            $this->setOutputValue($context_name, $value);
+    // The declared values the result carries become the outputs, on a
+    // failure as well as a success, so a caller reads them through
+    // getOutputValue() either way. Every path resets them, so a failure
+    // never shows the outputs of an earlier execution (#3583039).
+    if ($provided_definitions = $this->getOutputDefinitions()) {
+      $this->outputs = [];
+      foreach ($this->result->getContextValues() as $context_name => $value) {
+        if (!isset($provided_definitions[$context_name])) {
+          continue;
+        }
+        try {
+          $this->setOutputValue($context_name, $value);
+        }
+        catch (\Throwable $e) {
+          if ($this->result->isSuccess()) {
+            throw $e;
           }
+          // A failure may be partial and is not held to its output
+          // definitions, but a value its output cannot store, such as a
+          // string for a list, must not turn the failure into an exception
+          // that hides its message (#3582942). The value is left out.
+          // @todo Leave the value out of the formatted result too in
+          //   https://git.drupalcode.org/project/tool/-/work_items/3583124
+          Error::logException($this->logger, $e);
         }
       }
+    }
+    // Only a success promises its outputs.
+    if ($this->result->isSuccess()) {
       $this->failOnOutputViolations();
     }
     return $this;
@@ -224,7 +239,9 @@ abstract class ToolBase extends PluginBase implements ToolInterface, ContainerFa
    * required output that was never set, or a value that fails its
    * definition, is a bug in the tool, not something the caller can fix by
    * changing its arguments, so the failure is categorized as Runtime and
-   * the detail is logged against the tool.
+   * the detail is logged against the tool. The failure carries no values,
+   * so the outputs are cleared with it: a caller cannot read the rejected
+   * values back through getOutputValue().
    */
   private function failOnOutputViolations(): void {
     $violations = $this->validateOutputs();
@@ -240,6 +257,7 @@ abstract class ToolBase extends PluginBase implements ToolInterface, ContainerFa
     // (#3583057): the result message carries each violation as its path and
     // reason, rendered once as plain text (#3583065), and the violations
     // ride on the result for callers that read them.
+    $this->outputs = [];
     $this->result = ExecutableResult::failure(
       new TranslatableMarkup("Tool execution failed:\n@violations", ['@violations' => ToolMessages::violationList($violations)]),
       NULL,

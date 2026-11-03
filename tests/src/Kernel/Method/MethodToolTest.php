@@ -748,6 +748,8 @@ final class MethodToolTest extends KernelTestBase {
     $this->assertSame('There is nothing to archive.', (string) $tool->getResultMessage());
     $this->assertSame(FailureCategory::Runtime, $tool->getResult()->getFailureCategory());
     $this->assertSame(['archived' => 0], $tool->getResult()->getContextValues());
+    // A failure's values are outputs too (#3583039).
+    $this->assertSame(0, $tool->getOutputValue('archived'));
   }
 
   /**

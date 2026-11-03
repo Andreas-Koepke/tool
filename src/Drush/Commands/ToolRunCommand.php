@@ -230,7 +230,8 @@ final class ToolRunCommand extends DrushCommands {
     $message = PlainTextOutput::renderFromHtml((string) $result->getMessage());
     // The formatted result is what leaves the process: timestamps, decimals,
     // dates, and maps keyed from zero spelled the way the advertised schema
-    // describes them. A failed tool carries no output values.
+    // describes them. A failure prints the values it carried, which may leave
+    // out a required output (#3583039).
     $outputs = $invocation->getFormattedResult()->getContextValues();
 
     if ($options['json']) {

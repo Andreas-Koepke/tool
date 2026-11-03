@@ -20,8 +20,8 @@ Provided by `ToolBase` (do not re-implement unless you have a reason):
 - `execute(): static` — wraps `doExecute()` in try/catch. Catches
   `\InvalidArgumentException` (→ "invalid input" failure) and `\Throwable` (→
   "execution failed" failure), so a throwing `doExecute()` still yields a
-  failure `ExecutableResult` rather than a fatal. On success it copies result
-  context values into outputs **only for keys declared in
+  failure `ExecutableResult` rather than a fatal. On success and on failure it
+  copies result context values into outputs **only for keys declared in
   `output_definitions`**.
 - `access(?AccountInterface $account = NULL, $return_as_object = FALSE)` — public
   entry point. Resolves account to `currentUser` if NULL, fetches the executable
@@ -103,10 +103,11 @@ ExecutableResult::failure(TranslatableMarkup $message, ?array $context_values = 
 ```
 
 - `$message` — human/agent-readable summary. Make failure messages diagnostic.
-- `$context_values` — keyed array. After a successful `execute()`, values whose
-  key matches an `output_definitions` key become tool outputs (readable via
-  `$tool->getOutputValue('key')`); other keys are ignored. So **every value you
-  want to expose must have a matching output definition.**
+- `$context_values` — keyed array. After `execute()`, on a success or a
+  failure, values whose key matches an `output_definitions` key become tool
+  outputs (readable via `$tool->getOutputValue('key')`); other keys are
+  ignored. So **every value you want to expose must have a matching output
+  definition.** A failure may leave out a required output.
 - Wrap real work in `try/catch` and return `::failure()` with the exception
   message — don't let unexpected exceptions escape (though `execute()` is a
   safety net, explicit handling gives better messages).
@@ -180,7 +181,8 @@ removes it before rc1.
 2. `execute()` calls `getExecutableValues()` (validates inputs against their
    constraints; invalid/missing required input → `\InvalidArgumentException`).
 3. Your `doExecute($values)` runs and returns an `ExecutableResult`.
-4. On success, declared outputs are populated from the result's context values.
+4. Declared outputs are populated from the result's context values, on a
+   failure too. Only a success must set every required output.
 5. Access is a separate path: `access()` → your `checkAccess()`.
 
 Discovery: the `plugin.manager.tool` service scans `Plugin/tool/Tool/` in every

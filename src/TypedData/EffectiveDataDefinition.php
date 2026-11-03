@@ -73,6 +73,10 @@ final class EffectiveDataDefinition {
 
   /**
    * The setting that carries a map property's declared default value.
+   *
+   * @internal
+   *   Value-storage plumbing between createFrom() and MapAdapter; not a
+   *   public API.
    */
   public const DEFAULT_VALUE_SETTING = 'tool_default_value';
 

@@ -784,10 +784,12 @@ trait TypedInputsTrait {
             $violations->addAll($typed_data->validate());
           }
         }
-        catch (\Exception $e) {
-          // Reason only, kept markup-safe through the placeholder:
-          // validateInputValues() puts the input's name on the property
-          // path, so the label is not repeated here (#3583085).
+        catch (\InvalidArgumentException | UnexpectedTypeException $e) {
+          // A value typed data cannot hold, such as an array for a string.
+          // Anything else, such as an unknown constraint, is not the caller's
+          // to fix, so it propagates (#3583090). validateInputValues() puts
+          // the input's name on the property path, so only the reason goes
+          // here, through a placeholder to keep it markup-safe (#3583085).
           $violations->add(new ConstraintViolation(
             new TranslatableMarkup('@message', ['@message' => $e->getMessage()]),
             '',

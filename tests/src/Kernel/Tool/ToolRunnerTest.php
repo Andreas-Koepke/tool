@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\Tests\tool\Kernel\Tool;
 
 use ColinODell\PsrTestLogger\TestLogger;
+use Drupal\Component\Plugin\Exception\PluginNotFoundException;
 use Drupal\Component\Render\PlainTextOutput;
 use Drupal\Core\Logger\RfcLogLevel;
 use Drupal\Core\Session\AccountInterface;
@@ -20,6 +21,7 @@ use Drupal\tool\Handle\HandleNotFoundException;
 use Drupal\tool\Tool\Invoker;
 use Drupal\tool\Tool\InvokerCapability;
 use Drupal\tool\Tool\ToolRunner;
+use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool_test\Plugin\tool\Tool\LockedTool;
 use Drupal\tool_test\Plugin\tool\Tool\QuotedConstraintTool;
 use Drupal\user\Entity\User;
@@ -642,6 +644,46 @@ final class ToolRunnerTest extends KernelTestBase {
    */
   public function testThrowingTransformExceptionBecomesRuntimeFailure(): void {
     $this->assertUnexpectedTransformThrowIsCaught(new \RuntimeException('input boom'));
+  }
+
+  /**
+   * Tests an unknown constraint becomes one logged Runtime failure.
+   *
+   * Validation lets the exception through rather than report it as invalid
+   * input (#3583090), and the runner turns it into a Runtime failure naming
+   * only its type (#3583121).
+   */
+  public function testUnknownConstraintBecomesRuntimeFailure(): void {
+    $logger = new BufferingLogger();
+    $this->container->get('logger.factory')->addLogger($logger);
+    $this->setCurrentUser($this->createUser(['operate test tools', 'audit test tools']));
+    $this->container->get('event_dispatcher')->addListener(
+      ToolInputTransformEvent::class,
+      static function (ToolInputTransformEvent $event): void {
+        $event->getTool()->setInputDefinitions([
+          'subject' => new InputDefinition(
+            data_type: 'string',
+            label: 'Subject',
+            description: 'A string with an unknown constraint.',
+            constraints: ['NoSuchConstraint' => []],
+          ),
+        ]);
+      },
+    );
+
+    $invocation = $this->container->get('tool.runner')
+      ->run('declared_permission_tool', ['subject' => 'probe']);
+
+    $this->assertFalse($invocation->hasExecuted());
+    $result = $invocation->getResult();
+    $this->assertSame(FailureCategory::Runtime, $result->getFailureCategory());
+    $this->assertSame(
+      'Tool execution failed: ' . PluginNotFoundException::class . '. The full error has been logged.',
+      (string) $result->getMessage(),
+    );
+    $logs = $logger->cleanLogs();
+    $this->assertCount(1, $logs);
+    $this->assertStringContainsString('NoSuchConstraint', strtr($logs[0][1], $logs[0][2]));
   }
 
   /**

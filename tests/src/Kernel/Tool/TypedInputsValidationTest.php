@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace Drupal\Tests\tool\Kernel\Tool;
 
 use Drupal\Component\Plugin\Exception\PluginNotFoundException;
+use Drupal\Core\Access\AccessResultReasonInterface;
+use Drupal\Core\Logger\RfcLogLevel;
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\tool\FailureCategory;
 use Drupal\tool\ToolMessages;
 use Drupal\tool\Tool\ToolDefinition;
 use Drupal\tool\Tool\ToolInterface;
@@ -18,6 +21,7 @@ use Drupal\user\Entity\User;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use Symfony\Component\ErrorHandler\BufferingLogger;
 use Symfony\Component\Validator\Exception\MissingOptionsException;
 
 /**
@@ -821,6 +825,75 @@ class TypedInputsValidationTest extends KernelTestBase {
     }
     $this->assertContains(['codes.0', 'This value is too short. It should have 3 characters or more.'], $pairs);
     $this->assertContains(['product.sku', 'This value is too short. It should have 3 characters or more.'], $pairs);
+  }
+
+  /**
+   * Tests an unexpected exception in validation is not reported as input.
+   *
+   * An unknown constraint throws PluginNotFoundException, whose message lists
+   * every constraint plugin ID. Validation lets it through, and execute()
+   * reports it once as a Runtime failure naming only its type (#3583090).
+   */
+  public function testUnexpectedExceptionIsRuntimeFailure(): void {
+    $logger = $this->addBufferingLogger();
+    $tool = $this->getToolWithUnknownConstraint();
+
+    try {
+      $tool->validateInputs();
+      $this->fail('validateInputs() did not let the exception through.');
+    }
+    catch (PluginNotFoundException) {
+    }
+    $this->assertSame([], $logger->cleanLogs());
+
+    $tool->execute();
+    $result = $tool->getResult();
+    $this->assertSame(FailureCategory::Runtime, $result->getFailureCategory());
+    $this->assertSame('Tool execution failed: ' . PluginNotFoundException::class . '. The full error has been logged.', (string) $result->getMessage());
+    $logs = $logger->cleanLogs();
+    $this->assertCount(1, $logs);
+    $this->assertStringContainsString('NoSuchConstraint', strtr($logs[0][1], $logs[0][2]));
+  }
+
+  /**
+   * Tests an unexpected exception in validation denies access and is logged.
+   */
+  public function testUnexpectedExceptionDeniesAccess(): void {
+    $logger = $this->addBufferingLogger();
+    $access = $this->getToolWithUnknownConstraint()->access(NULL, TRUE);
+    $this->assertInstanceOf(AccessResultReasonInterface::class, $access);
+    $this->assertTrue($access->isForbidden());
+    $this->assertSame('Tool input validation failed.', $access->getReason());
+    $logs = $logger->cleanLogs();
+    $this->assertCount(1, $logs);
+    $this->assertSame(RfcLogLevel::ERROR, $logs[0][0]);
+    $this->assertStringContainsString('NoSuchConstraint', strtr($logs[0][1], $logs[0][2]));
+  }
+
+  /**
+   * Adds a logger that keeps the records for the test to read.
+   */
+  protected function addBufferingLogger(): BufferingLogger {
+    $logger = new BufferingLogger();
+    $this->container->get('logger.factory')->addLogger($logger);
+    return $logger;
+  }
+
+  /**
+   * Gets a tool whose only input declares a constraint that does not exist.
+   */
+  protected function getToolWithUnknownConstraint(): ToolInterface {
+    $tool = $this->getTool();
+    $tool->setInputDefinitions([
+      'code' => new InputDefinition(
+        data_type: 'string',
+        label: 'Code',
+        description: 'A string with an unknown constraint.',
+        constraints: ['NoSuchConstraint' => []],
+      ),
+    ]);
+    $tool->setInputValue('code', 'abc');
+    return $tool;
   }
 
   /**

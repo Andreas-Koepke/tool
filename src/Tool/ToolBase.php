@@ -335,6 +335,14 @@ abstract class ToolBase extends PluginBase implements ToolInterface, ContainerFa
         ->setCacheMaxAge(0);
       return $return_as_object ? $access : FALSE;
     }
+    catch (\Throwable $e) {
+      // Anything else, such as an unknown constraint, fails closed too. The
+      // detail goes to the log, not the access reason (#3583090).
+      Error::logException($this->logger, $e);
+      $access = AccessResult::forbidden('Tool input validation failed.')
+        ->setCacheMaxAge(0);
+      return $return_as_object ? $access : FALSE;
+    }
 
     $check = $this->checkAccess($values, $account, TRUE);
     // A bare bool carries no cacheability metadata, so it must not be cached.

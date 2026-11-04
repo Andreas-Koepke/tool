@@ -2,6 +2,7 @@
 
 namespace Drupal\tool;
 
+use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Symfony\Component\Validator\ConstraintViolationList;
 use Symfony\Component\Validator\ConstraintViolationListInterface;
@@ -40,6 +41,10 @@ final readonly class ExecutableResult implements ToolResultInterface {
    *   The violations behind an input or output failure, each carrying the
    *   input's or output's name on its property path (#3583085, #3583065).
    *   NULL when there are none.
+   * @param \Drupal\Core\Cache\CacheableMetadata|null $cacheability
+   *   What the tool declared the result depends on, or NULL when it declared
+   *   nothing, which keeps the result uncacheable (#3583095). Add to it
+   *   through withCacheableDependency() rather than passing it here.
    */
   public function __construct(
     private bool $success,
@@ -47,6 +52,7 @@ final readonly class ExecutableResult implements ToolResultInterface {
     ?array $contextValues = [],
     private FailureCategory $failureCategory = FailureCategory::Input,
     ?ConstraintViolationListInterface $violations = NULL,
+    private ?CacheableMetadata $cacheability = NULL,
   ) {
     $this->contextValues = $contextValues ?? [];
     $this->violations = $violations ?? new ConstraintViolationList();
@@ -94,6 +100,51 @@ final readonly class ExecutableResult implements ToolResultInterface {
    */
   public function getViolations(): ConstraintViolationListInterface {
     return $this->success ? new ConstraintViolationList() : $this->violations;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function getCacheContexts(): array {
+    return $this->cacheability?->getCacheContexts() ?? [];
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function getCacheTags(): array {
+    return $this->cacheability?->getCacheTags() ?? [];
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function getCacheMaxAge(): int {
+    if (!$this->success || $this->cacheability === NULL) {
+      return 0;
+    }
+    return $this->cacheability->getCacheMaxAge();
+  }
+
+  /**
+   * Returns a copy of this result that also depends on the given object.
+   *
+   * Called by the tool for everything it read while it ran, such as a loaded
+   * entity or config object. The first call makes the result cacheable; an
+   * object that is not a CacheableDependencyInterface keeps it uncacheable,
+   * as it does for render arrays. A tool that read nothing it can name, yet
+   * returns the same data every time, declares that with an empty
+   * CacheableMetadata.
+   *
+   * @param \Drupal\Core\Cache\CacheableDependencyInterface|object $dependency
+   *   The object the result depends on.
+   *
+   * @return static
+   *   A new result; this one is left unchanged.
+   */
+  public function withCacheableDependency(object $dependency): static {
+    $cacheability = ($this->cacheability ?? new CacheableMetadata())->merge(CacheableMetadata::createFromObject($dependency));
+    return new self($this->success, $this->message, $this->contextValues, $this->failureCategory, $this->violations, $cacheability);
   }
 
   /**

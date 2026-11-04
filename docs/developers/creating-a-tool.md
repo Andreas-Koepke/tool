@@ -160,6 +160,24 @@ string. The exception converts markup objects to plain text once; its
 `&lt;p&gt;` are preserved. Failed results expose one violation per named input
 through `getViolations()`, with the input name in the property path.
 
+A result has max-age 0 until the tool declares what it read. Call
+`withCacheableDependency()` for each entity or config object the result
+depends on. It returns a new result:
+
+```php
+return ExecutableResult::success(
+  new TranslatableMarkup('Loaded the node.'),
+  ['title' => $node->label()],
+)->withCacheableDependency($node);
+```
+
+A tool whose result depends on nothing it loaded, such as a fixed list, passes
+an empty `CacheableMetadata` to make it permanently cacheable. Failures always
+have max-age 0. When the invoker takes entities as handles, a formatted
+result that returned one as a handle has max-age 0, because each run stores a
+new handle for the current user. Access is cached separately, so a consumer
+that caches a result merges in the access result's cacheability too.
+
 You can also override **`checkRequirements(): void`** to assert static prerequisites,
 such as an API key being configured. Throw a
 `Drupal\tool\Exception\RequirementsException` with a message describing what is

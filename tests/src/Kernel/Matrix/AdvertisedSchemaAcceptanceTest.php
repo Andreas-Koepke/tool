@@ -141,6 +141,9 @@ class AdvertisedSchemaAcceptanceTest extends KernelTestBase {
       'entity_output_tool' => [
         'entity' => $this->node,
       ],
+      'cacheable_node_tool' => [
+        'node' => $this->node,
+      ],
       // Method tools built from tool_test.notebook take a user entity.
       'notebook_count' => [
         'account' => $this->user,

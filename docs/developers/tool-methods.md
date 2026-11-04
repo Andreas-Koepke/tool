@@ -364,6 +364,11 @@ The return type says nothing about the outputs, so each one is declared with
 outputs. Values are published as returned, so normalize value objects
 yourself; a `members` list on such an output fails discovery.
 
+To make a method's result cacheable, return an `ExecutableResult` and call
+`withCacheableDependency()` on it (see
+[Implementing the tool](creating-a-tool.md#implementing-the-tool)). A result
+built from plain return values has max-age 0.
+
 The values a failure carries become outputs the same way, so
 `$tool->getOutputValue('files')` reads them after the export above fails. A
 failure may be partial: a required output it leaves out still throws from

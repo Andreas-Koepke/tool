@@ -2,6 +2,7 @@
 
 namespace Drupal\tool;
 
+use Drupal\Core\Cache\CacheableDependencyInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Symfony\Component\Validator\ConstraintViolationListInterface;
 
@@ -11,8 +12,15 @@ use Symfony\Component\Validator\ConstraintViolationListInterface;
  * Implemented by the final ExecutableResult value object; consumers should
  * type against this interface so results can be decorated or mocked
  * (#3582964).
+ *
+ * A result carries the cacheability of the one execution that produced it,
+ * since the same tool returns different data for different inputs
+ * (#3583095). A result is uncacheable (max-age 0) unless the tool declared
+ * what it depends on, and a failure is always uncacheable. Whether the
+ * caller may run the tool at all is cached separately: merge the access
+ * result's own cacheability with this one.
  */
-interface ToolResultInterface {
+interface ToolResultInterface extends CacheableDependencyInterface {
 
   /**
    * Indicates if the operation was successful.

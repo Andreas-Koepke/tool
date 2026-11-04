@@ -30,6 +30,7 @@ the tool manager.
 | `tool.handle_store` | Stores and resolves opaque handles for values. |
 | `tool.entity_handle_transformer` | Swaps entities for handles and back. |
 | `tool.definition_serializer` | Serializes tool definitions. |
+| `tool.value_object_describer` | Describes value object schemas outside tool calls. |
 
 ## The tool lifecycle
 

@@ -454,6 +454,37 @@ Describing a class only reflects it. Marked methods run when a value is
 published, once per member, so they must be cheap and free of side effects.
 A method that queries or reads the filesystem should not be marked.
 
+### Describing a value object outside a tool
+
+Use `tool.value_object_describer` to reuse a value object's schema outside
+a tool, for example when building component props:
+
+```php
+use Drupal\album\Image;
+
+$describer = \Drupal::service('tool.value_object_describer');
+$definition = $describer->describe(Image::class);
+$schema = \Drupal::service('serializer')->normalize($definition, 'json_schema');
+```
+
+Services can inject `Drupal\tool\Tool\Method\ValueObjectDescriber`.
+Describing a class requires no instance and calls no getters.
+
+By default, every marked member is included. The optional second argument
+accepts the same selections and refinements as `#[ToolOutput(members: ...)]`:
+
+```php
+$definition = $describer->describe(\Drupal\album\Album::class, [
+  'title',
+  'images' => ['title', 'url', 'caption'],
+]);
+```
+
+Explicit selections also support unmarked public properties and getters.
+A class with no marked members and no selection, an unsupported class, or
+an invalid selection throws `\InvalidArgumentException`, naming the class
+and the relevant member.
+
 ### Refining a member on the class
 
 What a member holds is a fact about the class, so it is stated on the class,

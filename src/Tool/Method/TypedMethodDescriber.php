@@ -120,6 +120,41 @@ final class TypedMethodDescriber {
   ) {}
 
   /**
+   * Builds the definition exposed by the public value object describer.
+   *
+   * @param class-string $class
+   *   The value object class or interface.
+   * @param array<int|string, mixed> $members
+   *   The member selection.
+   *
+   * @return \Drupal\tool\TypedData\OutputDefinitionInterface
+   *   The object's output definition.
+   *
+   * @throws \InvalidArgumentException
+   *   When the class or selection cannot be described.
+   *
+   * @see \Drupal\tool\Tool\Method\ValueObjectDescriber::describe()
+   */
+  public function describeValueObject(string $class, array $members = []): OutputDefinitionInterface {
+    $class = ltrim($class, '\\');
+    if (ValueObject::isOpaque($class)) {
+      throw new \InvalidArgumentException(sprintf('%s is not a value object class or interface that can be described.', $class));
+    }
+    try {
+      self::rejectNestedOmitWhenNull($members, FALSE, $class, '');
+      $label = self::humanize((new \ReflectionClass($class))->getShortName());
+      $definition = $this->valueObjectOutput($class, $label, '', TRUE, FALSE, [], $members, '', $class);
+    }
+    catch (InvalidPluginDefinitionException | \InvalidArgumentException $e) {
+      throw new \InvalidArgumentException(sprintf('Cannot describe value object %s: %s', $class, $e->getMessage()), 0, $e);
+    }
+    if ($definition === NULL) {
+      throw new \InvalidArgumentException(sprintf('%s has no member marked #[ToolProperty]. Mark the members to describe or select them explicitly.', $class));
+    }
+    return $definition;
+  }
+
+  /**
    * Describes a typed method as tool inputs, outputs, and a signature.
    *
    * The shared core of both discovery paths: a service method behind
@@ -1080,6 +1115,9 @@ final class TypedMethodDescriber {
       $found = ValueObject::members(new \ReflectionClass($class), $members === [] ? NULL : array_keys($member_overrides));
     }
     catch (\InvalidArgumentException $e) {
+      if ($tool_id === '') {
+        throw $e;
+      }
       throw new InvalidPluginDefinitionException($tool_id, sprintf('The members of #[ToolOutput] on %s (tool "%s") do not match the class: %s', $where, $tool_id, $e->getMessage()), 0, $e);
     }
     $properties = [];
@@ -1116,7 +1154,7 @@ final class TypedMethodDescriber {
         $overrides[$entry->name] = $entry;
       }
       else {
-        throw new InvalidPluginDefinitionException($tool_id, sprintf('Each entry of a members list on %s (tool "%s") is a member name, a ToolProperty whose name says which member it refines, or a member name keyed to a non-empty list of its own members.', $where, $tool_id));
+        throw new InvalidPluginDefinitionException($tool_id, sprintf('Each entry of a members list on %s is a member name, a ToolProperty whose name says which member it refines, or a member name keyed to a non-empty list of its own members.', self::selectionContext($where, $tool_id)));
       }
     }
     return $overrides;
@@ -1143,9 +1181,16 @@ final class TypedMethodDescriber {
         self::rejectNestedOmitWhenNull($entry, TRUE, $where, $tool_id);
       }
       elseif ($nested && $entry instanceof ToolProperty && $entry->omit_when_null) {
-        throw new InvalidPluginDefinitionException($tool_id, sprintf('The members list on %s (tool "%s") sets omit_when_null on the nested member %s. Only the output\'s own members can be left out at the call site; mark the nested class\'s member instead.', $where, $tool_id, $entry->name));
+        throw new InvalidPluginDefinitionException($tool_id, sprintf('The members list on %s sets omit_when_null on the nested member %s. Only the output\'s own members can be left out at the call site; mark the nested class\'s member instead.', self::selectionContext($where, $tool_id), $entry->name));
       }
     }
+  }
+
+  /**
+   * Names a selection's location, including a tool ID when there is one.
+   */
+  private static function selectionContext(string $where, string $tool_id): string {
+    return $tool_id === '' ? $where : sprintf('%s (tool "%s")', $where, $tool_id);
   }
 
   /**
@@ -1215,7 +1260,7 @@ final class TypedMethodDescriber {
     $required = !$omitted;
 
     if ($members !== [] && !$this->memberHoldsValueObject($member, $attribute, $where, $class)) {
-      throw new InvalidPluginDefinitionException($tool_id, sprintf('The members selected for the %s (tool "%s") have nothing to select from: it does not hold a value object or a list of them.', $where, $tool_id));
+      throw new InvalidPluginDefinitionException($tool_id, sprintf('The members selected for the %s have nothing to select from: it does not hold a value object or a list of them.', self::selectionContext($where, $tool_id)));
     }
     if ($attribute?->data_type !== NULL) {
       $definition = $this->outputDefinition($attribute->data_type, $label, $description, $required, $attribute->multiple ?? FALSE, ($attribute->constraints ?? []) + self::mediaTypeConstraint($attribute->media_type));

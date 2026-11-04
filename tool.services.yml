@@ -29,6 +29,12 @@ services:
     class: Drupal\tool\Normalizer\ToolDefinitionSerializer
     arguments: ['@?serializer']
 
+  tool.value_object_describer:
+    class: Drupal\tool\Tool\Method\ValueObjectDescriber
+    arguments: ['@entity_type.manager', '@config.typed', '@entity_type.bundle.info']
+
+  Drupal\tool\Tool\Method\ValueObjectDescriber: '@tool.value_object_describer'
+
   tool.handle_store:
     class: Drupal\tool\Handle\ToolHandleStore
     arguments: ['@tempstore.private', '@uuid']

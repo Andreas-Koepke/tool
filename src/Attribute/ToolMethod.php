@@ -25,7 +25,8 @@ use Drupal\tool\Tool\ToolOperation;
  *   entity parameter carries the attribute, but an optional or list one can
  *   be left empty and skip the check, so it does not count on its own,
  * - $access, a public method on the same service that receives the resolved
- *   input values and the account and returns an AccessResultInterface.
+ *   input values, the account, and the nullable invoker, and returns an
+ *   AccessResultInterface.
  * All declared checks must pass.
  *
  * @code
@@ -81,8 +82,10 @@ final class ToolMethod {
    *   required, and of names joined with "+" any one is enough.
    * @param string|null $access
    *   The name of a public method on the same service that decides access. It
-   *   is called with the resolved input values keyed by parameter name and the
-   *   account, and must return an AccessResultInterface.
+   *   is called with the resolved input values keyed by parameter name, the
+   *   account, and the tool's invoker (\Drupal\tool\Tool\Invoker or NULL when
+   *   none was set), and must return an AccessResultInterface. The callback
+   *   may omit the third parameter when it does not need the invoker.
    */
   public function __construct(
     public readonly ?string $id = NULL,

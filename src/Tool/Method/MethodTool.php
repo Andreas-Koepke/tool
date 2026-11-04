@@ -87,7 +87,7 @@ final class MethodTool extends ToolBase {
 
     $access = AccessResult::allowed();
     if ($definition->getAccessMethod() !== NULL) {
-      $result = $this->service->{$definition->getAccessMethod()}($values, $account);
+      $result = $this->service->{$definition->getAccessMethod()}($values, $account, $this->getInvoker());
       if (!$result instanceof AccessResultInterface) {
         throw new \LogicException(sprintf('%s::%s() must return an AccessResultInterface.', $this->service::class, $definition->getAccessMethod()));
       }

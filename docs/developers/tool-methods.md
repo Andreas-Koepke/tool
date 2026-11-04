@@ -589,9 +589,9 @@ these, and every declared check must pass:
   inside a map or array shape, such as `array{account: UserInterface}`, fails
   discovery, because no operation can be checked there.
 - `access` on `#[ToolMethod]`: the name of a public method on the same service
-  that receives the resolved input values and the account and returns an
-  `AccessResultInterface`. Use this when the rule is not an entity operation
-  and not a single permission.
+  that receives the resolved input values, the account, and the nullable
+  invoker, and returns an `AccessResultInterface`. Use this when the rule is
+  not an entity operation and not a single permission.
 
 `#[ToolEntityInput]` is not optional for entity parameters. Discovery fails
 when a parameter whose input is entity-typed, however that type was arrived
@@ -608,6 +608,36 @@ public function publishAccess(array $values, AccountInterface $account): AccessR
     ->orIf(AccessResult::allowedIfHasPermission($account, 'notify album subscribers'));
 }
 ```
+
+An access callback can declare a third parameter typed `?Invoker` to inspect
+the invoker's ID or capabilities. It receives the same `Drupal\tool\Tool\Invoker`
+object set on the tool, or `NULL` when no invoker was set. Existing callbacks
+with only the values and account parameters continue to work.
+
+Tool Explorer and `ToolManager::createInstance()` without an invoker leave
+it unset. `ToolRunner::run()` supplies the invoker ID `php` when its caller
+omits the invoker, while `drush tool:run` explicitly supplies `drush`.
+
+For example, a tool with `access: 'invokerAccess'` can read the argument to
+allow only the illustrative invoker ID `example_caller`:
+
+```php
+use Drupal\tool\Tool\Invoker;
+
+public function invokerAccess(array $values, AccountInterface $account, ?Invoker $invoker): AccessResultInterface {
+  return AccessResult::allowedIf($invoker?->id === 'example_caller')
+    ->setCacheMaxAge(0);
+}
+```
+
+This example shows how to read the argument and denies every other ID and
+`NULL`. An ID comparison does not identify remote callers; caller-kind
+capabilities are tracked in
+[#3583130](https://git.drupalcode.org/project/tool/-/work_items/3583130).
+
+The runner does not cache access results. The zero cache max age tells
+callers that honor Drupal's cacheability metadata not to cache this
+invoker-dependent `AccessResult`.
 
 Prefer the entity operation when an entity access handler already knows the
 rule. Node access, for example, grants an author `update` access on their own

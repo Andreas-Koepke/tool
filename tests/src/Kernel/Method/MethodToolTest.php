@@ -6,6 +6,7 @@ namespace Drupal\Tests\tool\Kernel\Method;
 
 use ColinODell\PsrTestLogger\TestLogger;
 use Drupal\Component\Plugin\Exception\InvalidPluginDefinitionException;
+use Drupal\Core\Cache\CacheableDependencyInterface;
 use Drupal\Core\Cache\NullBackend;
 use Drupal\Core\DependencyInjection\ContainerBuilder;
 use Drupal\Core\Access\AccessResultInterface;
@@ -42,6 +43,7 @@ use Drupal\tool_test\Method\HiddenAccessFixture;
 use Drupal\tool_test\Method\Image;
 use Drupal\tool_test\Method\InputOnMethodFixture;
 use Drupal\tool_test\Method\IntegerKeyedShapeFixture;
+use Drupal\tool_test\Method\InvokerAccessFixture;
 use Drupal\tool_test\Method\ListChoiceFixture;
 use Drupal\tool_test\Method\MembersOnScalarFixture;
 use Drupal\tool_test\Method\MissingIdFixture;
@@ -397,17 +399,44 @@ final class MethodToolTest extends KernelTestBase {
   }
 
   /**
-   * The custom access method sees the input values and the account.
+   * Two-parameter access methods work with and without an invoker.
    */
   public function testAccessMethod(): void {
     $this->setUpCurrentUser();
-    $tool = $this->toolManager->createInstance('tool_test.notebook.touch');
-    $tool->setInputValue('times', 9);
-    $this->assertFalse($tool->access());
+    foreach ([NULL, new Invoker('test_caller')] as $invoker) {
+      $tool = $this->toolManager->createInstance('tool_test.notebook.touch', [], $invoker);
+      $tool->setInputValue('times', 9);
+      $this->assertFalse($tool->access());
 
-    $tool = $this->toolManager->createInstance('tool_test.notebook.touch');
-    $tool->setInputValue('times', 2);
-    $this->assertTrue($tool->access());
+      $tool = $this->toolManager->createInstance('tool_test.notebook.touch', [], $invoker);
+      $tool->setInputValue('times', 2);
+      $this->assertTrue($tool->access());
+    }
+  }
+
+  /**
+   * Access callbacks receive the tool's invoker, including NULL when unset.
+   */
+  public function testAccessMethodReceivesInvoker(): void {
+    $service = new InvokerAccessFixture();
+    $this->container->set('fixture.invoker_access', $service);
+    $manager = $this->managerWithServices(['fixture.invoker_access' => InvokerAccessFixture::class], new TestLogger());
+
+    $cases = [
+      [new Invoker('test_local', InvokerCapability::EntitiesAsHandles), TRUE],
+      [new Invoker('test_remote'), FALSE],
+      [NULL, FALSE],
+    ];
+    foreach ($cases as [$invoker, $allowed]) {
+      $tool = $manager->createInstance('fixture.invoker_access', [], $invoker);
+      $access = $tool->access(NULL, TRUE);
+      $this->assertInstanceOf(AccessResultInterface::class, $access);
+      $this->assertSame($allowed, $access->isAllowed());
+      $this->assertSame($invoker, $service->lastAccessInvoker, 'The callback receives the same invoker object, or NULL, for each tool instance.');
+      $this->assertInstanceOf(CacheableDependencyInterface::class, $access);
+      $this->assertSame(0, $access->getCacheMaxAge());
+      $this->assertSame($allowed, $tool->access());
+    }
   }
 
   /**

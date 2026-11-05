@@ -172,13 +172,14 @@ trait TypedOutputsTrait {
    * Validates one output value against its definition by shape.
    *
    * Mirrors TypedInputsTrait::validateInputValue(), except that the author
-   * constraints on entities and the declared constraints on lists and maps do
-   * not run here: optional NULL values pass, multiple values and list items are
-   * checked one by one with their position on the path, map properties are
-   * checked against their own definitions, entity values are checked against
-   * the effective definition's EntityType and Bundle constraints only - not
-   * their fields, not the entity type's own constraints - and everything else
-   * goes through core's typed data validation.
+   * constraints on entities do not run here: optional NULL values pass,
+   * multiple values and list items are checked one by one with their position
+   * on the path, map properties are checked against their own definitions, a
+   * list or map is then checked against its own declared constraints, entity
+   * values are checked against the effective definition's EntityType and
+   * Bundle constraints only - not their fields, not the entity type's own
+   * constraints - and everything else goes through core's typed data
+   * validation.
    *
    * @param \Drupal\tool\TypedData\OutputDefinitionInterface $definition
    *   The output definition.
@@ -215,6 +216,7 @@ trait TypedOutputsTrait {
       foreach ($value as $delta => $item) {
         $this->addItemViolations($violations, $this->validateOutputValue($item_definition, $item), $delta);
       }
+      $violations->addAll($this->validateDeclaredConstraints($definition, $value));
       return $violations;
     }
     if ($definition instanceof MapOutputDefinition && is_array($value) && $definition->getPropertyDefinitions()) {
@@ -236,6 +238,8 @@ trait TypedOutputsTrait {
           $this->addItemViolations($violations, $this->validateOutputValue($property_definition, $value[$property_name]), $property_name);
         }
       }
+      $members_rejected = $violations->count() > 0;
+      $violations->addAll($this->validateDeclaredConstraints($definition, $value, $members_rejected));
       return $violations;
     }
     try {

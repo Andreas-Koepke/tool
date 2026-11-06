@@ -14,12 +14,13 @@ use Drupal\tool_explorer\Form\ToolExecuteForm;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
- * Tests the execute form checks the declared permission first.
+ * Tests the execute form runs submissions through the tool runner.
  *
  * An account without the declared permission gets no widget tree derived
  * from the input definitions, and a submission from it is denied before any
- * submitted value is extracted or transformed (#3583077). An account with
- * the permission still executes the tool through the Explorer's form.
+ * submitted value is extracted or transformed (#3583077). A submission
+ * that passes runs through tool.runner, which presents refusals apart from
+ * executed failures (#3583089).
  *
  * @group tool
  */
@@ -111,7 +112,7 @@ final class ExecuteToolPluginFormTest extends KernelTestBase {
   public function testSubmitDeniedBeforeInputProcessing(): void {
     $granted = $this->createUser(['operate test tools', 'audit test tools']);
     $this->setCurrentUser($granted);
-    [$form_object] = $this->createFormObject();
+    [$form_object, $tool] = $this->createFormObject();
     $form_state = new FormState();
     $form = $form_object->buildConfigurationForm([], $form_state);
     $this->assertArrayHasKey('subject', $form);
@@ -121,8 +122,10 @@ final class ExecuteToolPluginFormTest extends KernelTestBase {
 
     $errors = $this->container->get('messenger')->messagesByType('error');
     $this->assertCount(1, $errors);
-    $this->assertSame('You do not have access to execute this tool.', (string) reset($errors));
+    $this->assertStringStartsWith('Access denied for tool declared_permission_tool.', (string) reset($errors));
     $this->assertSame(0, $this->transforms, 'The denial happened before any input transform event fired.');
+    $this->assertFalse($tool->hasExecuted());
+    $this->assertFalse($tool->getResult()->isSuccess(), 'The exposed plugin carries the denial as its result.');
   }
 
   /**
@@ -188,7 +191,7 @@ final class ExecuteToolPluginFormTest extends KernelTestBase {
 
     $errors = array_map('strval', $this->container->get('messenger')->messagesByType('error'));
     $this->assertCount(1, $errors);
-    $this->assertSame('You do not have access to execute this tool.', reset($errors));
+    $this->assertStringStartsWith('Access denied for tool declared_permission_tool.', reset($errors));
     $this->assertStringNotContainsString('::execute()', implode(' ', $errors));
   }
 
@@ -216,6 +219,78 @@ final class ExecuteToolPluginFormTest extends KernelTestBase {
     $messenger = $this->container->get('messenger');
     $this->assertSame([], $messenger->messagesByType('error'));
     $this->assertStringContainsString('Done.', implode(' ', array_map('strval', $messenger->messagesByType('status'))));
+  }
+
+  /**
+   * Tests a tool's own access denial reports the reason once.
+   *
+   * The runner runs access() and the form presents the denial it returns,
+   * reason included, as the one error (#3583089).
+   */
+  public function testToolAccessDenialReportsReason(): void {
+    $this->setCurrentUser($this->createUser(['administer tool']));
+
+    $form_state = new FormState();
+    $this->container->get('form_builder')
+      ->submitForm(ToolExecuteForm::class, $form_state, 'access_denied_tool');
+
+    $messenger = $this->container->get('messenger');
+    $errors = array_map('strval', $messenger->messagesByType('error'));
+    $this->assertCount(1, $errors);
+    $this->assertSame('Access denied for tool access_denied_tool. Denied by design.', reset($errors));
+    $this->assertSame([], $messenger->messagesByType('status'));
+    $tool = $form_state->get('tool_plugin');
+    $this->assertInstanceOf(ToolInterface::class, $tool);
+    $this->assertFalse($tool->hasExecuted());
+    $this->assertFalse($tool->getResult()->isSuccess());
+  }
+
+  /**
+   * Tests an input the runner refuses is reported by name, unexecuted.
+   *
+   * Submitted straight to the plugin form, past the form's own validation
+   * pass, the runner's validation refuses the call and names the input; the
+   * form shows that refusal and not an execution failure (#3583089).
+   */
+  public function testRefusedInputIsNamedWithoutExecuting(): void {
+    $this->setCurrentUser($this->createUser(['administer tool']));
+    $tool = $this->container->get('plugin.manager.tool')->createInstance('regex_constrained_tool');
+    $form_object = ExecuteToolPluginForm::create($this->container);
+    $form_object->setPlugin($tool);
+    $form_state = new FormState();
+    $form = $form_object->buildConfigurationForm([], $form_state);
+    $form_state->setValues(['code' => ['value' => 'INVALID']]);
+    $form['#parents'] = [];
+    $form['code']['#parents'] = ['code'];
+
+    $form_object->submitConfigurationForm($form, $form_state);
+
+    $errors = array_map('strval', $this->container->get('messenger')->messagesByType('error'));
+    $this->assertCount(1, $errors);
+    $this->assertStringStartsWith("Invalid input:\ncode: ", reset($errors));
+    $this->assertStringNotContainsString('Tool execution failed', reset($errors));
+    $executed = $form_object->getPlugin();
+    $this->assertNotSame($tool, $executed, 'The runner executed a fresh instance, which the form now exposes.');
+    $this->assertFalse($executed->hasExecuted());
+    $this->assertFalse($executed->getResult()->isSuccess());
+  }
+
+  /**
+   * Tests a failure from execute() reads as an execution failure.
+   */
+  public function testExecutedFailureIsReportedAsSuch(): void {
+    $this->setCurrentUser($this->createUser(['administer tool']));
+
+    $form_state = new FormState();
+    $this->container->get('form_builder')
+      ->submitForm(ToolExecuteForm::class, $form_state, 'failing_tool');
+
+    $errors = array_map('strval', $this->container->get('messenger')->messagesByType('error'));
+    $this->assertCount(1, $errors);
+    $this->assertSame('Tool execution failed: This tool failed.', reset($errors));
+    $tool = $form_state->get('tool_plugin');
+    $this->assertInstanceOf(ToolInterface::class, $tool);
+    $this->assertTrue($tool->hasExecuted());
   }
 
 }

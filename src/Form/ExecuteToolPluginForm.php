@@ -5,17 +5,16 @@ namespace Drupal\tool\Form;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Drupal\Component\Plugin\Exception\ContextException;
 use Drupal\Core\Access\AccessResultInterface;
-use Drupal\Core\Access\AccessResultReasonInterface;
 use Drupal\Core\DependencyInjection\ContainerInjectionInterface;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Form\SubformState;
 use Drupal\Core\Messenger\MessengerInterface;
 use Drupal\Core\Render\Markup;
 use Drupal\Core\Session\AccountProxyInterface;
-use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\TypedData\TypedDataTrait;
 use Drupal\tool\FailureCategory;
 use Drupal\tool\Tool\ToolManager;
+use Drupal\tool\Tool\ToolRunner;
 use Drupal\tool\TypedData\Adapter\TypedDataAdapterTrait;
 use Drupal\tool\TypedData\EffectiveDataDefinition;
 
@@ -33,10 +32,13 @@ class ExecuteToolPluginForm extends ToolPluginFormBase implements ContainerInjec
    *   The messenger service.
    * @param \Drupal\Core\Session\AccountProxyInterface $currentUser
    *   The current user.
+   * @param \Drupal\tool\Tool\ToolRunner $toolRunner
+   *   The tool runner, which owns the execution sequence.
    */
   public function __construct(
     protected MessengerInterface $messenger,
     protected AccountProxyInterface $currentUser,
+    protected ToolRunner $toolRunner,
   ) {
   }
 
@@ -47,6 +49,7 @@ class ExecuteToolPluginForm extends ToolPluginFormBase implements ContainerInjec
     return new static(
       $container->get('messenger'),
       $container->get('current_user'),
+      $container->get('tool.runner'),
     );
   }
 
@@ -56,8 +59,8 @@ class ExecuteToolPluginForm extends ToolPluginFormBase implements ContainerInjec
   public function buildConfigurationForm(array $form, FormStateInterface $form_state): array {
     // Check the declared permission before building anything for the
     // account, so an unauthorized account gets no widget tree derived from
-    // refined definitions (#3583077). access() at submit still gates
-    // execution.
+    // refined definitions (#3583077). The runner checks it again at submit,
+    // before any submitted value is processed.
     if (!$this->checkDeclaredPermission()->isAllowed()) {
       $form['access_denied'] = [
         '#markup' => $this->t('You do not have access to execute this tool.'),
@@ -85,7 +88,9 @@ class ExecuteToolPluginForm extends ToolPluginFormBase implements ContainerInjec
     if (!$this->checkDeclaredPermission()->isAllowed()) {
       return;
     }
-    $this->extractInputValues($form, $form_state);
+    foreach ($this->extractSubmittedValues($form, $form_state) as $name => $value) {
+      $this->plugin->setInputValue($name, $value);
+    }
     foreach ($this->plugin->getInputDefinitions() as $name => $definition) {
       if (!isset($form[$name])) {
         continue;
@@ -119,34 +124,48 @@ class ExecuteToolPluginForm extends ToolPluginFormBase implements ContainerInjec
 
   /**
    * {@inheritdoc}
+   *
+   * The runner owns the sequence (#3583078): the declared permission for
+   * the submitting account before any submitted value is processed
+   * (#3583077), then inputs, validation, access() and execute(). The
+   * executed instance becomes the plugin this form exposes, so a host
+   * reading the plugin's result sees this submission's outcome.
    */
   public function submitConfigurationForm(array &$form, FormStateInterface $form_state) {
-    // The build-time check ran for the account that saw the form; this one
-    // guards the submission itself, before any submitted value is extracted
-    // or transformed (#3583077).
-    if (!$this->checkDeclaredPermission()->isAllowed()) {
-      $this->reportAccessDenied($this->t('You do not have access to execute this tool.'));
-      return;
+    // An unauthorized account's submission is not extracted (#3583077). The
+    // runner's own gate then refuses the empty call, so the denial is
+    // worded as every other invoker words it.
+    $values = $this->checkDeclaredPermission()->isAllowed()
+      ? $this->extractSubmittedValues($form, $form_state)
+      : [];
+    $invocation = $this->toolRunner->run(
+      $this->plugin->getPluginId(),
+      $values,
+      $this->plugin->getConfiguration(),
+      $this->plugin->getInvoker(),
+    );
+    $result = $invocation->getResult();
+    $tool = $invocation->getTool();
+    if ($tool !== NULL) {
+      $this->plugin = $tool;
+    }
+    elseif (!$this->plugin->hasResult()) {
+      // Denied before the tool was instantiated. Give the exposed plugin
+      // the failure, so a caller reading its result directly gets one
+      // instead of the exception getResult() throws before execute().
+      $this->plugin->setFailureResult($result->getMessage(), $result->getFailureCategory() ?? FailureCategory::Access);
     }
 
-    $this->extractInputValues($form, $form_state);
-
-    $access = $this->plugin->access(NULL, TRUE);
-    if (!$access->isAllowed()) {
-      $reason = $access instanceof AccessResultReasonInterface ? $access->getReason() : NULL;
-      $this->reportAccessDenied($reason
-        ? $this->t('You do not have access to execute this tool: @reason', ['@reason' => $reason])
-        : $this->t('You do not have access to execute this tool.'));
-      return;
-    }
-
-    $this->plugin->execute();
     // @todo Enhance output display.
     // We cannot currently print outputs because of security concerns.
     // E.g. User has access to view entity but not all fields on the entity.
-    $result = $this->plugin->getResult();
     if ($result->isSuccess()) {
       $this->messenger->addStatus($result->getMessage());
+    }
+    elseif (!$invocation->hasExecuted()) {
+      // A refusal: the message carries the denial reason or names each
+      // input that was rejected, so it stands on its own.
+      $this->messenger->addError($result->getMessage());
     }
     else {
       $this->messenger->addError($this->t('Tool execution failed: @message', ['@message' => $result->getMessage()]));
@@ -154,47 +173,40 @@ class ExecuteToolPluginForm extends ToolPluginFormBase implements ContainerInjec
   }
 
   /**
-   * Extracts submitted values from the form into the plugin's inputs.
+   * Extracts the submitted values from the form, keyed by input name.
    *
    * Shared by validation and submission so both operate on the same
-   * resolved input values. A field that extracts to NULL sets no input, so
-   * a configured value or the default applies; an explicit NULL input would
-   * resolve straight to the default (#3583054). An input set before the form
-   * keeps its value.
+   * resolved values. A field that extracts to NULL is left out, so a
+   * configured value or the default applies; an explicit NULL input would
+   * resolve straight to the default (#3583054). Nothing is set on the
+   * plugin here: validation sets what it checks, and the runner sets what
+   * it executes.
    *
    * @param array $form
    *   The plugin subform.
    * @param \Drupal\Core\Form\FormStateInterface $form_state
    *   The current state of the (parent) form.
+   *
+   * @return array<string, mixed>
+   *   The submitted values that are not NULL, keyed by input name.
    */
-  protected function extractInputValues(array &$form, FormStateInterface $form_state): void {
+  protected function extractSubmittedValues(array &$form, FormStateInterface $form_state): array {
     $values = $this->plugin->getInputValues();
+    $submitted = [];
     foreach ($this->plugin->getInputDefinitions() as $name => $definition) {
+      if (!isset($form[$name])) {
+        continue;
+      }
       $adapter = $this->getAdapterInstance(EffectiveDataDefinition::createFrom($definition), $name);
       $typed_data = $this->getTypedDataManager()->create(EffectiveDataDefinition::createFrom($definition), $values[$name], $name);
       $subform_state = SubformState::createForSubform($form[$name], $form, $form_state);
       $adapter->extractFormValues($typed_data, $form[$name], $subform_state);
       $value = $typed_data->getValue();
       if ($value !== NULL) {
-        $this->plugin->setInputValue($name, $value);
+        $submitted[$name] = $value;
       }
     }
-  }
-
-  /**
-   * Reports an access denial through the plugin result and the messenger.
-   *
-   * @param \Drupal\Core\StringTranslation\TranslatableMarkup $message
-   *   The denial message.
-   */
-  protected function reportAccessDenied(TranslatableMarkup $message): void {
-    // The plugin never executed, so give it a failure result: callers
-    // that read the result directly get a failure instead of the
-    // BadMethodCallException getResult() throws before execute() runs.
-    if (!$this->plugin->hasResult()) {
-      $this->plugin->setFailureResult($message, FailureCategory::Access);
-    }
-    $this->messenger->addError($message);
+    return $submitted;
   }
 
   /**

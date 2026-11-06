@@ -6,8 +6,6 @@ namespace Drupal\tool\Tool;
 
 use Drupal\tool\ExecutableResult;
 use Drupal\tool\FormattedExecutableResult;
-use Drupal\tool\FormattedToolResultInterface;
-use Drupal\tool\ToolResultInterface;
 
 /**
  * The outcome of running one tool call through the runner.
@@ -65,7 +63,7 @@ final class ToolInvocation {
   /**
    * Gets the result of the call.
    */
-  public function getResult(): ToolResultInterface {
+  public function getResult(): ExecutableResult {
     return $this->result ?? $this->tool->getResult();
   }
 
@@ -75,7 +73,7 @@ final class ToolInvocation {
    * A call denied before instantiation formats as its bare result: no
    * output was produced, so there is nothing to transform.
    */
-  public function getFormattedResult(): FormattedToolResultInterface {
+  public function getFormattedResult(): FormattedExecutableResult {
     if ($this->tool !== NULL) {
       return $this->tool->getFormattedResult();
     }

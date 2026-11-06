@@ -9,6 +9,7 @@ use Drupal\Core\TypedData\ListDataDefinitionInterface;
 use Drupal\Core\TypedData\MapDataDefinition;
 use Drupal\Core\TypedData\TypedDataInterface;
 use Drupal\Core\TypedData\TypedDataTrait;
+use Drupal\tool\Tool\ToolDefinition;
 use Drupal\tool\Tool\ToolInterface;
 use Drupal\tool\TypedData\EffectiveDataDefinition;
 use Drupal\tool\TypedData\ListOutputDefinition;
@@ -115,7 +116,7 @@ trait TypedOutputsTrait {
    */
   public function getOutputDefinition(string $name): OutputDefinitionInterface {
     $definition = $this->getPluginDefinition();
-    assert($definition instanceof TypedOutputsDefinitionInterface);
+    assert($definition instanceof ToolDefinition);
     return $definition->getOutputDefinition($name);
   }
 
@@ -124,7 +125,7 @@ trait TypedOutputsTrait {
    */
   public function getOutputDefinitions(): array {
     $definition = $this->getPluginDefinition();
-    assert($definition instanceof TypedOutputsDefinitionInterface);
+    assert($definition instanceof ToolDefinition);
     return $definition->getOutputDefinitions();
   }
 

@@ -5,16 +5,15 @@ declare(strict_types=1);
 namespace Drupal\tool_ai_connector\Context;
 
 use Drupal\Core\Plugin\Context\ContextDefinition;
-use Drupal\Core\Plugin\Context\ContextDefinitionInterface;
 use Drupal\Core\TypedData\DataDefinitionInterface;
 use Drupal\Core\TypedData\ListDataDefinitionInterface;
 
 /**
  * A core context definition adapted from a tool input definition.
  *
- * @see \Drupal\tool_ai_connector\Context\ToolContextDefinitionInterface
+ * @see \Drupal\tool_ai_connector\Context\ToolEntityContextDefinition
  */
-final class ToolContextDefinition extends ContextDefinition implements ToolContextDefinitionInterface {
+final class ToolContextDefinition extends ContextDefinition {
 
   use ToolContextDefinitionTrait;
 
@@ -36,11 +35,11 @@ final class ToolContextDefinition extends ContextDefinition implements ToolConte
    * @param \Drupal\Core\TypedData\DataDefinitionInterface $definition
    *   The tool input definition.
    *
-   * @return \Drupal\Core\Plugin\Context\ContextDefinitionInterface&\Drupal\tool_ai_connector\Context\ToolContextDefinitionInterface
+   * @return \Drupal\tool_ai_connector\Context\ToolContextDefinition|\Drupal\tool_ai_connector\Context\ToolEntityContextDefinition
    *   The adapted context definition; an entity-aware one for entity data
    *   types, because core's ContextDefinition constructor rejects them.
    */
-  public static function fromToolDefinition(DataDefinitionInterface $definition): ContextDefinitionInterface&ToolContextDefinitionInterface {
+  public static function fromToolDefinition(DataDefinitionInterface $definition): ToolContextDefinition|ToolEntityContextDefinition {
     $data_type = $definition->getDataType();
     $multiple = method_exists($definition, 'isMultiple') && $definition->isMultiple();
     $constraints = $definition->getConstraints();

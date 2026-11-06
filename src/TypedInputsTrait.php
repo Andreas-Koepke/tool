@@ -22,6 +22,7 @@ use Drupal\Core\TypedData\Type\UriInterface;
 use Drupal\Core\TypedData\TypedDataInterface;
 use Drupal\Core\TypedData\TypedDataTrait;
 use Drupal\tool\Exception\InputException;
+use Drupal\tool\Tool\ToolDefinition;
 use Drupal\tool\TypedData\EffectiveDataDefinition;
 use Drupal\tool\TypedData\InputDefinitionInterface;
 use Drupal\tool\TypedData\InputDefinitionRefinerInterface;
@@ -230,7 +231,7 @@ trait TypedInputsTrait {
   public function getInputDefinitions(bool $include_locked = FALSE): array {
     if (!isset($this->inputDefinitions)) {
       $definition = $this->getPluginDefinition();
-      assert($definition instanceof TypedInputsDefinitionInterface);
+      assert($definition instanceof ToolDefinition);
       // Plugin definitions are shared, but input definitions are mutable.
       $this->inputDefinitions = [];
       foreach ($definition->getInputDefinitions(TRUE) as $name => $input_definition) {
@@ -375,7 +376,7 @@ trait TypedInputsTrait {
     if ($this instanceof InputDefinitionRefinerInterface) {
       $input_definitions = $this->getInputDefinitions(TRUE);
       $plugin_definition = $this->getPluginDefinition();
-      assert($plugin_definition instanceof TypedInputsDefinitionInterface);
+      assert($plugin_definition instanceof ToolDefinition);
       $refiners = $plugin_definition->getInputDefinitionRefiners();
       foreach ($refiners as $target => $dependencies) {
         if (in_array($name, $dependencies, TRUE)) {

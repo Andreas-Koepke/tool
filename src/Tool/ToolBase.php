@@ -218,9 +218,8 @@ abstract class ToolBase extends PluginBase implements ToolInterface, ContainerFa
           // A failure may be partial and is not held to its output
           // definitions, but a value its output cannot store, such as a
           // string for a list, must not turn the failure into an exception
-          // that hides its message (#3582942). The value is left out.
-          // @todo Leave the value out of the formatted result too in
-          //   https://git.drupalcode.org/project/tool/-/work_items/3583124
+          // that hides its message (#3582942). The value is left out, here
+          // and in getFormattedResult().
           Error::logException($this->logger, $e);
         }
       }
@@ -475,6 +474,14 @@ abstract class ToolBase extends PluginBase implements ToolInterface, ContainerFa
         // the output carries null; it is left out the way execute() left it
         // unset (#3583043).
         if ($value === NULL && !$output_definitions[$name]->isRequired() && !$output_definitions[$name]->isNullable()) {
+          continue;
+        }
+        // A failure value its output could not store was left out of the
+        // outputs by execute(), so it is not sent either: the caller would
+        // get a value that contradicts the advertised output schema
+        // (#3583124). A success is held to its output definitions, so all
+        // of its values are stored.
+        if (!$result->isSuccess() && !array_key_exists($name, $this->outputs)) {
           continue;
         }
         $output_event = new ToolOutputTransformEvent($name, $value, $this, $this->invoker, $output_definitions[$name]);

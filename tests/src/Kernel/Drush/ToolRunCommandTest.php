@@ -829,6 +829,41 @@ class ToolRunCommandTest extends DrushCommandTestBase {
   }
 
   /**
+   * Tests a failed result does not print a value its output cannot store.
+   *
+   * A list cannot hold the string the failure carries for the files, so
+   * execute() leaves it out of the outputs (#3583039) and the formatted
+   * result, which is what tool:run prints, leaves it out too (#3583124).
+   */
+  public function testRunToolFailedResultLeavesOutWrongShapeValue(): void {
+    $input = new ArrayInput([]);
+    $output = new BufferedOutput();
+    $command = $this->createCommand($input, $output);
+
+    $result = $command->runTool('partial_failure_tool', [
+      'input' => ['mode=wrong_shape'],
+      'json' => TRUE,
+      'uid' => 1,
+    ]);
+    $decoded = json_decode($output->fetch(), TRUE);
+    $this->assertSame(DrushCommands::EXIT_FAILURE, $result);
+    $this->assertFalse($decoded['success']);
+    $this->assertSame('The export wrote files that failed the post-write check.', $decoded['message']);
+    $this->assertSame(['problem_count' => 3], $decoded['outputs']);
+
+    $command->runTool('partial_failure_tool', [
+      'input' => ['mode=wrong_shape'],
+      'json' => FALSE,
+      'uid' => 1,
+    ]);
+    $content = $output->fetch();
+    $this->assertStringContainsString('Failed: The export wrote files that failed the post-write check.', $content);
+    $this->assertStringContainsString('problem_count:', $content);
+    $this->assertStringNotContainsString('files:', $content);
+    $this->assertStringNotContainsString('public://export/1.po', $content);
+  }
+
+  /**
    * Provides tools whose execution ends in a failure result.
    */
   public static function failedResultProvider(): array {

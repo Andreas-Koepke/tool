@@ -25,7 +25,8 @@ use Drupal\tool\TypedData\OutputDefinition;
  * carries the files and leaves out the required problem count, and
  * "wrong_shape" carries the problem count and a string where the files list
  * belongs. Used to verify that execute() publishes a failure's values as
- * outputs (#3583039).
+ * outputs (#3583039), and that the formatted result leaves out a value its
+ * output cannot store (#3583124).
  */
 #[Tool(
   id: 'partial_failure_tool',

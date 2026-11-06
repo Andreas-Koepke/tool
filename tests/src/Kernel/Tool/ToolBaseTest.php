@@ -412,9 +412,12 @@ class ToolBaseTest extends KernelTestBase {
    * A list cannot hold a string, so storing one throws. On a failure that
    * must not replace the tool's result with an exception that hides its
    * message (#3582942): the value is logged and left out, and the rest of
-   * the failure's values are published.
+   * the failure's values are published. The formatted result leaves it out
+   * too, so what is sent matches the outputs (#3583124), while the raw
+   * result still holds what the tool returned.
    *
    * @covers ::execute
+   * @covers ::getFormattedResult
    */
   public function testFailureValueOfTheWrongShapeIsLeftOut(): void {
     $logger = new TestLogger();
@@ -429,6 +432,12 @@ class ToolBaseTest extends KernelTestBase {
     $this->assertSame(['problem_count' => 3, 'note' => NULL], $tool->getOutputValues());
     $this->assertCount(1, $logger->records);
     $this->assertSame(\InvalidArgumentException::class, $logger->records[0]['context']['%type']);
+
+    $formatted = $tool->getFormattedResult();
+    $this->assertFalse($formatted->isSuccess());
+    $this->assertSame('The export wrote files that failed the post-write check.', (string) $formatted->getMessage());
+    $this->assertSame(['problem_count' => 3], $formatted->getContextValues());
+    $this->assertSame(['files' => 'public://export/1.po', 'problem_count' => 3], $result->getContextValues());
   }
 
   /**

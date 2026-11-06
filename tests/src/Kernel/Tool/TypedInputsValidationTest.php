@@ -10,7 +10,6 @@ use Drupal\Core\Logger\RfcLogLevel;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\tool\FailureCategory;
 use Drupal\tool\ToolMessages;
-use Drupal\tool\Tool\ToolDefinition;
 use Drupal\tool\Tool\ToolInterface;
 use Drupal\tool\Tool\ToolManager;
 use Drupal\tool\TypedData\EntityInputDefinition;

@@ -6,7 +6,6 @@ namespace Drupal\Tests\tool\Kernel\Tool;
 
 use Drupal\Component\Plugin\Exception\ContextException;
 use Drupal\KernelTests\KernelTestBase;
-use Drupal\tool\Tool\ToolDefinition;
 use Drupal\tool\Tool\ToolInterface;
 use Drupal\tool\Tool\ToolManager;
 use Drupal\tool\TypedData\ListOutputDefinition;

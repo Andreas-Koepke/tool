@@ -461,8 +461,9 @@ class EntityHandleTransformerTest extends KernelTestBase {
    * The transform is local to the definition, so a list is left alone and
    * the normalizer transforms its item on its own. An item without a label
    * or description, as method tools declare them, becomes a handle string
-   * described by the handle note alone, with no label. An item that describes itself keeps its label
-   * and gets the note appended, as a top-level entity does.
+   * described by the handle note alone, with no label. An item that
+   * describes itself keeps its label and gets the note appended, as a
+   * top-level entity does.
    *
    * @covers ::transformInputDefinition
    * @covers ::transformOutputDefinition

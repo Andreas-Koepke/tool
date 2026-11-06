@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\tool\Kernel\Handle;
 
-use Drupal\Core\Plugin\Context\EntityContextDefinition;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\node\Entity\Node;
@@ -461,16 +460,15 @@ class EntityHandleTransformerTest extends KernelTestBase {
    *
    * The transform is local to the definition, so a list is left alone and
    * the normalizer transforms its item on its own. An item without a label
-   * or description, like the item of a list converted from a multiple
-   * definition (#3583049), becomes a handle string described by the handle
-   * note alone, with no label. An item that describes itself keeps its label
+   * or description, as method tools declare them, becomes a handle string
+   * described by the handle note alone, with no label. An item that describes itself keeps its label
    * and gets the note appended, as a top-level entity does.
    *
    * @covers ::transformInputDefinition
    * @covers ::transformOutputDefinition
    */
   public function testEntityListItemCarriesHandleNote(): void {
-    $input = ListInputDefinition::fromMultiple(new EntityInputDefinition('node', 'Nodes', 'Some nodes.', FALSE, TRUE));
+    $input = new ListInputDefinition('Nodes', 'Some nodes.', FALSE, item_definition: new EntityInputDefinition('node', '', ''));
     $this->assertNull($this->transformer->transformInputDefinition($input));
     $item = $this->transformer->transformInputDefinition($input->getItemDefinition());
     $this->assertInstanceOf(InputDefinition::class, $item);
@@ -480,7 +478,7 @@ class EntityHandleTransformerTest extends KernelTestBase {
     $this->assertTrue($item->isRequired());
     $this->assertSame('entity:node', $input->getItemDefinition()->getDataType(), 'The original item is untouched.');
 
-    $output = OutputDefinition::fromContextDefinition(new EntityContextDefinition('node', 'Nodes', multiple: TRUE, description: 'Some nodes.'), 'nodes');
+    $output = new ListOutputDefinition('Nodes', 'Some nodes.', item_definition: new EntityOutputDefinition('node', '', ''));
     $this->assertInstanceOf(ListOutputDefinition::class, $output);
     $this->assertNull($this->transformer->transformOutputDefinition($output));
     $item = $this->transformer->transformOutputDefinition($output->getItemDefinition());

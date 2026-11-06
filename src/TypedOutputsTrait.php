@@ -199,17 +199,6 @@ trait TypedOutputsTrait {
     if ($value === NULL && ($definition->isNullable() || !$definition->isRequired())) {
       return $violations;
     }
-    if ($definition->isMultiple() && is_array($value)) {
-      $item_definition = clone $definition;
-      $item_definition->setMultiple(FALSE);
-      // An item slot cannot be omitted: it either holds a value or should
-      // not exist.
-      $item_definition->setRequired(TRUE);
-      foreach ($value as $delta => $item) {
-        $this->addItemViolations($violations, $this->validateOutputValue($item_definition, $item), $delta);
-      }
-      return $violations;
-    }
     if ($definition instanceof ListOutputDefinition && is_array($value)) {
       $item_definition = $definition->getItemDefinition();
       assert($item_definition instanceof OutputDefinitionInterface);

@@ -72,9 +72,8 @@ final class OutputTypeCoercionSubscriber implements EventSubscriberInterface {
     // it writes an \ArrayObject as an object whatever its keys (#3583073).
     // Every list-keyed map is wrapped, empty or not: such a map is
     // free-form in practice (declared properties have string keys), so it
-    // has no property definitions for the recursive subscriber to walk. A
-    // multiple map is a list, which a JSON array spells correctly.
-    if (\is_array($value) && \array_is_list($value) && $definition->getDataType() === 'map' && !$definition->isMultiple()) {
+    // has no property definitions for the recursive subscriber to walk.
+    if (\is_array($value) && \array_is_list($value) && $definition->getDataType() === 'map') {
       $event->setValue(new \ArrayObject($value));
       return;
     }

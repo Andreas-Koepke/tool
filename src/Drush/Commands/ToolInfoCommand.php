@@ -11,6 +11,7 @@ use Drupal\tool\Drush\RequirementStatus;
 use Drupal\tool\Normalizer\ToolDefinitionSerializer;
 use Drupal\tool\Tool\ToolDefinition;
 use Drupal\tool\Tool\ToolManager;
+use Drupal\Core\TypedData\ListDataDefinitionInterface;
 use Drupal\tool\TypedData\InputDefinitionInterface;
 use Drupal\tool\TypedData\ListInputDefinition;
 use Drupal\user\PermissionHandlerInterface;
@@ -184,7 +185,7 @@ final class ToolInfoCommand extends DrushCommands {
           $name,
           $outputDef->getDataType(),
           $outputDef->isRequired() ? 'Yes' : 'No',
-          $outputDef->isMultiple() ? 'Yes' : 'No',
+          $outputDef instanceof ListDataDefinitionInterface ? 'Yes' : 'No',
           (string) $outputDef->getDescription(),
         ]));
       }
@@ -269,7 +270,7 @@ final class ToolInfoCommand extends DrushCommands {
         'label' => (string) $inputDef->getLabel(),
         'description' => (string) $inputDef->getDescription(),
         'required' => $inputDef->isRequired(),
-        'multiple' => $inputDef->isMultiple(),
+        'multiple' => $inputDef instanceof ListDataDefinitionInterface,
         'locked' => $inputDef->isLocked(),
       ];
     }
@@ -282,7 +283,7 @@ final class ToolInfoCommand extends DrushCommands {
         'label' => (string) $outputDef->getLabel(),
         'description' => (string) $outputDef->getDescription(),
         'required' => $outputDef->isRequired(),
-        'multiple' => $outputDef->isMultiple(),
+        'multiple' => $outputDef instanceof ListDataDefinitionInterface,
       ];
     }
 
@@ -348,7 +349,7 @@ final class ToolInfoCommand extends DrushCommands {
         'name' => $name,
         'type' => $inputDef->getDataType(),
         'required' => $inputDef->isRequired() ? 'Yes' : 'No',
-        'multiple' => $inputDef->isMultiple() ? 'Yes' : 'No',
+        'multiple' => $inputDef instanceof ListDataDefinitionInterface ? 'Yes' : 'No',
         'locked' => $inputDef->isLocked() ? 'Yes' : 'No',
         'label' => (string) $inputDef->getLabel(),
         'description' => (string) $inputDef->getDescription(),
@@ -553,7 +554,7 @@ final class ToolInfoCommand extends DrushCommands {
           $name,
           $outputDef->getDataType(),
           $outputDef->isRequired() ? 'Yes' : 'No',
-          $outputDef->isMultiple() ? 'Yes' : 'No',
+          $outputDef instanceof ListDataDefinitionInterface ? 'Yes' : 'No',
           (string) $outputDef->getLabel(),
           (string) $outputDef->getDescription(),
         ]);

@@ -68,8 +68,8 @@ class PlainMapSchemaTest extends KernelTestBase {
       ['object', 'null'],
     ];
     yield 'input with a count' => [
-      new InputDefinition('map', 'Settings', 'The settings.', TRUE, FALSE, NULL, ['Count' => ['min' => 1, 'max' => 3]]),
-      new MapInputDefinition('Settings', 'The settings.', TRUE, FALSE, NULL, ['Count' => ['min' => 1, 'max' => 3]]),
+      new InputDefinition('map', 'Settings', 'The settings.', TRUE, NULL, ['Count' => ['min' => 1, 'max' => 3]]),
+      new MapInputDefinition('Settings', 'The settings.', TRUE, NULL, ['Count' => ['min' => 1, 'max' => 3]]),
       'object',
     ];
   }
@@ -101,7 +101,7 @@ class PlainMapSchemaTest extends KernelTestBase {
    */
   public function testPlainMapCountBoundsProperties(): void {
     $schema = $this->container->get('serializer')->normalize(
-      new InputDefinition('map', 'Settings', 'The settings.', TRUE, FALSE, NULL, ['Count' => ['min' => 1, 'max' => 3]]),
+      new InputDefinition('map', 'Settings', 'The settings.', TRUE, NULL, ['Count' => ['min' => 1, 'max' => 3]]),
       'json_schema',
     );
     $this->assertSame(1, $schema['minProperties']);

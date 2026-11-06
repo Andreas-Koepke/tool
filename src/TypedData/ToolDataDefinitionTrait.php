@@ -18,13 +18,6 @@ namespace Drupal\tool\TypedData;
 trait ToolDataDefinitionTrait {
 
   /**
-   * Whether the definition is multivalue.
-   *
-   * @var bool
-   */
-  protected $isMultiple = FALSE;
-
-  /**
    * The default value.
    *
    * @var mixed
@@ -35,8 +28,8 @@ trait ToolDataDefinitionTrait {
    * Stores the definition-level constructor arguments.
    *
    * Label, description and required go into the typed-data definition
-   * array, multiplicity and the default value into their own properties,
-   * and constraints are added one at a time.
+   * array, the default value into its own property, and constraints are
+   * added one at a time.
    *
    * @param string|\Stringable|null $label
    *   The label.
@@ -44,37 +37,19 @@ trait ToolDataDefinitionTrait {
    *   The description.
    * @param bool $required
    *   Whether a value is required.
-   * @param bool $multiple
-   *   Whether the definition is multivalue.
    * @param mixed $default_value
    *   The default value.
    * @param array<string, mixed> $constraints
    *   Constraints keyed by constraint name.
    */
-  protected function initializeDefinition($label, $description, $required, $multiple, $default_value, array $constraints): void {
+  protected function initializeDefinition($label, $description, $required, $default_value, array $constraints): void {
     $this->definition['label'] = $label;
     $this->definition['description'] = $description;
     $this->definition['required'] = $required;
-    $this->isMultiple = $multiple;
     $this->defaultValue = $default_value;
     foreach ($constraints as $constraint_name => $options) {
       $this->addConstraint($constraint_name, $options);
     }
-  }
-
-  /**
-   * {@inheritdoc}
-   */
-  public function isMultiple() {
-    return $this->isMultiple;
-  }
-
-  /**
-   * {@inheritdoc}
-   */
-  public function setMultiple($multiple = TRUE) {
-    $this->isMultiple = $multiple;
-    return $this;
   }
 
   /**

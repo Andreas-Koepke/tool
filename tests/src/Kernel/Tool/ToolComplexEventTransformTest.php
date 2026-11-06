@@ -396,7 +396,6 @@ class ToolComplexEventTransformTest extends KernelTestBase {
             label: $definition->getLabel() ?: new TranslatableMarkup('String value'),
             description: new TranslatableMarkup('A string value that is upcast to an integer.'),
             required: $definition->isRequired(),
-            multiple: $definition->isMultiple(),
           ));
         }
       }
@@ -415,7 +414,6 @@ class ToolComplexEventTransformTest extends KernelTestBase {
             data_type: 'string',
             label: $definition->getLabel() ?: new TranslatableMarkup('String value'),
             required: $definition->isRequired(),
-            multiple: $definition->isMultiple(),
             description: new TranslatableMarkup('A string value downcast from an integer.'),
           ));
         }
@@ -465,16 +463,13 @@ class ToolComplexEventTransformTest extends KernelTestBase {
     );
 
     $tool = $this->toolManager->createInstance('recursive_scalar_transform_tool', [], static::INVOKER_ID);
-    // The multiple_numbers input is declared as the list that a multiple
-    // input converts to (#3583049).
+    // The multiple_numbers input is declared as a list of integers.
     $multipleInputDefinition = $tool->getInputDefinition('multiple_numbers');
     $this->assertInstanceOf(ListInputDefinition::class, $multipleInputDefinition);
-    $this->assertFalse($multipleInputDefinition->isMultiple());
     $this->assertSame('integer', $multipleInputDefinition->getItemDefinition()->getDataType());
 
     $listInputDefinition = $tool->getInputDefinition('number_list');
     $this->assertInstanceOf(ListInputDefinition::class, $listInputDefinition);
-    $this->assertFalse($listInputDefinition->isMultiple());
     $this->assertSame('integer', $listInputDefinition->getItemDefinition()->getDataType());
 
     $mapInputDefinition = $tool->getInputDefinition('number_map');
@@ -487,16 +482,13 @@ class ToolComplexEventTransformTest extends KernelTestBase {
     $this->assertInstanceOf(ListInputDefinition::class, $innerListInputDefinition);
     $this->assertSame('integer', $innerListInputDefinition->getItemDefinition()->getDataType());
 
-    // The multiple_numbers output is declared as the list that a multiple
-    // output converts to (#3583049).
+    // The multiple_numbers output is declared as a list of integers.
     $multipleOutputDefinition = $tool->getOutputDefinition('multiple_numbers');
     $this->assertInstanceOf(ListOutputDefinition::class, $multipleOutputDefinition);
-    $this->assertFalse($multipleOutputDefinition->isMultiple());
     $this->assertSame('integer', $multipleOutputDefinition->getItemDefinition()->getDataType());
 
     $listOutputDefinition = $tool->getOutputDefinition('number_list');
     $this->assertInstanceOf(ListOutputDefinition::class, $listOutputDefinition);
-    $this->assertFalse($listOutputDefinition->isMultiple());
     $this->assertSame('integer', $listOutputDefinition->getItemDefinition()->getDataType());
 
     $mapOutputDefinition = $tool->getOutputDefinition('number_map');

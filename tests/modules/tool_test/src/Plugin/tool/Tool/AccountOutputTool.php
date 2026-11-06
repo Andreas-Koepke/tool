@@ -13,6 +13,7 @@ use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
 use Drupal\tool\Tool\ToolOperation;
 use Drupal\tool\TypedData\EntityOutputDefinition;
+use Drupal\tool\TypedData\ListOutputDefinition;
 use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\TypedData\MapOutputDefinition;
 use Drupal\user\Entity\User;
@@ -42,11 +43,14 @@ use Drupal\user\Entity\User;
       label: new TranslatableMarkup('Account'),
       description: new TranslatableMarkup('The user account.'),
     ),
-    'accounts' => new EntityOutputDefinition(
-      data_type: 'entity:user',
+    'accounts' => new ListOutputDefinition(
       label: new TranslatableMarkup('Accounts'),
       description: new TranslatableMarkup('The user account, as a list.'),
-      multiple: TRUE,
+      item_definition: new EntityOutputDefinition(
+        data_type: 'entity:user',
+        label: '',
+        description: '',
+      ),
     ),
     'record' => new MapOutputDefinition(
       label: new TranslatableMarkup('Record'),

@@ -3,8 +3,6 @@
 namespace Drupal\tool\TypedData;
 
 use Drupal\Core\Entity\TypedData\EntityDataDefinitionInterface;
-use Drupal\Core\Plugin\Context\ContextDefinitionInterface;
-use Drupal\Core\Plugin\Context\EntityContextDefinition;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\TypedData\DataDefinition;
 use Drupal\Core\TypedData\ListDataDefinition;
@@ -29,8 +27,6 @@ class OutputDefinition extends DataDefinition implements OutputDefinitionInterfa
    *   The description of this output definition for the UI.
    * @param bool $required
    *   Whether the tool must set this output.
-   * @param bool $multiple
-   *   Whether the output is multivalue.
    * @param mixed $default_value
    *   The default value of this definition.
    * @param array<string, mixed> $constraints
@@ -43,9 +39,9 @@ class OutputDefinition extends DataDefinition implements OutputDefinitionInterfa
    *   Whether a present value may be null. Defaults to FALSE: null means
    *   the output is absent.
    */
-  public function __construct($data_type, string|TranslatableMarkup $label, string|TranslatableMarkup $description, $required = TRUE, $multiple = FALSE, $default_value = NULL, ?array $constraints = [], array $examples = [], bool $nullable = FALSE) {
+  public function __construct($data_type, string|TranslatableMarkup $label, string|TranslatableMarkup $description, $required = TRUE, $default_value = NULL, ?array $constraints = [], array $examples = [], bool $nullable = FALSE) {
     parent::__construct(['type' => $data_type]);
-    $this->initializeDefinition($label, $description, $required, $multiple, $default_value, $constraints ?? []);
+    $this->initializeDefinition($label, $description, $required, $default_value, $constraints ?? []);
     $this->examples = $examples;
     $this->setNullable($nullable);
   }
@@ -73,19 +69,16 @@ class OutputDefinition extends DataDefinition implements OutputDefinitionInterfa
   }
 
   /**
-   * Converts a core context definition into the matching output class.
+   * Converts an input definition into the matching output class.
    *
-   * Temporary acceptance bridge so tools that still declare outputs with core
-   * context classes keep loading while they convert. Map and list children
-   * are converted recursively, and a multiple definition becomes a list
-   * output of its data type through ListOutputDefinition::fromMultiple(). A
-   * missing description is synthesized from the label so the LLM-facing
-   * schema always carries one.
+   * A config object's schema is read the way inputs read it, then converted
+   * to the output family, so both directions describe the config
+   * identically. Map and list children are converted recursively. A missing
+   * description is synthesized from the label so the LLM-facing schema
+   * always carries one.
    *
-   * @param \Drupal\Core\Plugin\Context\ContextDefinitionInterface|\Drupal\tool\TypedData\InputDefinitionInterface|\Drupal\tool\TypedData\OutputDefinitionInterface $definition
-   *   The definition to convert - a core context definition, or an input
-   *   definition declared where an output belongs. Returned unchanged when
-   *   it already is an output definition.
+   * @param \Drupal\tool\TypedData\InputDefinitionInterface $definition
+   *   The input definition to convert.
    * @param string $name
    *   The output name, used as the fallback label.
    *
@@ -93,14 +86,10 @@ class OutputDefinition extends DataDefinition implements OutputDefinitionInterfa
    *   The output definition.
    *
    * @internal
-   *   Removed together with the #3583015 acceptance shim in
-   *   https://git.drupalcode.org/project/tool/-/work_items/3583050.
+   *   Used by the method describer for #[ToolOutput(config: ...)]; not a
+   *   public API.
    */
-  public static function fromContextDefinition(ContextDefinitionInterface|InputDefinitionInterface|OutputDefinitionInterface $definition, string $name): OutputDefinitionInterface {
-    if ($definition instanceof OutputDefinitionInterface) {
-      return $definition;
-    }
-
+  public static function fromInputDefinition(InputDefinitionInterface $definition, string $name): OutputDefinitionInterface {
     $label = $definition->getLabel();
     $label = $label instanceof TranslatableMarkup ? $label : (string) $label;
     if ($label === '') {
@@ -117,35 +106,26 @@ class OutputDefinition extends DataDefinition implements OutputDefinitionInterfa
         : sprintf('The %s output.', $label);
     }
 
-    // A multiple definition is a list of its data type (#3583049): it
-    // converts as a single value first, which resolves the label and
-    // description as above, then to a list the way a multiple output
-    // declared on a tool converts.
-    if ($definition->isMultiple()) {
-      $single = clone $definition;
-      $single->setMultiple(FALSE);
-      return ListOutputDefinition::fromMultiple(static::fromContextDefinition($single, $name)->setMultiple());
-    }
-
-    // Match by typed-data parent, not by class, so structured input
-    // definitions convert alongside plain core ones. Core's
-    // EntityContextDefinition is not an EntityDataDefinition, so the entity
-    // branch checks both.
+    // Match by typed-data parent, not by class, so each structured input
+    // definition converts to its output twin.
     if ($definition instanceof MapDataDefinition) {
       $properties = [];
       foreach ($definition->getPropertyDefinitions() as $property_name => $property_definition) {
-        $properties[$property_name] = static::fromContextDefinition($property_definition, $property_name);
+        // The map family keeps its properties in the same family.
+        assert($property_definition instanceof InputDefinitionInterface);
+        $properties[$property_name] = static::fromInputDefinition($property_definition, $property_name);
       }
-      return new MapOutputDefinition($label, $description, $definition->isRequired(), FALSE, $definition->getDefaultValue(), $definition->getConstraints(), $properties);
+      return new MapOutputDefinition($label, $description, $definition->isRequired(), $definition->getDefaultValue(), $definition->getConstraints(), $properties);
     }
     if ($definition instanceof ListDataDefinition) {
-      $item = static::fromContextDefinition($definition->getItemDefinition(), $name);
+      $item_definition = $definition->getItemDefinition();
+      $item = $item_definition instanceof InputDefinitionInterface ? static::fromInputDefinition($item_definition, $name) : NULL;
       return new ListOutputDefinition($label, $description, $definition->isRequired(), $definition->getDefaultValue(), $definition->getConstraints(), $item);
     }
-    if ($definition instanceof EntityContextDefinition || $definition instanceof EntityDataDefinitionInterface) {
-      return new EntityOutputDefinition($definition->getDataType(), $label, $description, $definition->isRequired(), FALSE, $definition->getDefaultValue(), $definition->getConstraints());
+    if ($definition instanceof EntityDataDefinitionInterface) {
+      return new EntityOutputDefinition($definition->getDataType(), $label, $description, $definition->isRequired(), $definition->getDefaultValue(), $definition->getConstraints());
     }
-    return new static($definition->getDataType(), $label, $description, $definition->isRequired(), FALSE, $definition->getDefaultValue(), $definition->getConstraints());
+    return new static($definition->getDataType(), $label, $description, $definition->isRequired(), $definition->getDefaultValue(), $definition->getConstraints());
   }
 
 }

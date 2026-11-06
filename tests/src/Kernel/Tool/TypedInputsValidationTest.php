@@ -19,7 +19,6 @@ use Drupal\tool\TypedData\ListInputDefinition;
 use Drupal\tool\TypedData\MapInputDefinition;
 use Drupal\user\Entity\User;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Symfony\Component\ErrorHandler\BufferingLogger;
 use Symfony\Component\Validator\Exception\MissingOptionsException;
@@ -314,47 +313,6 @@ class TypedInputsValidationTest extends KernelTestBase {
   }
 
   /**
-   * Tests a multiple input validates as the list it is converted to.
-   *
-   * The constraints of the list above, declared on a multiple input: a tool
-   * definition converts it to a list with a deprecation (#3583049), after
-   * which Count binds the list and Length each item, exactly as they do on
-   * the explicit list.
-   *
-   * @param array $value
-   *   The list value.
-   * @param string[] $expected
-   *   The expected violations as plain text, each prefixed with its property
-   *   path when it has one.
-   *
-   * @covers ::validateInputValue
-   * @dataProvider listConstraintProvider
-   * @group legacy
-   */
-  #[DataProvider('listConstraintProvider')]
-  #[IgnoreDeprecations]
-  public function testValidatesConvertedMultipleConstraints(array $value, array $expected): void {
-    $this->expectDeprecation("Declaring the 'codes' input with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListInputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049");
-    $definition = (new ToolDefinition(['id' => 'converted_tool']))
-      ->addInputDefinition('codes', new InputDefinition(
-        data_type: 'string',
-        label: 'Codes',
-        description: 'A count-constrained multiple string input.',
-        multiple: TRUE,
-        constraints: ['Count' => ['min' => 2], 'Length' => ['min' => 3]],
-      ))
-      ->getInputDefinition('codes');
-    $this->assertInstanceOf(ListInputDefinition::class, $definition);
-
-    $violations = $this->getTool()->validateInputValue($definition, $value);
-    $this->assertCount(count($expected), $violations);
-    $this->assertSame($expected, array_map(
-      static fn($violation) => ($violation->getPropertyPath() === '' ? '' : $violation->getPropertyPath() . ': ') . strip_tags((string) $violation->getMessage()),
-      iterator_to_array($violations),
-    ));
-  }
-
-  /**
    * Tests a structure-reading constraint on a map input through the tool.
    *
    * ComplexData names a property the map declares, so validateInputs()
@@ -481,27 +439,16 @@ class TypedInputsValidationTest extends KernelTestBase {
   }
 
   /**
-   * Tests an item violation of a converted multiple input names the input.
+   * Tests a violation on an unlabeled list item names the input.
    *
-   * The item of the list a multiple input converts to carries no label
-   * (#3583049), so a message built from it names the list instead, as it
-   * named the multiple input before the conversion.
+   * The item of a list declared without a label, as method tools declare
+   * them, carries no name of its own, so a message built from it names the
+   * list instead.
    *
    * @covers ::validateInputValue
-   * @group legacy
    */
-  #[IgnoreDeprecations]
-  public function testConvertedMultipleItemViolationNamesInput(): void {
-    $this->expectDeprecation("Declaring the 'accounts' input with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListInputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049");
-    $definition = (new ToolDefinition(['id' => 'converted_tool']))
-      ->addInputDefinition('accounts', new EntityInputDefinition(
-        data_type: 'user',
-        label: 'Accounts',
-        description: 'Some accounts.',
-        multiple: TRUE,
-      ))
-      ->getInputDefinition('accounts');
-    $this->assertInstanceOf(ListInputDefinition::class, $definition);
+  public function testUnlabeledListItemViolationNamesInput(): void {
+    $definition = new ListInputDefinition('Accounts', 'Some accounts.', item_definition: new EntityInputDefinition('user', '', ''));
     $this->assertSame('', (string) $definition->getItemDefinition()->getLabel());
 
     $violations = $this->getTool()->validateInputValue($definition, ['not-an-entity']);
@@ -511,33 +458,26 @@ class TypedInputsValidationTest extends KernelTestBase {
   }
 
   /**
-   * Tests a multiple map property validates as the list it is converted to.
+   * Tests a list property of a map validates its Count and each item.
    *
-   * A map converts a property declared with multiple: TRUE to a list with a
-   * deprecation (#3583049). The list branch then checks the Count the
-   * property declared, which a multiple property left unchecked, and each
-   * item keeps its Length.
+   * The list branch checks the Count the property declares on the list,
+   * and each item keeps the Length its item definition declares.
    *
    * @covers ::validateInputValue
-   * @group legacy
    */
-  #[IgnoreDeprecations]
-  public function testValidatesConvertedMultipleProperty(): void {
-    $this->expectDeprecation("Declaring the 'codes' property with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListInputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049");
+  public function testValidatesListProperty(): void {
     $map_definition = new MapInputDefinition(
       label: 'Settings',
-      description: 'A map holding a multiple property.',
+      description: 'A map holding a list property.',
       property_definitions: [
-        'codes' => new InputDefinition(
-          data_type: 'string',
+        'codes' => new ListInputDefinition(
           label: 'Codes',
-          description: 'A count-constrained multiple string property.',
-          multiple: TRUE,
-          constraints: ['Count' => ['min' => 1, 'max' => 2], 'Length' => ['min' => 3]],
+          description: 'A count-constrained list of string codes.',
+          constraints: ['Count' => ['min' => 1, 'max' => 2]],
+          item_definition: new InputDefinition('string', '', '', TRUE, NULL, ['Length' => ['min' => 3]]),
         ),
       ],
     );
-    $this->assertInstanceOf(ListInputDefinition::class, $map_definition->getPropertyDefinition('codes'));
 
     $messages = static fn ($violations): array => array_map(
       static fn($violation) => ($violation->getPropertyPath() === '' ? '' : $violation->getPropertyPath() . ': ') . strip_tags((string) $violation->getMessage()),
@@ -796,12 +736,10 @@ class TypedInputsValidationTest extends KernelTestBase {
   public function testNestedPositionsRideOnThePath(): void {
     $tool = $this->getTool();
     $tool->setInputDefinitions([
-      'codes' => new InputDefinition(
-        data_type: 'string',
+      'codes' => new ListInputDefinition(
         label: 'Codes',
         description: 'Short codes.',
-        multiple: TRUE,
-        constraints: ['Length' => ['min' => 3]],
+        item_definition: new InputDefinition('string', '', '', TRUE, NULL, ['Length' => ['min' => 3]]),
       ),
       'product' => new MapInputDefinition(
         label: 'Product',
@@ -990,15 +928,13 @@ class TypedInputsValidationTest extends KernelTestBase {
   }
 
   /**
-   * Gets a required multiple string definition with a per-item constraint.
+   * Gets a required list of strings with a per-item constraint.
    */
-  protected function getMultipleStringDefinition(): InputDefinition {
-    return new InputDefinition(
-      data_type: 'string',
+  protected function getMultipleStringDefinition(): ListInputDefinition {
+    return new ListInputDefinition(
       label: 'Tags',
       description: 'Multiple string values.',
-      multiple: TRUE,
-      constraints: ['Length' => ['min' => 2]],
+      item_definition: new InputDefinition('string', '', '', TRUE, NULL, ['Length' => ['min' => 2]]),
     );
   }
 

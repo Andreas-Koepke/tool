@@ -27,9 +27,8 @@ use Drupal\tool\TypedData\OutputDefinition;
   description: new TranslatableMarkup('A test tool with various input types for coercion testing.'),
   operation: ToolOperation::Transform,
   input_definitions: [
-    // The tags and variants inputs are declared as the lists that
-    // multiple: TRUE converts to (#3583049): their unlabeled items keep the
-    // schema of the former multiple inputs.
+    // The tags and variants inputs are lists with unlabeled items, as
+    // method tools declare them.
     'tags' => new ListInputDefinition(
       label: new TranslatableMarkup('Tags'),
       description: new TranslatableMarkup('A multiple string input.'),
@@ -142,8 +141,8 @@ use Drupal\tool\TypedData\OutputDefinition;
     ),
   ],
   output_definitions: [
-    // The tags and numbers outputs are declared as the lists that
-    // multiple: TRUE converts to (#3583049), like the inputs above.
+    // The tags and numbers outputs are lists with unlabeled items, like
+    // the inputs above.
     'tags' => new ListOutputDefinition(
       label: new TranslatableMarkup('Tags'),
       description: new TranslatableMarkup('The tags that were received.'),

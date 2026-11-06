@@ -42,7 +42,7 @@ final class ToolContextDefinition extends ContextDefinition implements ToolConte
    */
   public static function fromToolDefinition(DataDefinitionInterface $definition): ContextDefinitionInterface&ToolContextDefinitionInterface {
     $data_type = $definition->getDataType();
-    $multiple = method_exists($definition, 'isMultiple') && $definition->isMultiple();
+    $multiple = FALSE;
     $constraints = $definition->getConstraints();
     if ($definition instanceof ListDataDefinitionInterface) {
       $data_type = $definition->getItemDefinition()->getDataType();

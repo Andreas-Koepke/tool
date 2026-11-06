@@ -3,7 +3,6 @@
 namespace Drupal\tool\TypedData;
 
 use Drupal\Core\TypedData\DataDefinitionInterface;
-use Drupal\Core\TypedData\ListDataDefinition;
 use Drupal\Core\TypedData\MapDataDefinition;
 
 /**
@@ -41,11 +40,7 @@ abstract class MapDefinitionBase extends MapDataDefinition {
   /**
    * Sets the property definitions.
    *
-   * A property declared with multiple: TRUE is converted to the list it
-   * means, with a deprecation (#3583049), through the fromMultiple() of its
-   * own family, the way a tool definition converts a multiple input or
-   * output. A converted list is not multiple, so setting it again converts
-   * nothing, and cloning a map copies its properties without setting them.
+   * Cloning a map copies its properties without setting them.
    *
    * @param array<string, \Drupal\tool\TypedData\InputDefinitionInterface|\Drupal\tool\TypedData\OutputDefinitionInterface> $property_definitions
    *   The property definitions keyed by property name.
@@ -61,16 +56,6 @@ abstract class MapDefinitionBase extends MapDataDefinition {
       }
       if (!$property_definition instanceof InputDefinitionInterface && !$property_definition instanceof OutputDefinitionInterface) {
         throw new \InvalidArgumentException('Value definitions must be input or output definitions.');
-      }
-      if ($property_definition->isMultiple() && !$property_definition instanceof ListDataDefinition) {
-        if ($property_definition instanceof InputDefinitionInterface) {
-          @trigger_error(sprintf("Declaring the '%s' property with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListInputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049", $name), E_USER_DEPRECATED);
-          $property_definitions[$name] = ListInputDefinition::fromMultiple($property_definition);
-        }
-        else {
-          @trigger_error(sprintf("Declaring the '%s' property with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListOutputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049", $name), E_USER_DEPRECATED);
-          $property_definitions[$name] = ListOutputDefinition::fromMultiple($property_definition);
-        }
       }
     }
     $this->propertyDefinitions = $property_definitions;

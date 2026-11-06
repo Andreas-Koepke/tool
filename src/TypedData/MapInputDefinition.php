@@ -19,8 +19,6 @@ class MapInputDefinition extends MapDefinitionBase implements InputDefinitionInt
    *   The description of this input definition for the UI.
    * @param bool $required
    *   Whether the input definition is required.
-   * @param bool $multiple
-   *   Whether the input definition is multivalue.
    * @param mixed $default_value
    *   The default value of this definition.
    * @param array<string, mixed> $constraints
@@ -32,9 +30,9 @@ class MapInputDefinition extends MapDefinitionBase implements InputDefinitionInt
    *   Whether the input is locked, meaning it cannot be changed by context or
    *   configuration.
    */
-  public function __construct(string|TranslatableMarkup $label, string|TranslatableMarkup $description, $required = TRUE, $multiple = FALSE, $default_value = NULL, array $constraints = [], array $property_definitions = [], bool $locked = FALSE) {
+  public function __construct(string|TranslatableMarkup $label, string|TranslatableMarkup $description, $required = TRUE, $default_value = NULL, array $constraints = [], array $property_definitions = [], bool $locked = FALSE) {
     parent::__construct(['type' => 'map']);
-    $this->initializeDefinition($label, $description, $required, $multiple, $default_value, $constraints);
+    $this->initializeDefinition($label, $description, $required, $default_value, $constraints);
     $this->setPropertyDefinitions($property_definitions);
     $this->isLocked = $locked;
   }

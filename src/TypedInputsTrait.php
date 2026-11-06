@@ -6,7 +6,6 @@ use Drupal\Component\Plugin\Exception\ContextException;
 use Drupal\Core\DependencyInjection\DependencySerializationTrait;
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
-use Drupal\Core\TypedData\DataDefinition;
 use Drupal\Core\TypedData\ListDataDefinition;
 use Drupal\Core\TypedData\ListDataDefinitionInterface;
 use Drupal\Core\TypedData\MapDataDefinition;
@@ -25,8 +24,6 @@ use Drupal\tool\Exception\InputException;
 use Drupal\tool\TypedData\EffectiveDataDefinition;
 use Drupal\tool\TypedData\InputDefinitionInterface;
 use Drupal\tool\TypedData\InputDefinitionRefinerInterface;
-use Drupal\tool\TypedData\ListDefinitionBase;
-use Drupal\tool\TypedData\ListInputDefinition;
 use Symfony\Component\Validator\Constraints\NotNull;
 use Symfony\Component\Validator\ConstraintViolation;
 use Symfony\Component\Validator\ConstraintViolationList;
@@ -343,12 +340,12 @@ trait TypedInputsTrait {
     if ($this->getInputDefinition($name)->isLocked()) {
       throw new InputException(new TranslatableMarkup('This input is locked and cannot be changed.'), 0, NULL, inputNames: [$name]);
     }
-    // Reject NULL items in list/multiple inputs before typed-data storage
+    // Reject NULL items in list inputs before typed-data storage
     // can silently coerce them (e.g. NULL map items become empty arrays).
     // An item slot in a list cannot be "omitted" — it either holds a value
     // or should not exist.
     $definition = $this->getInputDefinition($name);
-    if (is_array($value) && ($definition->isMultiple() || $definition->getDataType() === 'list')
+    if (is_array($value) && $definition->getDataType() === 'list'
       && in_array(NULL, $value, TRUE)) {
       throw new InputException(new TranslatableMarkup('This input must not contain NULL items.'), 0, NULL, inputNames: [$name]);
     }
@@ -393,17 +390,6 @@ trait TypedInputsTrait {
           // If no violations, refine the target input definition.
           if ($dependencies_resolved && $violations->count() === 0) {
             $refined_definition = $this->refineInputDefinition($target, $original_definition, $simulated_values);
-            $this->splitRefinedMultipleConstraints($plugin_definition->getInputDefinition($target), $refined_definition);
-            // A refiner written against a multiple input may build a new
-            // definition declaring multiple: TRUE. Before the narrowing check
-            // compares it to the declared list, convert it the way
-            // addInputDefinition() converts a declaration. This runs after the
-            // split above, which is meant for a list the refiner changed in
-            // place and would move the constraints of this list a second time.
-            if ($refined_definition->isMultiple() && !$refined_definition instanceof ListDataDefinition) {
-              @trigger_error(sprintf("Refining the '%s' input to a definition with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Return a ListInputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049", $target), E_USER_DEPRECATED);
-              $refined_definition = ListInputDefinition::fromMultiple($refined_definition);
-            }
             $this->assertRefinementNarrows($target, $original_definition, $refined_definition);
             $input_definitions[$target] = $refined_definition;
           }
@@ -445,57 +431,10 @@ trait TypedInputsTrait {
   }
 
   /**
-   * Moves the item constraints a refiner put on a converted list to the item.
-   *
-   * A multiple input is converted to a list when it is declared (#3583049),
-   * so a refiner written against the multiple definition, one adding a
-   * Choice constraint for example, now adds it to the list, where it would
-   * bind the whole value instead of each item. The constraints the refiner
-   * added are split the way ListInputDefinition::fromMultiple() splits those
-   * of a multiple definition: Count stays on the list and every other
-   * constraint moves to the item. A list declared as a list is left alone.
-   * Each refinement starts from a copy of the declared definition, which
-   * never holds a refined constraint, so a constraint is moved once.
-   *
-   * @param \Drupal\tool\TypedData\InputDefinitionInterface $declared
-   *   The definition as the plugin declares it.
-   * @param \Drupal\tool\TypedData\InputDefinitionInterface $refined
-   *   The definition the refiner returned, changed in place.
-   *
-   * @internal
-   *   Removed together with multiple in
-   *   https://git.drupalcode.org/project/tool/-/work_items/3583049.
-   */
-  protected function splitRefinedMultipleConstraints(InputDefinitionInterface $declared, InputDefinitionInterface $refined): void {
-    if (!$refined instanceof ListInputDefinition || !$refined->isConvertedFromMultiple()) {
-      return;
-    }
-    $declared_constraints = $declared instanceof ListDataDefinition ? $declared->getConstraints() : [];
-    // Compared by options too, strictly: a refiner may change the options
-    // of a constraint the declared definition already carries, such as a
-    // Count with new bounds, and a key-only comparison would drop the
-    // change.
-    $added = array_filter(
-      $refined->getConstraints(),
-      static fn ($options, string $name): bool => !array_key_exists($name, $declared_constraints) || $declared_constraints[$name] !== $options,
-      ARRAY_FILTER_USE_BOTH,
-    );
-    if ($added === []) {
-      return;
-    }
-    [$list_constraints, $item_constraints] = ListDefinitionBase::splitMultipleConstraints($added);
-    $refined->setConstraints(array_diff_key($refined->getConstraints(), $added) + $list_constraints);
-    $item = $refined->getItemDefinition();
-    foreach ($item_constraints as $constraint_name => $options) {
-      $item->addConstraint($constraint_name, $options);
-    }
-  }
-
-  /**
    * Asserts that a refined definition only narrows the original.
    *
    * The unrefined definition produces the schema invokers advertise, which
-   * is static; a refinement changing the data type or multiplicity makes
+   * is static; a refinement changing the data type makes
    * the advertised and accepted shapes disagree, so values passing the
    * invoker's schema validation would fail here and vice versa. Refining
    * 'any' is always narrowing (an untyped schema accepts every value), as
@@ -519,36 +458,12 @@ trait TypedInputsTrait {
     }
     $refined_type = $refined->getDataType();
 
-    // A multiple input (e.g., map+multiple:TRUE) advertises the same schema
-    // shape as an explicit list. A refiner may replace it with a
-    // ListInputDefinition whose item type narrows the original's declared
-    // type. This is valid narrowing: the outer shape stays "array of items"
-    // and the item contract only gets stricter.
-    if ($original->isMultiple() && $refined_type === 'list' && $refined instanceof ListDataDefinition) {
-      $item_type = $refined->getItemDefinition()->getDataType();
-      if ($item_type !== 'any' && $item_type !== $original_type && !str_starts_with($item_type, $original_type . ':')) {
-        throw new \LogicException(sprintf(
-          'Refining the %s input must not change its item data type (%s to %s): refinement may only narrow what the advertised schema accepts.',
-          $name,
-          $original_type,
-          $item_type,
-        ));
-      }
-      return;
-    }
-
     if ($refined_type !== $original_type && !str_starts_with($refined_type, $original_type . ':')) {
       throw new \LogicException(sprintf(
         'Refining the %s input must not change its data type (%s to %s): refinement may only narrow what the advertised schema accepts.',
         $name,
         $original_type,
         $refined_type,
-      ));
-    }
-    if ($refined->isMultiple() !== $original->isMultiple()) {
-      throw new \LogicException(sprintf(
-        'Refining the %s input must not change its multiplicity: refinement may only narrow what the advertised schema accepts.',
-        $name,
       ));
     }
 
@@ -625,7 +540,7 @@ trait TypedInputsTrait {
       // (#3583097). On a single entity input it carries the entity type
       // check's code, which Drush reads to add its advice (#3583083).
       $data_type = $definition->getDataType();
-      $single_entity = !$definition->isMultiple() && ($data_type === 'entity' || str_starts_with($data_type, 'entity:'));
+      $single_entity = $data_type === 'entity' || str_starts_with($data_type, 'entity:');
       if ($value === NULL && $definition->isRequired()) {
         $violations->add(new ConstraintViolation(
           new TranslatableMarkup('This input is required.'),
@@ -656,147 +571,131 @@ trait TypedInputsTrait {
     if (!$definition->isRequired() && $value === NULL) {
       return $violations;
     }
-    if ($definition->isMultiple() && is_array($value)) {
-      $item_definition = clone $definition;
-      $item_definition->setMultiple(FALSE);
-      // Items in a list are always required: an item slot cannot be "omitted"
-      // — it either holds a value or should not exist. Without this, the
-      // NULL+optional early-return above would skip NULL items silently.
-      $item_definition->setRequired(TRUE);
-      // Count binds the list, never an item (#3583049).
-      assert($item_definition instanceof DataDefinition);
-      $item_definition->setConstraints(array_diff_key($item_definition->getConstraints(), ['Count' => TRUE]));
+    // Typed-data validation recursively covers map properties, but not the
+    // items of an ItemList, so list items must be validated here against
+    // the list's item definition (#3582982).
+    if ($definition instanceof ListDataDefinition && is_array($value)
+      && ($list_item_definition = $definition->getItemDefinition()) instanceof InputDefinitionInterface) {
       foreach ($value as $delta => $item) {
-        $this->addItemViolations($violations, $this->validateInputValue($item_definition, $item), $delta);
+        $this->addItemViolations($violations, $this->validateInputValue($list_item_definition, $item), $delta);
       }
+      $violations->addAll($this->validateDeclaredConstraints($definition, $value));
+    }
+    // Maps with declared properties are validated property-by-property
+    // rather than delegating to core's $context->validate(). This avoids
+    // core's recursive typed-data traversal, which validates entity
+    // completeness when we only need type-checks. (The declared-constraints
+    // run below may instantiate absent properties a constraint names; each
+    // constraint gets fresh data so nothing leaks between them.)
+    // Each property recurses through validateInputValue() which already
+    // handles NULL+optional, entity type-checks, lists, and nested maps.
+    // (#3583004)
+    elseif ($definition instanceof MapDataDefinition && is_array($value) && $definition->getPropertyDefinitions()) {
+      foreach ($definition->getPropertyDefinitions() as $property_name => $property_definition) {
+        if (!array_key_exists($property_name, $value)) {
+          // Not provided — PATCH semantics: absence means "not touched".
+          // Required-but-absent properties produce a violation.
+          if ($property_definition->isRequired()) {
+            $violations->add(new ConstraintViolation(
+              new TranslatableMarkup('This property is required.'),
+              '',
+              [],
+              NULL,
+              $property_name,
+              NULL
+            ));
+          }
+          continue;
+        }
+        if ($property_definition instanceof InputDefinitionInterface) {
+          $this->addItemViolations($violations, $this->validateInputValue($property_definition, $value[$property_name]), $property_name);
+        }
+      }
+      $members_rejected = $violations->count() > 0;
+      $violations->addAll($this->validateDeclaredConstraints($definition, $value, $members_rejected));
     }
     else {
-      // Typed-data validation recursively covers map properties, but not the
-      // items of an ItemList, so list items must be validated here against
-      // the list's item definition (#3582982).
-      if ($definition instanceof ListDataDefinition && is_array($value)
-        && ($list_item_definition = $definition->getItemDefinition()) instanceof InputDefinitionInterface) {
-        foreach ($value as $delta => $item) {
-          $this->addItemViolations($violations, $this->validateInputValue($list_item_definition, $item), $delta);
+      try {
+        $this->resetTypedDataPrototypes($definition);
+        $effective_definition = EffectiveDataDefinition::createFrom($definition);
+        $typed_data = $this->getTypedDataManager()->create($effective_definition, $value);
+        // The effective definition wraps a multiple definition in a list,
+        // so a multivalue entity input reads as 'list' here and takes the
+        // typed-data branch, as it did when core Context held the value.
+        $data_type = $typed_data->getDataDefinition()->getDataType();
+        // Every NULL reaches this branch, and only for a required
+        // definition. A list or map carries no NotNull, so that an empty
+        // one stays valid; reject its NULL here.
+        if ($value === NULL && ($effective_definition instanceof ListDataDefinitionInterface || $effective_definition instanceof MapDataDefinition)) {
+          $violations->addAll($this->validateListNotNull($typed_data));
         }
-        $violations->addAll($this->validateDeclaredConstraints($definition, $value));
-      }
-      // Maps with declared properties are validated property-by-property
-      // rather than delegating to core's $context->validate(). This avoids
-      // core's recursive typed-data traversal, which validates entity
-      // completeness when we only need type-checks. (The declared-constraints
-      // run below may instantiate absent properties a constraint names; each
-      // constraint gets fresh data so nothing leaks between them.)
-      // Each property recurses through validateInputValue() which already
-      // handles NULL+optional, entity type-checks, lists, and nested maps.
-      // (#3583004)
-      elseif ($definition instanceof MapDataDefinition && is_array($value) && $definition->getPropertyDefinitions()) {
-        foreach ($definition->getPropertyDefinitions() as $property_name => $property_definition) {
-          if (!array_key_exists($property_name, $value)) {
-            // Not provided — PATCH semantics: absence means "not touched".
-            // Required-but-absent properties produce a violation.
-            if ($property_definition->isRequired()) {
-              $violations->add(new ConstraintViolation(
-                new TranslatableMarkup('This property is required.'),
-                '',
-                [],
-                NULL,
-                $property_name,
-                NULL
-              ));
-            }
-            continue;
-          }
-          if ($property_definition instanceof InputDefinitionInterface) {
-            $this->addItemViolations($violations, $this->validateInputValue($property_definition, $value[$property_name]), $property_name);
-          }
-        }
-        $members_rejected = $violations->count() > 0;
-        $violations->addAll($this->validateDeclaredConstraints($definition, $value, $members_rejected));
-      }
-      else {
-        try {
-          $this->resetTypedDataPrototypes($definition);
-          $effective_definition = EffectiveDataDefinition::createFrom($definition);
-          $typed_data = $this->getTypedDataManager()->create($effective_definition, $value);
-          // The effective definition wraps a multiple definition in a list,
-          // so a multivalue entity input reads as 'list' here and takes the
-          // typed-data branch, as it did when core Context held the value.
-          $data_type = $typed_data->getDataDefinition()->getDataType();
-          // Every NULL reaches this branch, and only for a required
-          // definition. A list or map carries no NotNull, so that an empty
-          // one stays valid; reject its NULL here.
-          if ($value === NULL && ($effective_definition instanceof ListDataDefinitionInterface || $effective_definition instanceof MapDataDefinition)) {
-            $violations->addAll($this->validateListNotNull($typed_data));
-          }
-          elseif ($data_type === 'entity' || str_starts_with($data_type, 'entity:')) {
-            // Content and config entities both satisfy an entity input: core
-            // derives "entity:TYPE" for every entity type.
-            if (!$typed_data->getValue() instanceof EntityInterface) {
-              // The reason alone, whatever the invoker. Validation cannot tell
-              // whether an invoker can supply an entity: any module may turn
-              // what an invoker sent into one through an input transform. An
-              // invoker that knows its own boundary adds its own advice, as
-              // Drush does, matching on the violation's code (#3583083).
-              $violations->add(new ConstraintViolation(
-                new TranslatableMarkup('This input must be an entity.'),
-                '',
-                [],
-                NULL,
-                '',
-                NULL,
-                NULL,
-                TypedInputsInterface::NOT_AN_ENTITY_ERROR,
-              ));
-            }
-            else {
-              // The declared-type checks - the effective definition's
-              // dynamic EntityType and Bundle constraints - run together
-              // with the author's constraints, read from the declared
-              // definition, which reports them without the typed-data
-              // defaults. The entity type's own constraints (EntityChanged,
-              // for example) and field validation stay off. On a name clash
-              // the type check wins, as it does in the effective
-              // definition's own merge.
-              $constraint_manager = $this->getTypedDataManager()->getValidationConstraintManager();
-              $entity_constraints = array_intersect_key(
-                $typed_data->getDataDefinition()->getConstraints(),
-                array_flip(['EntityType', 'Bundle'])
-              ) + $definition->getConstraints();
-              $constraints = [];
-              foreach ($entity_constraints as $constraint_name => $constraint_options) {
-                $constraints[] = $constraint_manager->create($constraint_name, $constraint_options);
-              }
-              if ($constraints) {
-                $violations->addAll($this->getTypedDataManager()->getValidator()->validate($typed_data, $constraints));
-              }
-            }
-          }
-          elseif ($typed_data instanceof PrimitiveInterface && ($type_violations = $this->validatePrimitiveType($typed_data, $definition))->count() > 0) {
-            // A value of the wrong type is reported alone: the other
-            // constraints assume the right type, and a Regex given an array
-            // throws.
-            $violations->addAll($type_violations);
+        elseif ($data_type === 'entity' || str_starts_with($data_type, 'entity:')) {
+          // Content and config entities both satisfy an entity input: core
+          // derives "entity:TYPE" for every entity type.
+          if (!$typed_data->getValue() instanceof EntityInterface) {
+            // The reason alone, whatever the invoker. Validation cannot tell
+            // whether an invoker can supply an entity: any module may turn
+            // what an invoker sent into one through an input transform. An
+            // invoker that knows its own boundary adds its own advice, as
+            // Drush does, matching on the violation's code (#3583083).
+            $violations->add(new ConstraintViolation(
+              new TranslatableMarkup('This input must be an entity.'),
+              '',
+              [],
+              NULL,
+              '',
+              NULL,
+              NULL,
+              TypedInputsInterface::NOT_AN_ENTITY_ERROR,
+            ));
           }
           else {
-            $violations->addAll($typed_data->validate());
+            // The declared-type checks - the effective definition's
+            // dynamic EntityType and Bundle constraints - run together
+            // with the author's constraints, read from the declared
+            // definition, which reports them without the typed-data
+            // defaults. The entity type's own constraints (EntityChanged,
+            // for example) and field validation stay off. On a name clash
+            // the type check wins, as it does in the effective
+            // definition's own merge.
+            $constraint_manager = $this->getTypedDataManager()->getValidationConstraintManager();
+            $entity_constraints = array_intersect_key(
+              $typed_data->getDataDefinition()->getConstraints(),
+              array_flip(['EntityType', 'Bundle'])
+            ) + $definition->getConstraints();
+            $constraints = [];
+            foreach ($entity_constraints as $constraint_name => $constraint_options) {
+              $constraints[] = $constraint_manager->create($constraint_name, $constraint_options);
+            }
+            if ($constraints) {
+              $violations->addAll($this->getTypedDataManager()->getValidator()->validate($typed_data, $constraints));
+            }
           }
         }
-        catch (\InvalidArgumentException | UnexpectedTypeException $e) {
-          // A value typed data cannot hold, such as an array for a string.
-          // Anything else, such as an unknown constraint, is not the caller's
-          // to fix, so it propagates (#3583090). validateInputValues() puts
-          // the input's name on the property path, so only the reason goes
-          // here, through a placeholder to keep it markup-safe (#3583085).
-          $violations->add(new ConstraintViolation(
-            new TranslatableMarkup('@message', ['@message' => $e->getMessage()]),
-            '',
-            [],
-            NULL,
-            '',
-            NULL
-          ));
+        elseif ($typed_data instanceof PrimitiveInterface && ($type_violations = $this->validatePrimitiveType($typed_data, $definition))->count() > 0) {
+          // A value of the wrong type is reported alone: the other
+          // constraints assume the right type, and a Regex given an array
+          // throws.
+          $violations->addAll($type_violations);
         }
+        else {
+          $violations->addAll($typed_data->validate());
+        }
+      }
+      catch (\InvalidArgumentException | UnexpectedTypeException $e) {
+        // A value typed data cannot hold, such as an array for a string.
+        // Anything else, such as an unknown constraint, is not the caller's
+        // to fix, so it propagates (#3583090). validateInputValues() puts
+        // the input's name on the property path, so only the reason goes
+        // here, through a placeholder to keep it markup-safe (#3583085).
+        $violations->add(new ConstraintViolation(
+          new TranslatableMarkup('@message', ['@message' => $e->getMessage()]),
+          '',
+          [],
+          NULL,
+          '',
+          NULL
+        ));
       }
     }
     return $violations;

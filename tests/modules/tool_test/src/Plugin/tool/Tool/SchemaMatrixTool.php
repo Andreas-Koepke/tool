@@ -140,10 +140,9 @@ use Drupal\tool\TypedData\OutputDefinition;
       required: FALSE,
       constraints: ['AllowedValues' => ['choices' => [1, 2, 3]]],
     ),
-    // The multi_* inputs and deep_variants are declared as the lists that
-    // multiple: TRUE converts to (#3583049): each item is required and
-    // carries no label or description, so the snapshots of the former
-    // multiple inputs hold.
+    // The multi_* inputs and deep_variants are lists whose items are
+    // required and carry no label or description, as method tools declare
+    // them.
     'multi_string' => new ListInputDefinition(
       label: new TranslatableMarkup('Multi string'),
       description: new TranslatableMarkup('A multiple string input.'),

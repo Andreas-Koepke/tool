@@ -29,8 +29,6 @@ class InputDefinition extends DataDefinition implements InputDefinitionInterface
    *   The description of this input definition for the UI.
    * @param bool $required
    *   Whether the input definition is required.
-   * @param bool $multiple
-   *   Whether the input definition is multivalue.
    * @param mixed $default_value
    *   The default value of this definition.
    * @param array<string, mixed> $constraints
@@ -43,9 +41,9 @@ class InputDefinition extends DataDefinition implements InputDefinitionInterface
    *   Illustrative example values emitted as the JSON Schema examples
    *   keyword.
    */
-  public function __construct($data_type, string|TranslatableMarkup $label, string|TranslatableMarkup $description, $required = TRUE, $multiple = FALSE, $default_value = NULL, ?array $constraints = [], bool $locked = FALSE, array $examples = []) {
+  public function __construct($data_type, string|TranslatableMarkup $label, string|TranslatableMarkup $description, $required = TRUE, $default_value = NULL, ?array $constraints = [], bool $locked = FALSE, array $examples = []) {
     parent::__construct(['type' => $data_type]);
-    $this->initializeDefinition($label, $description, $required, $multiple, $default_value, $constraints ?? []);
+    $this->initializeDefinition($label, $description, $required, $default_value, $constraints ?? []);
     $this->isLocked = $locked;
     $this->examples = $examples;
   }

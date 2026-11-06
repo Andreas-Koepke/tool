@@ -87,8 +87,8 @@ use Drupal\tool\TypedData\MapInputDefinition;
       description: new TranslatableMarkup('Triggers the multiple-map-to-list refinement.'),
       required: FALSE,
     ),
-    // The list targets are declared as the lists that multiple: TRUE
-    // converts to (#3583049), with unlabeled map items.
+    // The list targets are declared with unlabeled map items, as method
+    // tools declare them.
     'multi_to_list_target' => new ListInputDefinition(
       label: new TranslatableMarkup('Multi-to-list target'),
       description: new TranslatableMarkup('A multiple map legally refined to a list of maps.'),
@@ -113,22 +113,6 @@ use Drupal\tool\TypedData\MapInputDefinition;
         description: '',
       ),
     ),
-    'list_to_multiple_source' => new InputDefinition(
-      data_type: 'string',
-      label: new TranslatableMarkup('List-to-multiple source'),
-      description: new TranslatableMarkup('Triggers the list-to-multiple refinement.'),
-      required: FALSE,
-    ),
-    'list_to_multiple_target' => new ListInputDefinition(
-      label: new TranslatableMarkup('List-to-multiple target'),
-      description: new TranslatableMarkup('A list of field names refined with a new multiple definition.'),
-      required: FALSE,
-      item_definition: new InputDefinition(
-        data_type: 'string',
-        label: '',
-        description: '',
-      ),
-    ),
   ],
   input_definition_refiners: [
     'type_target' => ['type_source'],
@@ -137,7 +121,6 @@ use Drupal\tool\TypedData\MapInputDefinition;
     'entity_target' => ['entity_source'],
     'multi_to_list_target' => ['multi_to_list_source'],
     'multi_to_list_bad_target' => ['multi_to_list_bad_source'],
-    'list_to_multiple_target' => ['list_to_multiple_source'],
   ],
 )]
 final class RefinerContractTool extends ToolBase implements InputDefinitionRefinerInterface {
@@ -153,12 +136,15 @@ final class RefinerContractTool extends ToolBase implements InputDefinitionRefin
         description: new TranslatableMarkup('Illegally refined to an integer.'),
         required: FALSE,
       ),
-      'multiple_target' => new InputDefinition(
-        data_type: 'string',
+      'multiple_target' => new ListInputDefinition(
         label: new TranslatableMarkup('Multiple target'),
-        description: new TranslatableMarkup('Illegally refined to a multiple input.'),
+        description: new TranslatableMarkup('Illegally refined to a list input.'),
         required: FALSE,
-        multiple: TRUE,
+        item_definition: new InputDefinition(
+          data_type: 'string',
+          label: '',
+          description: '',
+        ),
       ),
       'any_target' => new InputDefinition(
         data_type: 'integer',
@@ -208,17 +194,6 @@ final class RefinerContractTool extends ToolBase implements InputDefinitionRefin
           description: new TranslatableMarkup('A string item — incompatible with map.'),
           required: FALSE,
         ),
-      ),
-      // Legal, with a deprecation: a refiner written for multiple: TRUE
-      // builds a new definition declaring it. It converts to the list it
-      // means (#3583049), which narrows the declared list.
-      'list_to_multiple_target' => new InputDefinition(
-        data_type: 'string',
-        label: $definition->getLabel(),
-        description: $definition->getDescription(),
-        required: FALSE,
-        multiple: TRUE,
-        constraints: ['Choice' => ['choices' => ['title', 'body']]],
       ),
       default => $definition,
     };

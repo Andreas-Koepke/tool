@@ -15,7 +15,6 @@ use Drupal\tool\TypedData\OutputDefinition;
 use Drupal\tool\TypedData\OutputDefinitionInterface;
 use Drupal\tool\TypedOutputsDefinitionInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Symfony\Component\Validator\Exception\MissingOptionsException;
 
@@ -140,41 +139,6 @@ class TypedOutputsTest extends KernelTestBase {
   #[DataProvider('listConstraintProvider')]
   public function testValidatesListOutputConstraints(array $value, array $expected): void {
     $this->assertSame($expected, $this->validateOutput($this->getConstrainedListDefinition(), $value));
-  }
-
-  /**
-   * Tests a multiple output validates as the list it is converted to.
-   *
-   * The constraints of the list above, declared on a multiple output: a tool
-   * definition converts it to a list with a deprecation (#3583049), after
-   * which Count binds the list and Length each item, exactly as they do on
-   * the explicit list.
-   *
-   * @param array $value
-   *   The list value.
-   * @param string[] $expected
-   *   The expected violations as plain text, each prefixed with its path.
-   *
-   * @covers ::validateOutputs
-   * @dataProvider listConstraintProvider
-   * @group legacy
-   */
-  #[DataProvider('listConstraintProvider')]
-  #[IgnoreDeprecations]
-  public function testValidatesConvertedMultipleOutputConstraints(array $value, array $expected): void {
-    $this->expectDeprecation("Declaring the 'codes' output with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListOutputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049");
-    $definition = (new ToolDefinition(['id' => 'converted_tool']))
-      ->addOutputDefinition('codes', new OutputDefinition(
-        data_type: 'string',
-        label: 'Codes',
-        description: 'A count-constrained multiple string output.',
-        multiple: TRUE,
-        constraints: ['Count' => ['min' => 2, 'max' => 3], 'Length' => ['min' => 3]],
-      ))
-      ->getOutputDefinition('codes');
-    $this->assertInstanceOf(ListOutputDefinition::class, $definition);
-
-    $this->assertSame($expected, $this->validateOutput($definition, $value));
   }
 
   /**

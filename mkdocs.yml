@@ -28,6 +28,7 @@ nav:
   - Installation: installation.md
   - Configuration: configuration.md
   - Usage:
+      - Quick Start: quick-start/SETUP.md
       - Tool Explorer: usage/tool-explorer.md
       - Drush commands: usage/drush.md
       - AI function calling: usage/ai-function-calling.md

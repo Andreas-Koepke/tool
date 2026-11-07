@@ -81,9 +81,10 @@ trait TypedInvocationTrait {
     foreach (array_intersect_key($values, $this->getOutputDefinitions()) as $name => $value) {
       $values[$name] = ValueObject::normalize($value, only: $signature->outputMembers[$name] ?? NULL, omit_when_null: $signature->omittedWhenNull[$name] ?? []);
     }
-    return $result->isSuccess()
+    $normalized = $result->isSuccess()
       ? ExecutableResult::success($result->getMessage(), $values)
       : ExecutableResult::failure($result->getMessage(), $values, $result->getFailureCategory(), $result->getViolations());
+    return $normalized->withCacheableDependency($result);
   }
 
   /**

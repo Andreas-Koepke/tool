@@ -6,6 +6,7 @@ namespace Drupal\tool_test\Method;
 
 use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Access\AccessResultInterface;
+use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Config\ImmutableConfig;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
@@ -143,7 +144,7 @@ final class Notebook implements NotebookInterface {
     return ExecutableResult::success(new TranslatableMarkup('One album in @year.', ['@year' => $year]), [
       'year' => $year,
       'albums' => [new Album('Summer', $year, updated: new \DateTimeImmutable('2026-07-01T10:00:00+00:00'))],
-    ]);
+    ])->withCacheableDependency((new CacheableMetadata())->setCacheTags(['album_year:' . $year]));
   }
 
   /**

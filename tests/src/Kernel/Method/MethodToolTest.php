@@ -6,6 +6,7 @@ namespace Drupal\Tests\tool\Kernel\Method;
 
 use ColinODell\PsrTestLogger\TestLogger;
 use Drupal\Component\Plugin\Exception\InvalidPluginDefinitionException;
+use Drupal\Core\Cache\Cache;
 use Drupal\Core\Cache\CacheableDependencyInterface;
 use Drupal\Core\Cache\NullBackend;
 use Drupal\Core\DependencyInjection\ContainerBuilder;
@@ -846,6 +847,22 @@ final class MethodToolTest extends KernelTestBase {
     $tool->execute();
     $this->assertTrue($tool->getResultStatus(), (string) $tool->getResultMessage());
     $this->assertSame(['title' => 'Summer', 'year' => 2026], $tool->getOutputValue('album'));
+  }
+
+  /**
+   * A documented result keeps the cacheability the method declared.
+   */
+  public function testDocumentedResultKeepsCacheability(): void {
+    $this->setUpCurrentUser([], ['access content']);
+    $tool = $this->toolManager->createInstance('tool_test.notebook.albums_of_year');
+    $tool->setInputValue('year', 2026);
+    $tool->execute();
+    $this->assertSame(['album_year:2026'], $tool->getResult()->getCacheTags());
+    $this->assertSame(Cache::PERMANENT, $tool->getResult()->getCacheMaxAge());
+
+    $undeclared = $this->toolManager->createInstance('tool_test.notebook.newest_album');
+    $undeclared->execute();
+    $this->assertSame(0, $undeclared->getResult()->getCacheMaxAge());
   }
 
   /**

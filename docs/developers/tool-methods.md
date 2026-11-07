@@ -364,16 +364,6 @@ The return type says nothing about the outputs, so each one is declared with
 outputs. Values are published as returned, so normalize value objects
 yourself; a `members` list on such an output fails discovery.
 
-To make a method's result cacheable, return an `ExecutableResult` and call
-`withCacheableDependency()` on it (see
-[Implementing the tool](creating-a-tool.md#implementing-the-tool)). A result
-built from plain return values has max-age 0.
-
-The values a failure carries become outputs the same way, so
-`$tool->getOutputValue('files')` reads them after the export above fails. A
-failure may be partial: a required output it leaves out still throws from
-`getOutputValue()`, and `getOutputValues()` leaves it out.
-
 Or document what the result publishes as the type argument of `@return`, and
 the outputs are inferred from it the way they are from a plain return type:
 an array shape is one output per key, any other type is the single output.
@@ -403,6 +393,16 @@ The values are still keyed by output name. A single output is named `result`
 unless `#[ToolOutput]` names it, so a method documented as
 `ExecutableResult<int>` publishes `['result' => $count]`. Any other key only
 fails output validation when the tool runs.
+
+To make a method's result cacheable, return an `ExecutableResult` and call
+`withCacheableDependency()` on it (see
+[Implementing the tool](creating-a-tool.md#implementing-the-tool)). A result
+built from plain return values has max-age 0.
+
+The values a failure carries become outputs the same way, so
+`$tool->getOutputValue('files')` reads them after the export above fails. A
+failure may be partial: a required output it leaves out still throws from
+`getOutputValue()`, and `getOutputValues()` leaves it out.
 
 ### Value objects
 

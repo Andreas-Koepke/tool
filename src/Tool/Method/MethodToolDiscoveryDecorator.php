@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\tool\Tool\Method;
 
+use Drupal\Component\Plugin\Discovery\CachedDiscoveryInterface;
 use Drupal\Component\Plugin\Discovery\DiscoveryInterface;
 use Drupal\Component\Plugin\Discovery\DiscoveryTrait;
 
@@ -13,12 +14,13 @@ use Drupal\Component\Plugin\Discovery\DiscoveryTrait;
  * Wraps the attribute class discovery of the tool manager. Tool plugin
  * classes are found the usual way, then the definitions built from
  * attributed service methods are merged in. A method tool that reuses the ID
- * of a plugin class is left out.
+ * of a plugin class is left out. Cache calls reach the decorated discovery,
+ * so clearing the tool manager's definitions also resets its derivers.
  *
  * @internal
  *   Wired by ToolManager::getDiscovery().
  */
-final class MethodToolDiscoveryDecorator implements DiscoveryInterface {
+final class MethodToolDiscoveryDecorator implements CachedDiscoveryInterface {
 
   use DiscoveryTrait;
 
@@ -45,6 +47,24 @@ final class MethodToolDiscoveryDecorator implements DiscoveryInterface {
   public function getDefinitions(): array {
     $definitions = $this->decorated->getDefinitions();
     return $definitions + $this->builder->build($this->services, $definitions);
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function clearCachedDefinitions(): void {
+    if ($this->decorated instanceof CachedDiscoveryInterface) {
+      $this->decorated->clearCachedDefinitions();
+    }
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function useCaches($use_caches = FALSE): void {
+    if ($this->decorated instanceof CachedDiscoveryInterface) {
+      $this->decorated->useCaches($use_caches);
+    }
   }
 
   /**

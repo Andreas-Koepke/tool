@@ -117,6 +117,13 @@ final class EntityInputTypeCheckTest extends KernelTestBase {
     $this->assertCount(1, $violations);
     $this->assertStringContainsString('must be of bundle article', strip_tags((string) $violations->get(0)->getMessage()));
 
+    $custom_message = new EntityInputDefinition('entity:node', 'Article', 'An article.', constraints: [
+      'Bundle' => ['bundle' => ['article'], 'message' => 'Only articles here.'],
+    ]);
+    $violations = $tool->validateInputValue($custom_message, Node::create(['type' => 'page', 'title' => 'Sample']));
+    $this->assertCount(1, $violations);
+    $this->assertStringContainsString('Only articles here.', strip_tags((string) $violations->get(0)->getMessage()));
+
     $promotable = new InputDefinition('entity', 'Promotable', 'An entity with a promote field.', constraints: [
       'EntityHasField' => ['field_name' => 'promote'],
     ]);

@@ -11,6 +11,8 @@ use Drupal\Tests\tool\Traits\SchemaSampleGeneratorTrait;
 use Drupal\tool\Tool\Invoker;
 use Drupal\tool\Tool\InvokerCapability;
 use Drupal\tool\Tool\ToolInterface;
+use Drupal\tool\TypedData\OutputDefinition;
+use Drupal\user\Entity\Role;
 use JsonSchema\Validator;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
@@ -74,6 +76,10 @@ class AdvertisedOutputSchemaConformanceTest extends KernelTestBase {
     ]);
     $node->save();
     $this->nodeHandle = $this->container->get('tool.handle_store')->store($node);
+    Role::create([
+      'id' => 'editor',
+      'label' => 'Editor',
+    ])->save();
   }
 
   /**
@@ -101,7 +107,8 @@ class AdvertisedOutputSchemaConformanceTest extends KernelTestBase {
    * Values for inputs whose schema cannot produce them generically.
    *
    * The tools run under an invoker with the EntitiesAsHandles capability,
-   * so entity inputs are handle strings, matching the MCP bridge.
+   * so content entity inputs are handle strings and config entity inputs are
+   * machine names, matching the MCP bridge.
    *
    * @return array
    *   Override values keyed by tool ID, then input name.
@@ -115,6 +122,10 @@ class AdvertisedOutputSchemaConformanceTest extends KernelTestBase {
       ],
       'entity_list_input_output_tool' => [
         'entities' => [$this->nodeHandle],
+      ],
+      'config_entity_tool' => [
+        'role' => 'editor',
+        'roles' => ['editor'],
       ],
       'refining_tool' => [
         'bundle' => 'article',
@@ -180,7 +191,7 @@ class AdvertisedOutputSchemaConformanceTest extends KernelTestBase {
    *
    * The sweep proves conformance. This pins the values, so a conversion
    * that happens to validate but changes meaning (a shifted timezone, a
-   * rounded decimal) is still caught.
+   * rounded decimal, a date given a time) is still caught.
    */
   public function testConvertedOutputsKeepTheirValue(): void {
     $manager = $this->container->get('plugin.manager.tool');
@@ -193,12 +204,80 @@ class AdvertisedOutputSchemaConformanceTest extends KernelTestBase {
       'occurred_at' => $timestamp,
       'amount' => '19.99',
       'scheduled_for' => '2026-08-01T12:35:07+00:00',
+      'updated_at' => '2026-07-30T08:15:00+00:00',
+      'due_on' => '2026-08-15',
       'summary' => ['last_seen' => $timestamp],
     ], $values);
 
     // The PHP values are untouched for callers that compute with them.
     $this->assertSame(1785606907, $tool->getOutputValue('occurred_at'));
     $this->assertSame(19.99, $tool->getOutputValue('amount'));
+  }
+
+  /**
+   * An unmarked datetime output advertises a date-time or a date, per path.
+   *
+   * The same two shapes the input side offers (#3583005). Core's `date`
+   * from 11.1, or the legacy normalizer's `date-time` below that, each
+   * named one, and a datetime in storage format matched neither: the
+   * output transform now sends that as RFC 3339 and leaves a bare date as
+   * it is, which the sweep above checks against this schema (#3583105).
+   */
+  public function testUnmarkedDatetimeOutputAdvertisesBothShapes(): void {
+    $tool = $this->container->get('plugin.manager.tool')->createInstance('timestamp_output_tool');
+    $schemas = $this->container->get('tool.definition_serializer')->normalizeOutputDefinitions($tool);
+    $this->assertEquals([
+      'type' => 'string',
+      'anyOf' => [['format' => 'date-time'], ['format' => 'date']],
+      'title' => 'Updated at',
+      'description' => 'When the thing was updated, without a format marker. An RFC 3339 date-time, or a date alone as YYYY-MM-DD.',
+    ], $schemas['updated_at']);
+    // The marked sibling still names its one format.
+    $this->assertSame('date-time', $schemas['scheduled_for']['format']);
+    $this->assertArrayNotHasKey('anyOf', $schemas['scheduled_for']);
+  }
+
+  /**
+   * A nullable unmarked datetime output still sends null.
+   *
+   * JSON Schema applies `format` to strings only, so each `anyOf` branch
+   * lets null through once the type does.
+   */
+  public function testNullableUnmarkedDatetimeOutputAllowsNull(): void {
+    $definition = new OutputDefinition(
+      data_type: 'datetime_iso8601',
+      label: 'Published at',
+      description: 'When the thing was published, if it was.',
+      nullable: TRUE,
+    );
+    $this->container->get('plugin.manager.tool')->getDefinition('timestamp_output_tool')->addOutputDefinition('published_at', $definition);
+    $tool = $this->container->get('plugin.manager.tool')->createInstance('timestamp_output_tool');
+    $schema = $this->container->get('tool.definition_serializer')->normalizeOutputDefinitions($tool)['published_at'];
+    $this->assertSame(['string', 'null'], $schema['type']);
+    $this->assertSame([], $this->validationErrors(NULL, $schema));
+    $this->assertSame([], $this->validationErrors('2026-07-30T08:15:00+00:00', $schema));
+    $this->assertNotSame([], $this->validationErrors('2026-07-30T08:15:00', $schema), 'The storage spelling alone matches neither format.');
+  }
+
+  /**
+   * The timestamp output schema says what the wire carries, per path.
+   *
+   * Inputs widen to accept integer seconds (#3583005); an output is sent as
+   * core describes it, so its schema is not widened and the Unix-seconds
+   * note appears only where integer seconds are what arrives.
+   */
+  public function testTimestampOutputAdvertisesWhatTheWireCarries(): void {
+    $tool = $this->container->get('plugin.manager.tool')->createInstance('timestamp_output_tool');
+    $schema = $this->container->get('tool.definition_serializer')->normalizeOutputDefinitions($tool)['occurred_at'];
+    if (version_compare(\Drupal::VERSION, '11.1', '>=')) {
+      $this->assertSame('string', $schema['type'], 'Core sends an RFC 3339 string.');
+      $this->assertSame('date-time', $schema['format']);
+      $this->assertStringNotContainsString('Unix timestamp', $schema['description']);
+    }
+    else {
+      $this->assertSame('integer', $schema['type'], 'The legacy path sends integer seconds.');
+      $this->assertStringContainsString('A Unix timestamp in seconds.', $schema['description']);
+    }
   }
 
   /**

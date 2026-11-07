@@ -48,7 +48,10 @@ final class ToolGenerator extends BaseGenerator {
     }
     $vars['operation'] = $ir->choice('Operation', $operations, ToolOperation::Read->name);
 
-    $vars['destructive'] = $ir->confirm('Is the tool destructive (irreversible write/trigger)?', FALSE);
+    // Enter keeps what an undeclared tool would get: a Write or Trigger tool
+    // is destructive, the rest are not (#3583086). The answer is written out
+    // either way, so "no" on a Write tool is a declaration.
+    $vars['destructive'] = $ir->confirm('Is the tool destructive (irreversible write/trigger)?', ToolOperation::from(strtolower($vars['operation']))->isModifying());
 
     $assets->addFile('src/Plugin/tool/Tool/{class}.php', 'tool.twig');
 

@@ -230,7 +230,9 @@ array $settings = [],
 
 `#[ToolMethod]` itself carries `id`, which is required, `label`,
 `description`, `operation`, `destructive`, and the access options. Outputs
-have their own attribute.
+have their own attribute. A method that leaves `destructive` out counts as
+destructive when its operation is `Write`, the default, or `Trigger`; one
+that only adds data says `destructive: FALSE`.
 
 ### Outputs
 
@@ -362,9 +364,15 @@ The return type says nothing about the outputs, so each one is declared with
 outputs. Values are published as returned, so normalize value objects
 yourself; a `members` list on such an output fails discovery.
 
-Output values on a failure are reachable through
-`$tool->getResult()->getContextValues()`, not `getOutputValue()`, which only
-reads the outputs of a successful run.
+To make a method's result cacheable, return an `ExecutableResult` and call
+`withCacheableDependency()` on it (see
+[Implementing the tool](creating-a-tool.md#implementing-the-tool)). A result
+built from plain return values has max-age 0.
+
+The values a failure carries become outputs the same way, so
+`$tool->getOutputValue('files')` reads them after the export above fails. A
+failure may be partial: a required output it leaves out still throws from
+`getOutputValue()`, and `getOutputValues()` leaves it out.
 
 ### Value objects
 
@@ -445,6 +453,37 @@ identically unless a call site selects members.
 Describing a class only reflects it. Marked methods run when a value is
 published, once per member, so they must be cheap and free of side effects.
 A method that queries or reads the filesystem should not be marked.
+
+### Describing a value object outside a tool
+
+Use `tool.value_object_describer` to reuse a value object's schema outside
+a tool, for example when building component props:
+
+```php
+use Drupal\album\Image;
+
+$describer = \Drupal::service('tool.value_object_describer');
+$definition = $describer->describe(Image::class);
+$schema = \Drupal::service('serializer')->normalize($definition, 'json_schema');
+```
+
+Services can inject `Drupal\tool\Tool\Method\ValueObjectDescriber`.
+Describing a class requires no instance and calls no getters.
+
+By default, every marked member is included. The optional second argument
+accepts the same selections and refinements as `#[ToolOutput(members: ...)]`:
+
+```php
+$definition = $describer->describe(\Drupal\album\Album::class, [
+  'title',
+  'images' => ['title', 'url', 'caption'],
+]);
+```
+
+Explicit selections also support unmarked public properties and getters.
+A class with no marked members and no selection, an unsupported class, or
+an invalid selection throws `\InvalidArgumentException`, naming the class
+and the relevant member.
 
 ### Refining a member on the class
 
@@ -581,9 +620,9 @@ these, and every declared check must pass:
   inside a map or array shape, such as `array{account: UserInterface}`, fails
   discovery, because no operation can be checked there.
 - `access` on `#[ToolMethod]`: the name of a public method on the same service
-  that receives the resolved input values and the account and returns an
-  `AccessResultInterface`. Use this when the rule is not an entity operation
-  and not a single permission.
+  that receives the resolved input values, the account, and the nullable
+  invoker, and returns an `AccessResultInterface`. Use this when the rule is
+  not an entity operation and not a single permission.
 
 `#[ToolEntityInput]` is not optional for entity parameters. Discovery fails
 when a parameter whose input is entity-typed, however that type was arrived
@@ -600,6 +639,36 @@ public function publishAccess(array $values, AccountInterface $account): AccessR
     ->orIf(AccessResult::allowedIfHasPermission($account, 'notify album subscribers'));
 }
 ```
+
+An access callback can declare a third parameter typed `?Invoker` to inspect
+the invoker's ID or capabilities. It receives the same `Drupal\tool\Tool\Invoker`
+object set on the tool, or `NULL` when no invoker was set. Existing callbacks
+with only the values and account parameters continue to work.
+
+Tool Explorer and `ToolManager::createInstance()` without an invoker leave
+it unset. `ToolRunner::run()` supplies the invoker ID `php` when its caller
+omits the invoker, while `drush tool:run` explicitly supplies `drush`.
+
+For example, a tool with `access: 'invokerAccess'` can read the argument to
+allow only the illustrative invoker ID `example_caller`:
+
+```php
+use Drupal\tool\Tool\Invoker;
+
+public function invokerAccess(array $values, AccountInterface $account, ?Invoker $invoker): AccessResultInterface {
+  return AccessResult::allowedIf($invoker?->id === 'example_caller')
+    ->setCacheMaxAge(0);
+}
+```
+
+This example shows how to read the argument and denies every other ID and
+`NULL`. An ID comparison does not identify remote callers; caller-kind
+capabilities are tracked in
+[#3583130](https://git.drupalcode.org/project/tool/-/work_items/3583130).
+
+The runner does not cache access results. The zero cache max age tells
+callers that honor Drupal's cacheability metadata not to cache this
+invoker-dependent `AccessResult`.
 
 Prefer the entity operation when an entity access handler already knows the
 rule. Node access, for example, grants an author `update` access on their own

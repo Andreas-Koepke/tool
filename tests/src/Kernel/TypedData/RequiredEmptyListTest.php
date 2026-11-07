@@ -147,7 +147,7 @@ final class RequiredEmptyListTest extends KernelTestBase {
   public function testNullRequiredOutputIsNotProvided(OutputDefinitionInterface $definition): void {
     $tool = $this->createPlainStructureTool('subject', $definition);
     $tool->setOutputValue('subject', NULL);
-    $this->assertMessages(['The subject output is required but was not provided.'], $tool->validateOutputs());
+    $this->assertMessages(['subject: This output is required but was not provided.'], $tool->validateOutputs());
   }
 
   /**
@@ -168,7 +168,8 @@ final class RequiredEmptyListTest extends KernelTestBase {
   /**
    * A NULL nested in a required list or map output is rejected.
    *
-   * The message is the one NotNull reported before, with the position named.
+   * The message is the one NotNull reported before, with the position on
+   * the path.
    *
    * @param \Drupal\tool\TypedData\OutputDefinitionInterface $definition
    *   The output definition.
@@ -198,31 +199,31 @@ final class RequiredEmptyListTest extends KernelTestBase {
         'settings' => new OutputDefinition('map', 'Settings', 'The settings.'),
       ]),
       ['settings' => NULL],
-      'Output subject: (property settings) This value should not be null.',
+      'subject.settings: This value should not be null.',
     ];
     yield 'multiple property' => [
       new MapOutputDefinition('Document', 'A document.', TRUE, FALSE, NULL, [], [
         'problems' => new OutputDefinition('string', 'Problems', 'What the check found.', TRUE, TRUE),
       ]),
       ['problems' => NULL],
-      'Output subject: (property problems) This value should not be null.',
+      'subject.problems: This value should not be null.',
     ];
     yield 'list property' => [
       new MapOutputDefinition('Document', 'A document.', TRUE, FALSE, NULL, [], [
         'rows' => new ListOutputDefinition(label: 'Rows', description: 'The rows.', required: TRUE, item_definition: new OutputDefinition('string', 'Row', 'A row.')),
       ]),
       ['rows' => NULL],
-      'Output subject: (property rows) This value should not be null.',
+      'subject.rows: This value should not be null.',
     ];
     yield 'multiple map item' => [
       new OutputDefinition('map', 'Rows', 'The rows.', TRUE, TRUE),
       [NULL],
-      'Output subject: (item 0) This value should not be null.',
+      'subject.0: This value should not be null.',
     ];
     yield 'list item' => [
       new ListOutputDefinition(label: 'Rows', description: 'The rows.', required: TRUE, item_definition: new MapOutputDefinition('Row', 'A row.', TRUE)),
       [NULL],
-      'Output subject: (item 0) This value should not be null.',
+      'subject.0: This value should not be null.',
     ];
   }
 
@@ -293,24 +294,24 @@ final class RequiredEmptyListTest extends KernelTestBase {
         'settings' => new InputDefinition('map', 'Settings', 'The settings.'),
       ]),
       ['settings' => NULL],
-      '(property settings) This value should not be null.',
+      'settings: This value should not be null.',
     ];
     yield 'list property' => [
       new MapInputDefinition('Document', 'A document.', TRUE, FALSE, NULL, [], [
         'rows' => new ListInputDefinition(label: 'Rows', description: 'The rows.', required: TRUE, item_definition: new InputDefinition('string', 'Row', 'A row.')),
       ]),
       ['rows' => NULL],
-      '(property rows) This value should not be null.',
+      'rows: This value should not be null.',
     ];
     yield 'list item' => [
       new ListInputDefinition(label: 'Rows', description: 'The rows.', required: TRUE, item_definition: new MapInputDefinition('Row', 'A row.', TRUE)),
       [NULL],
-      '(item 0) This value should not be null.',
+      '0: This value should not be null.',
     ];
     yield 'multiple item' => [
       new InputDefinition('map', 'Rows', 'The rows.', TRUE, TRUE),
       [NULL],
-      '(item 0) This value should not be null.',
+      '0: This value should not be null.',
     ];
   }
 
@@ -318,7 +319,7 @@ final class RequiredEmptyListTest extends KernelTestBase {
    * A required list input set to NULL fails validateInputs().
    *
    * Inputs have no value-less marker check of their own: the NULL reaches
-   * the value walker, which rejects it.
+   * validateInputValues(), which reports the input as required.
    */
   public function testNullRequiredInputFailsValidateInputs(): void {
     $tool = $this->container->get('plugin.manager.tool')->createInstance('plain_structure_tool');
@@ -327,11 +328,11 @@ final class RequiredEmptyListTest extends KernelTestBase {
       'tags' => new InputDefinition('list', 'Tags', 'The tags.'),
     ]);
 
-    $this->assertMessages(['This value should not be null.'], $tool->validateInputs(), 'A required input never set.');
+    $this->assertMessages(['tags: This input is required.'], $tool->validateInputs(), 'A required input never set.');
     $this->assertSame('tags', $tool->validateInputs()->get(0)->getPropertyPath());
 
     $tool->setInputValue('tags', NULL);
-    $this->assertMessages(['This value should not be null.'], $tool->validateInputs(), 'A required input set to NULL.');
+    $this->assertMessages(['tags: This input is required.'], $tool->validateInputs(), 'A required input set to NULL.');
     $this->assertSame('tags', $tool->validateInputs()->get(0)->getPropertyPath());
 
     $tool->setInputValue('tags', []);
@@ -383,7 +384,7 @@ final class RequiredEmptyListTest extends KernelTestBase {
 
     $result = $tool->getResult();
     $this->assertFalse($result->isSuccess());
-    $this->assertStringContainsString("The $output output is required but was not provided.", (string) $result->getMessage());
+    $this->assertStringContainsString("$output: This output is required but was not provided.", (string) $result->getMessage());
     $this->assertSame(FailureCategory::Runtime, $result->getFailureCategory());
   }
 
@@ -432,7 +433,7 @@ final class RequiredEmptyListTest extends KernelTestBase {
 
     $result = $tool->getResult();
     $this->assertFalse($result->isSuccess());
-    $this->assertStringContainsString('Output summary: The Name property is required.', (string) $result->getMessage());
+    $this->assertStringContainsString('summary.name: This property is required.', (string) $result->getMessage());
     $this->assertSame(FailureCategory::Runtime, $result->getFailureCategory());
   }
 
@@ -487,7 +488,7 @@ final class RequiredEmptyListTest extends KernelTestBase {
     $definition = new MapInputDefinition('Settings', 'The settings.', TRUE, FALSE, NULL, [], [
       'name' => new InputDefinition('string', 'Name', 'The name.'),
     ]);
-    $this->assertMessages(['This property is required.'], $tool->validateInputValue($definition, []));
+    $this->assertMessages(['name: This property is required.'], $tool->validateInputValue($definition, []));
   }
 
   /**
@@ -625,7 +626,8 @@ final class RequiredEmptyListTest extends KernelTestBase {
   private function assertMessages(array $expected, ConstraintViolationListInterface $violations, string $message = ''): void {
     $actual = [];
     foreach ($violations as $violation) {
-      $actual[] = (string) $violation->getMessage();
+      $path = $violation->getPropertyPath();
+      $actual[] = ($path === '' ? '' : "$path: ") . $violation->getMessage();
     }
     $this->assertSame($expected, $actual, $message);
   }

@@ -14,12 +14,12 @@ use Symfony\Component\Validator\ConstraintViolationListInterface;
  * Formats the caller-facing text every invoker needs, in one place.
  *
  * Two pieces of text recur at every boundary that surfaces Tool API
- * outcomes: the failure list built from validateInputs() violations, and
- * the denial built from an access result. Hand-rolled copies drift - one
- * invoker printed the typed-data root prefix, two joined the lines
- * differently (#3583082) - so the shape is decided here: plain text per
- * the #3583042 convention, no typed-data root prefix, one message per
- * violation.
+ * outcomes: the failure list built from validateInputs() or
+ * validateOutputs() violations, and the denial built from an access
+ * result. Hand-rolled copies drift - one invoker printed the typed-data
+ * root prefix, two joined the lines differently (#3583082) - so the shape
+ * is decided here: plain text per the #3583042 convention, no typed-data
+ * root prefix, one message per violation.
  */
 final class ToolMessages {
 
@@ -30,13 +30,15 @@ final class ToolMessages {
    * placeholders read as their values ("10", not an em tag), and the
    * list's root prefix (`Object(...):` or a bare leading colon) never
    * appears: it is log detail, not caller detail (#3583057). A violation
-   * that carries the input's name on its property path is prefixed with it
-   * ("code: ..."): a text surface has no form element or structured field
-   * to carry the identity, so it names the input once, here (#3583085).
-   * The output is caller-facing contract: text consumers print it as is.
+   * that carries the input's or output's name on its property path, with
+   * any position below it, is prefixed with that path ("code: ...",
+   * "codes.0: ..."): a text surface has no form element or structured
+   * field to carry the identity, so it names the value once, here
+   * (#3583085, #3583065). The output is caller-facing contract: text
+   * consumers print it as is.
    *
    * @param \Symfony\Component\Validator\ConstraintViolationListInterface $violations
-   *   The violations, as validateInputs() returns them.
+   *   The violations, as validateInputs() or validateOutputs() returns them.
    *
    * @return string
    *   The plain-text messages, newline-joined.
@@ -73,21 +75,38 @@ final class ToolMessages {
   }
 
   /**
-   * Formats an access result's denial as plain text.
+   * Builds the failure message for an unexpected exception.
+   *
+   * Names only the exception class: the exception's own message can carry
+   * internals (paths, service names, query fragments) that must not reach
+   * end users or LLMs. The caller logs the detail.
+   *
+   * @param \Throwable $e
+   *   The exception.
+   *
+   * @return \Drupal\Core\StringTranslation\TranslatableMarkup
+   *   The failure message.
+   */
+  public static function unexpectedFailure(\Throwable $e): TranslatableMarkup {
+    return new TranslatableMarkup('Tool execution failed: @type. The full error has been logged.', ['@type' => get_class($e)]);
+  }
+
+  /**
+   * Formats an access result's denial reason.
+   *
+   * A reason is plain text, as core's AccessResultReasonInterface::getReason()
+   * returns it, so it is passed through unchanged: text that looks like a tag
+   * or an entity is literal. The placeholder that carries it escapes it once.
    *
    * @param \Drupal\Core\Access\AccessResultInterface $access
    *   The denying access result.
    *
    * @return string
-   *   The plain-text reason the result carries, or "Access denied." when
-   *   it carries none.
+   *   The reason the result carries, or "Access denied." when it carries none.
    */
   public static function denialReason(AccessResultInterface $access): string {
     $reason = $access instanceof AccessResultReasonInterface ? (string) $access->getReason() : '';
-    if ($reason === '') {
-      return 'Access denied.';
-    }
-    return PlainTextOutput::renderFromHtml($reason);
+    return $reason === '' ? 'Access denied.' : $reason;
   }
 
 }

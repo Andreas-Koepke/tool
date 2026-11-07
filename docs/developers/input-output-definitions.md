@@ -135,6 +135,28 @@ with the same deprecation notice, so declare the list instead. An output can
 carry a [media type](#media-types) too; `text/html` on an output is still not
 safe to render unfiltered.
 
+`required` on an output is key presence: the tool must set it. `nullable`
+says whether null is a value the output carries. It defaults to `FALSE`, so
+null means absence: an optional output set to `NULL` is left out of the
+result and reads back as its default, and a required one set to `NULL` is
+missing. An output that is always sent but holds null when there is no value,
+such as a photo's EXIF date or a timestamp that has not happened yet, declares
+`required: TRUE, nullable: TRUE`: it is listed in the parent's `required`
+keys and its type gains `null`. `required: FALSE, nullable: TRUE` may be
+missing or null. The same rule applies inside a map: a null in an optional
+property is left out of the sent value unless the property is nullable. A
+list item cannot be left out without moving the items after it, so a null
+item is a violation unless the item definition is nullable. Inputs keep
+their own rule for now: an optional input sent as `null` reads as its
+default, and an optional input that must not be null declares `NotNull`.
+
+A `datetime_iso8601` output says what it holds with a marker constraint:
+`DateTime` is advertised as `date-time` and `DateOnly` as `date`. Without a
+marker it is advertised as either, the same as an unmarked input. A value in
+the UTC storage format, such as `2026-08-01T12:35:07`, is sent as RFC 3339
+(`2026-08-01T12:35:07+00:00`) unless the output is `DateOnly`. A bare date, or
+a value that already carries an offset, is sent as the tool returned it.
+
 Declaring an output with a core `ContextDefinition` or
 `EntityContextDefinition` - or with an input definition class - still loads,
 with a deprecation notice. The plugin definition converts it to the matching

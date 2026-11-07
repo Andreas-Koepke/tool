@@ -6,6 +6,7 @@ namespace Drupal\Tests\tool\Kernel\Method;
 
 use ColinODell\PsrTestLogger\TestLogger;
 use Drupal\Component\Plugin\Exception\InvalidPluginDefinitionException;
+use Drupal\Core\Cache\CacheableDependencyInterface;
 use Drupal\Core\Cache\NullBackend;
 use Drupal\Core\DependencyInjection\ContainerBuilder;
 use Drupal\Core\Access\AccessResultInterface;
@@ -42,6 +43,7 @@ use Drupal\tool_test\Method\HiddenAccessFixture;
 use Drupal\tool_test\Method\Image;
 use Drupal\tool_test\Method\InputOnMethodFixture;
 use Drupal\tool_test\Method\IntegerKeyedShapeFixture;
+use Drupal\tool_test\Method\InvokerAccessFixture;
 use Drupal\tool_test\Method\ListChoiceFixture;
 use Drupal\tool_test\Method\MembersOnScalarFixture;
 use Drupal\tool_test\Method\MissingIdFixture;
@@ -247,6 +249,31 @@ final class MethodToolTest extends KernelTestBase {
   }
 
   /**
+   * Tests an undeclared destructive flag follows the method's operation.
+   *
+   * The attribute hands NULL to the definition, so an undeclared Write
+   * method counts as destructive and an undeclared Read one does not; a
+   * declaration either way survives the builder (#3583086).
+   */
+  public function testDestructiveFollowsTheOperationUnlessDeclared(): void {
+    $archive = $this->toolManager->getDefinition('tool_test.notebook.archive');
+    $this->assertNull($archive->get('destructive'));
+    $this->assertTrue($archive->isDestructive(), 'An undeclared Write method is destructive.');
+
+    $count = $this->toolManager->getDefinition('notebook_count');
+    $this->assertNull($count->get('destructive'));
+    $this->assertFalse($count->isDestructive(), 'An undeclared Read method is not.');
+
+    $export = $this->toolManager->getDefinition('tool_test.notebook.export');
+    $this->assertFalse($export->get('destructive'));
+    $this->assertFalse($export->isDestructive(), 'A Write method that only adds data says so.');
+
+    $touch = $this->toolManager->getDefinition('tool_test.notebook.touch');
+    $this->assertTrue($touch->get('destructive'));
+    $this->assertTrue($touch->isDestructive());
+  }
+
+  /**
    * An untyped parameter falls back to its @param type; void has no output.
    */
   public function testDocblockTypeAndVoidReturn(): void {
@@ -372,17 +399,44 @@ final class MethodToolTest extends KernelTestBase {
   }
 
   /**
-   * The custom access method sees the input values and the account.
+   * Two-parameter access methods work with and without an invoker.
    */
   public function testAccessMethod(): void {
     $this->setUpCurrentUser();
-    $tool = $this->toolManager->createInstance('tool_test.notebook.touch');
-    $tool->setInputValue('times', 9);
-    $this->assertFalse($tool->access());
+    foreach ([NULL, new Invoker('test_caller')] as $invoker) {
+      $tool = $this->toolManager->createInstance('tool_test.notebook.touch', [], $invoker);
+      $tool->setInputValue('times', 9);
+      $this->assertFalse($tool->access());
 
-    $tool = $this->toolManager->createInstance('tool_test.notebook.touch');
-    $tool->setInputValue('times', 2);
-    $this->assertTrue($tool->access());
+      $tool = $this->toolManager->createInstance('tool_test.notebook.touch', [], $invoker);
+      $tool->setInputValue('times', 2);
+      $this->assertTrue($tool->access());
+    }
+  }
+
+  /**
+   * Access callbacks receive the tool's invoker, including NULL when unset.
+   */
+  public function testAccessMethodReceivesInvoker(): void {
+    $service = new InvokerAccessFixture();
+    $this->container->set('fixture.invoker_access', $service);
+    $manager = $this->managerWithServices(['fixture.invoker_access' => InvokerAccessFixture::class], new TestLogger());
+
+    $cases = [
+      [new Invoker('test_local', InvokerCapability::EntitiesAsHandles), TRUE],
+      [new Invoker('test_remote'), FALSE],
+      [NULL, FALSE],
+    ];
+    foreach ($cases as [$invoker, $allowed]) {
+      $tool = $manager->createInstance('fixture.invoker_access', [], $invoker);
+      $access = $tool->access(NULL, TRUE);
+      $this->assertInstanceOf(AccessResultInterface::class, $access);
+      $this->assertSame($allowed, $access->isAllowed());
+      $this->assertSame($invoker, $service->lastAccessInvoker, 'The callback receives the same invoker object, or NULL, for each tool instance.');
+      $this->assertInstanceOf(CacheableDependencyInterface::class, $access);
+      $this->assertSame(0, $access->getCacheMaxAge());
+      $this->assertSame($allowed, $tool->access());
+    }
   }
 
   /**
@@ -723,6 +777,8 @@ final class MethodToolTest extends KernelTestBase {
     $this->assertSame('There is nothing to archive.', (string) $tool->getResultMessage());
     $this->assertSame(FailureCategory::Runtime, $tool->getResult()->getFailureCategory());
     $this->assertSame(['archived' => 0], $tool->getResult()->getContextValues());
+    // A failure's values are outputs too (#3583039).
+    $this->assertSame(0, $tool->getOutputValue('archived'));
   }
 
   /**
@@ -986,7 +1042,8 @@ final class MethodToolTest extends KernelTestBase {
 
     $filter = $definitions['fixture.filter_tags'];
     $this->assertFalse($filter->getInputDefinition('tags')->isRequired());
-    $this->assertFalse($filter->getOutputDefinition('result')->isRequired());
+    $this->assertTrue($filter->getOutputDefinition('result')->isRequired(), 'A nullable return is always present (#3583043).');
+    $this->assertTrue($filter->getOutputDefinition('result')->isNullable());
 
     $chosen = $definitions['fixture.chosen_tags']->getOutputDefinition('result');
     $this->assertInstanceOf(MapOutputDefinition::class, $chosen);
@@ -1426,7 +1483,8 @@ final class MethodToolTest extends KernelTestBase {
     $this->assertSame('The album title.', (string) $properties['title']->getDescription());
     $this->assertSame('integer', $properties['year']->getDataType());
     $this->assertSame('any', $properties['parent']->getDataType(), 'A self reference stops the recursion.');
-    $this->assertFalse($properties['parent']->isRequired());
+    $this->assertTrue($properties['parent']->isRequired(), 'A nullable member is always present (#3583043).');
+    $this->assertTrue($properties['parent']->isNullable());
 
     $images = $properties['images'];
     $this->assertInstanceOf(ListOutputDefinition::class, $images);
@@ -1439,8 +1497,10 @@ final class MethodToolTest extends KernelTestBase {
     $this->assertSame(['title', 'url', 'caption', 'date', 'credit', 'has_caption', 'width', 'expensive'], array_keys($image));
     $this->assertSame('uri', $image['url']->getDataType());
     $this->assertStringStartsWith("The image's own page.", (string) $image['url']->getDescription());
-    $this->assertFalse($image['caption']->isRequired());
-    $this->assertFalse($image['credit']->isRequired());
+    $this->assertTrue($image['caption']->isRequired(), 'A nullable member is always present and may be null.');
+    $this->assertTrue($image['caption']->isNullable());
+    $this->assertFalse($image['credit']->isRequired(), 'A member marked omit_when_null is optional and never null.');
+    $this->assertFalse($image['credit']->isNullable());
     $this->assertSame('boolean', $image['has_caption']->getDataType());
 
     $this->setUpCurrentUser([], ['access content']);
@@ -1586,7 +1646,8 @@ final class MethodToolTest extends KernelTestBase {
     $properties = $covers->getItemDefinition()->getPropertyDefinitions();
     $this->assertSame(['title', 'caption', 'url', 'date', 'credit'], array_keys($properties), 'Only the listed members, in order.');
     $this->assertSame('timestamp', $properties['date']->getDataType());
-    $this->assertFalse($properties['date']->isRequired(), 'A data_type refinement keeps the nullability of the getter.');
+    $this->assertTrue($properties['date']->isRequired(), 'A data_type refinement keeps the nullability of the getter: present and nullable.');
+    $this->assertTrue($properties['date']->isNullable());
     $this->assertSame('Where the image lives.', (string) $properties['url']->getDescription(), 'The call site refined the description.');
     $this->assertSame('uri', $properties['url']->getDataType(), 'The class attribute still applies where the call site is silent.');
     $this->assertSame(['type' => 'text/html'], $properties['caption']->getConstraint('MediaType'));

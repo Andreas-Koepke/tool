@@ -8,10 +8,9 @@ use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Plugin\PluginWithFormsInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
-use Drupal\tool\ExecutableResultInterface;
+use Drupal\tool\ExecutableResult;
 use Drupal\tool\FailureCategory;
-use Drupal\tool\FormattedToolResultInterface;
-use Drupal\tool\ToolResultInterface;
+use Drupal\tool\FormattedExecutableResult;
 use Drupal\tool\TypedInputsInterface;
 use Drupal\tool\TypedOutputsInterface;
 use Symfony\Component\Validator\ConstraintViolationListInterface;
@@ -23,12 +22,8 @@ use Symfony\Component\Validator\ConstraintViolationListInterface;
  * with per-call arguments, and no consumer caches tool results. If result
  * caching becomes a feature, cacheability should return as a designed
  * contract rather than the former always-empty stubs.
- *
- * Still extends the deprecated ExecutableResultInterface shell on purpose,
- * so instanceof checks keep working for one beta cycle (#3582964); the
- * corresponding phpstan suppression lives in phpstan.neon.
  */
-interface ToolInterface extends ExecutableResultInterface, TypedInputsInterface, TypedOutputsInterface, PluginWithFormsInterface {
+interface ToolInterface extends TypedInputsInterface, TypedOutputsInterface, PluginWithFormsInterface {
 
   /**
    * Sets the invoker for this tool.
@@ -78,10 +73,10 @@ interface ToolInterface extends ExecutableResultInterface, TypedInputsInterface,
   /**
    * Gets the result of the execution.
    *
-   * @return \Drupal\tool\ToolResultInterface
+   * @return \Drupal\tool\ExecutableResult
    *   The result of the execution.
    */
-  public function getResult(): ToolResultInterface;
+  public function getResult(): ExecutableResult;
 
   /**
    * Gets the status of the result.
@@ -107,11 +102,13 @@ interface ToolInterface extends ExecutableResultInterface, TypedInputsInterface,
    * 2. Full result transforms (e.g., encoding/reducing for LLMs).
    *
    * Use getResult() to access the raw, untransformed result.
+   * An output-transform failure replaces a successful raw result with a
+   * failure result.
    *
-   * @return \Drupal\tool\FormattedToolResultInterface
+   * @return \Drupal\tool\FormattedExecutableResult
    *   The transformed result ready for the invoker.
    */
-  public function getFormattedResult(): FormattedToolResultInterface;
+  public function getFormattedResult(): FormattedExecutableResult;
 
   /**
    * Checks whether a result is available.

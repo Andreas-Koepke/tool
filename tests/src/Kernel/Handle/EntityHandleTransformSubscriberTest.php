@@ -7,11 +7,14 @@ namespace Drupal\Tests\tool\Kernel\Handle;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
+use Drupal\tool\Handle\MachineNameNotFoundException;
 use Drupal\tool\Handle\ToolHandleStoreInterface;
 use Drupal\tool\Tool\ToolInterface;
 use Drupal\tool\Tool\ToolManager;
 use Drupal\tool\Tool\Invoker;
 use Drupal\tool\Tool\InvokerCapability;
+use Drupal\user\Entity\Role;
+use Drupal\user\RoleInterface;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
@@ -155,6 +158,129 @@ final class EntityHandleTransformSubscriberTest extends KernelTestBase {
     $this->assertStringContainsString('Output `processed` contains 2 entity handle(s):', $hint_text);
     $this->assertSame(1, substr_count($hint_text, 'Pass these handles to subsequent tool calls'));
     $this->assertSame('Processed: List 1', $this->handleStore->resolve($handle1)->getTitle());
+  }
+
+  /**
+   * Tests config entities cross the boundary as machine names.
+   *
+   * A machine name in resolves to the config entity; a config entity out,
+   * alone or in a list, is published as its machine name with a hint.
+   */
+  public function testConfigEntitiesCrossAsMachineNames(): void {
+    $this->createRoles();
+
+    $tool = $this->executeConfigEntityTool(['role' => 'editor', 'roles' => ['editor', 'reviewer']]);
+
+    $values = $tool->getResult()->getContextValues();
+    $this->assertInstanceOf(RoleInterface::class, $values['role']);
+    $this->assertSame('editor', $values['role']->id());
+    $this->assertSame(['editor', 'reviewer'], array_map(fn(RoleInterface $role) => $role->id(), $values['roles']));
+
+    $formatted = $tool->getFormattedResult();
+    $this->assertSame('editor', $formatted->getContextValues()['role']);
+    $this->assertSame(['editor', 'reviewer'], $formatted->getContextValues()['roles']);
+    $hint_text = implode("\n", $formatted->getHints());
+    $this->assertStringContainsString('Output `role` is the machine name of a user_role.', $hint_text);
+    $this->assertStringContainsString('Output `roles` contains 2 user_role machine name(s).', $hint_text);
+  }
+
+  /**
+   * Tests a bare machine name for a list of config entities.
+   *
+   * InputTypeCoercionSubscriber wraps the string into a list and the
+   * recursive subscriber resolves the item.
+   */
+  public function testBareMachineNameForListInputIsWrappedThenResolved(): void {
+    $this->createRoles();
+
+    $tool = $this->executeConfigEntityTool(['role' => 'editor', 'roles' => 'reviewer']);
+
+    $roles = $tool->getResult()->getContextValues()['roles'];
+    $this->assertSame(['reviewer'], array_map(fn(RoleInterface $role) => $role->id(), $roles));
+  }
+
+  /**
+   * Tests a JSON-encoded list of machine names for a list input.
+   *
+   * InputTypeCoercionSubscriber decodes the string and the recursive
+   * subscriber resolves each decoded item.
+   */
+  public function testJsonEncodedMachineNameListIsDecodedThenResolved(): void {
+    $this->createRoles();
+
+    $tool = $this->executeConfigEntityTool(['role' => 'editor', 'roles' => json_encode(['editor', 'reviewer'])]);
+
+    $roles = $tool->getResult()->getContextValues()['roles'];
+    $this->assertSame(['editor', 'reviewer'], array_map(fn(RoleInterface $role) => $role->id(), $roles));
+  }
+
+  /**
+   * Tests an empty string for an optional list of config entities.
+   *
+   * InputTypeCoercionSubscriber reads it as no value, so nothing is loaded.
+   */
+  public function testEmptyStringForOptionalListInputIsNoValue(): void {
+    $this->createRoles();
+
+    $tool = $this->executeConfigEntityTool(['role' => 'editor', 'roles' => '']);
+
+    $this->assertSame([], $tool->getResult()->getContextValues()['roles']);
+  }
+
+  /**
+   * Tests an unknown machine name is rejected as a wrong value.
+   */
+  public function testUnknownMachineNameIsRejected(): void {
+    $tool = $this->createConfigEntityTool();
+
+    $this->expectException(MachineNameNotFoundException::class);
+    $this->expectExceptionMessage('No user_role with the machine name "missing" exists.');
+    $tool->setInputValue('role', 'missing');
+    $tool->execute();
+  }
+
+  /**
+   * Creates the editor and reviewer roles.
+   */
+  private function createRoles(): void {
+    Role::create([
+      'id' => 'editor',
+      'label' => 'Editor',
+    ])->save();
+    Role::create([
+      'id' => 'reviewer',
+      'label' => 'Reviewer',
+    ])->save();
+  }
+
+  /**
+   * Executes config_entity_tool for an invoker that asks for handles.
+   *
+   * @param array $inputs
+   *   Input values keyed by input name.
+   *
+   * @return \Drupal\tool\Tool\ToolInterface
+   *   The executed tool.
+   */
+  private function executeConfigEntityTool(array $inputs): ToolInterface {
+    $tool = $this->createConfigEntityTool();
+    foreach ($inputs as $name => $value) {
+      $tool->setInputValue($name, $value);
+    }
+    $tool->execute();
+    $this->assertTrue($tool->getResultStatus(), (string) $tool->getResultMessage());
+    return $tool;
+  }
+
+  /**
+   * Creates config_entity_tool for an invoker that asks for handles.
+   */
+  private function createConfigEntityTool(): ToolInterface {
+    return $this->toolManager->createInstance(
+      'config_entity_tool',
+      [],
+      new Invoker('tool_test', InvokerCapability::EntitiesAsHandles),
+    );
   }
 
   /**

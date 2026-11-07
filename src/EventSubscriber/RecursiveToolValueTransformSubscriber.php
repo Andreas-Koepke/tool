@@ -219,9 +219,19 @@ final class RecursiveToolValueTransformSubscriber implements EventSubscriberInte
 
     if ($definition instanceof MapOutputDefinition) {
       foreach ($definition->getPropertyDefinitions() as $property_name => $property_definition) {
-        if (array_key_exists($property_name, $value)) {
-          $value[$property_name] = $this->dispatchOutputValue($parent_event, (string) $property_name, $property_definition, $value[$property_name]);
+        if (!array_key_exists($property_name, $value)) {
+          continue;
         }
+        // An optional property holding null is absent unless it carries
+        // null as a value, the same rule as for a top-level output
+        // (#3583043). A list item cannot be left out without moving the
+        // ones after it, so a null item is sent as is and validation
+        // decides.
+        if ($value[$property_name] === NULL && !$property_definition->isRequired() && !$property_definition->isNullable()) {
+          unset($value[$property_name]);
+          continue;
+        }
+        $value[$property_name] = $this->dispatchOutputValue($parent_event, (string) $property_name, $property_definition, $value[$property_name]);
       }
     }
 

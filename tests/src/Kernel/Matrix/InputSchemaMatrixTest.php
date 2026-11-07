@@ -104,7 +104,7 @@ class InputSchemaMatrixTest extends KernelTestBase {
     yield 'timestamp documents its wire format per path' => ['plain_timestamp'];
     yield 'DateTime marker emits date-time format' => ['datetime_full'];
     yield 'DateOnly marker emits date format' => ['datetime_date'];
-    yield 'unmarked datetime format differs per path' => ['datetime_bare'];
+    yield 'unmarked datetime advertises date-time and notes the bare date' => ['datetime_bare'];
     yield 'string choices emit enum' => ['enum_string'];
     yield 'integer choices emit enum' => ['enum_integer'];
     yield 'multiple scalar wraps items in array' => ['multi_string'];
@@ -186,9 +186,9 @@ class InputSchemaMatrixTest extends KernelTestBase {
       ],
       'plain_timestamp' => static::isCoreSchemaPath()
         ? [
-          'type' => ['string', 'null'],
+          'type' => ['string', 'integer', 'null'],
           'format' => 'date-time',
-          'description' => 'An optional timestamp input.',
+          'description' => 'An optional timestamp input. An RFC 3339 date-time or a Unix timestamp in seconds.',
           'title' => 'Plain timestamp',
         ]
         : [
@@ -208,16 +208,14 @@ class InputSchemaMatrixTest extends KernelTestBase {
         'description' => 'A date-only input.',
         'title' => 'Datetime date',
       ],
-      // @todo The two paths disagree for an unmarked datetime: core's
-      // DateTimeIso8601Normalizer says 'date' (its date-only field case) while
-      // the legacy path says 'date-time', and the coercion subscriber re-emits
-      // parsable values as full ISO 8601. The core-path 'date' advertisement
-      // undersells what the input accepts; pinned here so a deliberate fix
-      // shows up as a wire-contract change.
+      // An unmarked datetime accepts an RFC 3339 date-time and a bare date,
+      // so both formats are offered on both paths: a gate that checks
+      // `format` would otherwise turn the bare date away, and core's own
+      // `date` alone would stop a client sending the time it can (#3583005).
       'datetime_bare' => [
         'type' => ['string', 'null'],
-        'format' => static::isCoreSchemaPath() ? 'date' : 'date-time',
-        'description' => 'A datetime input without a format marker.',
+        'anyOf' => [['format' => 'date-time'], ['format' => 'date']],
+        'description' => 'A datetime input without a format marker. An RFC 3339 date-time, or a date alone as YYYY-MM-DD.',
         'title' => 'Datetime bare',
       ],
       'enum_string' => static::nullableScalar('string') + [

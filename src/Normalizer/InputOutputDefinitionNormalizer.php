@@ -225,25 +225,53 @@ class InputOutputDefinitionNormalizer extends ComplexDataNormalizer {
         ];
         $type_note = 'A decimal number formatted as a string.';
       }
-      // On the legacy path timestamps stay integers; core (11.1+) already
-      // describes them as RFC 3339 date-time strings.
-      elseif ($this->getDataDefinition($object)->getDataType() === 'timestamp' && ($schema['type'] ?? NULL) === 'integer') {
-        $type_note = 'A Unix timestamp in seconds.';
+      // The legacy path keeps integer seconds; core (11.1+) describes a
+      // timestamp as an RFC 3339 date-time string. The coercion subscriber
+      // accepts integer seconds - the most natural spelling - either way, so
+      // on the core path widen the advertised input type to accept it too; a
+      // strict invoker (the MCP bridge validates arguments against the
+      // schema) otherwise rejects a bare integer at the gate. JSON Schema
+      // applies `format` to string instances only, so the union keeps the
+      // date-time annotation valid (#3583005). An output is not widened: the
+      // output transform sends the string core describes, so its schema stays
+      // core's, and the note names integer seconds only where they occur.
+      elseif ($this->getDataDefinition($object)->getDataType() === 'timestamp') {
+        if (($schema['type'] ?? NULL) === 'string' && !$object instanceof OutputDefinitionInterface) {
+          $schema['type'] = ['string', 'integer'];
+        }
+        $types = (array) ($schema['type'] ?? []);
+        if (in_array('integer', $types, TRUE)) {
+          $type_note = in_array('string', $types, TRUE)
+            ? 'An RFC 3339 date-time or a Unix timestamp in seconds.'
+            : 'A Unix timestamp in seconds.';
+        }
       }
-      // Core's DateTimeIso8601Normalizer schema says `date` (its date-only
-      // field case), but bare typed data normalizes to RFC 3339 date-time
-      // strings, which is what tool inputs and outputs carry.
+      // A marker constraint says which datetime flavor the definition takes,
+      // so the schema names that format. Without one the input coercion
+      // subscriber accepts an RFC 3339 date-time, which it re-emits in
+      // canonical form, and a bare Y-m-d date, which it leaves untouched, so
+      // the schema offers both formats: a strict invoker (the MCP bridge
+      // validates arguments against the schema) checks `format`, and naming
+      // only the canonical date-time turned the bare date away at the gate.
+      // Core's DateTimeIso8601Normalizer would say `date` alone, its
+      // date-only field case, which a client would follow and never send
+      // the time it can (#3583005). An unmarked output promises the same
+      // two shapes: the output transform sends a datetime in storage format
+      // as RFC 3339 and leaves a bare date as it is, so neither a datetime
+      // nor a date a tool returns breaks the schema, and no date gains a
+      // time it never had (#3583105).
       elseif ($this->getDataDefinition($object)->getDataType() === 'datetime_iso8601') {
-        // Only emit a format when the definition explicitly declares which
-        // datetime flavor it is via a marker constraint. This allows
-        // FieldSetValue (or any tool) to signal date-only vs full datetime
-        // based on the field's settings, without the normalizer guessing.
         $constraints = $object->getConstraints();
         if (array_key_exists('DateOnly', $constraints)) {
           $schema['format'] = 'date';
         }
         elseif (array_key_exists('DateTime', $constraints)) {
           $schema['format'] = 'date-time';
+        }
+        else {
+          unset($schema['format']);
+          $schema['anyOf'] = [['format' => 'date-time'], ['format' => 'date']];
+          $type_note = 'An RFC 3339 date-time, or a date alone as YYYY-MM-DD.';
         }
       }
       if ($default_value = $object->getDefaultValue()) {
@@ -288,9 +316,13 @@ class InputOutputDefinitionNormalizer extends ComplexDataNormalizer {
         ? $schema['description'] . ' ' . $type_note
         : $type_note;
     }
-    if (!$object->isRequired()) {
-      // An optional input may usually also be null, but NotNull (and
-      // NotBlank without allowNull, which also rejects null) means the input
+    // An output says on its own whether null is a value it carries; an
+    // input may be sent as null when it is optional, meaning the default
+    // (#3583043).
+    $nullable = $object instanceof OutputDefinitionInterface ? $object->isNullable() : !$object->isRequired();
+    if ($nullable) {
+      // A nullable value may usually also be null, but NotNull (and
+      // NotBlank without allowNull, which also rejects null) means the value
       // may be omitted yet must not be null — advertising null would invite
       // guaranteed validation failures. A multiple's constraints bind its
       // items, so only its list-level share may speak for the array
@@ -307,8 +339,19 @@ class InputOutputDefinitionNormalizer extends ComplexDataNormalizer {
         if (isset($schema['type']) && is_string($schema['type'])) {
           $schema['type'] = [$schema['type'], 'null'];
         }
+        elseif (isset($schema['type']) && is_array($schema['type']) && !in_array('null', $schema['type'], TRUE)) {
+          // A union type (such as a timestamp's string/integer) gains the
+          // null branch too, so optional handling stays uniform (#3583005).
+          $schema['type'][] = 'null';
+        }
         $schema = $this->allowNullValue($schema);
       }
+    }
+    elseif ($object instanceof OutputDefinitionInterface) {
+      // An output that does not carry null never advertises it: typed data
+      // offers a null branch for an optional value, and the author did not
+      // declare the output nullable (#3583043).
+      $schema = $this->removeNullBranch($schema);
     }
     return $schema;
   }

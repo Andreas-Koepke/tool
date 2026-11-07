@@ -120,6 +120,41 @@ final class TypedMethodDescriber {
   ) {}
 
   /**
+   * Builds the definition exposed by the public value object describer.
+   *
+   * @param class-string $class
+   *   The value object class or interface.
+   * @param array<int|string, mixed> $members
+   *   The member selection.
+   *
+   * @return \Drupal\tool\TypedData\OutputDefinitionInterface
+   *   The object's output definition.
+   *
+   * @throws \InvalidArgumentException
+   *   When the class or selection cannot be described.
+   *
+   * @see \Drupal\tool\Tool\Method\ValueObjectDescriber::describe()
+   */
+  public function describeValueObject(string $class, array $members = []): OutputDefinitionInterface {
+    $class = ltrim($class, '\\');
+    if (ValueObject::isOpaque($class)) {
+      throw new \InvalidArgumentException(sprintf('%s is not a value object class or interface that can be described.', $class));
+    }
+    try {
+      self::rejectNestedOmitWhenNull($members, FALSE, $class, '');
+      $label = self::humanize((new \ReflectionClass($class))->getShortName());
+      $definition = $this->valueObjectOutput($class, $label, '', TRUE, FALSE, [], $members, '', $class);
+    }
+    catch (InvalidPluginDefinitionException | \InvalidArgumentException $e) {
+      throw new \InvalidArgumentException(sprintf('Cannot describe value object %s: %s', $class, $e->getMessage()), 0, $e);
+    }
+    if ($definition === NULL) {
+      throw new \InvalidArgumentException(sprintf('%s has no member marked #[ToolProperty]. Mark the members to describe or select them explicitly.', $class));
+    }
+    return $definition;
+  }
+
+  /**
    * Describes a typed method as tool inputs, outputs, and a signature.
    *
    * The shared core of both discovery paths: a service method behind
@@ -751,16 +786,18 @@ final class TypedMethodDescriber {
         if ($parsed->kind === DocType::NAMED && in_array($parsed->name, ['void', 'never'], TRUE)) {
           return [];
         }
-        $required = !$parsed->nullable && !($method->getReturnType()?->allowsNull() ?? FALSE);
-        return [$attribute->name => $this->refinedOutput($attribute, $parsed, $label, $description, $required, $where, $tool_id)];
+        // A nullable return is always sent and holds null when there is no
+        // value: present, and nullable (#3583043).
+        $nullable = $parsed->nullable || ($method->getReturnType()?->allowsNull() ?? FALSE);
+        return [$attribute->name => self::nullable($this->refinedOutput($attribute, $parsed, $label, $description, TRUE, $where, $tool_id), $nullable)];
       }
     }
 
     $native = $method->getReturnType();
     if ($attribute->data_type === NULL && $native instanceof \ReflectionNamedType && !$native->isBuiltin()) {
-      $value_object = $this->valueObjectOutput($native->getName(), $label, $description, !$native->allowsNull(), $attribute->multiple ?? FALSE, [], $attribute->members, $tool_id, $where);
+      $value_object = $this->valueObjectOutput($native->getName(), $label, $description, TRUE, $attribute->multiple ?? FALSE, [], $attribute->members, $tool_id, $where);
       if ($value_object !== NULL) {
-        return [$attribute->name => $value_object];
+        return [$attribute->name => self::nullable($value_object, $native->allowsNull())];
       }
     }
 
@@ -777,14 +814,14 @@ final class TypedMethodDescriber {
     $this->rejectMembers($attribute, $where, $tool_id, $attribute->data_type === NULL ? 'the output is not a value object or a list of them' : 'a data_type replaces the inferred type');
 
     return [
-      $attribute->name => $this->outputDefinition(
+      $attribute->name => self::nullable($this->outputDefinition(
         $attribute->data_type ?? $inferred['data_type'],
         $label,
         $description,
-        $inferred['required'] ?? TRUE,
+        TRUE,
         $attribute->multiple ?? $inferred['multiple'] ?? FALSE,
         ($attribute->data_type === NULL ? ($inferred['constraints'] ?? []) : []) + self::mediaTypeConstraint($attribute->media_type),
-      ),
+      ), $inferred['nullable'] ?? FALSE),
     ];
   }
 
@@ -845,10 +882,12 @@ final class TypedMethodDescriber {
 
     $outputs = [];
     foreach ($shape->properties as $key => $property) {
-      $required = !$property['optional'] && !$property['type']->nullable;
+      // "key?:" is an optional key; a nullable type is a key that is always
+      // present and may hold null (#3583043).
+      $required = !$property['optional'];
       $attribute = $refinements[$key] ?? NULL;
       if ($attribute === NULL) {
-        $outputs[$key] = $this->outputFromDocType($property['type'], self::humanize($key), '', $required, $where, $tool_id);
+        $outputs[$key] = self::nullable($this->outputFromDocType($property['type'], self::humanize($key), '', $required, $where, $tool_id), $property['type']->nullable);
       }
       elseif ($attribute->definition !== NULL) {
         $this->rejectMembers($attribute, $where, $tool_id, 'a complete definition replaces inference');
@@ -859,7 +898,7 @@ final class TypedMethodDescriber {
         $outputs[$key] = $this->configOutput($attribute, $where, $tool_id);
       }
       else {
-        $outputs[$key] = $this->refinedOutput($attribute, $property['type'], $attribute->label ?? self::humanize($key), $attribute->description ?? '', $required, $where, $tool_id);
+        $outputs[$key] = self::nullable($this->refinedOutput($attribute, $property['type'], $attribute->label ?? self::humanize($key), $attribute->description ?? '', $required, $where, $tool_id), $property['type']->nullable);
       }
     }
     return $outputs;
@@ -958,7 +997,7 @@ final class TypedMethodDescriber {
       case DocType::SHAPE:
         $properties = [];
         foreach ($type->properties as $key => $property) {
-          $properties[$key] = $this->outputFromDocType($property['type'], self::humanize($key), '', !$property['optional'] && !$property['type']->nullable, $where, $tool_id, [], $ancestors, $selecting_tool_id);
+          $properties[$key] = self::nullable($this->outputFromDocType($property['type'], self::humanize($key), '', !$property['optional'], $where, $tool_id, [], $ancestors, $selecting_tool_id), $property['type']->nullable);
         }
         return new MapOutputDefinition($label, $description, $required, FALSE, NULL, [], $properties);
 
@@ -975,7 +1014,7 @@ final class TypedMethodDescriber {
         if ($item->kind === DocType::SHAPE || $item->kind === DocType::MAP) {
           return self::withMultiple($this->outputFromDocType($item, $label, $description, $required, $where, $tool_id, [], $ancestors, $selecting_tool_id), TRUE);
         }
-        $item_definition = $this->outputFromDocType($item, new TranslatableMarkup('Item'), '', TRUE, $where, $tool_id, [], $ancestors, $selecting_tool_id);
+        $item_definition = self::nullable($this->outputFromDocType($item, new TranslatableMarkup('Item'), '', TRUE, $where, $tool_id, [], $ancestors, $selecting_tool_id), $item->nullable);
         return new ListOutputDefinition($label, $description, $required, item_definition: $item_definition);
 
       default:
@@ -1076,6 +1115,9 @@ final class TypedMethodDescriber {
       $found = ValueObject::members(new \ReflectionClass($class), $members === [] ? NULL : array_keys($member_overrides));
     }
     catch (\InvalidArgumentException $e) {
+      if ($tool_id === '') {
+        throw $e;
+      }
       throw new InvalidPluginDefinitionException($tool_id, sprintf('The members of #[ToolOutput] on %s (tool "%s") do not match the class: %s', $where, $tool_id, $e->getMessage()), 0, $e);
     }
     $properties = [];
@@ -1112,7 +1154,7 @@ final class TypedMethodDescriber {
         $overrides[$entry->name] = $entry;
       }
       else {
-        throw new InvalidPluginDefinitionException($tool_id, sprintf('Each entry of a members list on %s (tool "%s") is a member name, a ToolProperty whose name says which member it refines, or a member name keyed to a non-empty list of its own members.', $where, $tool_id));
+        throw new InvalidPluginDefinitionException($tool_id, sprintf('Each entry of a members list on %s is a member name, a ToolProperty whose name says which member it refines, or a member name keyed to a non-empty list of its own members.', self::selectionContext($where, $tool_id)));
       }
     }
     return $overrides;
@@ -1139,9 +1181,16 @@ final class TypedMethodDescriber {
         self::rejectNestedOmitWhenNull($entry, TRUE, $where, $tool_id);
       }
       elseif ($nested && $entry instanceof ToolProperty && $entry->omit_when_null) {
-        throw new InvalidPluginDefinitionException($tool_id, sprintf('The members list on %s (tool "%s") sets omit_when_null on the nested member %s. Only the output\'s own members can be left out at the call site; mark the nested class\'s member instead.', $where, $tool_id, $entry->name));
+        throw new InvalidPluginDefinitionException($tool_id, sprintf('The members list on %s sets omit_when_null on the nested member %s. Only the output\'s own members can be left out at the call site; mark the nested class\'s member instead.', self::selectionContext($where, $tool_id), $entry->name));
       }
     }
+  }
+
+  /**
+   * Names a selection's location, including a tool ID when there is one.
+   */
+  private static function selectionContext(string $where, string $tool_id): string {
+    return $tool_id === '' ? $where : sprintf('%s (tool "%s")', $where, $tool_id);
   }
 
   /**
@@ -1200,21 +1249,26 @@ final class TypedMethodDescriber {
     $label = $attribute?->label ?? self::humanize($name);
     $description = $attribute?->description ?? $member->description;
     $where = "member $name of $class";
-    if ($attribute?->omit_when_null && $this->memberIsRequired($member, $where, $class)) {
+    if ($attribute?->omit_when_null && !$this->memberAllowsNull($member, $where, $class)) {
       throw new InvalidPluginDefinitionException($class, sprintf('The %s is marked omit_when_null, but its type does not allow NULL, so there is never anything to omit.', $where));
     }
+    // A member whose type allows NULL is always sent, holding null when
+    // there is no value, unless omit_when_null leaves the key out instead:
+    // then it is optional and never holds null (#3583043).
+    $omitted = (bool) $attribute?->omit_when_null;
+    $nullable = $this->memberAllowsNull($member, $where, $class) && !$omitted;
+    $required = !$omitted;
 
     if ($members !== [] && !$this->memberHoldsValueObject($member, $attribute, $where, $class)) {
-      throw new InvalidPluginDefinitionException($tool_id, sprintf('The members selected for the %s (tool "%s") have nothing to select from: it does not hold a value object or a list of them.', $where, $tool_id));
+      throw new InvalidPluginDefinitionException($tool_id, sprintf('The members selected for the %s have nothing to select from: it does not hold a value object or a list of them.', self::selectionContext($where, $tool_id)));
     }
     if ($attribute?->data_type !== NULL) {
-      $definition = $this->outputDefinition($attribute->data_type, $label, $description, $this->memberIsRequired($member, $where, $class), $attribute->multiple ?? FALSE, ($attribute->constraints ?? []) + self::mediaTypeConstraint($attribute->media_type));
-      return $this->withExample($definition, $attribute);
+      $definition = $this->outputDefinition($attribute->data_type, $label, $description, $required, $attribute->multiple ?? FALSE, ($attribute->constraints ?? []) + self::mediaTypeConstraint($attribute->media_type));
+      return $this->withExample(self::nullable($definition, $nullable), $attribute);
     }
 
     $native = $member->type;
     if ($native instanceof \ReflectionNamedType && $native->getName() !== 'array') {
-      $required = !$native->allowsNull();
       $definition = $native->isBuiltin()
         ? $this->outputForType($native->getName(), TRUE, $label, $description, $required, FALSE)
         : ($this->valueObjectOutput($native->getName(), $label, $description, $required, FALSE, $ancestors, $members, $tool_id, $where)
@@ -1222,14 +1276,13 @@ final class TypedMethodDescriber {
     }
     elseif ($member->docType !== NULL) {
       $parsed = $this->parseDocType($member->docType, $where, $class);
-      $required = !$parsed->nullable && $this->memberIsRequired($member, $where, $class);
       $definition = $this->outputFromDocType($parsed, $label, $description, $required, $where, $class, $members, $ancestors, $tool_id);
     }
     else {
-      $definition = new OutputDefinition('any', $label, $description);
+      $definition = new OutputDefinition('any', $label, $description, $required);
     }
     self::addConstraints($definition, ($attribute?->constraints ?? []) + self::mediaTypeConstraint($attribute?->media_type));
-    return $this->withExample(self::withMultiple($definition, $attribute?->multiple), $attribute);
+    return $this->withExample(self::nullable(self::withMultiple($definition, $attribute?->multiple), $nullable), $attribute);
   }
 
   /**
@@ -1243,28 +1296,32 @@ final class TypedMethodDescriber {
   }
 
   /**
-   * Whether a member's type rules out NULL.
+   * Whether a member's type allows NULL.
    *
-   * This is nullability, not key presence. JSON Schema's required means the
-   * key is present, and a nullable member without omit_when_null always
-   * sends its key. Output definitions carry one flag for both, so such a
-   * member is published as optional and [T, null] when it should be
-   * required and [T, null].
-   *
-   * A data_type refinement changes what the value is, not whether it may be
-   * NULL, so the nullability still comes from the member's own type.
-   *
-   * @todo Split key presence from nullability in output definitions in
-   *   https://git.drupalcode.org/project/tool/-/work_items/3583043.
+   * This is nullability, not key presence: a nullable member without
+   * omit_when_null always sends its key and is published as required and
+   * nullable (#3583043). A data_type refinement changes what the value is,
+   * not whether it may be NULL, so the nullability still comes from the
+   * member's own type.
    */
-  private function memberIsRequired(ValueObjectMember $member, string $where, string $class): bool {
+  private function memberAllowsNull(ValueObjectMember $member, string $where, string $class): bool {
     if ($member->type !== NULL) {
-      return !$member->type->allowsNull();
+      return $member->type->allowsNull();
     }
     if ($member->docType !== NULL) {
-      return !$this->parseDocType($member->docType, $where, $class)->nullable;
+      return $this->parseDocType($member->docType, $where, $class)->nullable;
     }
-    return TRUE;
+    return FALSE;
+  }
+
+  /**
+   * Marks an output definition nullable when its source type allows NULL.
+   */
+  private static function nullable(OutputDefinitionInterface $definition, bool $nullable): OutputDefinitionInterface {
+    if ($nullable) {
+      $definition->setNullable();
+    }
+    return $definition;
   }
 
   /**
@@ -1285,7 +1342,7 @@ final class TypedMethodDescriber {
    *
    * Docblock return types are handled by returnDocType() before this runs.
    *
-   * @return array{data_type: string, constraints: array, required: bool, multiple: bool}|null
+   * @return array{data_type: string, constraints: array, nullable: bool, multiple: bool}|null
    *   The inferred type, or NULL when the method returns nothing.
    */
   private function inferReturn(\ReflectionMethod $method): ?array {
@@ -1301,11 +1358,11 @@ final class TypedMethodDescriber {
       return [
         'data_type' => $info['data_type'],
         'constraints' => $info['constraints'],
-        'required' => !$type->allowsNull(),
+        'nullable' => $type->allowsNull(),
         'multiple' => FALSE,
       ];
     }
-    return ['data_type' => 'any', 'constraints' => [], 'required' => !$type->allowsNull(), 'multiple' => FALSE];
+    return ['data_type' => 'any', 'constraints' => [], 'nullable' => $type->allowsNull(), 'multiple' => FALSE];
   }
 
   /**

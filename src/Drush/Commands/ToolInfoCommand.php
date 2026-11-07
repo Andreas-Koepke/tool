@@ -11,6 +11,8 @@ use Drupal\tool\Drush\RequirementStatus;
 use Drupal\tool\Normalizer\ToolDefinitionSerializer;
 use Drupal\tool\Tool\ToolDefinition;
 use Drupal\tool\Tool\ToolManager;
+use Drupal\tool\TypedData\InputDefinitionInterface;
+use Drupal\tool\TypedData\ListInputDefinition;
 use Drupal\user\PermissionHandlerInterface;
 use Drush\Attributes\Argument;
 use Drush\Attributes\Command;
@@ -291,9 +293,7 @@ final class ToolInfoCommand extends DrushCommands {
 
     if ($schemas !== NULL) {
       $data['input_schema'] = $schemas['input'];
-      // The output schemas are keyed by name too, so they need the same
-      // treatment as the outputs map.
-      $data['output_schema'] = $schemas['output'] ?: new \ArrayObject();
+      $data['output_schema'] = $schemas['output'];
     }
 
     $this->output()->writeln(Json::encode($data));
@@ -310,8 +310,8 @@ final class ToolInfoCommand extends DrushCommands {
    *   The tool plugin ID.
    *
    * @return array{input: array, output: array}|null
-   *   The input object schema and the output schemas keyed by name, or NULL
-   *   when the tool cannot be instantiated.
+   *   The input and output object schemas, or NULL when the tool cannot be
+   *   instantiated.
    */
   private function buildSchemas(string $tool_id): ?array {
     try {
@@ -324,7 +324,7 @@ final class ToolInfoCommand extends DrushCommands {
     }
     return [
       'input' => $this->definitionSerializer->normalizeInputSchema($tool, include_locked: TRUE),
-      'output' => $this->definitionSerializer->normalizeOutputDefinitions($tool),
+      'output' => $this->definitionSerializer->normalizeOutputSchema($tool),
     ];
   }
 
@@ -591,7 +591,7 @@ final class ToolInfoCommand extends DrushCommands {
     $exampleInputs = [];
     foreach ($inputDefinitions as $name => $inputDef) {
       /** @var string $name */
-      $exampleInputs[$name] = $this->getExampleValue($inputDef->getDataType(), $name);
+      $exampleInputs[$name] = $this->getExampleValue($inputDef, $name);
     }
 
     $jsonInput = Json::encode($exampleInputs);
@@ -599,17 +599,27 @@ final class ToolInfoCommand extends DrushCommands {
   }
 
   /**
-   * Get an example value for a data type.
+   * Get a declared example value or a fallback for an input definition.
    *
-   * @param string $dataType
-   *   The data type.
+   * @param \Drupal\tool\TypedData\InputDefinitionInterface $definition
+   *   The input definition.
    * @param string $name
    *   The input name.
    *
    * @return mixed
    *   Example value.
    */
-  private function getExampleValue(string $dataType, string $name): mixed {
+  private function getExampleValue(InputDefinitionInterface $definition, string $name): mixed {
+    $examples = $definition->getExamples();
+    if ($examples !== []) {
+      return reset($examples);
+    }
+
+    if ($definition instanceof ListInputDefinition) {
+      return [$this->getExampleValue($definition->getItemDefinition(), $name)];
+    }
+
+    $dataType = $definition->getDataType();
     return match ($dataType) {
       'email' => 'example@example.com',
       'string', 'text' => "example_$name",

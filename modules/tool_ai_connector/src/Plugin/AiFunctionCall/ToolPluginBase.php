@@ -5,12 +5,15 @@ namespace Drupal\tool_ai_connector\Plugin\AiFunctionCall;
 use Drupal\Component\Plugin\Exception\ContextException;
 use Drupal\Component\Render\PlainTextOutput;
 use Drupal\Core\Plugin\Context\Context;
+use Drupal\Core\Logger\LoggerChannelInterface;
 use Drupal\Core\Plugin\Context\ContextDefinitionInterface;
 use Drupal\Core\Session\AccountProxyInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\Core\Utility\Error;
 use Drupal\ai\Attribute\FunctionCall;
 use Drupal\ai\Base\FunctionCallBase;
 use Drupal\ai\OperationType\Chat\Tools\ToolsFunctionInput;
+use Drupal\ai\OperationType\Chat\Tools\ToolsFunctionOutput;
 use Drupal\ai\Service\FunctionCalling\FunctionCallInterface;
 use Drupal\ai\Service\FunctionCalling\StructuredExecutableFunctionCallInterface;
 use Drupal\tool\FailureCategory;
@@ -18,9 +21,10 @@ use Drupal\tool\Normalizer\ToolDefinitionSerializer;
 use Drupal\tool\Tool\ToolInterface;
 use Drupal\tool\Tool\ToolManager;
 use Drupal\tool\Tool\ToolRunner;
+use Drupal\tool\ToolMessages;
 use Drupal\tool\TypedData\InputDefinitionInterface;
 use Drupal\tool_ai_connector\Context\ToolContextDefinition;
-use Drupal\tool_ai_connector\Context\ToolContextDefinitionInterface;
+use Drupal\tool_ai_connector\Context\ToolEntityContextDefinition;
 use Drupal\tool_ai_connector\Plugin\AiFunctionCall\Derivative\ToolPluginDeriver;
 use Drupal\tool_ai_connector\SchemaToolsPropertyConverter;
 use Drupal\tool_ai_connector\ToolAiConnectorInvoker;
@@ -70,7 +74,7 @@ final class ToolPluginBase extends FunctionCallBase implements StructuredExecuta
   /**
    * Context definition adapters keyed by input name.
    *
-   * @var array<string, \Drupal\Core\Plugin\Context\ContextDefinitionInterface&\Drupal\tool_ai_connector\Context\ToolContextDefinitionInterface>
+   * @var array<string, \Drupal\tool_ai_connector\Context\ToolContextDefinition|\Drupal\tool_ai_connector\Context\ToolEntityContextDefinition>
    */
   protected array $adaptedContextDefinitions = [];
 
@@ -137,6 +141,13 @@ final class ToolPluginBase extends FunctionCallBase implements StructuredExecuta
   protected ToolRunner $toolRunner;
 
   /**
+   * The tool logger channel.
+   *
+   * @var \Drupal\Core\Logger\LoggerChannelInterface
+   */
+  protected LoggerChannelInterface $toolLogger;
+
+  /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition): FunctionCallInterface|static {
@@ -151,6 +162,7 @@ final class ToolPluginBase extends FunctionCallBase implements StructuredExecuta
     $instance->schemaToolsPropertyConverter = $container->get('tool_ai_connector.schema_tools_property_converter');
     $instance->currentUser = $container->get('current_user');
     $instance->toolRunner = $container->get('tool.runner');
+    $instance->toolLogger = $container->get('logger.channel.tool');
     return $instance;
   }
 
@@ -174,13 +186,8 @@ final class ToolPluginBase extends FunctionCallBase implements StructuredExecuta
     $this->structuredOutputOverride = NULL;
     $this->stringOutput = '';
 
-    // Only values matching declared input definitions are forwarded.
-    $values = [];
-    foreach (array_keys($this->getPluginInstance()->getInputDefinitions()) as $name) {
-      if (array_key_exists($name, $this->values)) {
-        $values[$name] = $this->unescapePropertyKeys($this->values[$name]);
-      }
-    }
+    // Every name is forwarded; the runner rejects undeclared and locked ones.
+    $values = array_map($this->unescapePropertyKeys(...), $this->values);
 
     try {
       // The runner owns the sequence (#3583078): the declared permission
@@ -195,15 +202,12 @@ final class ToolPluginBase extends FunctionCallBase implements StructuredExecuta
         invoker: ToolAiConnectorInvoker::create(),
       );
     }
-    catch (\Exception $e) {
-      // Input-shaped exceptions never reach here - the runner categorizes
-      // them into the result. What escapes is a bug in the pipeline (for
-      // example the output transforms), not in the tool's business logic
-      // or the model's arguments.
-      $this->recordFailure(
-        new TranslatableMarkup('Tool plugin execution failed: @message', ['@message' => $e->getMessage()]),
-        FailureCategory::Runtime,
-      );
+    catch (\Throwable $e) {
+      // The runner catches everything before and during execute(). What gets
+      // here is a bug after it, for example in the output transforms: log it
+      // and give the model only the type.
+      Error::logException($this->toolLogger, $e);
+      $this->recordFailure(ToolMessages::unexpectedFailure($e), FailureCategory::Runtime);
       return;
     }
 
@@ -228,9 +232,11 @@ final class ToolPluginBase extends FunctionCallBase implements StructuredExecuta
     // entities, not handle strings); an explicit NULL reads as the
     // definition default rather than a typed-data empty shape. Each input
     // is read on its own: a required input that cannot resolve mirrors as
-    // a value-less context, and validation already reported it.
-    foreach (array_keys($values) as $name) {
-      $context_definition = ToolContextDefinition::fromToolDefinition($invocation->getInputDefinitions()[$name]);
+    // a value-less context, and validation already reported it. Undeclared
+    // and locked names have no definition here and are skipped.
+    $definitions = $invocation->getInputDefinitions();
+    foreach (array_keys(array_intersect_key($values, $definitions)) as $name) {
+      $context_definition = ToolContextDefinition::fromToolDefinition($definitions[$name]);
       try {
         $context_value = $invocation->getInputValue($name);
       }
@@ -492,6 +498,18 @@ final class ToolPluginBase extends FunctionCallBase implements StructuredExecuta
   }
 
   /**
+   * {@inheritdoc}
+   *
+   * Sets every argument, so the runner can reject undeclared and locked
+   * names (#3582994). The __colon__ unescape mirrors the parent's.
+   */
+  public function populateValues(ToolsFunctionOutput $output) {
+    foreach ($output->getArguments() as $argument) {
+      $this->setContextValue(str_replace('__colon__', ':', $argument->getName()), $argument->getValue());
+    }
+  }
+
+  /**
    * Gets or lazily creates the wrapped Tool plugin instance.
    *
    * The derivative ID maps 1:1 to a Tool plugin ID. The invoker is set so
@@ -533,7 +551,7 @@ final class ToolPluginBase extends FunctionCallBase implements StructuredExecuta
     $tool = $this->getPluginInstance();
     foreach ($this->contextDefinitionOverrides as $name => $definition) {
       $target = $definition;
-      if ($definition instanceof ToolContextDefinitionInterface) {
+      if ($definition instanceof ToolContextDefinition || $definition instanceof ToolEntityContextDefinition) {
         // An override cloned from one of this class's adapters - the ai
         // module does this to pin values or change the required flag -
         // carries the original tool definition. toToolDefinition() rebuilds

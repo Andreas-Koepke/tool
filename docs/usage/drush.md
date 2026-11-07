@@ -182,7 +182,7 @@ gives, when it gives one:
 
 ```text
 Invalid input:
-recipient: This value should not be null.
+recipient: This input is required.
 Access denied for tool send_email. The 'send emails' permission is required.
 ```
 
@@ -215,10 +215,10 @@ The error types are:
 - `access_denied`: the account lacks the tool's declared permission (reported
   before the inputs are processed), or may not run the tool with these
   inputs.
-- `execution_failed`: `execute()` threw. `ToolBase` turns anything
-  `doExecute()` throws into a failed result, so with it this only happens when
-  the result holds an output value its output definition cannot store: a bug
-  in the tool, not in the call.
+- `execution_failed`: a bug, not a problem with the call. An input transform,
+  refiner, validator or access check threw before `execute()`, or the result
+  holds an output value its output definition cannot store. `error` names only
+  the exception class; the full error is in the site log.
 
 A tool that runs and reports its own failure is a result, not an error: that
 document has `success` `false`, the tool's `message`, and no `error_type`. An

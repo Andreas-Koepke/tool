@@ -162,7 +162,7 @@ class LockedConfigurationInputTest extends KernelTestBase {
       $this->fail('An unknown input name must throw.');
     }
     catch (InputException $e) {
-      $this->assertSame('This input is not defined for the tool.', $e->getMessage());
+      $this->assertSame('This input is not defined for the tool. It takes name.', $e->getMessage());
       $this->assertSame(['nonexistent'], $e->getInputNames());
     }
   }

@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\tool\Kernel\Drush;
 
+use Drupal\node\Entity\Node;
+use Drupal\node\Entity\NodeType;
+use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\tool\Drush\Commands\ToolRunCommand;
 use Drupal\tool\Event\ToolInputTransformEvent;
 use Drupal\user\Entity\Role;
@@ -20,6 +23,23 @@ use Symfony\Component\Console\Output\BufferedOutput;
  */
 #[RunTestsInSeparateProcesses]
 class ToolRunCommandTest extends DrushCommandTestBase {
+
+  use UserCreationTrait;
+
+  /**
+   * {@inheritdoc}
+   */
+  protected static $modules = [
+    'tool',
+    'tool_test',
+    'user',
+    // The entity label case runs a tool that returns nodes; "access content"
+    // is defined by system.
+    'system',
+    'node',
+    'field',
+    'text',
+  ];
 
   /**
    * {@inheritdoc}
@@ -55,9 +75,54 @@ class ToolRunCommandTest extends DrushCommandTestBase {
       $this->toolManager,
       $this->container->get('entity_type.manager'),
       $this->container->get('tool.runner'),
+      $this->container->get('tool.entity_handle_transformer'),
+      $this->container->get('logger.channel.tool'),
     );
     $this->configureCommand($command, $input, $output);
     return $command;
+  }
+
+  /**
+   * Tests an entity reference carries a label only the run-as account sees.
+   *
+   * The command prints after the run, so the label is checked for the
+   * account the tool ran as, with the entity's view label operation.
+   */
+  public function testEntityReferenceLabelFollowsTheRunAsAccount(): void {
+    $this->installEntitySchema('node');
+    $this->installSchema('node', ['node_access']);
+    NodeType::create(['type' => 'article', 'name' => 'Article'])->save();
+    $author = $this->createUser(['access content']);
+    $reader = $this->createUser(['access content']);
+    foreach (['Published title' => 1, 'Unpublished title' => 0] as $title => $status) {
+      Node::create(['type' => 'article', 'title' => $title, 'uid' => $author->id(), 'status' => $status])->save();
+    }
+
+    $input = new ArrayInput([]);
+    $output = new BufferedOutput();
+    $command = $this->createCommand($input, $output);
+
+    $command->runTool('entity_list_output_tool', ['input' => ['{"count":2}'], 'json' => TRUE, 'uid' => $reader->id()]);
+    $entities = json_decode($output->fetch(), TRUE)['outputs']['entities'];
+    $this->assertSame(['Published title', NULL], array_column($entities, 'label'));
+    $this->assertCount(2, array_filter(array_column($entities, 'id')), 'Both references keep their identity.');
+
+    $command->runTool('entity_list_output_tool', ['input' => ['{"count":2}'], 'json' => FALSE, 'uid' => $reader->id()]);
+    $content = $output->fetch();
+    $this->assertStringContainsString('"label":"Published title"', $content);
+    $this->assertStringNotContainsString('Unpublished title', $content);
+
+    $command->runTool('entity_list_output_tool', ['input' => ['{"count":2}'], 'json' => TRUE, 'uid' => 1]);
+    $entities = json_decode($output->fetch(), TRUE)['outputs']['entities'];
+    $this->assertSame(['Published title', 'Unpublished title'], array_column($entities, 'label'));
+
+    // A site that denies the title field hides the label too, as handle
+    // hints do (tool_test.module).
+    $this->container->get('state')->set('tool_test.deny_node_title', TRUE);
+    $command->runTool('entity_list_output_tool', ['input' => ['{"count":2}'], 'json' => TRUE, 'uid' => $reader->id()]);
+    $content = $output->fetch();
+    $this->assertSame([NULL, NULL], array_column(json_decode($content, TRUE)['outputs']['entities'], 'label'));
+    $this->assertStringNotContainsString('Published title', $content);
   }
 
   /**
@@ -362,10 +427,11 @@ class ToolRunCommandTest extends DrushCommandTestBase {
   }
 
   /**
-   * Tests the entity violation names the invoker's workaround.
+   * Tests the command advises on an entity input it cannot fill.
    *
-   * The drush invoker declares no handle capability, so a scalar passed for
-   * an entity input gets the hint alongside the violation (#3583046).
+   * Validation states the reason only; the command, which passes strings and
+   * JSON, adds the workaround (#3583083). A violation on another input gets
+   * no advice.
    */
   public function testEntityViolationNamesTheWorkaround(): void {
     // The fixture's entity input is node-typed; the data type plugin needs
@@ -383,7 +449,29 @@ class ToolRunCommandTest extends DrushCommandTestBase {
 
     $content = $output->fetch();
     $this->assertSame(DrushCommands::EXIT_FAILURE, $result);
-    $this->assertStringContainsString('This input must be an entity. The drush invoker cannot pass entities; use a tool that takes an entity type and ID instead.', $content);
+    $this->assertStringContainsString('entity: This input must be an entity.', $content);
+    $this->assertStringContainsString('drush tool:run cannot pass entities; use a tool that takes an entity type and ID instead.', $content);
+
+    // A required entity input left out gets the same advice (#3583098).
+    $result = $command->runTool('comprehensive_types_tool', [
+      'input' => ['name=a', 'count=1'],
+      'json' => FALSE,
+      'uid' => 1,
+    ]);
+    $content = $output->fetch();
+    $this->assertSame(DrushCommands::EXIT_FAILURE, $result);
+    $this->assertStringContainsString("Invalid input:\nentity: This input is required.\n", $content);
+    $this->assertStringContainsString('drush tool:run cannot pass entities; use a tool that takes an entity type and ID instead.', $content);
+
+    $result = $command->runTool('account_output_tool', [
+      'input' => ['account_id=not-a-number'],
+      'json' => TRUE,
+      'uid' => 1,
+    ]);
+    $content = $output->fetch();
+    $this->assertSame(DrushCommands::EXIT_FAILURE, $result);
+    $this->assertStringContainsString('account_id:', $content);
+    $this->assertStringNotContainsString('cannot pass entities', $content);
   }
 
   /**
@@ -565,7 +653,7 @@ class ToolRunCommandTest extends DrushCommandTestBase {
 
     $content = $output->fetch();
     $this->assertSame(DrushCommands::EXIT_FAILURE, $result);
-    $this->assertStringContainsString("Invalid input:\nnumber: This value should not be null.", $content);
+    $this->assertStringContainsString("Invalid input:\nnumber: This input is required.", $content);
     $this->assertStringNotContainsString('Access denied', $content);
     $this->assertStringNotContainsString('Running tool:', $content);
   }
@@ -631,7 +719,7 @@ class ToolRunCommandTest extends DrushCommandTestBase {
         'numeric_input_tool',
         ['input' => [], 'json' => TRUE, 'uid' => 1],
         'invalid_input',
-        "Invalid input:\nnumber: This value should not be null.",
+        "Invalid input:\nnumber: This input is required.",
       ],
       'access denied' => [
         'access_denied_tool',
@@ -643,7 +731,7 @@ class ToolRunCommandTest extends DrushCommandTestBase {
         'invalid_output_tool',
         ['input' => [], 'json' => TRUE, 'uid' => 1],
         'execution_failed',
-        "Error running tool 'invalid_output_tool': Invalid values given. Values must be represented as an associative array.",
+        'Tool execution failed: InvalidArgumentException. The full error has been logged.',
       ],
     ];
   }
@@ -706,6 +794,38 @@ class ToolRunCommandTest extends DrushCommandTestBase {
     $this->assertArrayHasKey('message', $decoded);
     $this->assertArrayNotHasKey('error', $decoded);
     $this->assertArrayNotHasKey('error_type', $decoded);
+  }
+
+  /**
+   * Tests a failed result prints the outputs it carried.
+   *
+   * A failure may be partial (#3583039): the required problem count it left
+   * out is not printed, and reading the outputs does not throw on it.
+   */
+  public function testRunToolFailedResultPrintsItsOutputs(): void {
+    $input = new ArrayInput([]);
+    $output = new BufferedOutput();
+    $command = $this->createCommand($input, $output);
+
+    $result = $command->runTool('partial_failure_tool', [
+      'input' => ['mode=partial'],
+      'json' => TRUE,
+      'uid' => 1,
+    ]);
+    $decoded = json_decode($output->fetch(), TRUE);
+    $this->assertSame(DrushCommands::EXIT_FAILURE, $result);
+    $this->assertFalse($decoded['success']);
+    $this->assertSame(['files' => ['public://export/1.po', 'public://export/2.po']], $decoded['outputs']);
+
+    $command->runTool('partial_failure_tool', [
+      'input' => ['mode=partial'],
+      'json' => FALSE,
+      'uid' => 1,
+    ]);
+    $content = $output->fetch();
+    $this->assertStringContainsString('Failed: The export wrote files that failed the post-write check.', $content);
+    $this->assertStringContainsString('files:', $content);
+    $this->assertStringNotContainsString('problem_count', $content);
   }
 
   /**
@@ -1150,6 +1270,33 @@ class ToolRunCommandTest extends DrushCommandTestBase {
     $this->assertNotNull($decoded);
     $this->assertTrue($decoded['success']);
     $this->assertStringContainsString('Name: Alice', $decoded['outputs']['result']);
+  }
+
+  /**
+   * Tests a transform's unexpected throw reports execution_failed, type only.
+   *
+   * A Runtime failure before execute() is not invalid input, and the
+   * exception's own message stays in the log (#3583121).
+   */
+  public function testThrowingTransformReportsExecutionFailed(): void {
+    $this->container->get('event_dispatcher')
+      ->addListener(ToolInputTransformEvent::class, static function (): void {
+        throw new \TypeError('input boom');
+      });
+    $input = new ArrayInput([]);
+    $output = new BufferedOutput();
+    $command = $this->createCommand($input, $output);
+
+    $result = $command->runTool('declared_permission_tool', [
+      'input' => ['subject=probe'],
+      'json' => TRUE,
+      'uid' => 1,
+    ]);
+
+    $this->assertSame(DrushCommands::EXIT_FAILURE, $result);
+    $decoded = json_decode($output->fetch(), TRUE);
+    $this->assertSame('execution_failed', $decoded['error_type']);
+    $this->assertSame('Tool execution failed: TypeError. The full error has been logged.', $decoded['error']);
   }
 
 }

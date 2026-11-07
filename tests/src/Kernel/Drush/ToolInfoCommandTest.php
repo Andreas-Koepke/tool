@@ -70,7 +70,7 @@ class ToolInfoCommandTest extends DrushCommandTestBase {
     $content = $output->fetch();
     $this->assertStringContainsString('"inputs":{}', $content);
     $this->assertStringContainsString('"outputs":{}', $content);
-    $this->assertStringContainsString('"output_schema":{}', $content);
+    $this->assertStringContainsString('"output_schema":{"type":"object","properties":{}}', $content);
   }
 
   /**
@@ -241,12 +241,50 @@ class ToolInfoCommandTest extends DrushCommandTestBase {
     $output = new BufferedOutput();
     $command = $this->createCommand($input, $output);
 
-    $command->toolInfo('greeting_tool');
+    foreach (['table', 'markdown'] as $format) {
+      $command->toolInfo('greeting_tool', ['format' => $format]);
 
-    $content = $output->fetch();
-    $this->assertStringContainsString('Usage Example:', $content);
-    $this->assertStringContainsString('drush tool:run greeting_tool', $content);
-    $this->assertStringContainsString('--input=', $content);
+      $this->assertStringContainsString(
+        'drush tool:run greeting_tool --input=\'{"name":"example_name","greeting":"example_greeting"}\'',
+        $output->fetch(),
+      );
+    }
+  }
+
+  /**
+   * Tests that usage prefers declared examples, including zero and list items.
+   */
+  public function testToolInfoUsageExampleWithDeclaredExamples(): void {
+    $input = new ArrayInput([]);
+    $output = new BufferedOutput();
+    $command = $this->createCommand($input, $output);
+
+    foreach (['table', 'markdown'] as $format) {
+      $command->toolInfo('example_values_tool', ['format' => $format]);
+
+      $this->assertStringContainsString(
+        'drush tool:run example_values_tool --input=\'{"field_name":"field_tags","weight":0,"aliases":["alpha"]}\'',
+        $output->fetch(),
+      );
+    }
+  }
+
+  /**
+   * Tests fallbacks for flat and nested lists without declared examples.
+   */
+  public function testToolInfoUsageExampleWithListFallbacks(): void {
+    $input = new ArrayInput([]);
+    $output = new BufferedOutput();
+    $command = $this->createCommand($input, $output);
+
+    foreach (['table', 'markdown'] as $format) {
+      $command->toolInfo('recursive_scalar_transform_tool', ['format' => $format]);
+
+      $this->assertStringContainsString(
+        'drush tool:run recursive_scalar_transform_tool --input=\'{"multiple_numbers":[1],"number_list":[1],"number_map":{"some":"object"},"multiple_number_lists":[[1]]}\'',
+        $output->fetch(),
+      );
+    }
   }
 
   /**
@@ -321,8 +359,9 @@ class ToolInfoCommandTest extends DrushCommandTestBase {
     $this->assertSame(1, $properties['range_integer']['minimum']);
     $this->assertSame(10, $properties['range_integer']['maximum']);
 
-    $this->assertSame(['received'], array_keys($data['output_schema']));
-    $this->assertSame('Received', $data['output_schema']['received']['title']);
+    $this->assertSame('object', $data['output_schema']['type']);
+    $this->assertSame(['received'], array_keys($data['output_schema']['properties']));
+    $this->assertSame('Received', $data['output_schema']['properties']['received']['title']);
   }
 
   /**

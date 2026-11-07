@@ -27,7 +27,7 @@ tool's label becomes the function's human readable name in the admin UI, its
 description becomes the function description, and its input definitions become the
 function's parameters.
 
-All derived functions are grouped under a **Tools API** function group, so you can
+All derived functions are grouped under a **Tool API** function group, so you can
 enable or restrict them together wherever the AI module lets you choose which
 functions an agent may call.
 

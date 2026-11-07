@@ -20,8 +20,10 @@ use Drupal\tool\TypedData\OutputDefinition;
  *
  * Each output is a data type whose advertised schema differs from the value
  * a tool naturally returns: a Unix integer for a timestamp, a float for a
- * decimal, and the storage format for a datetime. The map repeats the
- * timestamp one level down so nested members are covered too.
+ * decimal, and the storage format for a datetime, marked or not. The map
+ * repeats the timestamp one level down so nested members are covered too.
+ * An unmarked datetime may also hold a bare date, which is already in the
+ * shape its schema allows and must go out as it is.
  */
 #[Tool(
   id: 'timestamp_output_tool',
@@ -44,6 +46,16 @@ use Drupal\tool\TypedData\OutputDefinition;
       label: new TranslatableMarkup('Scheduled for'),
       description: new TranslatableMarkup('When the thing is scheduled.'),
       constraints: ['DateTime' => []],
+    ),
+    'updated_at' => new OutputDefinition(
+      data_type: 'datetime_iso8601',
+      label: new TranslatableMarkup('Updated at'),
+      description: new TranslatableMarkup('When the thing was updated, without a format marker.'),
+    ),
+    'due_on' => new OutputDefinition(
+      data_type: 'datetime_iso8601',
+      label: new TranslatableMarkup('Due on'),
+      description: new TranslatableMarkup('When the thing is due, as a date without a format marker.'),
     ),
     'summary' => new MapOutputDefinition(
       label: new TranslatableMarkup('Summary'),
@@ -70,6 +82,8 @@ final class TimestampOutputTool extends ToolBase {
         'occurred_at' => 1785606907,
         'amount' => 19.99,
         'scheduled_for' => '2026-08-01T12:35:07',
+        'updated_at' => '2026-07-30T08:15:00',
+        'due_on' => '2026-08-15',
         'summary' => ['last_seen' => 1785606907],
       ],
     );

@@ -60,6 +60,11 @@ class PlainMapSchemaTest extends KernelTestBase {
     yield 'optional output' => [
       new OutputDefinition('map', 'Settings', 'The settings.', FALSE),
       new MapOutputDefinition('Settings', 'The settings.', FALSE),
+      'object',
+    ];
+    yield 'optional nullable output' => [
+      new OutputDefinition('map', 'Settings', 'The settings.', FALSE, nullable: TRUE),
+      new MapOutputDefinition('Settings', 'The settings.', FALSE, nullable: TRUE),
       ['object', 'null'],
     ];
     yield 'input with a count' => [

@@ -26,20 +26,6 @@ final class TypedDataAdapterManager extends DefaultPluginManager {
   }
 
   /**
-   * {@inheritdoc}
-   */
-  protected function alterDefinitions(&$definitions) {
-    // Legacy unprefixed alter hook, kept for one beta cycle so existing
-    // adapter implementers keep working. Fired before the prefixed hook so
-    // current implementations win on conflict.
-    if ($this->moduleHandler->hasImplementations('data_type_adapter_info_alter')) {
-      @trigger_error('hook_data_type_adapter_info_alter() is deprecated in tool:1.0.0-beta4 and is removed from tool:1.0.0-rc1. Implement hook_tool_typed_data_adapter_info_alter() instead. See https://www.drupal.org/project/tool/issues/3582963', E_USER_DEPRECATED);
-      $this->moduleHandler->alter('data_type_adapter_info', $definitions);
-    }
-    parent::alterDefinitions($definitions);
-  }
-
-  /**
    * Gets the appropriate adapter definition for a given data definition.
    */
   public function getDefinitionFromDataDefinition(DataDefinitionInterface $data_definition): ?array {

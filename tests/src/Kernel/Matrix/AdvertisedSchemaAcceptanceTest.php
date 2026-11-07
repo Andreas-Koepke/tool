@@ -141,6 +141,9 @@ class AdvertisedSchemaAcceptanceTest extends KernelTestBase {
       'entity_output_tool' => [
         'entity' => $this->node,
       ],
+      'cacheable_node_tool' => [
+        'node' => $this->node,
+      ],
       // Method tools built from tool_test.notebook take a user entity.
       'notebook_count' => [
         'account' => $this->user,
@@ -162,6 +165,10 @@ class AdvertisedSchemaAcceptanceTest extends KernelTestBase {
       ],
       'tool_test.notebook.describe_role' => [
         'role' => Role::create(['id' => 'sample', 'label' => 'Sample']),
+      ],
+      'config_entity_tool' => [
+        'role' => Role::create(['id' => 'sample', 'label' => 'Sample']),
+        'roles' => [Role::create(['id' => 'sample', 'label' => 'Sample'])],
       ],
       // The bundle input refines to the entity type's bundles once
       // entity_type arrives; the pre-refinement schema cannot know them.
@@ -242,6 +249,26 @@ class AdvertisedSchemaAcceptanceTest extends KernelTestBase {
     $this->assertSame([], $failures, implode("\n", $failures));
     // Guard against silently covering nothing if discovery changes.
     $this->assertGreaterThan(10, $covered);
+  }
+
+  /**
+   * Tests that a timestamp input accepts integer seconds on both paths.
+   *
+   * The sampler takes a schema's first type, which on the core path is the
+   * RFC 3339 string, so the integer branch the widened type adds (#3583005)
+   * never round-trips through the sampled run above. Check it directly: the
+   * advertised schema accepts an integer, and so does Tool API's validation.
+   */
+  public function testIntegerTimestampIsAccepted(): void {
+    $tool = $this->container->get('plugin.manager.tool')->createInstance('schema_matrix_tool');
+    $schema = $this->container->get('tool.definition_serializer')->normalizeInputSchema($tool);
+    $property_schema = (array) $schema['properties']['plain_timestamp'];
+    // The validator takes the value by reference.
+    $value = 1700000000;
+    $validator = new Validator();
+    $validator->validate($value, json_decode(json_encode($property_schema, JSON_THROW_ON_ERROR), FALSE, 512, JSON_THROW_ON_ERROR));
+    $this->assertSame([], $validator->getErrors());
+    $this->assertCount(0, $tool->validateInputValue($tool->getInputDefinition('plain_timestamp'), 1700000000));
   }
 
   /**

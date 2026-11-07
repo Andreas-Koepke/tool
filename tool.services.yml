@@ -15,7 +15,9 @@ services:
 
   tool.runner:
     class: Drupal\tool\Tool\ToolRunner
-    arguments: ['@plugin.manager.tool', '@account_switcher', '@current_user']
+    arguments: ['@plugin.manager.tool', '@account_switcher', '@current_user', '@logger.channel.tool']
+
+  Drupal\tool\Tool\ToolRunner: '@tool.runner'
 
   tool.normalizer.input_output_definition:
     class: Drupal\tool\Normalizer\InputOutputDefinitionNormalizer
@@ -23,16 +25,15 @@ services:
     tags:
       - { name: normalizer, priority: 100 }
 
-  # Normalizers are private (the serialization module's compiler pass), so
-  # the old ID resolves only where a service definition injects it by ID.
-  tool.normalizer.context_definition:
-    alias: tool.normalizer.input_output_definition
-    public: false
-    deprecated: 'The "%alias_id%" service is deprecated in tool:1.0.0-beta12 and is removed from tool:1.0.0-rc1. Use tool.normalizer.input_output_definition instead. See https://www.drupal.org/project/tool/issues/3583075'
-
   tool.definition_serializer:
     class: Drupal\tool\Normalizer\ToolDefinitionSerializer
     arguments: ['@?serializer']
+
+  tool.value_object_describer:
+    class: Drupal\tool\Tool\Method\ValueObjectDescriber
+    arguments: ['@entity_type.manager', '@config.typed', '@entity_type.bundle.info']
+
+  Drupal\tool\Tool\Method\ValueObjectDescriber: '@tool.value_object_describer'
 
   tool.handle_store:
     class: Drupal\tool\Handle\ToolHandleStore

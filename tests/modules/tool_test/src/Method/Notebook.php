@@ -131,7 +131,7 @@ final class Notebook implements NotebookInterface {
    * @param string $langcode
    *   The language to export.
    */
-  #[ToolMethod(id: 'tool_test.notebook.export', operation: ToolOperation::Write, permission: 'access content')]
+  #[ToolMethod(id: 'tool_test.notebook.export', operation: ToolOperation::Write, permission: 'access content', destructive: FALSE)]
   #[ToolOutput(name: 'run', members: ['langcode', 'documents' => ['uri', 'problems']])]
   public function export(string $langcode): ExportRun {
     return new ExportRun($langcode, [

@@ -32,6 +32,10 @@ use Drupal\Core\TypedData\MapDataDefinition;
  * with list items validated against the declared item definition by
  * TypedInputsTrait::validateInputValue() instead.
  *
+ * A rebuilt map property also carries its declared default value, in the
+ * DEFAULT_VALUE_SETTING setting: core definitions have no default value of
+ * their own, and MapAdapter needs it to fill an empty property element.
+ *
  * A list is the one exception to copying the required flag across. For a
  * list, "required" means present, not non-empty: the published JSON Schema
  * allows [] for a required list, and the advertised minimum comes only from
@@ -53,10 +57,15 @@ use Drupal\Core\TypedData\MapDataDefinition;
  * empty" is an explicit NotBlank or Count the author declares.
  *
  * @internal
- *   Value-storage plumbing for TypedInputsTrait, TypedOutputsTrait and
- *   InputOutputDefinitionNormalizer; not a public API.
+ *   Value-storage plumbing for TypedInputsTrait, TypedOutputsTrait,
+ *   InputOutputDefinitionNormalizer and MapAdapter; not a public API.
  */
 final class EffectiveDataDefinition {
+
+  /**
+   * The setting that carries a map property's declared default value.
+   */
+  public const DEFAULT_VALUE_SETTING = 'tool_default_value';
 
   /**
    * Builds the effective definition for value storage and validation.
@@ -95,12 +104,14 @@ final class EffectiveDataDefinition {
     // setters; every core definition class is a DataDefinition.
     assert($effective instanceof DataDefinition);
     // A required list or map is not marked required here, so typed data
-    // adds no NotNull to it; see the class documentation.
+    // adds no NotNull to it; see the class documentation. Neither is an
+    // output that says a present value may be null (#3583043).
     $may_be_empty = $effective instanceof ListDataDefinitionInterface
       || $effective instanceof MapDataDefinition;
+    $nullable = $definition instanceof OutputDefinitionInterface && $definition->isNullable();
     $effective->setLabel($definition->getLabel())
       ->setDescription($definition->getDescription())
-      ->setRequired($definition->isRequired() && !$may_be_empty);
+      ->setRequired($definition->isRequired() && !$may_be_empty && !$nullable);
     $effective->setConstraints($effective->getConstraints() + $definition->getConstraints());
 
     if ($is_multiple) {
@@ -134,7 +145,12 @@ final class EffectiveDataDefinition {
   private static function copyPropertyDefinitions(DataDefinitionInterface $declared, DataDefinitionInterface $effective): void {
     if ($declared instanceof MapDataDefinition && $effective instanceof MapDataDefinition) {
       foreach ($declared->getPropertyDefinitions() as $name => $property) {
-        $effective->setPropertyDefinition($name, self::createFrom($property));
+        $rebuilt = self::createFrom($property);
+        if ($property instanceof InputDefinitionInterface && $property->getDefaultValue() !== NULL) {
+          assert($rebuilt instanceof DataDefinition);
+          $rebuilt->setSetting(self::DEFAULT_VALUE_SETTING, $property->getDefaultValue());
+        }
+        $effective->setPropertyDefinition($name, $rebuilt);
       }
     }
   }

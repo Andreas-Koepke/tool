@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace Drupal\Tests\tool\Kernel\Tool;
 
 use Drupal\Component\Plugin\Exception\PluginNotFoundException;
+use Drupal\Core\Access\AccessResultReasonInterface;
+use Drupal\Core\Logger\RfcLogLevel;
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\tool\FailureCategory;
 use Drupal\tool\ToolMessages;
 use Drupal\tool\Tool\ToolDefinition;
 use Drupal\tool\Tool\ToolInterface;
@@ -18,6 +21,7 @@ use Drupal\user\Entity\User;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use Symfony\Component\ErrorHandler\BufferingLogger;
 use Symfony\Component\Validator\Exception\MissingOptionsException;
 
 /**
@@ -142,10 +146,10 @@ class TypedInputsValidationTest extends KernelTestBase {
       static fn($violation) => $violation->getInvalidValue(),
       iterator_to_array($violations),
     ));
-    // Messages name the failing position so a caller correcting a long list
-    // knows which element to fix (#3582982).
-    $this->assertStringContainsString('(item 1)', (string) $violations->get(0)->getMessage());
-    $this->assertStringContainsString('(item 2)', (string) $violations->get(1)->getMessage());
+    // The path names the failing position so a caller correcting a long
+    // list knows which element to fix (#3582982, #3583065).
+    $this->assertSame('1', $violations->get(0)->getPropertyPath());
+    $this->assertSame('2', $violations->get(1)->getPropertyPath());
   }
 
   /**
@@ -195,7 +199,7 @@ class TypedInputsValidationTest extends KernelTestBase {
 
     $violations = $tool->validateInputValue($definition, ['not an int', 5]);
     $this->assertCount(1, $violations);
-    $this->assertStringContainsString('(item 0)', (string) $violations->get(0)->getMessage());
+    $this->assertSame('0', $violations->get(0)->getPropertyPath());
 
     $this->assertCount(0, $tool->validateInputValue($definition, [1, 2, 3]));
   }
@@ -213,7 +217,7 @@ class TypedInputsValidationTest extends KernelTestBase {
     ];
     yield 'item too short' => [
       ['abcd', 'x'],
-      ['(item 1) This value is too short. It should have 3 characters or more.'],
+      ['1: This value is too short. It should have 3 characters or more.'],
     ];
     yield 'empty list' => [
       [],
@@ -231,7 +235,8 @@ class TypedInputsValidationTest extends KernelTestBase {
    * @param array $value
    *   The list value.
    * @param string[] $expected
-   *   The expected violation messages as plain text.
+   *   The expected violations as plain text, each prefixed with its property
+   *   path when it has one.
    *
    * @covers ::validateInputValue
    * @dataProvider listConstraintProvider
@@ -245,7 +250,7 @@ class TypedInputsValidationTest extends KernelTestBase {
 
     $this->assertCount(count($expected), $violations);
     $this->assertSame($expected, array_map(
-      static fn($violation) => strip_tags((string) $violation->getMessage()),
+      static fn($violation) => ($violation->getPropertyPath() === '' ? '' : $violation->getPropertyPath() . ': ') . strip_tags((string) $violation->getMessage()),
       iterator_to_array($violations),
     ));
   }
@@ -264,7 +269,7 @@ class TypedInputsValidationTest extends KernelTestBase {
     yield 'property too short' => [
       ['secondary' => 'x'],
       [
-        '(property secondary) This value is too short. It should have 3 characters or more.',
+        'secondary: This value is too short. It should have 3 characters or more.',
         'This collection should contain 2 elements or more.',
       ],
     ];
@@ -285,7 +290,8 @@ class TypedInputsValidationTest extends KernelTestBase {
    * @param array $value
    *   The map value.
    * @param string[] $expected
-   *   The expected violation messages as plain text.
+   *   The expected violations as plain text, each prefixed with its property
+   *   path when it has one.
    *
    * @covers ::validateInputValue
    * @dataProvider mapConstraintProvider
@@ -302,7 +308,7 @@ class TypedInputsValidationTest extends KernelTestBase {
 
     $this->assertCount(count($expected), $violations);
     $this->assertSame($expected, array_map(
-      static fn($violation) => strip_tags((string) $violation->getMessage()),
+      static fn($violation) => ($violation->getPropertyPath() === '' ? '' : $violation->getPropertyPath() . ': ') . strip_tags((string) $violation->getMessage()),
       iterator_to_array($violations),
     ));
   }
@@ -318,7 +324,8 @@ class TypedInputsValidationTest extends KernelTestBase {
    * @param array $value
    *   The list value.
    * @param string[] $expected
-   *   The expected violation messages as plain text.
+   *   The expected violations as plain text, each prefixed with its property
+   *   path when it has one.
    *
    * @covers ::validateInputValue
    * @dataProvider listConstraintProvider
@@ -342,7 +349,7 @@ class TypedInputsValidationTest extends KernelTestBase {
     $violations = $this->getTool()->validateInputValue($definition, $value);
     $this->assertCount(count($expected), $violations);
     $this->assertSame($expected, array_map(
-      static fn($violation) => strip_tags((string) $violation->getMessage()),
+      static fn($violation) => ($violation->getPropertyPath() === '' ? '' : $violation->getPropertyPath() . ': ') . strip_tags((string) $violation->getMessage()),
       iterator_to_array($violations),
     ));
   }
@@ -406,30 +413,27 @@ class TypedInputsValidationTest extends KernelTestBase {
       ['ComplexData' => ['code' => ['Regex' => ['pattern' => '/^[a-z]+$/']]]],
       ['code' => 'X'],
       [
-        ['', '(property code) This value is too short. It should have 3 characters or more.'],
+        ['code', 'This value is too short. It should have 3 characters or more.'],
         ['code', 'This value is not valid.'],
       ],
     ];
     yield 'property of the wrong type' => [
       $sku_length,
       ['sku' => ['x']],
-      [['', '(property sku) This value should be of the correct primitive type.']],
+      [['sku', 'This input must be a string.']],
     ];
     yield 'nested map that is not an array' => [
       ['ComplexData' => ['settings' => ['NotNull' => []]]],
       ['settings' => 'text'],
       [
-        [
-          '',
-          '(property settings) Invalid values given. Values must be represented as an associative array.',
-        ],
+        ['settings', 'Invalid values given. Values must be represented as an associative array.'],
       ],
     ];
     yield 'count after a property of the wrong type' => [
       $sku_length + ['Count' => ['min' => 2]],
       ['sku' => ['x']],
       [
-        ['', '(property sku) This value should be of the correct primitive type.'],
+        ['sku', 'This input must be a string.'],
         ['', 'This collection should contain 2 elements or more.'],
       ],
     ];
@@ -502,7 +506,8 @@ class TypedInputsValidationTest extends KernelTestBase {
 
     $violations = $this->getTool()->validateInputValue($definition, ['not-an-entity']);
     $this->assertCount(1, $violations);
-    $this->assertSame('(item 0) This input must be an entity.', (string) $violations->get(0)->getMessage());
+    $this->assertSame('0', $violations->get(0)->getPropertyPath());
+    $this->assertSame('This input must be an entity.', (string) $violations->get(0)->getMessage());
   }
 
   /**
@@ -535,19 +540,19 @@ class TypedInputsValidationTest extends KernelTestBase {
     $this->assertInstanceOf(ListInputDefinition::class, $map_definition->getPropertyDefinition('codes'));
 
     $messages = static fn ($violations): array => array_map(
-      static fn($violation) => strip_tags((string) $violation->getMessage()),
+      static fn($violation) => ($violation->getPropertyPath() === '' ? '' : $violation->getPropertyPath() . ': ') . strip_tags((string) $violation->getMessage()),
       iterator_to_array($violations),
     );
     $this->assertSame(
-      ['(property codes) This collection should contain 2 elements or less.'],
+      ['codes: This collection should contain 2 elements or less.'],
       $messages($this->getTool()->validateInputValue($map_definition, ['codes' => ['north', 'south', 'east']])),
     );
     $this->assertSame(
-      ['(property codes) This collection should contain 1 element or more.'],
+      ['codes: This collection should contain 1 element or more.'],
       $messages($this->getTool()->validateInputValue($map_definition, ['codes' => []])),
     );
     $this->assertSame(
-      ['(property codes) (item 1) This value is too short. It should have 3 characters or more.'],
+      ['codes.1: This value is too short. It should have 3 characters or more.'],
       $messages($this->getTool()->validateInputValue($map_definition, ['codes' => ['north', 'x']])),
     );
     $this->assertCount(0, $this->getTool()->validateInputValue($map_definition, ['codes' => ['north', 'south']]));
@@ -669,9 +674,7 @@ class TypedInputsValidationTest extends KernelTestBase {
       'numbers' => ['not an int'],
     ]);
     $this->assertCount(1, $violations);
-    $message = (string) $violations->get(0)->getMessage();
-    $this->assertStringContainsString('(property numbers)', $message);
-    $this->assertStringContainsString('(item 0)', $message);
+    $this->assertSame('numbers.0', $violations->get(0)->getPropertyPath());
 
     $this->assertCount(0, $this->getTool()->validateInputValue($map_definition, [
       'numbers' => [1, 2],
@@ -681,13 +684,10 @@ class TypedInputsValidationTest extends KernelTestBase {
   /**
    * Tests the caller message for an array sent to a constrained string input.
    *
-   * Reproduces the report in #3583082: a constraint validator rejects the
-   * wrong primitive type with a quoted Symfony message ("Expected argument of
-   * type ... given"). Two things are pinned.
-   *
-   * The quoted type names reach the caller as plain text, not entities.
-   * ToolMessages renders each violation once (#3583082), so a single boundary
-   * decode is enough and the quotes never arrive as &amp;quot;.
+   * Reproduces the report in #3583082: the Regex validator throws on the
+   * array, and its Symfony text ("Expected argument of type ... given")
+   * reached the caller. The type is now checked before any other constraint
+   * (#3583098), so the caller reads which type the input takes instead.
    *
    * The input is named once: its identity rides on the violation's property
    * path and the message is the reason alone; the text rendering prefixes
@@ -708,27 +708,92 @@ class TypedInputsValidationTest extends KernelTestBase {
     $violations = $tool->validateInputs();
     $this->assertCount(1, $violations);
 
-    $formatted = ToolMessages::violationList($violations);
-    $this->assertStringContainsString('Expected argument of type "string", "array" given', $formatted);
-    $this->assertStringNotContainsString('&quot;', $formatted);
-    $this->assertStringNotContainsString('&amp;', $formatted);
     // The input is named once, from the property path (#3583085).
     $this->assertSame('code', $violations->get(0)->getPropertyPath());
-    $this->assertStringStartsWith('code: ', $formatted);
-    $this->assertStringNotContainsString('input is invalid', $formatted);
+    $this->assertSame('code: This input must be a string.', ToolMessages::violationList($violations));
   }
 
   /**
-   * Tests how nested positions reach the path and the message today.
+   * Tests a value of the wrong type names the type the input takes.
    *
-   * The top-level input name is always the path (#3583085). A position
-   * inside it still rides in the message - "(item N)" for a list item,
-   * "(property x)" for a map property walked by its own definition - while
-   * a property reported by a ComplexData constraint lands on the path as
-   * "input.property". Pinned so #3583065, which moves the positions onto
-   * the path, shows up as a contract change here.
+   * The wording is the input schema's, so an agent is asked for what the
+   * schema it read advertises.
+   *
+   * @covers ::validateInputValue
+   * @dataProvider wrongPrimitiveTypeProvider
    */
-  public function testNestedPositionsPinnedUntilPathsCarryThem(): void {
+  #[DataProvider('wrongPrimitiveTypeProvider')]
+  public function testWrongPrimitiveTypeNamesTheType(string $data_type, mixed $value, string $expected, array $constraints = []): void {
+    $tool = $this->getTool();
+    $tool->setInputDefinitions([
+      'value' => new InputDefinition(
+        data_type: $data_type,
+        label: 'Value',
+        description: 'A typed value.',
+        constraints: $constraints,
+      ),
+    ]);
+    $tool->setInputValue('value', $value);
+
+    $this->assertSame("value: $expected", ToolMessages::violationList($tool->validateInputs()));
+  }
+
+  /**
+   * Provides values that do not fit their data type.
+   */
+  public static function wrongPrimitiveTypeProvider(): array {
+    return [
+      'string' => ['string', ['x'], 'This input must be a string.'],
+      'email' => ['email', ['x'], 'This input must be a string.'],
+      'integer' => ['integer', 'many', 'This input must be an integer.'],
+      'timestamp' => ['timestamp', ['x'], 'This input must be an RFC 3339 date-time or a Unix timestamp in seconds.'],
+      'timespan' => ['timespan', 'many', 'This input must be an integer.'],
+      'float' => ['float', 'many', 'This input must be a number.'],
+      'decimal' => ['decimal', 'many', 'This input must be a decimal number formatted as a string.'],
+      'boolean' => ['boolean', 'maybe', 'This input must be true or false.'],
+      'uri' => ['uri', 'example.com', 'This input must be a URI with a scheme.'],
+      'datetime_iso8601' => [
+        'datetime_iso8601',
+        'not a date',
+        'This input must be an RFC 3339 date-time, or a date alone as YYYY-MM-DD.',
+      ],
+      'datetime_iso8601 date only' => [
+        'datetime_iso8601',
+        'not a date',
+        'This input must be a date as YYYY-MM-DD.',
+        ['DateOnly' => []],
+      ],
+      'datetime_iso8601 date-time' => [
+        'datetime_iso8601',
+        'not a date',
+        'This input must be an RFC 3339 date-time.',
+        ['DateTime' => []],
+      ],
+      'duration_iso8601' => ['duration_iso8601', 'not a duration', 'This input must be an ISO 8601 duration.'],
+      // Core's validator throws on an array for these, so it never sees one.
+      'decimal array' => ['decimal', ['1.5'], 'This input must be a decimal number formatted as a string.'],
+      'float array' => ['float', ['1.5'], 'This input must be a number.'],
+      'boolean array' => ['boolean', [TRUE], 'This input must be true or false.'],
+      'uri array' => ['uri', ['https://example.com'], 'This input must be a URI with a scheme.'],
+      'datetime_iso8601 array' => [
+        'datetime_iso8601',
+        ['2026-10-22'],
+        'This input must be an RFC 3339 date-time, or a date alone as YYYY-MM-DD.',
+      ],
+      'duration_iso8601 array' => ['duration_iso8601', ['P1D'], 'This input must be an ISO 8601 duration.'],
+    ];
+  }
+
+  /**
+   * Tests nested positions ride on the path below the input name.
+   *
+   * The top-level input name is the path (#3583085) and each position
+   * inside it joins on below it: "codes.0" for a list item, "product.sku"
+   * for a map property walked by its own definition, the same shape a
+   * property reported by a ComplexData constraint has. The message is the
+   * reason alone (#3583065).
+   */
+  public function testNestedPositionsRideOnThePath(): void {
     $tool = $this->getTool();
     $tool->setInputDefinitions([
       'codes' => new InputDefinition(
@@ -758,8 +823,77 @@ class TypedInputsValidationTest extends KernelTestBase {
     foreach ($tool->validateInputs() as $violation) {
       $pairs[] = [$violation->getPropertyPath(), strip_tags((string) $violation->getMessage())];
     }
-    $this->assertContains(['codes', '(item 0) This value is too short. It should have 3 characters or more.'], $pairs);
-    $this->assertContains(['product', '(property sku) This value is too short. It should have 3 characters or more.'], $pairs);
+    $this->assertContains(['codes.0', 'This value is too short. It should have 3 characters or more.'], $pairs);
+    $this->assertContains(['product.sku', 'This value is too short. It should have 3 characters or more.'], $pairs);
+  }
+
+  /**
+   * Tests an unexpected exception in validation is not reported as input.
+   *
+   * An unknown constraint throws PluginNotFoundException, whose message lists
+   * every constraint plugin ID. Validation lets it through, and execute()
+   * reports it once as a Runtime failure naming only its type (#3583090).
+   */
+  public function testUnexpectedExceptionIsRuntimeFailure(): void {
+    $logger = $this->addBufferingLogger();
+    $tool = $this->getToolWithUnknownConstraint();
+
+    try {
+      $tool->validateInputs();
+      $this->fail('validateInputs() did not let the exception through.');
+    }
+    catch (PluginNotFoundException) {
+    }
+    $this->assertSame([], $logger->cleanLogs());
+
+    $tool->execute();
+    $result = $tool->getResult();
+    $this->assertSame(FailureCategory::Runtime, $result->getFailureCategory());
+    $this->assertSame('Tool execution failed: ' . PluginNotFoundException::class . '. The full error has been logged.', (string) $result->getMessage());
+    $logs = $logger->cleanLogs();
+    $this->assertCount(1, $logs);
+    $this->assertStringContainsString('NoSuchConstraint', strtr($logs[0][1], $logs[0][2]));
+  }
+
+  /**
+   * Tests an unexpected exception in validation denies access and is logged.
+   */
+  public function testUnexpectedExceptionDeniesAccess(): void {
+    $logger = $this->addBufferingLogger();
+    $access = $this->getToolWithUnknownConstraint()->access(NULL, TRUE);
+    $this->assertInstanceOf(AccessResultReasonInterface::class, $access);
+    $this->assertTrue($access->isForbidden());
+    $this->assertSame('Tool input validation failed.', $access->getReason());
+    $logs = $logger->cleanLogs();
+    $this->assertCount(1, $logs);
+    $this->assertSame(RfcLogLevel::ERROR, $logs[0][0]);
+    $this->assertStringContainsString('NoSuchConstraint', strtr($logs[0][1], $logs[0][2]));
+  }
+
+  /**
+   * Adds a logger that keeps the records for the test to read.
+   */
+  protected function addBufferingLogger(): BufferingLogger {
+    $logger = new BufferingLogger();
+    $this->container->get('logger.factory')->addLogger($logger);
+    return $logger;
+  }
+
+  /**
+   * Gets a tool whose only input declares a constraint that does not exist.
+   */
+  protected function getToolWithUnknownConstraint(): ToolInterface {
+    $tool = $this->getTool();
+    $tool->setInputDefinitions([
+      'code' => new InputDefinition(
+        data_type: 'string',
+        label: 'Code',
+        description: 'A string with an unknown constraint.',
+        constraints: ['NoSuchConstraint' => []],
+      ),
+    ]);
+    $tool->setInputValue('code', 'abc');
+    return $tool;
   }
 
   /**

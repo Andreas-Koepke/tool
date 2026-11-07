@@ -6,7 +6,6 @@ namespace Drupal\tool\Drush\Commands;
 
 use Drupal\Component\Serialization\Json;
 use Drupal\Component\Utility\Unicode;
-use Drupal\Core\Entity\EntityInterface;
 use Drupal\tool\Drush\RequirementStatus;
 use Drupal\tool\Drush\UnmetFilter;
 use Drupal\tool\Tool\ToolDefinition;
@@ -170,70 +169,6 @@ trait ToolOutputTrait {
     else {
       $output->writeln('*Total tools: ' . count($definitions) . '*');
     }
-  }
-
-  /**
-   * Format an output value for display.
-   *
-   * @param mixed $value
-   *   The value to format.
-   *
-   * @return string
-   *   Formatted string.
-   */
-  private function formatOutputValue(mixed $value): string {
-    $value = $this->referenceEntities($value);
-    if (is_null($value)) {
-      return 'null';
-    }
-    if (is_bool($value)) {
-      return $value ? 'true' : 'false';
-    }
-    // An \ArrayObject is a map, which Json::encode() writes as an object.
-    if (is_array($value) || $value instanceof \ArrayObject) {
-      return Json::encode($value);
-    }
-    if (is_object($value)) {
-      if (method_exists($value, '__toString')) {
-        return (string) $value;
-      }
-      return get_class($value);
-    }
-    return (string) $value;
-  }
-
-  /**
-   * Replaces each entity in an output value with a reference to it.
-   *
-   * An entity's field values can hold secrets, such as a user's password
-   * hash, so an entity leaves the command as its type, ID, UUID and label
-   * only. Entities inside a list or map are replaced too.
-   *
-   * @param mixed $value
-   *   The output value.
-   *
-   * @return mixed
-   *   The value, with every entity replaced by its reference.
-   */
-  private function referenceEntities(mixed $value): mixed {
-    if ($value instanceof EntityInterface) {
-      $label = $value->label();
-      return [
-        'entity_type' => $value->getEntityTypeId(),
-        'id' => $value->id(),
-        'uuid' => $value->uuid(),
-        'label' => $label === NULL ? NULL : (string) $label,
-      ];
-    }
-    if (is_array($value)) {
-      return array_map($this->referenceEntities(...), $value);
-    }
-    // A map keyed from zero arrives wrapped, so it serializes as an object
-    // (#3583073); its members still need the entity replacement.
-    if ($value instanceof \ArrayObject) {
-      return new \ArrayObject(array_map($this->referenceEntities(...), $value->getArrayCopy()));
-    }
-    return $value;
   }
 
 }

@@ -20,8 +20,8 @@ Provided by `ToolBase` (do not re-implement unless you have a reason):
 - `execute(): static` — wraps `doExecute()` in try/catch. Catches
   `\InvalidArgumentException` (→ "invalid input" failure) and `\Throwable` (→
   "execution failed" failure), so a throwing `doExecute()` still yields a
-  failure `ExecutableResult` rather than a fatal. On success it copies result
-  context values into outputs **only for keys declared in
+  failure `ExecutableResult` rather than a fatal. On success and on failure it
+  copies result context values into outputs **only for keys declared in
   `output_definitions`**.
 - `access(?AccountInterface $account = NULL, $return_as_object = FALSE)` — public
   entry point. Resolves account to `currentUser` if NULL, fetches the executable
@@ -69,7 +69,7 @@ Declare each injected service as a typed protected property. Common ones seen in
 | `label` | `TranslatableMarkup` | Human name. |
 | `description` | `TranslatableMarkup` | One sentence; this is what an agent reads to pick the tool. Make it count. |
 | `operation` | `ToolOperation` | Required. See enum below. |
-| `destructive` | `bool` = FALSE | TRUE for irreversible actions; encourages confirmation. |
+| `destructive` | `?bool` = NULL | TRUE unless the tool only adds data; encourages confirmation. Undeclared, a `Write`/`Trigger` tool counts as destructive and the others do not; declare FALSE for a write that only adds data, TRUE for a non-write that is still hard to undo. |
 | `input_definitions` | `InputDefinitionInterface[]` | Keyed by input name. |
 | `input_definition_refiners` | `array` | `['input' => ['dependency_input', ...]]`. Requires the class to implement `InputDefinitionRefinerInterface` or the attribute throws. See `refiners-and-derivatives.md`. |
 | `output_definitions` | `OutputDefinitionInterface[]` | Keyed by output name. |
@@ -88,8 +88,10 @@ Declare each injected service as a typed protected property. Common ones seen in
 | `Trigger` | Initiate a process/workflow. | yes | no |
 | `Write` | Persist or update stored data. | yes | no |
 
-If the operation is `Write`/`Trigger` and the effect is hard to undo, also set
-`destructive: TRUE`.
+If the operation is `Write`/`Trigger`, say whether the effect is hard to undo:
+`destructive: TRUE` when it is, `destructive: FALSE` when the tool only adds
+data. Left undeclared, a `Write`/`Trigger` tool counts as destructive, which is
+what MCP clients assume of a tool that says nothing.
 
 ## ExecutableResult
 
@@ -101,10 +103,11 @@ ExecutableResult::failure(TranslatableMarkup $message, ?array $context_values = 
 ```
 
 - `$message` — human/agent-readable summary. Make failure messages diagnostic.
-- `$context_values` — keyed array. After a successful `execute()`, values whose
-  key matches an `output_definitions` key become tool outputs (readable via
-  `$tool->getOutputValue('key')`); other keys are ignored. So **every value you
-  want to expose must have a matching output definition.**
+- `$context_values` — keyed array. After `execute()`, on a success or a
+  failure, values whose key matches an `output_definitions` key become tool
+  outputs (readable via `$tool->getOutputValue('key')`); other keys are
+  ignored. So **every value you want to expose must have a matching output
+  definition.** A failure may leave out a required output.
 - Wrap real work in `try/catch` and return `::failure()` with the exception
   message — don't let unexpected exceptions escape (though `execute()` is a
   safety net, explicit handling gives better messages).
@@ -178,7 +181,8 @@ removes it before rc1.
 2. `execute()` calls `getExecutableValues()` (validates inputs against their
    constraints; invalid/missing required input → `\InvalidArgumentException`).
 3. Your `doExecute($values)` runs and returns an `ExecutableResult`.
-4. On success, declared outputs are populated from the result's context values.
+4. Declared outputs are populated from the result's context values, on a
+   failure too. Only a success must set every required output.
 5. Access is a separate path: `access()` → your `checkAccess()`.
 
 Discovery: the `plugin.manager.tool` service scans `Plugin/tool/Tool/` in every

@@ -76,7 +76,7 @@ final class GreetingTool extends ToolBase {
 | `label` | yes | Human readable name. |
 | `description` | yes | What the tool does. Callers and models rely on this. |
 | `operation` | yes | A `ToolOperation` case. See below. |
-| `destructive` | no | Whether the tool is destructive. Callers use it to prompt for confirmation. |
+| `destructive` | no | Whether the tool is destructive. Callers use it to prompt for confirmation. Left out, a `Write` or `Trigger` tool counts as destructive and a `Read` tool does not; a write tool that only adds data says `FALSE`. |
 | `input_definitions` | no | Inputs the tool accepts. See [Input and output definitions](input-output-definitions.md). |
 | `input_definition_refiners` | no | Config for dynamically refining inputs. Requires the class to implement `InputDefinitionRefinerInterface`. |
 | `output_definitions` | no | Outputs the tool returns. |
@@ -159,6 +159,24 @@ string. The exception converts markup objects to plain text once; its
 `getMessage()` must not be HTML-decoded again. Literal strings such as `<p>` or
 `&lt;p&gt;` are preserved. Failed results expose one violation per named input
 through `getViolations()`, with the input name in the property path.
+
+A result has max-age 0 until the tool declares what it read. Call
+`withCacheableDependency()` for each entity or config object the result
+depends on. It returns a new result:
+
+```php
+return ExecutableResult::success(
+  new TranslatableMarkup('Loaded the node.'),
+  ['title' => $node->label()],
+)->withCacheableDependency($node);
+```
+
+A tool whose result depends on nothing it loaded, such as a fixed list, passes
+an empty `CacheableMetadata` to make it permanently cacheable. Failures always
+have max-age 0. When the invoker takes entities as handles, a formatted
+result that returned one as a handle has max-age 0, because each run stores a
+new handle for the current user. Access is cached separately, so a consumer
+that caches a result merges in the access result's cacheability too.
 
 You can also override **`checkRequirements(): void`** to assert static prerequisites,
 such as an API key being configured. Throw a

@@ -79,11 +79,38 @@ final class EntityAdapter extends TypedDataAdapterBase implements ContainerFacto
         [$this, 'processEntity'],
       ],
       '#tool_entity_definition' => $definition,
-      '#tool_entity_value' => $value instanceof EntityInterface ? $value : NULL,
+      '#tool_entity_value' => $value instanceof EntityInterface ? $value : $this->loadEntity($definition, $value),
     ];
     // The autocomplete is the input that must be filled, not the legend.
     unset($element['#required']);
     return $element;
+  }
+
+  /**
+   * Loads the entity a value names, when the value is an entity ID.
+   *
+   * A stored value or a declared default can be an entity ID (#3583053).
+   * The element only offers content entity types, so a config entity gives
+   * NULL, as do an ID that does not load and any other value.
+   *
+   * @param \Drupal\Core\TypedData\DataDefinitionInterface $definition
+   *   The definition the element is built for.
+   * @param mixed $value
+   *   The value, when it is not an entity.
+   *
+   * @return \Drupal\Core\Entity\ContentEntityInterface|null
+   *   The entity, or NULL.
+   */
+  private function loadEntity(DataDefinitionInterface $definition, mixed $value): ?ContentEntityInterface {
+    if ((!is_int($value) && !is_string($value)) || !$definition instanceof EntityDataDefinitionInterface) {
+      return NULL;
+    }
+    $entity_type_id = $definition->getEntityTypeId();
+    if ($entity_type_id === NULL) {
+      return NULL;
+    }
+    $entity = $this->entityTypeManager->getStorage($entity_type_id)->load($value);
+    return $entity instanceof ContentEntityInterface ? $entity : NULL;
   }
 
   /**

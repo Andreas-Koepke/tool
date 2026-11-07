@@ -185,37 +185,48 @@ abstract class ToolBase extends PluginBase implements ToolInterface, ContainerFa
         FailureCategory::Input,
         $violations,
       );
-      return $this;
     }
     catch (\InvalidArgumentException $e) {
       // An \InvalidArgumentException a tool throws itself: curated reason
       // text invokers surface so the caller can correct their input.
       $this->result = ExecutableResult::failure(new TranslatableMarkup('Invalid input: @message', ['@message' => $e->getMessage()]), NULL, FailureCategory::Input);
-      return $this;
     }
     catch (\Throwable $e) {
       // Unexpected exceptions may carry internals (paths, service names,
       // query fragments) that must not flow into results read by end users
       // or LLMs. Log the detail and surface only the exception type.
       Error::logException($this->logger, $e);
-      $this->result = ExecutableResult::failure(
-        new TranslatableMarkup('Tool execution failed: @type. The full error has been logged.', ['@type' => get_class($e)]),
-        NULL,
-        FailureCategory::Runtime,
-      );
-      return $this;
+      $this->result = ExecutableResult::failure(ToolMessages::unexpectedFailure($e), NULL, FailureCategory::Runtime);
     }
-    // If result is successful, we need to check for provided context values.
-    if ($this->result->isSuccess()) {
-      // If the action provides context values, we need to set the values.
-      if ($provided_definitions = $this->getOutputDefinitions()) {
-        $this->outputs = [];
-        foreach ($this->result->getContextValues() as $context_name => $value) {
-          if (isset($provided_definitions[$context_name])) {
-            $this->setOutputValue($context_name, $value);
+    // The declared values the result carries become the outputs, on a
+    // failure as well as a success, so a caller reads them through
+    // getOutputValue() either way. Every path resets them, so a failure
+    // never shows the outputs of an earlier execution (#3583039).
+    if ($provided_definitions = $this->getOutputDefinitions()) {
+      $this->outputs = [];
+      foreach ($this->result->getContextValues() as $context_name => $value) {
+        if (!isset($provided_definitions[$context_name])) {
+          continue;
+        }
+        try {
+          $this->setOutputValue($context_name, $value);
+        }
+        catch (\Throwable $e) {
+          if ($this->result->isSuccess()) {
+            throw $e;
           }
+          // A failure may be partial and is not held to its output
+          // definitions, but a value its output cannot store, such as a
+          // string for a list, must not turn the failure into an exception
+          // that hides its message (#3582942). The value is left out.
+          // @todo Leave the value out of the formatted result too in
+          //   https://git.drupalcode.org/project/tool/-/work_items/3583124
+          Error::logException($this->logger, $e);
         }
       }
+    }
+    // Only a success promises its outputs.
+    if ($this->result->isSuccess()) {
       $this->failOnOutputViolations();
     }
     return $this;
@@ -228,7 +239,9 @@ abstract class ToolBase extends PluginBase implements ToolInterface, ContainerFa
    * required output that was never set, or a value that fails its
    * definition, is a bug in the tool, not something the caller can fix by
    * changing its arguments, so the failure is categorized as Runtime and
-   * the detail is logged against the tool.
+   * the detail is logged against the tool. The failure carries no values,
+   * so the outputs are cleared with it: a caller cannot read the rejected
+   * values back through getOutputValue().
    */
   private function failOnOutputViolations(): void {
     $violations = $this->validateOutputs();
@@ -241,15 +254,15 @@ abstract class ToolBase extends PluginBase implements ToolInterface, ContainerFa
     ]);
     // The list's own string form prefixes every violation with its
     // typed-data root class, which is log detail, not caller detail
-    // (#3583057): the result message carries the messages alone.
-    $messages = [];
-    foreach ($violations as $violation) {
-      $messages[] = (string) $violation->getMessage();
-    }
+    // (#3583057): the result message carries each violation as its path and
+    // reason, rendered once as plain text (#3583065), and the violations
+    // ride on the result for callers that read them.
+    $this->outputs = [];
     $this->result = ExecutableResult::failure(
-      new TranslatableMarkup("Tool execution failed:\n@violations", ['@violations' => implode("\n", $messages)]),
+      new TranslatableMarkup("Tool execution failed:\n@violations", ['@violations' => ToolMessages::violationList($violations)]),
       NULL,
       FailureCategory::Runtime,
+      $violations,
     );
   }
 
@@ -318,6 +331,14 @@ abstract class ToolBase extends PluginBase implements ToolInterface, ContainerFa
       // placeholders in them; ::validateInputs() is where a caller gets the
       // detail. Not cacheable because ::setInputValue() can turn this into
       // a grant.
+      $access = AccessResult::forbidden('Tool input validation failed.')
+        ->setCacheMaxAge(0);
+      return $return_as_object ? $access : FALSE;
+    }
+    catch (\Throwable $e) {
+      // Anything else, such as an unknown constraint, fails closed too. The
+      // detail goes to the log, not the access reason (#3583090).
+      Error::logException($this->logger, $e);
       $access = AccessResult::forbidden('Tool input validation failed.')
         ->setCacheMaxAge(0);
       return $return_as_object ? $access : FALSE;
@@ -442,19 +463,40 @@ abstract class ToolBase extends PluginBase implements ToolInterface, ContainerFa
     $transformed_values = [];
     $hints = [];
     $output_definitions = $this->getOutputDefinitions();
-    foreach ($context_values as $name => $value) {
-      // Result values without a declared output definition pass through
-      // untransformed, mirroring the isset() filter in execute().
-      if (!isset($output_definitions[$name])) {
-        $transformed_values[$name] = $value;
-        continue;
+    try {
+      foreach ($context_values as $name => $value) {
+        // Result values without a declared output definition pass through
+        // untransformed, mirroring the isset() filter in execute().
+        if (!isset($output_definitions[$name])) {
+          $transformed_values[$name] = $value;
+          continue;
+        }
+        // An optional output holding null is absent, not a null value, unless
+        // the output carries null; it is left out the way execute() left it
+        // unset (#3583043).
+        if ($value === NULL && !$output_definitions[$name]->isRequired() && !$output_definitions[$name]->isNullable()) {
+          continue;
+        }
+        $output_event = new ToolOutputTransformEvent($name, $value, $this, $this->invoker, $output_definitions[$name]);
+        $this->eventDispatcher->dispatch($output_event);
+        $transformed_values[$name] = $output_event->getValue();
+        if ($output_event->getMessages()) {
+          $hints = array_merge($hints, $output_event->getMessages());
+        }
       }
-      $output_event = new ToolOutputTransformEvent($name, $value, $this, $this->invoker, $output_definitions[$name]);
-      $this->eventDispatcher->dispatch($output_event);
-      $transformed_values[$name] = $output_event->getValue();
-      if ($output_event->getMessages()) {
-        $hints = array_merge($hints, $output_event->getMessages());
+    }
+    catch (\Throwable $e) {
+      // The tool has run, so a transform failure is not an input problem,
+      // even for a handle exception. It is handled the way execute() handles
+      // a throwing doExecute(): log the detail and surface only the type. The
+      // tool has a result, which setFailureResult() refuses to replace, so the
+      // result is set here. A failure the tool returned itself is kept: its
+      // reason is more useful than the exception type.
+      Error::logException($this->logger, $e);
+      if ($result->isSuccess()) {
+        $this->result = ExecutableResult::failure(ToolMessages::unexpectedFailure($e), $context_values, FailureCategory::Runtime);
       }
+      return $this->formattedResult = new FormattedExecutableResult($this->result);
     }
 
     return $this->formattedResult = new FormattedExecutableResult(

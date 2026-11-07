@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\tool\EventSubscriber;
 
+use Drupal\Core\Config\Entity\ConfigEntityInterface;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\tool\Event\ToolInputDefinitionNormalizeEvent;
 use Drupal\tool\Event\ToolInputTransformEvent;
@@ -18,6 +19,9 @@ use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 
 /**
  * Swaps content entities for handles when the invoker asks for it.
+ *
+ * Config entities need no handle: they cross the wire as their machine name,
+ * resolved back through the entity type's storage on input.
  *
  * A connector opts in by passing an Invoker carrying
  * InvokerCapability::EntitiesAsHandles to ToolManager::createInstance(). Every
@@ -80,7 +84,11 @@ final class EntityHandleTransformSubscriber implements EventSubscriberInterface 
       return;
     }
 
-    if ($this->entityHandleTransformer->isContentEntityDefinition($event->getDefinition())) {
+    $definition = $event->getDefinition();
+    if ($this->entityHandleTransformer->isConfigEntityDefinition($definition)) {
+      $event->setValue($this->entityHandleTransformer->resolveConfigInput($definition, $event->getValue()));
+    }
+    elseif ($this->entityHandleTransformer->isContentEntityDefinition($definition)) {
       $event->setValue($this->entityHandleTransformer->resolveInput($event->getValue()));
     }
   }
@@ -157,7 +165,8 @@ final class EntityHandleTransformSubscriber implements EventSubscriberInterface 
    *   The output value.
    */
   protected function transformSingleOutput(ToolOutputTransformEvent $event, string $output_name, mixed $value): void {
-    $result = $this->entityHandleTransformer->transformOutput($output_name, $value);
+    $result = $this->entityHandleTransformer->transformConfigOutput($output_name, $value)
+      ?? $this->entityHandleTransformer->transformOutput($output_name, $value);
     if ($result === NULL) {
       return;
     }
@@ -179,7 +188,13 @@ final class EntityHandleTransformSubscriber implements EventSubscriberInterface 
    */
   protected function transformBatchOutput(ToolOutputTransformEvent $event, string $output_name, array $value): void {
     $entries = [];
+    $machine_name_types = [];
     foreach ($value as $delta => $item) {
+      if ($item instanceof ConfigEntityInterface) {
+        $value[$delta] = $item->id();
+        $machine_name_types[] = $item->getEntityTypeId();
+        continue;
+      }
       if (!$item instanceof ContentEntityInterface) {
         continue;
       }
@@ -198,6 +213,14 @@ final class EntityHandleTransformSubscriber implements EventSubscriberInterface 
     if ($entries !== []) {
       $event->addMessage($this->buildBatchHint($output_name, $entries));
     }
+    if ($machine_name_types !== []) {
+      $event->addMessage(sprintf(
+        'Output `%s` contains %d %s machine name(s). Pass them to tool inputs that take one.',
+        $output_name,
+        \count($machine_name_types),
+        implode(', ', array_unique($machine_name_types)),
+      ));
+    }
   }
 
   /**
@@ -211,12 +234,13 @@ final class EntityHandleTransformSubscriber implements EventSubscriberInterface 
    *   item definition is an entity.
    */
   protected function isEntityListDefinition(OutputDefinitionInterface $definition): bool {
-    if ($definition->isMultiple() && $this->entityHandleTransformer->isContentEntityDefinition($definition)) {
+    if ($definition->isMultiple() && ($this->entityHandleTransformer->isContentEntityDefinition($definition) || $this->entityHandleTransformer->isConfigEntityDefinition($definition))) {
       return TRUE;
     }
 
     if ($definition instanceof ListOutputDefinition) {
-      return $this->entityHandleTransformer->isContentEntityDefinition($definition->getItemDefinition());
+      $item = $definition->getItemDefinition();
+      return $this->entityHandleTransformer->isContentEntityDefinition($item) || $this->entityHandleTransformer->isConfigEntityDefinition($item);
     }
 
     return FALSE;

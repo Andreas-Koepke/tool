@@ -11,6 +11,7 @@ use Drupal\Core\TypedData\DataDefinitionInterface;
 use Drupal\Core\TypedData\TypedDataInterface;
 use Drupal\tool\TypedData\Adapter\TypedDataAdapterBase;
 use Drupal\tool\Attribute\TypedDataAdapter;
+use Drupal\tool\TypedData\EffectiveDataDefinition;
 use Drupal\tool\TypedData\Adapter\TypedDataAdapterTrait;
 
 /**
@@ -59,9 +60,43 @@ final class MapAdapter extends TypedDataAdapterBase {
     ];
     foreach ($property_definitions as $name => $property_definition) {
       $element[$name] = $this->getAdapterInstance($property_definition, (string) $name)
-        ->buildElement($property_definition, is_array($value) ? ($value[$name] ?? NULL) : NULL);
+        ->buildElement($property_definition, $this->propertyValue($property_definition, (string) $name, $value));
     }
     return $element;
+  }
+
+  /**
+   * Reads the value a property element is built from.
+   *
+   * The stored value, else the property's declared default (#3583053). A
+   * property stored as NULL stays empty. A value the property cannot hold,
+   * such as a string for a nested map, is dropped, so the element is built
+   * as if it were NULL.
+   *
+   * @param \Drupal\Core\TypedData\DataDefinitionInterface $property_definition
+   *   The property definition.
+   * @param string $name
+   *   The property name.
+   * @param mixed $map_value
+   *   The map value the element is built for.
+   *
+   * @return mixed
+   *   The property value, or NULL.
+   */
+  private function propertyValue(DataDefinitionInterface $property_definition, string $name, mixed $map_value): mixed {
+    $value = is_array($map_value) && array_key_exists($name, $map_value)
+      ? $map_value[$name]
+      : $property_definition->getSetting(EffectiveDataDefinition::DEFAULT_VALUE_SETTING);
+    if ($value === NULL) {
+      return NULL;
+    }
+    try {
+      $property_definition->getClass()::createInstance($property_definition)->setValue($value);
+    }
+    catch (\InvalidArgumentException) {
+      return NULL;
+    }
+    return $value;
   }
 
   /**

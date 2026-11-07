@@ -6,6 +6,7 @@ namespace Drupal\Tests\tool\Kernel\Handle;
 
 use Drupal\Core\Plugin\Context\EntityContextDefinition;
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
 use Drupal\tool\Handle\EntityHandleTransformer;
@@ -28,6 +29,8 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
  */
 #[RunTestsInSeparateProcesses]
 class EntityHandleTransformerTest extends KernelTestBase {
+
+  use UserCreationTrait;
 
   /**
    * {@inheritdoc}
@@ -108,15 +111,26 @@ class EntityHandleTransformerTest extends KernelTestBase {
   }
 
   /**
-   * Tests transformOutput ignores config entities.
+   * Tests config entities transform to and from their machine name.
+   *
+   * The handle transform, transformOutput(), leaves them alone, and
+   * transformConfigOutput() and resolveConfigInput() handle them instead.
    *
    * @covers ::transformOutput
+   * @covers ::transformConfigOutput
+   * @covers ::resolveConfigInput
    */
-  public function testTransformOutputIgnoresConfigEntities(): void {
+  public function testConfigEntitiesTransformAsMachineNames(): void {
     $node_type = NodeType::load('article');
 
-    $result = $this->transformer->transformOutput('node_type', $node_type);
-    $this->assertNull($result);
+    $this->assertNull($this->transformer->transformOutput('node_type', $node_type));
+
+    $result = $this->transformer->transformConfigOutput('node_type', $node_type);
+    $this->assertSame('article', $result->value);
+    $this->assertSame('Output `node_type` is the machine name of a node_type. Pass it to tool inputs that take one.', (string) $result->hint);
+
+    $definition = new EntityInputDefinition('node_type', 'Node type', 'A node type.');
+    $this->assertSame($node_type->id(), $this->transformer->resolveConfigInput($definition, 'article')->id());
   }
 
   /**
@@ -270,6 +284,89 @@ class EntityHandleTransformerTest extends KernelTestBase {
   }
 
   /**
+   * Tests a hint leaves out a label the account may not see.
+   *
+   * Field access to the title allows it on an unpublished node, but the
+   * entity's view label operation does not, so the hint keeps the identity
+   * lines and drops the label.
+   *
+   * @covers ::transformOutput
+   * @covers ::getAccessibleLabel
+   */
+  public function testHintLeavesOutLabelTheAccountMayNotSee(): void {
+    // The first account is uid 1, which passes every check.
+    $this->createUser();
+    $author = $this->createUser(['access content']);
+    $unpublished = Node::create([
+      'type' => 'article',
+      'title' => 'Unpublished title',
+      'uid' => $author->id(),
+      'status' => 0,
+    ]);
+    $unpublished->save();
+    $published = Node::create([
+      'type' => 'article',
+      'title' => 'Published title',
+      'uid' => $author->id(),
+      'status' => 1,
+    ]);
+    $published->save();
+
+    $this->setCurrentUser($this->createUser(['access content']));
+    $this->assertTrue($unpublished->get('title')->access('view'), 'Field access alone would allow the title.');
+    $hint = $this->transformer->transformOutput('entity', $unpublished)->hint;
+    $this->assertStringContainsString('id: ' . $unpublished->id(), $hint);
+    $this->assertStringNotContainsString('label:', $hint);
+    $this->assertStringNotContainsString('Unpublished title', $hint);
+    $this->assertStringContainsString('label: Published title', $this->transformer->transformOutput('entity', $published)->hint);
+
+    // The check is for the account given, the current user by default.
+    $this->assertNull($this->transformer->getAccessibleLabel($unpublished));
+    $this->assertSame('Unpublished title', $this->transformer->getAccessibleLabel($unpublished, $this->createUser(['bypass node access'])));
+  }
+
+  /**
+   * Tests a hint leaves out a label whose field the account may not see.
+   *
+   * The node passes view label, but a site denies its title field, so the
+   * label stays hidden as the field is (tool_test.module).
+   *
+   * @covers ::getAccessibleLabel
+   */
+  public function testHintLeavesOutLabelWhoseFieldIsHidden(): void {
+    $this->createUser();
+    $node = Node::create(['type' => 'article', 'title' => 'Published title', 'status' => 1]);
+    $node->save();
+    $this->setCurrentUser($this->createUser(['access content']));
+    $this->assertStringContainsString('label: Published title', $this->transformer->transformOutput('entity', $node)->hint);
+
+    $this->container->get('state')->set('tool_test.deny_node_title', TRUE);
+    $this->assertTrue($node->access('view label'));
+    $hint = $this->transformer->transformOutput('entity', $node)->hint;
+    $this->assertStringContainsString('id: ' . $node->id(), $hint);
+    $this->assertStringNotContainsString('Published title', $hint);
+    $this->assertNull($this->transformer->getAccessibleLabel($node));
+  }
+
+  /**
+   * Tests a user's label follows its view label operation.
+   *
+   * A user has no label field, so view label alone decides, and core allows
+   * it for every account: the name shows although the profile does not.
+   *
+   * @covers ::getAccessibleLabel
+   */
+  public function testUserLabelFollowsViewLabel(): void {
+    $this->createUser();
+    $subject = $this->createUser([], 'subject_name');
+    $this->setCurrentUser($this->createUser(['access content']));
+
+    $this->assertFalse($subject->access('view'));
+    $this->assertSame('subject_name', $this->transformer->getAccessibleLabel($subject));
+    $this->assertStringContainsString('label: subject_name', $this->transformer->transformOutput('account', $subject)->hint);
+  }
+
+  /**
    * Tests entity input definitions are transformed to handle strings.
    *
    * @covers ::transformInputDefinition
@@ -410,13 +507,28 @@ class EntityHandleTransformerTest extends KernelTestBase {
   public function testNonContentEntityDefinitionsAreNotTransformed(): void {
     $input = new InputDefinition('string', 'Message', 'A plain string.');
     $output = new OutputDefinition('string', 'Message', 'A plain string.');
-    $config_entity_input = new EntityInputDefinition('node_type', 'Node type', 'A node type.');
-    $config_entity_output = new EntityOutputDefinition('node_type', 'Node type', 'A node type.');
 
     $this->assertNull($this->transformer->transformInputDefinition($input));
     $this->assertNull($this->transformer->transformOutputDefinition($output));
-    $this->assertNull($this->transformer->transformInputDefinition($config_entity_input));
-    $this->assertNull($this->transformer->transformOutputDefinition($config_entity_output));
+  }
+
+  /**
+   * Tests config entity definitions are described as machine names.
+   *
+   * @covers ::transformInputDefinition
+   * @covers ::transformOutputDefinition
+   * @covers ::isConfigEntityDefinition
+   */
+  public function testConfigEntityDefinitionsBecomeMachineNames(): void {
+    $config_entity_input = new EntityInputDefinition('node_type', 'Node type', 'A node type.');
+    $config_entity_output = new EntityOutputDefinition('node_type', 'Node type', 'A node type.');
+
+    $input = $this->transformer->transformInputDefinition($config_entity_input);
+    $this->assertSame('string', $input->getDataType());
+    $this->assertSame('A node type. (pass the machine name of the node_type)', (string) $input->getDescription());
+    $output = $this->transformer->transformOutputDefinition($config_entity_output);
+    $this->assertSame('string', $output->getDataType());
+    $this->assertStringContainsString('machine name of the node_type', (string) $output->getDescription());
   }
 
 }

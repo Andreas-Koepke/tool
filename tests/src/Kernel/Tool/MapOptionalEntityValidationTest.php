@@ -105,7 +105,7 @@ class MapOptionalEntityValidationTest extends KernelTestBase {
     $violations = $tool->validateInputs();
     $found_entity_violation = FALSE;
     foreach ($violations as $violation) {
-      if (str_contains((string) $violation->getMessage(), 'entity')) {
+      if ($violation->getPropertyPath() === 'entity') {
         $found_entity_violation = TRUE;
         break;
       }

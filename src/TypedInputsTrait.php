@@ -7,20 +7,28 @@ use Drupal\Core\DependencyInjection\DependencySerializationTrait;
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\TypedData\DataDefinition;
+use Drupal\Core\TypedData\ListDataDefinition;
+use Drupal\Core\TypedData\ListDataDefinitionInterface;
+use Drupal\Core\TypedData\MapDataDefinition;
+use Drupal\Core\TypedData\PrimitiveInterface;
+use Drupal\Core\TypedData\Type\BooleanInterface;
+use Drupal\Core\TypedData\Type\DateTimeInterface;
+use Drupal\Core\TypedData\Type\DecimalInterface;
+use Drupal\Core\TypedData\Type\DurationInterface;
+use Drupal\Core\TypedData\Type\FloatInterface;
+use Drupal\Core\TypedData\Type\IntegerInterface;
+use Drupal\Core\TypedData\Type\StringInterface;
+use Drupal\Core\TypedData\Type\UriInterface;
 use Drupal\Core\TypedData\TypedDataInterface;
 use Drupal\Core\TypedData\TypedDataTrait;
-use Drupal\Core\TypedData\Validation\ContextualValidatorInterface;
-use Drupal\Core\TypedData\Validation\RecursiveValidator;
 use Drupal\tool\Exception\InputException;
-use Drupal\tool\Tool\InvokerCapability;
+use Drupal\tool\Tool\ToolDefinition;
 use Drupal\tool\TypedData\EffectiveDataDefinition;
 use Drupal\tool\TypedData\InputDefinitionInterface;
 use Drupal\tool\TypedData\InputDefinitionRefinerInterface;
 use Drupal\tool\TypedData\ListDefinitionBase;
 use Drupal\tool\TypedData\ListInputDefinition;
-use Drupal\Core\TypedData\ListDataDefinition;
-use Drupal\Core\TypedData\ListDataDefinitionInterface;
-use Drupal\Core\TypedData\MapDataDefinition;
+use Symfony\Component\Validator\Constraints\NotNull;
 use Symfony\Component\Validator\ConstraintViolation;
 use Symfony\Component\Validator\ConstraintViolationList;
 use Symfony\Component\Validator\ConstraintViolationListInterface;
@@ -223,7 +231,7 @@ trait TypedInputsTrait {
   public function getInputDefinitions(bool $include_locked = FALSE): array {
     if (!isset($this->inputDefinitions)) {
       $definition = $this->getPluginDefinition();
-      assert($definition instanceof TypedInputsDefinitionInterface);
+      assert($definition instanceof ToolDefinition);
       // Plugin definitions are shared, but input definitions are mutable.
       $this->inputDefinitions = [];
       foreach ($definition->getInputDefinitions(TRUE) as $name => $input_definition) {
@@ -246,7 +254,13 @@ trait TypedInputsTrait {
     if (isset($inputs[$name])) {
       return $inputs[$name];
     }
-    throw new InputException(new TranslatableMarkup('This input is not defined for the tool.'), 0, NULL, inputNames: [$name]);
+    // Name the inputs a caller can set, so the next call can be corrected
+    // from the message alone. Locked inputs cannot be set and are left out.
+    $accepted = array_keys($this->getInputDefinitions());
+    $message = $accepted
+      ? new TranslatableMarkup('This input is not defined for the tool. It takes @inputs.', ['@inputs' => implode(', ', $accepted)])
+      : new TranslatableMarkup('This input is not defined for the tool. It takes no inputs.');
+    throw new InputException($message, 0, NULL, inputNames: [$name]);
   }
 
   /**
@@ -362,7 +376,7 @@ trait TypedInputsTrait {
     if ($this instanceof InputDefinitionRefinerInterface) {
       $input_definitions = $this->getInputDefinitions(TRUE);
       $plugin_definition = $this->getPluginDefinition();
-      assert($plugin_definition instanceof TypedInputsDefinitionInterface);
+      assert($plugin_definition instanceof ToolDefinition);
       $refiners = $plugin_definition->getInputDefinitionRefiners();
       foreach ($refiners as $target => $dependencies) {
         if (in_array($name, $dependencies, TRUE)) {
@@ -605,25 +619,31 @@ trait TypedInputsTrait {
     $violations = new ConstraintViolationList();
     foreach ($values as $name => $value) {
       $definition = $this->getInputDefinition($name);
-      $input_violations = $this->validateInputValue($definition, $value);
-      if ($input_violations->count() > 0) {
-        foreach ($input_violations as $key => $violation) {
-          // The message is the reason alone; the input's name rides on the
-          // property path (#3583085).
-          $input_violations[$key] = new ConstraintViolation(
-            $violation->getMessage(),
-            $violation->getMessageTemplate(),
-            $violation->getParameters(),
-            $violation->getRoot(),
-            static::joinPath($name, $violation->getPropertyPath()),
-            $violation->getInvalidValue(),
-            $violation->getPlural(),
-            $violation->getCode(),
-            $violation->getCause()
-          );
-        }
-        $violations->addAll($input_violations);
+      // A required input without a value gets an instruction in place of the
+      // typed-data detail its NotNull constraint would report. The violation
+      // still carries a NotNull constraint, so a caller that branches on
+      // getConstraint() can tell it from a Choice or a type failure
+      // (#3583097). On a single entity input it carries the entity type
+      // check's code, which Drush reads to add its advice (#3583083).
+      $data_type = $definition->getDataType();
+      $single_entity = !$definition->isMultiple() && ($data_type === 'entity' || str_starts_with($data_type, 'entity:'));
+      if ($value === NULL && $definition->isRequired()) {
+        $violations->add(new ConstraintViolation(
+          new TranslatableMarkup('This input is required.'),
+          '',
+          [],
+          NULL,
+          $name,
+          NULL,
+          NULL,
+          $single_entity ? TypedInputsInterface::NOT_AN_ENTITY_ERROR : NULL,
+          new NotNull(),
+        ));
+        continue;
       }
+      // The message is the reason alone; the input's name rides on the
+      // property path (#3583085).
+      $this->addItemViolations($violations, $this->validateInputValue($definition, $value), $name);
     }
     return $violations;
   }
@@ -656,7 +676,7 @@ trait TypedInputsTrait {
       // items of an ItemList, so list items must be validated here against
       // the list's item definition (#3582982).
       if ($definition instanceof ListDataDefinition && is_array($value)
-        && ($list_item_definition = $this->getItemDefinitionForViolations($definition)) instanceof InputDefinitionInterface) {
+        && ($list_item_definition = $definition->getItemDefinition()) instanceof InputDefinitionInterface) {
         foreach ($value as $delta => $item) {
           $this->addItemViolations($violations, $this->validateInputValue($list_item_definition, $item), $delta);
         }
@@ -689,7 +709,7 @@ trait TypedInputsTrait {
             continue;
           }
           if ($property_definition instanceof InputDefinitionInterface) {
-            $this->addItemViolations($violations, $this->validateInputValue($property_definition, $value[$property_name]), $property_name, 'property');
+            $this->addItemViolations($violations, $this->validateInputValue($property_definition, $value[$property_name]), $property_name);
           }
         }
         $members_rejected = $violations->count() > 0;
@@ -714,23 +734,20 @@ trait TypedInputsTrait {
             // Content and config entities both satisfy an entity input: core
             // derives "entity:TYPE" for every entity type.
             if (!$typed_data->getValue() instanceof EntityInterface) {
-              // An invoker without the handle capability has no way to
-              // supply an entity, so the violation says what to do, not
-              // only what is wrong (#3583046). Tool does not know which
-              // sibling tool fits, so the hint stays generic.
-              $invoker = $this->invoker;
-              $message = $invoker !== NULL && !$invoker->has(InvokerCapability::EntitiesAsHandles)
-                ? new TranslatableMarkup('This input must be an entity. The @invoker invoker cannot pass entities; use a tool that takes an entity type and ID instead.', [
-                  '@invoker' => $invoker->id,
-                ])
-                : new TranslatableMarkup('This input must be an entity.');
+              // The reason alone, whatever the invoker. Validation cannot tell
+              // whether an invoker can supply an entity: any module may turn
+              // what an invoker sent into one through an input transform. An
+              // invoker that knows its own boundary adds its own advice, as
+              // Drush does, matching on the violation's code (#3583083).
               $violations->add(new ConstraintViolation(
-                $message,
+                new TranslatableMarkup('This input must be an entity.'),
                 '',
                 [],
                 NULL,
                 '',
-                NULL
+                NULL,
+                NULL,
+                TypedInputsInterface::NOT_AN_ENTITY_ERROR,
               ));
             }
             else {
@@ -756,14 +773,22 @@ trait TypedInputsTrait {
               }
             }
           }
+          elseif ($typed_data instanceof PrimitiveInterface && ($type_violations = $this->validatePrimitiveType($typed_data, $definition))->count() > 0) {
+            // A value of the wrong type is reported alone: the other
+            // constraints assume the right type, and a Regex given an array
+            // throws.
+            $violations->addAll($type_violations);
+          }
           else {
             $violations->addAll($typed_data->validate());
           }
         }
-        catch (\Exception $e) {
-          // Reason only, kept markup-safe through the placeholder:
-          // validateInputValues() puts the input's name on the property
-          // path, so the label is not repeated here (#3583085).
+        catch (\InvalidArgumentException | UnexpectedTypeException $e) {
+          // A value typed data cannot hold, such as an array for a string.
+          // Anything else, such as an unknown constraint, is not the caller's
+          // to fix, so it propagates (#3583090). validateInputValues() puts
+          // the input's name on the property path, so only the reason goes
+          // here, through a placeholder to keep it markup-safe (#3583085).
           $violations->add(new ConstraintViolation(
             new TranslatableMarkup('@message', ['@message' => $e->getMessage()]),
             '',
@@ -779,94 +804,55 @@ trait TypedInputsTrait {
   }
 
   /**
-   * Validates a list or map input against the constraints its author declared.
+   * Checks a primitive value against its data type alone.
    *
-   * Only the declared constraints run, not the typed-data defaults of the
-   * definition the value is built from - a required list must accept []
-   * (#3583040) - and a declared Count is what bounds the value as a whole:
-   * on a map it counts the properties.
+   * Only core's PrimitiveType constraint runs. Its own message names no type,
+   * so a failure is reported as the type the input takes, in the words the
+   * input schema uses for it (InputOutputDefinitionNormalizer). An array never
+   * reaches it: the validator hands the value to preg_match() and
+   * parse_url(), which throw on one.
    *
-   * The walks in ::validateInputValue() have already validated each item or
-   * property against its own definition, but core's validator, given
-   * constraints for the root, still descends into every member and runs
-   * the member's own constraints - for a map, a second report of each
-   * property fault, and full validation of an entity property's fields.
-   * Each constraint is therefore validated as a non-root call, the way
-   * core's ComplexData validates the properties it names: only the given
-   * constraint runs, and a member is visited only when that constraint
-   * reads it.
-   *
-   * A map is built from its effective definition, so a constraint reading
-   * its structure - ComplexData naming a declared property - finds the
-   * property with its declared type. A list keeps the untyped items of its
-   * bare data type: no list constraint reads the items.
-   *
+   * @param \Drupal\Core\TypedData\PrimitiveInterface $typed_data
+   *   The typed data holding the value.
    * @param \Drupal\tool\TypedData\InputDefinitionInterface $definition
-   *   The list or map input definition.
-   * @param array $value
-   *   The list or map value.
-   * @param bool $members_rejected
-   *   Whether the walk already reported any violation on the map value. A
-   *   constraint reading a property value that does not fit the property's
-   *   type - a string for a nested map, an array for a string - throws
-   *   instead of reporting a violation. While the walk has rejected the
-   *   value, every such exception is dropped, related to the rejected
-   *   property or not: the walk's violation already rejects the value, and
-   *   the remaining constraints still run one by one. Once the walk passes
-   *   the value, they propagate, as the fault then lies in the declaration.
+   *   The input definition, whose DateOnly or DateTime marker narrows a
+   *   datetime to one format.
    *
    * @return \Symfony\Component\Validator\ConstraintViolationListInterface
-   *   The violations of the constraints declared on the list or map itself;
-   *   its items or properties are validated against their own definitions
-   *   separately.
-   *
-   * @throws \Exception
-   *   When a constraint declaration is invalid: an unknown name, options the
-   *   constraint rejects, or a constraint that cannot apply to what it
-   *   reads, such as ComplexData naming a property the map does not
-   *   declare. The mistake is the tool author's, so it fails loudly instead
-   *   of being reported to a caller that cannot fix it (#3583048).
+   *   One violation naming the expected type, core's message for a type
+   *   without a wording here, or none when the type is right.
    */
-  protected function validateDeclaredConstraints(InputDefinitionInterface $definition, array $value, bool $members_rejected = FALSE): ConstraintViolationListInterface {
-    $violations = new ConstraintViolationList();
-    $declared_constraints = $definition->getConstraints();
-    if ($declared_constraints === []) {
-      return $violations;
-    }
-    $typed_data_manager = $this->getTypedDataManager();
-    $constraint_manager = $typed_data_manager->getValidationConstraintManager();
-    $constraints = [];
-    foreach ($declared_constraints as $name => $options) {
-      $constraints[] = $constraint_manager->create($name, $options);
-    }
-    $data_definition = $definition instanceof MapDataDefinition
-      ? EffectiveDataDefinition::createFrom($definition)
-      : $typed_data_manager->createDataDefinition($definition->getDataType());
-    // A member a constraint reads is created from the prototype cache, where
-    // a same-named member of other data may sit (#3616328).
-    $this->resetTypedDataPrototypes($definition);
-    $validator = $typed_data_manager->getValidator();
-    assert($validator instanceof RecursiveValidator);
-    foreach ($constraints as $constraint) {
-      // Each constraint gets its own data: reading a property the value
-      // lacks adds it to the map's value, which a later Count would count.
-      // A non-root call appends the data's name to the violation path and
-      // fails on the NULL name of root data, so the root is named with the
-      // empty string.
-      $data = $typed_data_manager->create($data_definition, $value, '');
-      $contextual_validator = $validator->startContext($data);
-      assert($contextual_validator instanceof ContextualValidatorInterface);
-      try {
-        $contextual_validator->validate($data, $constraint, NULL, FALSE);
+  protected function validatePrimitiveType(PrimitiveInterface $typed_data, InputDefinitionInterface $definition): ConstraintViolationListInterface {
+    if (!is_array($typed_data->getValue())) {
+      $typed_data_manager = $this->getTypedDataManager();
+      $constraint = $typed_data_manager->getValidationConstraintManager()->create('PrimitiveType', []);
+      $violations = $typed_data_manager->getValidator()->validate($typed_data, $constraint);
+      if ($violations->count() === 0) {
+        return $violations;
       }
-      catch (\InvalidArgumentException | UnexpectedTypeException $e) {
-        if (!$members_rejected) {
-          throw $e;
-        }
-      }
-      $violations->addAll($contextual_validator->getViolations());
     }
-    return $violations;
+    // Timestamp and TimeSpan are integers; Uri, Email and the ISO 8601 types
+    // are strings, so the narrower interfaces are matched first. A timestamp
+    // is both an integer and a datetime, and the input coercion takes a date
+    // string for it as well as integer seconds.
+    $constraints = $definition->getConstraints();
+    $message = match (TRUE) {
+      $typed_data instanceof IntegerInterface && $typed_data instanceof DateTimeInterface => new TranslatableMarkup('This input must be an RFC 3339 date-time or a Unix timestamp in seconds.'),
+      $typed_data instanceof IntegerInterface => new TranslatableMarkup('This input must be an integer.'),
+      $typed_data instanceof UriInterface => new TranslatableMarkup('This input must be a URI with a scheme.'),
+      $typed_data instanceof DateTimeInterface && array_key_exists('DateOnly', $constraints) => new TranslatableMarkup('This input must be a date as YYYY-MM-DD.'),
+      $typed_data instanceof DateTimeInterface && array_key_exists('DateTime', $constraints) => new TranslatableMarkup('This input must be an RFC 3339 date-time.'),
+      $typed_data instanceof DateTimeInterface => new TranslatableMarkup('This input must be an RFC 3339 date-time, or a date alone as YYYY-MM-DD.'),
+      $typed_data instanceof DurationInterface => new TranslatableMarkup('This input must be an ISO 8601 duration.'),
+      $typed_data instanceof DecimalInterface => new TranslatableMarkup('This input must be a decimal number formatted as a string.'),
+      $typed_data instanceof FloatInterface => new TranslatableMarkup('This input must be a number.'),
+      $typed_data instanceof BooleanInterface => new TranslatableMarkup('This input must be true or false.'),
+      $typed_data instanceof StringInterface => new TranslatableMarkup('This input must be a string.'),
+      default => new TranslatableMarkup('This value should be of the correct primitive type.'),
+    };
+    return new ConstraintViolationList([
+      new ConstraintViolation($message, '', [], NULL, '', $typed_data->getValue()),
+    ]);
   }
 
   /**

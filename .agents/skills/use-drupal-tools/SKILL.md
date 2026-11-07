@@ -70,7 +70,9 @@ The JSON carries:
 - `inputs`: one entry per input with `type`, `required`, and `locked`. Use it
   to spot locked inputs, which the schema also lists. A list input reports
   `type: list`; do not rely on its `multiple` flag, which stays false.
-- `output_schema` and `outputs`: what a successful run returns.
+- `output_schema`: a JSON Schema object, shaped like `input_schema`. Its
+  `properties` are what a successful run returns.
+- `outputs`: one entry per output with `type` and `required`.
 - `operation`, `destructive`, `requirements`: as in the listing.
 - `permission`: the permission the tool declares, or `null`. Run as an account
   that holds it: `,` joins permissions that are all required, `+` ones of which
@@ -84,7 +86,8 @@ Rules that follow from the contract:
   passing one fails with `The <name> input is locked and cannot be changed.`
 - A `type: list` input takes a JSON list. Build each element from the
   schema's `items`.
-- `destructive: true` means the change is hard to undo. Confirm intent first.
+- `destructive: true` means the change may be hard to undo: the tool declared
+  it, or it writes and declared nothing. Confirm intent first.
 
 When a string input is an entity id or a machine name and the schema gives no
 `enum` or `examples`, a sibling `explain` or `read` tool from the same module
@@ -92,8 +95,9 @@ lists what is valid. Search for it before you guess.
 
 An input whose `type` is `entity` or starts with `entity:` cannot be passed from
 the command line (#3582977). An id, a map, or a string fails with
-`The <name> input must be an entity.` Use a tool that takes the entity type and
-id as scalars instead, such as Tool Belt's `tool_belt:entity_update`, which
+`<name>: This input must be an entity.`, followed by
+`drush tool:run cannot pass entities; use a tool that takes an entity type and ID instead.`
+Use a tool that takes the entity type and id as scalars instead, such as Tool Belt's `tool_belt:entity_update`, which
 takes `entity_type_id` and `entity_id`. Search for one before you fall back to
 core Drush commands.
 
@@ -121,8 +125,9 @@ fine; later values win. A `key=value` value that parses as JSON is decoded, so
 {"success":true,"message":"Added component.","outputs":{"uuid":"…"}}
 ```
 
-Branch on `success`. Outputs are populated only when it is `true`. When the
-tool runs and fails, `message` holds the reason and `outputs` is empty. When
+Branch on `success`. When the tool runs and fails, `message` holds the reason
+and `outputs` holds whatever the tool returned with the failure, often
+nothing; a required output may be missing. When
 the command stops before running the tool, the document has `error` and
 `error_type` instead of `message` and `outputs`:
 
@@ -139,7 +144,7 @@ Branch on `error_type`:
 | `user_not_found`, `user_blocked` | The `--uid` account is missing or blocked. | Pick another account. |
 | `invalid_input` | An input was rejected or failed validation. `error` names the input. | Fix the input against `input_schema`. |
 | `access_denied` | The account may not run the tool with these inputs. | If you ran without `--uid`, rerun as the task's account. Otherwise report the reason. |
-| `execution_failed` | The tool's `execute()` threw. A bug in the tool, not the call. | Report it; do not retry. |
+| `execution_failed` | A bug in the tool or the site, not the call. `error` names only the exception class. | Report it; do not retry. |
 
 A failed result is not an error: it has `message` and no `error_type`.
 

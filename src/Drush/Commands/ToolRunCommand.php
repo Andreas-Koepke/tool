@@ -6,14 +6,21 @@ namespace Drupal\tool\Drush\Commands;
 
 use Drupal\Component\Render\PlainTextOutput;
 use Drupal\Component\Serialization\Json;
+use Drupal\Core\Entity\ContentEntityInterface;
+use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\Core\Logger\LoggerChannelInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\Session\AnonymousUserSession;
+use Drupal\Core\Utility\Error;
 use Drupal\tool\Drush\DrushInvoker;
 use Drupal\tool\Drush\RunErrorType;
 use Drupal\tool\FailureCategory;
+use Drupal\tool\Handle\EntityHandleTransformer;
 use Drupal\tool\Tool\ToolManager;
 use Drupal\tool\Tool\ToolRunner;
+use Drupal\tool\ToolMessages;
+use Drupal\tool\TypedInputsInterface;
 use Drush\Attributes\Argument;
 use Drush\Attributes\Command;
 use Drush\Attributes\Option;
@@ -21,6 +28,7 @@ use Drush\Attributes\Usage;
 use Drush\Commands\AutowireTrait;
 use Drush\Commands\DrushCommands;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\Validator\ConstraintViolationListInterface;
 
 /**
  * Run a tool with the specified inputs.
@@ -39,6 +47,10 @@ final class ToolRunCommand extends DrushCommands {
    *   The entity type manager.
    * @param \Drupal\tool\Tool\ToolRunner $toolRunner
    *   The tool runner.
+   * @param \Drupal\tool\Handle\EntityHandleTransformer $entityHandleTransformer
+   *   The entity handle transformer, which owns the entity label rule.
+   * @param \Drupal\Core\Logger\LoggerChannelInterface $toolLogger
+   *   The tool logger channel.
    */
   public function __construct(
     #[Autowire(service: 'plugin.manager.tool')]
@@ -46,6 +58,10 @@ final class ToolRunCommand extends DrushCommands {
     private readonly EntityTypeManagerInterface $entityTypeManager,
     #[Autowire(service: 'tool.runner')]
     private readonly ToolRunner $toolRunner,
+    #[Autowire(service: 'tool.entity_handle_transformer')]
+    private readonly EntityHandleTransformer $entityHandleTransformer,
+    #[Autowire(service: 'logger.channel.tool')]
+    private readonly LoggerChannelInterface $toolLogger,
   ) {
     parent::__construct();
   }
@@ -161,11 +177,13 @@ final class ToolRunCommand extends DrushCommands {
     try {
       $invocation = $this->toolRunner->run($tool_id, $inputValues, invoker: DrushInvoker::create(), account: $account);
     }
-    catch (\Exception $e) {
-      // Input-shaped exceptions never reach here - the runner categorizes
-      // them into the result. What escapes is a tool bug, such as an output
-      // value its definition cannot store.
-      $this->writeError("Error running tool '$tool_id': " . $e->getMessage(), $options['json'], RunErrorType::ExecutionFailed);
+    catch (\Throwable $e) {
+      // The runner catches everything before and during execute(). What gets
+      // here is a bug after it, such as an output value its definition
+      // cannot store: log it and print only the type.
+      Error::logException($this->toolLogger, $e);
+      $message = PlainTextOutput::renderFromHtml((string) ToolMessages::unexpectedFailure($e));
+      $this->writeError($message, $options['json'], RunErrorType::ExecutionFailed);
       return self::EXIT_FAILURE;
     }
     $result = $invocation->getResult();
@@ -176,13 +194,28 @@ final class ToolRunCommand extends DrushCommands {
       // Result messages are HTML-safe markup; the terminal needs plain
       // text, or escaped placeholders print as entities (#3583042).
       $message = PlainTextOutput::renderFromHtml((string) $result->getMessage());
-      $denied = $result->getFailureCategory() === FailureCategory::Access;
+      $category = $result->getFailureCategory();
+      $denied = $category === FailureCategory::Access;
       // Without --uid the command runs as anonymous, which the caller may
       // not know. An explicit --uid=0 is a deliberate choice, no hint.
       if ($denied && ($options['uid'] ?? NULL) === NULL) {
         $message .= ' Ran as anonymous (uid 0); pass --uid=<id> to run as a user.';
       }
-      $this->writeError($message, $options['json'], $denied ? RunErrorType::AccessDenied : RunErrorType::InvalidInput);
+      // The command passes strings and JSON, never an entity, so an entity
+      // input given a value that is not an entity, or left out, gets the
+      // command's own advice (#3583083, #3583098). Validation states the
+      // reason only: it cannot know what an invoker can supply.
+      if (!$denied && self::hasNotAnEntityViolation($result->getViolations())) {
+        $message .= "\ndrush tool:run cannot pass entities; use a tool that takes an entity type and ID instead.";
+      }
+      // Runtime here means the runner caught a bug before execute(); other
+      // arguments would not fix it.
+      $error_type = match ($category) {
+        FailureCategory::Access => RunErrorType::AccessDenied,
+        FailureCategory::Runtime => RunErrorType::ExecutionFailed,
+        default => RunErrorType::InvalidInput,
+      };
+      $this->writeError($message, $options['json'], $error_type);
       return self::EXIT_FAILURE;
     }
 
@@ -197,14 +230,15 @@ final class ToolRunCommand extends DrushCommands {
     $message = PlainTextOutput::renderFromHtml((string) $result->getMessage());
     // The formatted result is what leaves the process: timestamps, decimals,
     // dates, and maps keyed from zero spelled the way the advertised schema
-    // describes them. A failed tool carries no output values.
+    // describes them. A failure prints the values it carried, which may leave
+    // out a required output (#3583039).
     $outputs = $invocation->getFormattedResult()->getContextValues();
 
     if ($options['json']) {
       $result = [
         'success' => $success,
         'message' => $message,
-        'outputs' => $this->serializeOutputs($outputs),
+        'outputs' => $this->serializeOutputs($outputs, $account),
       ];
       $this->io()->writeln(Json::encode($result));
     }
@@ -220,12 +254,31 @@ final class ToolRunCommand extends DrushCommands {
         $this->io()->writeln('');
         $this->io()->writeln('<info>Outputs:</info>');
         foreach ($outputs as $name => $value) {
-          $this->io()->writeln("  <comment>$name:</comment> " . $this->formatOutputValue($value));
+          $this->io()->writeln("  <comment>$name:</comment> " . $this->formatOutputValue($value, $account));
         }
       }
     }
 
     return $success ? self::EXIT_SUCCESS : self::EXIT_FAILURE;
+  }
+
+  /**
+   * Checks whether an entity input got no entity.
+   *
+   * @param \Symfony\Component\Validator\ConstraintViolationListInterface $violations
+   *   The violations on the failed call.
+   *
+   * @return bool
+   *   TRUE when a violation carries the entity type check's code, on any
+   *   entity input, a list item or a map property included.
+   */
+  private static function hasNotAnEntityViolation(ConstraintViolationListInterface $violations): bool {
+    foreach ($violations as $violation) {
+      if ($violation->getCode() === TypedInputsInterface::NOT_AN_ENTITY_ERROR) {
+        return TRUE;
+      }
+    }
+    return FALSE;
   }
 
   /**
@@ -326,14 +379,16 @@ final class ToolRunCommand extends DrushCommands {
    *
    * @param array $outputs
    *   The output values.
+   * @param \Drupal\Core\Session\AccountInterface $account
+   *   The account the tool ran as.
    *
    * @return array
    *   Serialized outputs.
    */
-  private function serializeOutputs(array $outputs): array {
+  private function serializeOutputs(array $outputs, AccountInterface $account): array {
     $result = [];
     foreach ($outputs as $name => $value) {
-      $value = $this->referenceEntities($value);
+      $value = $this->referenceEntities($value, $account);
       // A map, which Json::encode() writes as an object.
       if ($value instanceof \ArrayObject) {
         $result[$name] = $value;
@@ -377,6 +432,85 @@ final class ToolRunCommand extends DrushCommands {
     else {
       $this->io()->writeln("<error>$message</error>");
     }
+  }
+
+  /**
+   * Format an output value for display.
+   *
+   * @param mixed $value
+   *   The value to format.
+   * @param \Drupal\Core\Session\AccountInterface $account
+   *   The account the tool ran as, which decides whether an entity's label
+   *   is shown.
+   *
+   * @return string
+   *   Formatted string.
+   */
+  private function formatOutputValue(mixed $value, AccountInterface $account): string {
+    $value = $this->referenceEntities($value, $account);
+    if (is_null($value)) {
+      return 'null';
+    }
+    if (is_bool($value)) {
+      return $value ? 'true' : 'false';
+    }
+    // An \ArrayObject is a map, which Json::encode() writes as an object.
+    if (is_array($value) || $value instanceof \ArrayObject) {
+      return Json::encode($value);
+    }
+    if (is_object($value)) {
+      if (method_exists($value, '__toString')) {
+        return (string) $value;
+      }
+      return get_class($value);
+    }
+    return (string) $value;
+  }
+
+  /**
+   * Replaces each entity in an output value with a reference to it.
+   *
+   * An entity's field values can hold secrets, such as a user's password
+   * hash, so an entity leaves the command as its type, ID, UUID and label
+   * only. Entities inside a list or map are replaced too. The label follows
+   * the rule handle hints follow, for the account the tool ran as: the
+   * command prints after the run, so the account is passed in rather than
+   * read from the current user. A content entity goes through
+   * EntityHandleTransformer::getAccessibleLabel(), which also checks field
+   * access on its label field; a config entity has no field access, so its
+   * `view label` operation alone decides, the split JSON:API makes.
+   *
+   * @param mixed $value
+   *   The output value.
+   * @param \Drupal\Core\Session\AccountInterface $account
+   *   The account the tool ran as.
+   *
+   * @return mixed
+   *   The value, with every entity replaced by its reference.
+   */
+  private function referenceEntities(mixed $value, AccountInterface $account): mixed {
+    if ($value instanceof EntityInterface) {
+      $label = match (TRUE) {
+        $value instanceof ContentEntityInterface => $this->entityHandleTransformer->getAccessibleLabel($value, $account),
+        $value->access('view label', $account) => $value->label(),
+        default => NULL,
+      };
+      return [
+        'entity_type' => $value->getEntityTypeId(),
+        'id' => $value->id(),
+        'uuid' => $value->uuid(),
+        'label' => $label === NULL ? NULL : (string) $label,
+      ];
+    }
+    if (is_array($value)) {
+      return array_map(fn (mixed $item): mixed => $this->referenceEntities($item, $account), $value);
+    }
+    // A map keyed from zero arrives wrapped, so it serializes as an object
+    // (#3583073); its members still need the entity replacement.
+    if ($value instanceof \ArrayObject) {
+      return new \ArrayObject(array_map(fn (mixed $item): mixed => $this->referenceEntities($item, $account), $value->getArrayCopy()));
+    }
+    return $value;
   }
 
 }

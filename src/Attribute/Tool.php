@@ -31,8 +31,12 @@ final class Tool extends Plugin {
    * @param \Drupal\tool\Tool\ToolOperation $operation
    *   The operation type that defines the nature and expectations
    *    of the tool.
-   * @param bool $destructive
-   *   (optional) Whether the tool is destructive. Encourage confirmation.
+   * @param bool|null $destructive
+   *   (optional) Whether the tool is destructive, so callers confirm before
+   *   running it. NULL, the default, leaves it undeclared: a Write or Trigger
+   *   tool then counts as destructive, which is what MCP clients assume of a
+   *   tool that says nothing, and a Read tool does not. A tool that only adds
+   *   data declares FALSE.
    * @param \Drupal\tool\TypedData\InputDefinitionInterface[] $input_definitions
    *   (optional) An array of context definitions describing the context.
    * @param array|null $input_definition_refiners
@@ -68,7 +72,7 @@ final class Tool extends Plugin {
     public readonly TranslatableMarkup $label,
     public readonly TranslatableMarkup $description,
     public readonly ToolOperation $operation,
-    public readonly bool $destructive = FALSE,
+    public readonly ?bool $destructive = NULL,
     public readonly ?array $input_definitions = [],
     public readonly ?array $input_definition_refiners = [],
     public readonly ?array $output_definitions = [],

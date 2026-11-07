@@ -246,29 +246,29 @@ final class ComprehensiveEntityHandleTransformTest extends KernelTestBase {
     // Scalar output (required by default).
     $this->assertSame('string', $output_schema['summary']['type']);
 
-    // Single entity output → string (optional; nullable form differs by
-    // core version).
+    // Single entity output → string. Optional, and an optional output
+    // that does not declare nullable never advertises null (#3583043).
     $this->assertArrayHasKey('result_entity', $output_schema);
-    $this->assertNullableType($output_schema['result_entity'], 'string');
+    $this->assertSame('string', $output_schema['result_entity']['type']);
     $this->assertStringContainsString('handle', $output_schema['result_entity']['description']);
 
-    // Multiple entity output → array of strings (optional → nullable).
+    // Multiple entity output → array of strings, optional and not nullable.
     $multiple_out_schema = $output_schema['result_multiple'];
-    $this->assertNullableType($multiple_out_schema, 'array');
+    $this->assertSame('array', $multiple_out_schema['type']);
     $multiple_items = $multiple_out_schema['items'] ?? $this->findOneOfType($multiple_out_schema['oneOf'] ?? [], 'array')['items'] ?? NULL;
     $this->assertNotNull($multiple_items);
     $this->assertStringType($multiple_items);
 
-    // List of entities output → array of strings (optional → nullable).
+    // List of entities output → array of strings, optional and not nullable.
     $list_out_schema = $output_schema['result_list'];
-    $this->assertNullableType($list_out_schema, 'array');
+    $this->assertSame('array', $list_out_schema['type']);
     $list_out_items = $list_out_schema['items'] ?? $this->findOneOfType($list_out_schema['oneOf'] ?? [], 'array')['items'] ?? NULL;
     $this->assertNotNull($list_out_items);
     $this->assertStringType($list_out_items);
 
-    // Map with entity nested inside (optional → nullable).
+    // Map with entity nested inside, optional and not nullable.
     $map_out_schema = $output_schema['result_map'];
-    $this->assertNullableType($map_out_schema, 'object');
+    $this->assertSame('object', $map_out_schema['type']);
     $map_props = $map_out_schema['properties'] ?? $this->findOneOfType($map_out_schema['oneOf'] ?? [], 'object')['properties'] ?? NULL;
     $this->assertNotNull($map_props);
     $this->assertStringType($map_props['note']);

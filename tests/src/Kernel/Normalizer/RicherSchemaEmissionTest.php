@@ -135,10 +135,10 @@ class RicherSchemaEmissionTest extends KernelTestBase {
   public function testTimestampSchemaMatchesWireFormat(): void {
     if ($this->isCoreSchemaPath()) {
       $this->assertEquals([
-        'type' => ['string', 'null'],
+        'type' => ['string', 'integer', 'null'],
         'format' => 'date-time',
         'title' => 'Changed',
-        'description' => 'A timestamp input.',
+        'description' => 'A timestamp input. An RFC 3339 date-time or a Unix timestamp in seconds.',
       ], $this->normalized['changed']);
     }
     else {

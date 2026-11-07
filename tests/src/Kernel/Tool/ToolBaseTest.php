@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\tool\Kernel\Tool;
 
+use ColinODell\PsrTestLogger\TestLogger;
 use Drupal\Component\Plugin\Exception\ContextException;
 use Drupal\Component\Render\PlainTextOutput;
 use Drupal\Core\Access\AccessResultInterface;
@@ -15,13 +16,11 @@ use Drupal\KernelTests\KernelTestBase;
 use Drupal\tool\Exception\InputException;
 use Drupal\tool\Exception\RequirementsException;
 use Drupal\tool\ExecutableResult;
-use Drupal\tool\ExecutableResultInterface;
 use Drupal\tool\FailureCategory;
-use Drupal\tool\FormattedToolResultInterface;
 use Drupal\tool\Tool\ToolBase;
-use Drupal\tool\ToolResultInterface;
 use Drupal\tool\TypedData\InputDefinition;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use Symfony\Component\Validator\Constraint;
 
 /**
  * Tests ToolBase plugin behavior.
@@ -226,7 +225,7 @@ class ToolBaseTest extends KernelTestBase {
 
     $result = $tool->getResult();
     $this->assertFalse($result->isSuccess());
-    $this->assertStringContainsString('The answer output is required but was not provided.', (string) $result->getMessage());
+    $this->assertStringContainsString('answer: This output is required but was not provided.', (string) $result->getMessage());
     $this->assertSame(FailureCategory::Runtime, $result->getFailureCategory());
   }
 
@@ -242,7 +241,7 @@ class ToolBaseTest extends KernelTestBase {
 
     $result = $tool->getResult();
     $this->assertFalse($result->isSuccess());
-    $this->assertStringContainsString('The answer output is required but was not provided.', (string) $result->getMessage());
+    $this->assertStringContainsString('answer: This output is required but was not provided.', (string) $result->getMessage());
     $this->assertSame(FailureCategory::Runtime, $result->getFailureCategory());
   }
 
@@ -263,6 +262,70 @@ class ToolBaseTest extends KernelTestBase {
   }
 
   /**
+   * Tests an output failure carries its violations, named by output.
+   *
+   * The violations behind an output failure ride on the result the way an
+   * input failure's do (#3583085): the output's name is the property path,
+   * the message is the reason alone, and the result message renders that
+   * same list through ToolMessages::violationList(). The failure carries no
+   * values, so the rejected ones are not readable as outputs either; the
+   * optional link reads as its default (#3583039).
+   *
+   * @covers ::execute
+   */
+  public function testOutputFailureCarriesViolationsByOutput(): void {
+    $modes = [
+      'omit' => 'This output is required but was not provided.',
+      'invalid' => NULL,
+    ];
+    foreach ($modes as $mode => $reason) {
+      $tool = $this->toolManager->createInstance('required_output_tool');
+      $tool->setInputValue('mode', $mode);
+      $tool->execute();
+
+      $result = $tool->getResult();
+      $this->assertFalse($result->isSuccess(), $mode);
+      $this->assertSame(FailureCategory::Runtime, $result->getFailureCategory(), $mode);
+      $violations = $result->getViolations();
+      $this->assertCount(1, $violations, $mode);
+      $this->assertSame('answer', $violations->get(0)->getPropertyPath(), $mode);
+      $message = PlainTextOutput::renderFromHtml((string) $violations->get(0)->getMessage());
+      if ($reason !== NULL) {
+        $this->assertSame($reason, $message, $mode);
+      }
+      $this->assertStringNotContainsString('answer', $message, $mode);
+      // A violation typed data raised keeps its constraint through the
+      // rebuild under the output's name; the one for a missing output is
+      // built by hand and has none.
+      $this->assertSame($mode === 'invalid', $violations->get(0)->getConstraint() instanceof Constraint, $mode);
+      $this->assertSame("Tool execution failed:\nanswer: $message", PlainTextOutput::renderFromHtml((string) $result->getMessage()), $mode);
+      $this->assertCount(1, $tool->getFormattedResult()->getViolations(), $mode);
+      $this->assertSame(['link' => NULL], $tool->getOutputValues(), $mode);
+    }
+  }
+
+  /**
+   * Tests an optional output the tool sets to NULL is left out of the result.
+   *
+   * Null means absence unless the output carries null: the key is not sent,
+   * and the PHP side reads the output as its default (#3583043).
+   *
+   * @covers ::execute
+   * @covers ::getFormattedResult
+   */
+  public function testNullOnOptionalOutputIsLeftOutOfTheResult(): void {
+    $tool = $this->toolManager->createInstance('required_output_tool');
+    $tool->setInputValue('mode', 'null_link');
+    $tool->execute();
+
+    $this->assertTrue($tool->getResult()->isSuccess(), (string) $tool->getResult()->getMessage());
+    $this->assertArrayNotHasKey('link', $tool->getFormattedResult()->getContextValues());
+    $this->assertSame('forty-two', $tool->getFormattedResult()->getContextValues()['answer']);
+    $this->assertNull($tool->getOutputValue('link'));
+    $this->assertSame(['answer' => 'forty-two', 'link' => NULL], $tool->getOutputValues());
+  }
+
+  /**
    * Tests an error thrown by output validation becomes a Runtime failure.
    *
    * The exception message can carry internal detail, so the result names
@@ -277,9 +340,12 @@ class ToolBaseTest extends KernelTestBase {
 
     $result = $tool->getResult();
     $this->assertFalse($result->isSuccess());
-    $this->assertStringContainsString('Output link: The Link output is invalid: TypeError.', (string) $result->getMessage());
+    $this->assertStringContainsString('link: This output is invalid: TypeError.', (string) $result->getMessage());
     $this->assertStringNotContainsString('parse_url', (string) $result->getMessage());
     $this->assertSame(FailureCategory::Runtime, $result->getFailureCategory());
+    // The valid answer goes with the rejected link: the failure carries
+    // neither, and the link reads as its default.
+    $this->assertSame(['link' => NULL], $tool->getOutputValues());
   }
 
   /**
@@ -303,6 +369,83 @@ class ToolBaseTest extends KernelTestBase {
 
     $this->assertTrue($tool->getResult()->isSuccess());
     $this->assertNull($tool->getOutputValue('optional_note'));
+  }
+
+  /**
+   * Tests a failure publishes the values it carries as outputs.
+   *
+   * A failure may be partial (#3583039): its values are read through
+   * getOutputValue() the way a success's are, a required output it left out
+   * still throws there, and getOutputValues() leaves that output out. The
+   * result stays the tool's own failure; a partial one is not an output
+   * failure.
+   *
+   * @covers ::execute
+   * @covers ::getOutputValue
+   * @covers ::getOutputValues
+   */
+  public function testFailureOutputsMayBePartial(): void {
+    $tool = $this->toolManager->createInstance('partial_failure_tool');
+    $tool->setInputValue('mode', 'partial');
+    $tool->execute();
+
+    $result = $tool->getResult();
+    $this->assertFalse($result->isSuccess());
+    $this->assertSame('The export wrote files that failed the post-write check.', (string) $result->getMessage());
+    $this->assertSame(FailureCategory::Runtime, $result->getFailureCategory());
+    $this->assertCount(0, $result->getViolations());
+
+    $files = ['public://export/1.po', 'public://export/2.po'];
+    $this->assertSame($files, $tool->getOutputValue('files'));
+    $this->assertSame(['files' => $files, 'note' => NULL], $tool->getOutputValues());
+
+    $this->expectException(ContextException::class);
+    $tool->getOutputValue('problem_count');
+  }
+
+  /**
+   * Tests a failure value its output cannot store is left out.
+   *
+   * A list cannot hold a string, so storing one throws. On a failure that
+   * must not replace the tool's result with an exception that hides its
+   * message (#3582942): the value is logged and left out, and the rest of
+   * the failure's values are published.
+   *
+   * @covers ::execute
+   */
+  public function testFailureValueOfTheWrongShapeIsLeftOut(): void {
+    $logger = new TestLogger();
+    $this->container->get('logger.channel.tool')->addLogger($logger);
+    $tool = $this->toolManager->createInstance('partial_failure_tool');
+    $tool->setInputValue('mode', 'wrong_shape');
+    $tool->execute();
+
+    $result = $tool->getResult();
+    $this->assertFalse($result->isSuccess());
+    $this->assertSame('The export wrote files that failed the post-write check.', (string) $result->getMessage());
+    $this->assertSame(['problem_count' => 3, 'note' => NULL], $tool->getOutputValues());
+    $this->assertCount(1, $logger->records);
+    $this->assertSame(\InvalidArgumentException::class, $logger->records[0]['context']['%type']);
+  }
+
+  /**
+   * Tests a failure does not show the outputs of an earlier execution.
+   *
+   * A rejected input fails before doExecute() runs, so that failure carries
+   * no values, and the outputs the first execution set are gone.
+   *
+   * @covers ::execute
+   */
+  public function testFailureClearsEarlierOutputs(): void {
+    $tool = $this->toolManager->createInstance('required_output_tool');
+    $tool->setInputValue('mode', 'complete');
+    $tool->execute();
+    $this->assertSame('forty-two', $tool->getOutputValue('answer'));
+
+    $tool->setInputValue('mode', 'unknown');
+    $tool->execute();
+    $this->assertSame(FailureCategory::Input, $tool->getResult()->getFailureCategory());
+    $this->assertSame(['link' => NULL], $tool->getOutputValues());
   }
 
   /**
@@ -358,22 +501,14 @@ class ToolBaseTest extends KernelTestBase {
   /**
    * Tests the execution contract shape after the #3582964 rework.
    *
-   * Result values implement the new value interfaces, the deprecated
-   * ExecutableResultInterface shell still satisfies instanceof checks for
-   * one beta cycle, and the tool is deliberately no longer a core
-   * ExecutableInterface (that inheritance carried a scheduled signature
-   * change with subject-object semantics that do not fit tools).
+   * The tool is deliberately no longer a core ExecutableInterface (that
+   * inheritance carried a scheduled signature change with subject-object
+   * semantics that do not fit tools).
    */
   public function testExecutionContractShape(): void {
     $tool = $this->toolManager->createInstance('no_requirements_tool');
     $tool->execute();
 
-    $this->assertInstanceOf(ToolResultInterface::class, $tool->getResult());
-    $this->assertInstanceOf(FormattedToolResultInterface::class, $tool->getFormattedResult());
-    $this->assertInstanceOf(ToolResultInterface::class, $tool->getFormattedResult()->getOriginalResult());
-
-    // @phpstan-ignore classConstant.deprecatedInterface (asserting the deliberate BC shell keeps working, #3582964)
-    $this->assertInstanceOf(ExecutableResultInterface::class, $tool);
     $this->assertNotInstanceOf(ExecutableInterface::class, $tool);
   }
 
@@ -548,9 +683,9 @@ class ToolBaseTest extends KernelTestBase {
     $violations = $result->getViolations();
     $this->assertCount(1, $violations);
     $this->assertSame('number', $violations->get(0)->getPropertyPath());
-    $this->assertSame('This value should not be null.', PlainTextOutput::renderFromHtml((string) $violations->get(0)->getMessage()));
+    $this->assertSame('This input is required.', PlainTextOutput::renderFromHtml((string) $violations->get(0)->getMessage()));
     // The text rendering names the input once, from the path.
-    $this->assertStringContainsString('number: This value should not be null.', PlainTextOutput::renderFromHtml((string) $result->getMessage()));
+    $this->assertStringContainsString('number: This input is required.', PlainTextOutput::renderFromHtml((string) $result->getMessage()));
   }
 
   /**

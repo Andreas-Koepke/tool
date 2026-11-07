@@ -7,9 +7,11 @@ namespace Drupal\tool\Tool;
 use Drupal\Component\Render\FormattableMarkup;
 use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Access\AccessResultReasonInterface;
+use Drupal\Core\Logger\LoggerChannelInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\Session\AccountSwitcherInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\Core\Utility\Error;
 use Drupal\tool\ExecutableResult;
 use Drupal\tool\Exception\InputException;
 use Drupal\tool\FailureCategory;
@@ -49,11 +51,14 @@ final class ToolRunner {
    *   The account switcher, used to run as an explicit account.
    * @param \Drupal\Core\Session\AccountInterface $currentUser
    *   The current user.
+   * @param \Drupal\Core\Logger\LoggerChannelInterface $logger
+   *   The tool logger channel.
    */
   public function __construct(
     private readonly ToolManager $toolManager,
     private readonly AccountSwitcherInterface $accountSwitcher,
     private readonly AccountInterface $currentUser,
+    private readonly LoggerChannelInterface $logger,
   ) {
   }
 
@@ -200,6 +205,7 @@ final class ToolRunner {
       // Materialize output transforms at execute time, not render time, the
       // way the ai connector already does: handles downcast now, so later
       // calls in a batch can resolve them regardless of when output is read.
+      // A transform that throws becomes the tool's failure result there.
       $tool->getFormattedResult();
       return ToolInvocation::forTool($tool);
     }
@@ -219,15 +225,33 @@ final class ToolRunner {
       return ToolInvocation::forTool($tool);
     }
     catch (HandleExceptionInterface $e) {
-      // A handle exception past the input loop: an output transform that
-      // throws when the formatted result is materialized, with no input to
-      // name. Handle exceptions carry plain text, so @message escapes it
-      // exactly once, which the boundary decodes back.
+      // A handle exception past the input loop and before execute(), from a
+      // tool's own access check, with no input to name. Handle exceptions
+      // carry plain text, so @message escapes it exactly once, which the
+      // boundary decodes back.
       assert($tool !== NULL);
       $tool->setFailureResult(
         new TranslatableMarkup('Invalid input: @message', ['@message' => $e->getMessage()]),
         FailureCategory::Input,
       );
+      return ToolInvocation::forTool($tool);
+    }
+    catch (\Throwable $e) {
+      // Anything else before execute() is a bug, not bad input: log it and
+      // surface only the type, as ToolBase::execute() does (#3583121). After
+      // execute(), getFormattedResult() turns a throwing output transform
+      // into the tool's failure result itself (#3583104), so nothing is
+      // expected here; what does arrive is rethrown rather than replace a
+      // result the tool already has.
+      if ($tool?->hasExecuted()) {
+        throw $e;
+      }
+      Error::logException($this->logger, $e);
+      $message = ToolMessages::unexpectedFailure($e);
+      if ($tool === NULL) {
+        return ToolInvocation::forFailure(ExecutableResult::failure($message, NULL, FailureCategory::Runtime));
+      }
+      $tool->setFailureResult($message, FailureCategory::Runtime);
       return ToolInvocation::forTool($tool);
     }
     finally {
@@ -281,8 +305,8 @@ final class ToolRunner {
   /**
    * Builds the denial message for either access stage.
    *
-   * The reason is rendered by the shared formatter, so the placeholder
-   * escapes plain text exactly once (#3583082); a result with no reason
+   * The reason comes from the shared formatter as plain text, so the
+   * placeholder escapes it exactly once (#3583082); a result with no reason
    * gets its own shape instead of a dangling separator.
    */
   private static function denialMessage(string $tool_id, AccessResultInterface $access): TranslatableMarkup {

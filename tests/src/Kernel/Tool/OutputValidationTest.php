@@ -118,7 +118,7 @@ final class OutputValidationTest extends KernelTestBase {
 
     $result = $tool->getResult();
     $this->assertFalse($result->isSuccess());
-    $this->assertStringContainsString('Output entity: The Entity output must be an entity.', (string) $result->getMessage());
+    $this->assertStringContainsString('entity: This output must be an entity.', (string) $result->getMessage());
     // The typed-data root class stays in the log, not the message
     // (#3583057).
     $this->assertStringNotContainsString('Object(', (string) $result->getMessage());
@@ -136,15 +136,15 @@ final class OutputValidationTest extends KernelTestBase {
 
     $result = $tool->getResult();
     $this->assertFalse($result->isSuccess());
-    $this->assertStringContainsString('Output entities: (item 1) The Entities output must be an entity.', (string) $result->getMessage());
+    $this->assertStringContainsString('entities.1: This output must be an entity.', (string) $result->getMessage());
   }
 
   /**
    * A bad item in a list converted from a multiple output names the output.
    *
    * A multiple core output converts to a list whose item carries no label
-   * (#3583049), so the message names the list instead, as it named the
-   * multiple output.
+   * (#3583049); the path names the list and the position whatever the item
+   * is called (#3583065).
    */
   public function testNonEntityConvertedListItemIsNamed(): void {
     $entities = OutputDefinition::fromContextDefinition(new EntityContextDefinition(
@@ -165,7 +165,7 @@ final class OutputValidationTest extends KernelTestBase {
 
     $result = $tool->getResult();
     $this->assertFalse($result->isSuccess());
-    $this->assertStringContainsString('Output entities: (item 1) The Entities output must be an entity.', (string) $result->getMessage());
+    $this->assertStringContainsString('entities.1: This output must be an entity.', (string) $result->getMessage());
   }
 
   /**
@@ -179,7 +179,7 @@ final class OutputValidationTest extends KernelTestBase {
 
     $result = $tool->getResult();
     $this->assertFalse($result->isSuccess());
-    $this->assertStringContainsString('Output entities: (item 0)', (string) $result->getMessage());
+    $this->assertStringContainsString('entities.0: ', (string) $result->getMessage());
   }
 
   /**

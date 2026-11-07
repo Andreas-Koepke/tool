@@ -11,6 +11,7 @@ use Drupal\Core\TypedData\DataDefinitionInterface;
  */
 class ListOutputDefinition extends ListDefinitionBase implements OutputDefinitionInterface {
   use ExamplesTrait;
+  use NullableOutputTrait;
 
   /**
    * Constructs a new output definition object.
@@ -28,12 +29,16 @@ class ListOutputDefinition extends ListDefinitionBase implements OutputDefinitio
    *   array constraint options or a NULL.
    * @param \Drupal\tool\TypedData\OutputDefinitionInterface|null $item_definition
    *   The definition for list items.
+   * @param bool $nullable
+   *   Whether a present value may be null. Defaults to FALSE: null means
+   *   the output is absent.
    */
-  public function __construct(string|TranslatableMarkup $label, string|TranslatableMarkup $description, $required = TRUE, $default_value = NULL, array $constraints = [], ?OutputDefinitionInterface $item_definition = NULL) {
+  public function __construct(string|TranslatableMarkup $label, string|TranslatableMarkup $description, $required = TRUE, $default_value = NULL, array $constraints = [], ?OutputDefinitionInterface $item_definition = NULL, bool $nullable = FALSE) {
     parent::__construct(['type' => 'list']);
     // @phpstan-ignore assign.propertyType
     $this->itemDefinition = $item_definition;
     $this->initializeDefinition($label, $description, $required, FALSE, $default_value, $constraints);
+    $this->setNullable($nullable);
   }
 
   /**
@@ -84,9 +89,12 @@ class ListOutputDefinition extends ListDefinitionBase implements OutputDefinitio
     $item->setLabel('')
       ->setDescription('')
       ->setConstraints($item_constraints);
+    // The nullable flag belongs to the whole value, so the list carries it
+    // and an item slot never holds null (#3583043).
     $item->setMultiple(FALSE)
       ->setRequired(TRUE)
-      ->setDefaultValue(NULL);
+      ->setDefaultValue(NULL)
+      ->setNullable(FALSE);
 
     $label = $definition->getLabel();
     $description = $definition->getDescription();
@@ -97,6 +105,7 @@ class ListOutputDefinition extends ListDefinitionBase implements OutputDefinitio
       default_value: $definition->getDefaultValue(),
       constraints: $list_constraints,
       item_definition: $item,
+      nullable: $definition->isNullable(),
     );
     $list->convertedFromMultiple = TRUE;
     return $list;

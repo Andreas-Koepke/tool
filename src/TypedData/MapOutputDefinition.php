@@ -9,6 +9,7 @@ use Drupal\Core\StringTranslation\TranslatableMarkup;
  */
 class MapOutputDefinition extends MapDefinitionBase implements OutputDefinitionInterface {
   use ExamplesTrait;
+  use NullableOutputTrait;
 
   /**
    * Constructs a new output definition object.
@@ -28,11 +29,15 @@ class MapOutputDefinition extends MapDefinitionBase implements OutputDefinitionI
    *   array constraint options or a NULL.
    * @param \Drupal\tool\TypedData\OutputDefinitionInterface[] $property_definitions
    *   An array of property definitions keyed by property name.
+   * @param bool $nullable
+   *   Whether a present value may be null. Defaults to FALSE: null means
+   *   the output is absent.
    */
-  public function __construct(string|TranslatableMarkup $label, string|TranslatableMarkup $description, $required = TRUE, $multiple = FALSE, $default_value = NULL, array $constraints = [], array $property_definitions = []) {
+  public function __construct(string|TranslatableMarkup $label, string|TranslatableMarkup $description, $required = TRUE, $multiple = FALSE, $default_value = NULL, array $constraints = [], array $property_definitions = [], bool $nullable = FALSE) {
     parent::__construct(['type' => 'map']);
     $this->initializeDefinition($label, $description, $required, $multiple, $default_value, $constraints);
     $this->setPropertyDefinitions($property_definitions);
+    $this->setNullable($nullable);
   }
 
   /**

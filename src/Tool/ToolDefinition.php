@@ -14,13 +14,11 @@ use Drupal\tool\TypedData\ListOutputDefinition;
 use Drupal\tool\TypedData\OutputDefinition;
 use Drupal\tool\TypedData\OutputDefinitionInterface;
 use Drupal\Component\Plugin\Exception\ContextException;
-use Drupal\tool\TypedInputsDefinitionInterface;
-use Drupal\tool\TypedOutputsDefinitionInterface;
 
 /**
  * Defines a tool plugin definition.
  */
-class ToolDefinition extends PluginDefinition implements DerivablePluginDefinitionInterface, TypedInputsDefinitionInterface, TypedOutputsDefinitionInterface {
+class ToolDefinition extends PluginDefinition implements DerivablePluginDefinitionInterface {
 
   /**
    * The human-readable name.
@@ -68,9 +66,12 @@ class ToolDefinition extends PluginDefinition implements DerivablePluginDefiniti
   /**
    * Whether the tool is destructive and requires confirmation.
    *
-   * @var bool
+   * NULL means the tool did not say; isDestructive() then answers from the
+   * operation (#3583086).
+   *
+   * @var bool|null
    */
-  protected bool $destructive = FALSE;
+  protected ?bool $destructive = NULL;
 
   /**
    * Input definition refiners configuration for dynamic input refinement.
@@ -185,14 +186,26 @@ class ToolDefinition extends PluginDefinition implements DerivablePluginDefiniti
   }
 
   /**
-   * {@inheritdoc}
+   * Checks if an input definition exists.
+   *
+   * @param string $name
+   *   The name of the input definition.
+   *
+   * @return bool
+   *   TRUE if the input definition exists, FALSE otherwise.
    */
   public function hasInputDefinition(string $name): bool {
     return array_key_exists($name, $this->inputDefinitions);
   }
 
   /**
-   * {@inheritdoc}
+   * Gets input definitions.
+   *
+   * @param bool $include_locked
+   *   Whether to include locked inputs.
+   *
+   * @return \Drupal\tool\TypedData\InputDefinitionInterface[]
+   *   An array of input definitions keyed by their names.
    */
   public function getInputDefinitions(bool $include_locked = FALSE): array {
     if ($include_locked) {
@@ -204,7 +217,16 @@ class ToolDefinition extends PluginDefinition implements DerivablePluginDefiniti
   }
 
   /**
-   * {@inheritdoc}
+   * Gets a specific input definition by name.
+   *
+   * @param string $name
+   *   The name of the input definition.
+   *
+   * @return \Drupal\tool\TypedData\InputDefinitionInterface
+   *   The input definition object.
+   *
+   * @throws \Drupal\Component\Plugin\Exception\ContextException
+   *   If the input definition does not exist.
    */
   public function getInputDefinition(string $name): InputDefinitionInterface {
     if ($this->hasInputDefinition($name)) {
@@ -214,10 +236,18 @@ class ToolDefinition extends PluginDefinition implements DerivablePluginDefiniti
   }
 
   /**
-   * {@inheritdoc}
+   * Adds a new input definition.
    *
    * A definition declared with multiple: TRUE is converted to the list it
    * means, with a deprecation (#3583049).
+   *
+   * @param string $name
+   *   The name of the input definition.
+   * @param \Drupal\tool\TypedData\InputDefinitionInterface $definition
+   *   The input definition object.
+   *
+   * @return $this
+   *   The current instance for chaining.
    */
   public function addInputDefinition(string $name, InputDefinitionInterface $definition): static {
     if ($definition->isMultiple() && !$definition instanceof ListDataDefinition) {
@@ -229,7 +259,13 @@ class ToolDefinition extends PluginDefinition implements DerivablePluginDefiniti
   }
 
   /**
-   * {@inheritdoc}
+   * Removes an input definition by name.
+   *
+   * @param string $name
+   *   The name of the input definition to remove.
+   *
+   * @return $this
+   *   The current instance for chaining.
    */
   public function removeInputDefinition(string $name): static {
     unset($this->inputDefinitions[$name]);
@@ -237,21 +273,39 @@ class ToolDefinition extends PluginDefinition implements DerivablePluginDefiniti
   }
 
   /**
-   * {@inheritdoc}
+   * Checks if a specific output context definition exists by name.
+   *
+   * @param string $name
+   *   The name of the output context.
+   *
+   * @return bool
+   *   TRUE if the context definition exists, FALSE otherwise.
    */
   public function hasOutputDefinition(string $name): bool {
     return array_key_exists($name, $this->outputDefinitions);
   }
 
   /**
-   * {@inheritdoc}
+   * Gets the definitions of all output contexts.
+   *
+   * @return \Drupal\tool\TypedData\OutputDefinitionInterface[]
+   *   An array of output definitions keyed by their names.
    */
   public function getOutputDefinitions(): array {
     return $this->outputDefinitions;
   }
 
   /**
-   * {@inheritdoc}
+   * Gets the definition of a specific output context by name.
+   *
+   * @param string $name
+   *   The name of the output context.
+   *
+   * @return \Drupal\tool\TypedData\OutputDefinitionInterface
+   *   The output definition object.
+   *
+   * @throws \Drupal\Component\Plugin\Exception\ContextException
+   *   If the output definition does not exist.
    */
   public function getOutputDefinition(string $name): OutputDefinitionInterface {
     if ($this->hasOutputDefinition($name)) {
@@ -261,10 +315,18 @@ class ToolDefinition extends PluginDefinition implements DerivablePluginDefiniti
   }
 
   /**
-   * {@inheritdoc}
+   * Adds a new output context definition.
    *
    * A definition declared with multiple: TRUE is converted to the list it
    * means, with a deprecation (#3583049).
+   *
+   * @param string $name
+   *   The name of the output context.
+   * @param \Drupal\tool\TypedData\OutputDefinitionInterface $definition
+   *   The output definition object.
+   *
+   * @return $this
+   *   The current instance for chaining.
    */
   public function addOutputDefinition(string $name, OutputDefinitionInterface $definition): static {
     if ($definition->isMultiple() && !$definition instanceof ListDataDefinition) {
@@ -276,7 +338,13 @@ class ToolDefinition extends PluginDefinition implements DerivablePluginDefiniti
   }
 
   /**
-   * {@inheritdoc}
+   * Removes a specific output context definition by name.
+   *
+   * @param string $name
+   *   The name of the output context.
+   *
+   * @return $this
+   *   The current instance for chaining.
    */
   public function removeOutputDefinition(string $name): static {
     unset($this->outputDefinitions[$name]);
@@ -463,35 +531,53 @@ class ToolDefinition extends PluginDefinition implements DerivablePluginDefiniti
   /**
    * Gets whether this tool is destructive.
    *
+   * A tool that declared nothing is destructive when its operation modifies
+   * state (Write, Trigger) and not otherwise: an undeclared write tool is
+   * treated the way MCP treats a tool without a destructive hint, rather than
+   * advertised as only adding data (#3583086).
+   *
    * @return bool
    *   TRUE if the tool is destructive and requires confirmation.
    */
   public function isDestructive(): bool {
-    return $this->destructive;
+    return $this->destructive ?? $this->getOperation()->isModifying();
   }
 
   /**
    * Sets whether this tool is destructive.
    *
-   * @param bool $destructive
-   *   TRUE if the tool is destructive and requires confirmation.
+   * @param bool|null $destructive
+   *   TRUE if the tool is destructive and requires confirmation, FALSE if it
+   *   is not, NULL to leave it to the operation.
    *
    * @return $this
    */
-  public function setDestructive(bool $destructive): static {
+  public function setDestructive(?bool $destructive): static {
     $this->destructive = $destructive;
     return $this;
   }
 
   /**
-   * {@inheritdoc}
+   * Gets input definition refiners.
+   *
+   * @return array<string, array<string>>
+   *   An array of input definition refiners.
    */
   public function getInputDefinitionRefiners(): array {
     return $this->inputDefinitionRefiners;
   }
 
   /**
-   * {@inheritdoc}
+   * Sets the input definition refiners configuration.
+   *
+   * @param array<string, array<string>> $input_definition_refiners
+   *   The input definition refiners configuration array.
+   *
+   * @return $this
+   *   The current instance for method chaining.
+   *
+   * @throws \Drupal\Component\Plugin\Exception\ContextException
+   *   When input definition refiners reference non-existent input definitions.
    */
   public function setInputDefinitionRefiners(array $input_definition_refiners): static {
     // Validate that all referenced inputs exist in input definitions.
@@ -511,14 +597,30 @@ class ToolDefinition extends PluginDefinition implements DerivablePluginDefiniti
   }
 
   /**
-   * {@inheritdoc}
+   * Gets input definition refiners for a specific input.
+   *
+   * @param string $input_name
+   *   The input name to get input definition refiners for.
+   *
+   * @return string[]|null
+   *   The array of input dependencies for the given input, or NULL if none.
    */
   public function getInputDefinitionRefiner(string $input_name): ?array {
     return $this->inputDefinitionRefiners[$input_name] ?? NULL;
   }
 
   /**
-   * {@inheritdoc}
+   * Adds an input definition refiner for a specific input.
+   *
+   * @param string $input_name
+   *   The input name to add an input definition refiner for.
+   * @param string[] $dependencies
+   *   The array of input dependencies.
+   *
+   * @return $this
+   *
+   * @throws \Drupal\Component\Plugin\Exception\ContextException
+   *   When input definition refiners reference non-existent input definitions.
    */
   public function addInputDefinitionRefiner(string $input_name, array $dependencies): static {
     // Validate that the input and its dependencies exist.
@@ -536,7 +638,13 @@ class ToolDefinition extends PluginDefinition implements DerivablePluginDefiniti
   }
 
   /**
-   * {@inheritdoc}
+   * Removes an input definition refiner for a specific input.
+   *
+   * @param string $input_name
+   *   The input name to remove the input definition refiner for.
+   *
+   * @return $this
+   *   The current instance.
    */
   public function removeInputDefinitionRefiner(string $input_name): static {
     unset($this->inputDefinitionRefiners[$input_name]);

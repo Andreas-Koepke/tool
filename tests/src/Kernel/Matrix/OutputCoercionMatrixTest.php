@@ -35,7 +35,8 @@ class OutputCoercionMatrixTest extends KernelTestBase {
    * Provides output values and the exact value invokers must receive.
    *
    * @return \Generator
-   *   Cases of [output data type, PHP value, expected formatted value].
+   *   Cases of [output data type, PHP value, expected formatted value], with
+   *   the output's constraints where they matter.
    */
   public static function formattedProvider(): \Generator {
     // Decimals travel as strings rounded to 15 significant digits, so a
@@ -51,6 +52,28 @@ class OutputCoercionMatrixTest extends KernelTestBase {
     yield 'decimal from float artifact collapses' => ['decimal', 0.1 + 0.2, '0.3'];
     yield 'decimal from zero' => ['decimal', 0.0, '0'];
     yield 'decimal string passes through' => ['decimal', '7.25', '7.25'];
+    // A datetime in storage format is UTC, so it gains the UTC offset under
+    // the DateTime marker and without a marker alike. A bare date stays a
+    // date rather than becoming midnight UTC, and anything already carrying
+    // an offset is sent as the tool spelled it (#3583105).
+    yield 'marked datetime in storage format' => [
+      'datetime_iso8601',
+      '2026-08-01T12:35:07',
+      '2026-08-01T12:35:07+00:00',
+      ['DateTime' => []],
+    ];
+    yield 'unmarked datetime in storage format' => [
+      'datetime_iso8601',
+      '2026-08-01T12:35:07',
+      '2026-08-01T12:35:07+00:00',
+    ];
+    yield 'unmarked bare date passes through' => ['datetime_iso8601', '2026-08-01', '2026-08-01'];
+    yield 'unmarked datetime with an offset passes through' => [
+      'datetime_iso8601',
+      '2026-08-01T12:35:07+02:00',
+      '2026-08-01T12:35:07+02:00',
+    ];
+    yield 'date-only date passes through' => ['datetime_iso8601', '2026-08-01', '2026-08-01', ['DateOnly' => []]];
   }
 
   /**
@@ -62,13 +85,15 @@ class OutputCoercionMatrixTest extends KernelTestBase {
    *   The value the tool returned.
    * @param mixed $expected
    *   The value invokers must receive.
+   * @param array $constraints
+   *   The output's constraints.
    *
    * @dataProvider formattedProvider
    */
   #[DataProvider('formattedProvider')]
-  public function testOutputValueIsFormatted(string $data_type, mixed $value, mixed $expected): void {
+  public function testOutputValueIsFormatted(string $data_type, mixed $value, mixed $expected, array $constraints = []): void {
     $tool = $this->container->get('plugin.manager.tool')->createInstance('timestamp_output_tool');
-    $definition = new OutputDefinition($data_type, 'Value', 'The value.');
+    $definition = new OutputDefinition($data_type, 'Value', 'The value.', constraints: $constraints);
     $event = new ToolOutputTransformEvent('value', $value, $tool, NULL, $definition);
     $this->container->get('event_dispatcher')->dispatch($event);
     $this->assertSame($expected, $event->getValue());

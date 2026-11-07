@@ -151,7 +151,10 @@ class ExecuteToolPluginForm extends ToolPluginFormBase implements ContainerInjec
    * Extracts submitted values from the form into the plugin's inputs.
    *
    * Shared by validation and submission so both operate on the same
-   * resolved input values.
+   * resolved input values. A field that extracts to NULL sets no input, so
+   * a configured value or the default applies; an explicit NULL input would
+   * resolve straight to the default (#3583054). An input set before the form
+   * keeps its value.
    *
    * @param array $form
    *   The plugin subform.
@@ -163,7 +166,9 @@ class ExecuteToolPluginForm extends ToolPluginFormBase implements ContainerInjec
       $effective = EffectiveDataDefinition::createFrom($definition);
       $value = $this->getAdapterInstance($effective, $name)
         ->extractValue($effective, $form[$name], $this->getSubmittedValue($name, $form[$name], $form_state));
-      $this->plugin->setInputValue($name, $value);
+      if ($value !== NULL) {
+        $this->plugin->setInputValue($name, $value);
+      }
     }
   }
 

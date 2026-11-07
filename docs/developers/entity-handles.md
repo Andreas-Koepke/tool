@@ -41,8 +41,10 @@ The handle API raises typed exceptions you can catch:
 - `InvalidHandleException` when a value is not a valid handle.
 - `UnexpectedHandleValueException` when a resolved handle holds a value of the wrong
   type.
+- `MachineNameNotFoundException` when no config entity has the machine name an
+  input was given (see [Config entities](#config-entities)).
 
-All three implement `HandleExceptionInterface`. A bad handle is always the invoker's
+All four implement `HandleExceptionInterface`. A bad handle is always the invoker's
 argument to fix, never a system failure, so a consumer that classifies its own
 failures by exception type should catch this interface and treat it the same way it
 treats other invalid-argument errors, rather than letting it fall into a generic
@@ -54,3 +56,14 @@ treats other invalid-argument errors, rather than letting it fall into a generic
 Most tools do not interact with handles directly. Handles matter when you build a
 consumer that sits at the invoker boundary, such as an AI connector or an MCP server,
 and you need entity references to survive round trips without exposing entity data.
+
+## Config entities
+
+Config entities do not get handles. Their machine name is already a stable,
+readable identifier, so an invoker that asks for handles sends and receives
+machine names instead: an `entity:user_role` input accepts `authenticated`,
+and a config entity output is published as its ID with a hint naming the
+entity type. Loading goes through the entity type's storage, so an unknown
+machine name fails the input with `MachineNameNotFoundException`. The bare
+`entity` type is not covered, because the entity type is needed to load by
+ID.

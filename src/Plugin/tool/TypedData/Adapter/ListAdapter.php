@@ -110,18 +110,19 @@ final class ListAdapter extends TypedDataAdapterBase {
     $id = Html::getId('tool-list-' . implode('-', $element['#array_parents']));
     $element['#prefix'] = '<div id="' . $id . '">' . ($element['#prefix'] ?? '');
     $element['#suffix'] = ($element['#suffix'] ?? '') . '</div>';
-    // The row count travels with the post: a row that posts nothing, such
-    // as an unchecked checkbox, must keep its place, so the rows are read by
-    // delta below the count rather than by whichever keys were posted.
-    $element['count'] = [
-      '#type' => 'hidden',
-      '#default_value' => count($rows),
-    ];
     $ajax = [
       'callback' => [static::class, 'rowsAjax'],
       'wrapper' => $id,
     ];
     foreach ($rows as $delta => $row) {
+      // Each row posts a marker with it, so the rows are read by the markers
+      // that come back, never by a count the post could forge into millions
+      // of rows. A row that posts nothing of its own, such as an unchecked
+      // checkbox, keeps its place by its marker.
+      $element['present'][$delta] = [
+        '#type' => 'hidden',
+        '#default_value' => '1',
+      ];
       $element[$delta] = $item_adapter->buildElement($item_definition, $row) + [
         '#weight' => 2 * $delta,
       ];
@@ -239,7 +240,7 @@ final class ListAdapter extends TypedDataAdapterBase {
     $input = $state->getUserInput();
     $posted = NestedArray::getValue($input, $parents);
     $rows = $rewrite(is_array($posted) ? static::postedRows($posted) : []);
-    NestedArray::setValue($input, $parents, $rows + ['count' => count($rows)], TRUE);
+    NestedArray::setValue($input, $parents, $rows + ['present' => array_fill(0, count($rows), '1')], TRUE);
     $state->setUserInput($input);
     $state->setRebuild();
   }
@@ -247,10 +248,11 @@ final class ListAdapter extends TypedDataAdapterBase {
   /**
    * Reads the rows a list posted, in order, as the buttons left them.
    *
-   * A browser posts the hidden count with the rows, and a row that posts
-   * nothing (an unchecked checkbox) is read as NULL at its delta. A post
-   * without the count, from a programmed submission, is read by the deltas
-   * it carries.
+   * A browser posts a marker for every row drawn, and a row that posts
+   * nothing of its own (an unchecked checkbox) is read as NULL at its
+   * delta. A post without markers, from a programmed submission, is read by
+   * the deltas it carries. Either way the rows are bounded by what was
+   * posted, so no posted number can inflate them.
    *
    * @param array $posted
    *   The posted subtree at the list's own position.
@@ -259,11 +261,13 @@ final class ListAdapter extends TypedDataAdapterBase {
    *   The rows, from zero.
    */
   protected static function postedRows(array $posted): array {
-    if (!is_numeric($posted['count'] ?? NULL)) {
+    if (!is_array($posted['present'] ?? NULL)) {
       return static::rows($posted);
     }
+    $deltas = array_filter(array_keys($posted['present']), 'is_int');
+    sort($deltas);
     $rows = [];
-    for ($delta = 0; $delta < (int) $posted['count']; $delta++) {
+    foreach ($deltas as $delta) {
       $rows[] = $posted[$delta] ?? NULL;
     }
     return $rows;

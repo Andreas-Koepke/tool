@@ -106,18 +106,18 @@ final class SelectAdapter extends TypedDataAdapterBase {
         // @phpstan-ignore globalDrupalDependencyInjection.useDependencyInjection
         $plugin_manager = \Drupal::service($manager);
         $definitions = $plugin_manager->getDefinitions();
-        foreach ($definitions as $id => $definition) {
-          if (is_object($definition)) {
-            if ($interface && !is_subclass_of($definition->getClass(), $interface)) {
+        foreach ($definitions as $id => $plugin_definition) {
+          if (is_object($plugin_definition)) {
+            if ($interface && !is_subclass_of($plugin_definition->getClass(), $interface)) {
               continue;
             }
-            $options[$id] = $definition->getLabel() ?? $id;
+            $options[$id] = $plugin_definition->getLabel() ?? $id;
           }
           else {
-            if ($interface && !is_subclass_of($definition['class'], $interface)) {
+            if ($interface && !is_subclass_of($plugin_definition['class'], $interface)) {
               continue;
             }
-            $options[$id] = $definition['label'] ?? $id;
+            $options[$id] = $plugin_definition['label'] ?? $id;
           }
         }
       }

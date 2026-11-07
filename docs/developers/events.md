@@ -67,12 +67,24 @@ These change how a tool's definitions are serialized, rather than the runtime va
   let subscribers adjust the normalized form of input and output definitions, for
   example when producing the JSON schema an AI function or MCP tool advertises.
 
-## A built in subscriber
+## Built in subscribers and their priorities
 
-`RecursiveToolValueTransformSubscriber` walks nested structures (maps and lists) and
-applies value transforms recursively, so a transform that applies to a scalar type
-also applies when that type appears inside a map or list. This means an entity nested
-several levels deep in a structured output is still swapped for a handle.
+Tool API ships three subscribers on the transform events, and their priorities
+are a contract a subscriber of your own can rely on:
+
+| Priority | Subscriber | What it does |
+|---|---|---|
+| 100 | `EntityHandleTransformSubscriber` | Resolves handles to entities on input and replaces entities with handles on output, for invokers with `EntitiesAsHandles`. |
+| 50 | `InputTypeCoercionSubscriber`, `OutputTypeCoercionSubscriber` | Casts a value to the data type its definition declares, and spells an output the way its advertised schema says. |
+| -100 | `RecursiveToolValueTransformSubscriber` | Walks maps and lists and dispatches the same event for each member, so a transform that applies to a scalar also applies inside a structure. |
+
+Pick a priority from where your transform belongs in that order. A subscriber
+that turns a wire representation into a value, the way the handle subscriber
+does, runs above 50, so the coercion sees the value it produced. A subscriber
+that reads a value in its declared type runs below 50. A subscriber that must
+see a nested member runs above -100, or it only ever sees the whole structure.
+None of the built in subscribers stops propagation, and yours should not
+either: a stopped event skips the recursion below it.
 
 ## Registering a subscriber
 

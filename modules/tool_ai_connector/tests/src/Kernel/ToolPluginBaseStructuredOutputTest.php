@@ -14,7 +14,7 @@ use Drupal\tool\Handle\ToolHandleStore;
 use Drupal\tool_ai_connector\Plugin\AiFunctionCall\ToolPluginBase;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
-// cspell:ignore numbr
+// cspell:ignore numbr Ετικέτα
 /**
  * Tests structured output from wrapped tool plugins.
  *
@@ -425,6 +425,29 @@ final class ToolPluginBaseStructuredOutputTest extends KernelTestBase {
     $this->assertStringContainsString('Tool Plugin executed successfully: Replayed result.', $readable_output);
     $this->assertStringContainsString('Output for doubled: 12', $readable_output);
     $this->assertStringContainsString('A replay hint.', $readable_output);
+  }
+
+  /**
+   * Tests non-ASCII text and slashes in outputs reach the model as written.
+   *
+   * Without flags, json_encode() turns "Ετικέτα" into \u sequences and "/"
+   * into "\/", which costs several tokens per character and shows the model
+   * a label in a form it cannot match against the message (#3583129).
+   */
+  public function testReadableOutputKeepsUnicodeAndSlashes(): void {
+    $function_call = $this->functionCallManager->createInstance('tool:numeric_input_tool');
+    $function_call->setStructuredOutput([
+      'success' => TRUE,
+      'message' => 'Ετικέτα found.',
+      'outputs' => [
+        'items' => [['label' => 'Ετικέτα', 'path' => '/node/1']],
+      ],
+    ]);
+
+    $readable_output = $function_call->getReadableOutput();
+    $this->assertStringContainsString('Output for items: [{"label":"Ετικέτα","path":"/node/1"}]', $readable_output);
+    $this->assertStringNotContainsString('\\u', $readable_output);
+    $this->assertStringNotContainsString('\\/', $readable_output);
   }
 
   /**

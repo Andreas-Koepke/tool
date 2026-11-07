@@ -62,6 +62,16 @@ use Symfony\Component\Validator\ConstraintViolationList;
 final class ToolPluginBase extends FunctionCallBase implements StructuredExecutableFunctionCallInterface {
 
   /**
+   * Flags for the JSON the model reads.
+   *
+   * Non-ASCII text stays as written and slashes are not escaped. Escaped
+   * sequences cost several tokens each and keep the model from matching a
+   * label in the outputs line against the same label in the message
+   * (#3583129).
+   */
+  protected const JSON_FLAGS = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES;
+
+  /**
    * Input values received from the AI module (LLM arguments).
    *
    * Keyed by input name. These are passed to the wrapped Tool plugin's
@@ -312,7 +322,7 @@ final class ToolPluginBase extends FunctionCallBase implements StructuredExecuta
     }
 
     if (isset($structured_output['input_schema'])) {
-      $output .= "\nThe tool input schema is: " . json_encode($structured_output['input_schema']);
+      $output .= "\nThe tool input schema is: " . json_encode($structured_output['input_schema'], self::JSON_FLAGS);
     }
 
     return $output;
@@ -652,7 +662,7 @@ final class ToolPluginBase extends FunctionCallBase implements StructuredExecuta
     if (is_object($value) && method_exists($value, '__toString')) {
       return (string) $value;
     }
-    $encoded = json_encode($value);
+    $encoded = json_encode($value, self::JSON_FLAGS);
     return $encoded === FALSE ? '' : $encoded;
   }
 

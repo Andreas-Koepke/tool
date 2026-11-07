@@ -65,6 +65,7 @@ use Drupal\tool_test\Method\OptionalEntityAccessFixture;
 use Drupal\tool_test\Method\PermissionSyntaxFixture;
 use Drupal\tool_test\Method\Shelf;
 use Drupal\tool_test\Method\ShortClassNameFixture;
+use Drupal\tool_test\Method\UnsupportedDocTypeFixture;
 use Drupal\tool_test\Method\StaffAccount;
 use Drupal\tool_test\Method\TreeNodeFixture;
 use Drupal\tool_test\Method\FluentFixture;
@@ -1088,6 +1089,16 @@ final class MethodToolTest extends KernelTestBase {
     $claimed = $definition->getOutputDefinition('result');
     $this->assertSame('', (string) $claimed->getDescription());
     $this->assertArrayNotHasKey('description', $this->container->get('serializer')->normalize($claimed, 'json_schema'));
+  }
+
+  /**
+   * A scalar refinement in a docblock fails discovery naming the spellings.
+   */
+  public function testUnsupportedDocblockSpellingIsRejected(): void {
+    $builder = $this->createBuilder();
+    $this->expectException(InvalidPluginDefinitionException::class);
+    $this->expectExceptionMessage('The documented type of parameter $ids of ' . UnsupportedDocTypeFixture::class . '::count() cannot be inferred: The type "positive-int" is not supported. Supported spellings:');
+    $builder->build(['fixture' => UnsupportedDocTypeFixture::class]);
   }
 
   /**

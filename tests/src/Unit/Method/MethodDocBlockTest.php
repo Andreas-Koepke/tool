@@ -41,6 +41,36 @@ final class MethodDocBlockTest extends TestCase {
   }
 
   /**
+   * A wrapped @var shape on a property is read as one type, with its text.
+   */
+  public function testWrappedVarShape(): void {
+    $doc = MethodDocBlock::fromComment((string) (new \ReflectionProperty(DocBlockFixture::class, 'cover'))->getDocComment());
+    $this->assertSame('array{url: string, alt?: string}', $doc->varType);
+    $this->assertSame('The cover image.', $doc->varDescription);
+    $this->assertSame('', $doc->summary);
+
+    $doc = MethodDocBlock::fromComment((string) (new \ReflectionProperty(DocBlockFixture::class, 'summarized'))->getDocComment());
+    $this->assertSame('string', $doc->varType);
+    $this->assertSame('', $doc->varDescription);
+    $this->assertSame('The summary stands in for the @var text.', $doc->summary);
+  }
+
+  /**
+   * PHPStan's refining tags replace the plain tag's type, not its text.
+   */
+  public function testPhpstanTagsRefineTypes(): void {
+    $doc = MethodDocBlock::fromMethod(new \ReflectionMethod(DocBlockFixture::class, 'refined'));
+    $this->assertSame(['options' => 'array{limit: int, verbose?: bool}', 'name' => 'string'], $doc->paramTypes);
+    $this->assertSame('The options.', $doc->paramDescriptions['options']);
+    $this->assertSame('list<int>', $doc->returnType);
+    $this->assertSame('The ids.', $doc->returnDescription);
+
+    $doc = MethodDocBlock::fromComment((string) (new \ReflectionProperty(DocBlockFixture::class, 'refinedVar'))->getDocComment());
+    $this->assertSame('non-empty-array<string>', $doc->varType);
+    $this->assertSame('The tags.', $doc->varDescription);
+  }
+
+  /**
    * An inheritdoc docblock borrows the interface's docblock.
    */
   public function testInheritDoc(): void {
@@ -118,6 +148,35 @@ interface DocBlockFixtureInterface {
  */
 final class DocBlockFixture implements DocBlockFixtureInterface {
 
+  // The @var-first docblocks are the subject of the tests, so the docblock
+  // standard cannot apply to these properties.
+  // phpcs:disable Drupal.Commenting.VariableComment
+  // phpcs:disable Drupal.Commenting.DocComment
+
+  /**
+   * @var array{url: string,
+   *   alt?: string}
+   *   The cover image.
+   */
+  public array $cover = [];
+
+  /**
+   * The summary stands in for the @var text.
+   *
+   * @var string
+   */
+  public string $summarized = '';
+
+  /**
+   * @var string[]
+   *   The tags.
+   * @phpstan-var non-empty-array<string>
+   */
+  public array $refinedVar = [];
+
+  // phpcs:enable Drupal.Commenting.DocComment
+  // phpcs:enable Drupal.Commenting.VariableComment
+
   /**
    * Does the thing.
    *
@@ -151,6 +210,24 @@ final class DocBlockFixture implements DocBlockFixtureInterface {
    */
   public function shaped(array $options): array {
     return ['ok' => TRUE];
+  }
+
+  /**
+   * Refines its types for PHPStan.
+   *
+   * @param array $options
+   *   The options.
+   * @param string $name
+   *   The name.
+   *
+   * @return int[]
+   *   The ids.
+   *
+   * @phpstan-param array{limit: int, verbose?: bool} $options
+   * @phpstan-return list<int>
+   */
+  public function refined(array $options, string $name): array {
+    return [];
   }
 
   // phpcs:enable Drupal.Commenting.FunctionComment.MissingParamName

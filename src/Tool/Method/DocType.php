@@ -11,7 +11,9 @@ namespace Drupal\tool\Tool\Method;
  * signature cannot: "string[]", "list<int>", "array<string, int>", and
  * "array{title: string, year?: int}" shapes, nested to any depth. Union
  * types other than "T|null" are not supported, because a tool input has one
- * data type.
+ * data type. Refinements of a scalar, such as "positive-int",
+ * "non-empty-string", "class-string" or "int<0, 10>", are not supported
+ * either: parse() names the supported spellings when it meets one.
  *
  * @internal
  *   Docblock parsing for tool discovery.
@@ -143,6 +145,13 @@ final class DocType {
       return new self(self::MAP, FALSE);
     }
     $builtin = in_array(strtolower($type), self::BUILTIN_TYPES, TRUE);
+    // What is left is a class name or nothing this parser knows. A PHPStan
+    // refinement such as positive-int or int<0, 10> cannot be a class, so
+    // it is reported as unsupported rather than as a class that does not
+    // load (#3583100).
+    if (!$builtin && !preg_match('/^\\\\?[A-Za-z_\x80-\xff][A-Za-z0-9_\x80-\xff]*(\\\\[A-Za-z_\x80-\xff][A-Za-z0-9_\x80-\xff]*)*$/', $type)) {
+      throw new \InvalidArgumentException(sprintf('The type "%s" is not supported. Supported spellings: a PHP type such as int, string or bool; a fully qualified class name; T|null; T[], list<T>, array<T>, iterable<T> and array<int, T>; array<K, V>; and array{name: T, other?: U} shapes.', $type));
+    }
     return new self(self::NAMED, FALSE, $builtin ? strtolower($type) : ltrim($type, '\\'));
   }
 

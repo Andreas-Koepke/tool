@@ -89,6 +89,39 @@ final class DocTypeTest extends TestCase {
   }
 
   /**
+   * A scalar refinement is rejected with the supported spellings.
+   *
+   * @dataProvider providerUnsupportedSpellings
+   */
+  #[DataProvider('providerUnsupportedSpellings')]
+  public function testUnsupportedSpellingIsRejected(string $type): void {
+    $this->expectException(\InvalidArgumentException::class);
+    $this->expectExceptionMessage(sprintf('The type "%s" is not supported. Supported spellings: a PHP type such as int, string or bool; a fully qualified class name;', $type));
+    DocType::parse($type);
+  }
+
+  /**
+   * Cases for testUnsupportedSpellingIsRejected().
+   */
+  public static function providerUnsupportedSpellings(): array {
+    return [
+      ['positive-int'],
+      ['non-empty-string'],
+      ['class-string'],
+      ['int<0, 10>'],
+    ];
+  }
+
+  /**
+   * A refinement nested in a shape or list is rejected the same way.
+   */
+  public function testNestedUnsupportedSpellingIsRejected(): void {
+    $this->expectException(\InvalidArgumentException::class);
+    $this->expectExceptionMessage('The type "positive-int" is not supported.');
+    DocType::parse('array{count: positive-int}');
+  }
+
+  /**
    * A union of several real types is rejected.
    */
   public function testUnionIsRejected(): void {

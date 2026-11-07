@@ -12,6 +12,7 @@ use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
 use Drupal\tool\Handle\ToolHandleStore;
 use Drupal\tool_ai_connector\Plugin\AiFunctionCall\ToolPluginBase;
+use Drupal\tool_test\Plugin\tool\Tool\MarkupMessageTool;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 // cspell:ignore numbr
@@ -109,6 +110,29 @@ final class ToolPluginBaseStructuredOutputTest extends KernelTestBase {
     $this->assertFalse($output['success']);
     $this->assertStringContainsString('The "subject" value is not usable.', $output['message']);
     $this->assertStringNotContainsString('&quot;', $output['message']);
+
+    // The readable output carries the same text. Building it through a
+    // translation placeholder escaped the message a second time (#3583128).
+    $readable_output = $function_call->getReadableOutput();
+    $this->assertStringContainsString('Tool Plugin executed unsuccessfully: Invalid input: The "subject" value is not usable.', $readable_output);
+    $this->assertStringNotContainsString('&quot;', $readable_output);
+  }
+
+  /**
+   * Tests the readable output carries a success message as written.
+   *
+   * The message is HTML-safe, so its quotes, & and angle brackets arrive as
+   * entities. getStructuredOutput() renders them back to text; building the
+   * readable output through a translation placeholder escaped them again,
+   * so the model read &quot;we&quot; &amp; &lt;b&gt; (#3583128).
+   */
+  public function testReadableOutputCarriesMessageTextAsWritten(): void {
+    $function_call = $this->functionCallManager->createInstance('tool:markup_message_tool');
+    $function_call->execute();
+
+    $expected = 'Rendered: ' . MarkupMessageTool::TEXT;
+    $this->assertSame($expected, $function_call->getStructuredOutput()['message']);
+    $this->assertStringContainsString('Tool Plugin executed successfully: ' . $expected, $function_call->getReadableOutput());
   }
 
   /**

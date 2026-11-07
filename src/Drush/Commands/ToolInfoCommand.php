@@ -26,6 +26,10 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
  * Get detailed information about a specific tool.
+ *
+ * @internal
+ *   Drush command; the command line and its JSON output, documented in
+ *   docs/usage/drush.md, are the contract.
  */
 final class ToolInfoCommand extends DrushCommands {
 

@@ -13,6 +13,10 @@ use Drupal\tool\Attribute\TypedDataAdapter;
 
 /**
  * Plugin implementation of the data_type_adapter.
+ *
+ * @internal
+ *   Adapter plugin; the adapter manager resolves it from a definition, and its
+ *   element is reached through the adapter interface.
  */
 #[TypedDataAdapter(
   id: 'number',

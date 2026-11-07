@@ -8,6 +8,8 @@ use Drupal\Core\TypedData\DataDefinitionInterface;
 
 /**
  * Defines a list input definition.
+ *
+ * @api
  */
 class ListInputDefinition extends ListDefinitionBase implements InputDefinitionInterface {
   use InputDefinitionTrait;

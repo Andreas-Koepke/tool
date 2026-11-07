@@ -49,6 +49,7 @@ use Drupal\tool\Tool\ToolOperation;
  * @see \Drupal\tool\Attribute\ToolEntityInput
  * @see \Drupal\tool\Attribute\ToolOutput
  * @see \Drupal\tool\Tool\Method\MethodToolDefinitionBuilder
+ * @api
  */
 #[\Attribute(\Attribute::TARGET_METHOD | \Attribute::TARGET_CLASS)]
 final class ToolMethod {

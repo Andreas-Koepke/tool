@@ -14,6 +14,9 @@ use Symfony\Component\Validator\Constraints\GreaterThanOrEqualValidator;
  * Exposes Symfony's GreaterThanOrEqual constraint as a constraint plugin.
  *
  * @see \Drupal\tool\Plugin\Validation\Constraint\GreaterThanConstraint
+ * @internal
+ *   Constraint plugin; its plugin ID in a definition's constraints is the API,
+ *   the class is not.
  */
 #[Constraint(
   id: 'GreaterThanOrEqual',

@@ -8,6 +8,8 @@ use Drupal\Core\TypedData\DataDefinitionInterface;
 
 /**
  * Defines a list output definition.
+ *
+ * @api
  */
 class ListOutputDefinition extends ListDefinitionBase implements OutputDefinitionInterface {
   use ExamplesTrait;

@@ -25,6 +25,8 @@ use Drupal\tool\TypedData\OutputDefinitionInterface;
  *
  * @see \Drupal\tool_ai_connector\Context\ToolContextDefinition
  * @see \Drupal\tool_ai_connector\Context\ToolEntityContextDefinition
+ * @internal
+ *   Shared by the two context definition classes; not a public API.
  */
 trait ToolContextDefinitionTrait {
 

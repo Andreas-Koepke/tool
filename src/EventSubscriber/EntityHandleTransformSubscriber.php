@@ -43,6 +43,10 @@ use Symfony\Component\EventDispatcher\EventSubscriberInterface;
  * Handlers run at priority 100 and never stop propagation. Stopping would
  * block InputTypeCoercionSubscriber at 50, which is what wraps a bare handle
  * into a list for multiple inputs, and any third-party subscriber below 100.
+ *
+ * @internal
+ *   Built-in subscriber; the events it handles and the priority convention in
+ *   docs/developers/events.md are the API.
  */
 final class EntityHandleTransformSubscriber implements EventSubscriberInterface {
 

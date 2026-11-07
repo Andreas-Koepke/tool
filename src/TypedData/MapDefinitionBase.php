@@ -12,6 +12,8 @@ use Drupal\Core\TypedData\MapDataDefinition;
  * Extended by MapInputDefinition and MapOutputDefinition. Carries authored
  * property definitions that survive cloning and serialization, and a
  * default value assembled from the properties.
+ *
+ * @api
  */
 abstract class MapDefinitionBase extends MapDataDefinition {
   use ToolDataDefinitionTrait;

@@ -13,6 +13,8 @@ use Symfony\Component\Validator\ConstraintViolationListInterface;
  * This is returned by getFormattedResult() and carries the transformed
  * context values, the original message, and any hints added by
  * output transform subscribers.
+ *
+ * @api
  */
 final readonly class FormattedExecutableResult implements CacheableDependencyInterface {
 

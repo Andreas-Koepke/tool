@@ -11,6 +11,8 @@ use Drupal\tool\TypedData\OutputDefinitionInterface;
 
 /**
  * Describes value objects independently of tool discovery and execution.
+ *
+ * @api
  */
 final class ValueObjectDescriber {
 

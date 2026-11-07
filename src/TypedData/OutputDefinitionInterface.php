@@ -10,6 +10,8 @@ use Drupal\Core\TypedData\DataDefinitionInterface;
  * Outputs must implement this interface rather than passing a core context
  * definition directly. The interface owns the type boundary so output-only
  * metadata can be added later without narrowing a frozen parameter type.
+ *
+ * @api
  */
 interface OutputDefinitionInterface extends DataDefinitionInterface {
 

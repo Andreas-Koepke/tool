@@ -20,6 +20,10 @@ use Symfony\Component\Validator\ConstraintViolationList;
 
 /**
  * Provides typed outputs functionality for plugins.
+ *
+ * @internal
+ *   Implementation of TypedOutputsInterface for ToolBase; a tool extends
+ *   ToolBase rather than using the trait.
  */
 trait TypedOutputsTrait {
 

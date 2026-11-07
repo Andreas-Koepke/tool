@@ -30,6 +30,8 @@ use Symfony\Component\Validator\ConstraintViolationListInterface;
 
 /**
  * Base class for tool plugins.
+ *
+ * @api
  */
 abstract class ToolBase extends PluginBase implements ToolInterface, ContainerFactoryPluginInterface {
   use PluginWithFormsTrait;

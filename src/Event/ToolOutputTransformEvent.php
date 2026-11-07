@@ -23,6 +23,8 @@ use Drupal\tool\TypedData\OutputDefinitionInterface;
  * recursion depth. Subscribers should use getDefinition() rather than looking
  * up the definition from the tool by name, because during recursive dispatch
  * the event may represent a single item within a list/multiple definition.
+ *
+ * @api
  */
 final class ToolOutputTransformEvent extends Event {
 

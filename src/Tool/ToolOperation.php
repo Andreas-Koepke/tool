@@ -11,6 +11,8 @@ use Drupal\Core\StringTranslation\TranslatableMarkup;
  *
  * Operations define the nature of what a tool does, its expectations,
  * and implications when called.
+ *
+ * @api
  */
 enum ToolOperation: string {
 

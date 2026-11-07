@@ -13,6 +13,8 @@ use Drupal\Core\TypedData\MapDataDefinition;
 
 /**
  * Defines an input definition.
+ *
+ * @api
  */
 class InputDefinition extends DataDefinition implements InputDefinitionInterface {
   use ToolDataDefinitionTrait;

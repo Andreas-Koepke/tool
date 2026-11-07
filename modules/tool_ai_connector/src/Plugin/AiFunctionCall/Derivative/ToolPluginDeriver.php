@@ -10,6 +10,9 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
  * Provides a base function call for each entity type with specific interfaces.
+ *
+ * @internal
+ *   Deriver of the AI function call plugins; not a public API.
  */
 class ToolPluginDeriver extends DeriverBase implements ContainerDeriverInterface {
 

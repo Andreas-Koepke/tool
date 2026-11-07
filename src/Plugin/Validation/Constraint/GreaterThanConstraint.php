@@ -17,6 +17,10 @@ use Symfony\Component\Validator\Constraints\GreaterThanValidator;
  * (11.x provides PositiveOrZero and IdenticalTo; Drupal 10 provides
  * neither), so this module registers every comparison constraint it maps
  * into schemas, e.g. constraints: ['GreaterThan' => ['value' => 0]].
+ *
+ * @internal
+ *   Constraint plugin; its plugin ID in a definition's constraints is the API,
+ *   the class is not.
  */
 #[Constraint(
   id: 'GreaterThan',

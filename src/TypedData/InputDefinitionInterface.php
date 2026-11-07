@@ -6,6 +6,8 @@ use Drupal\Core\TypedData\DataDefinitionInterface;
 
 /**
  * Defines an interface for input definitions.
+ *
+ * @api
  */
 interface InputDefinitionInterface extends DataDefinitionInterface {
 

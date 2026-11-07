@@ -17,6 +17,8 @@ use Drupal\Component\Plugin\Exception\ContextException;
 
 /**
  * Defines a tool plugin definition.
+ *
+ * @api
  */
 class ToolDefinition extends PluginDefinition implements DerivablePluginDefinitionInterface {
 

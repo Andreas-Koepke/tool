@@ -15,6 +15,10 @@ use Symfony\Component\Console\Output\OutputInterface;
 
 /**
  * Shared helper methods for Tool Drush commands.
+ *
+ * @internal
+ *   Drush command; the command line and its JSON output, documented in
+ *   docs/usage/drush.md, are the contract.
  */
 trait ToolOutputTrait {
 

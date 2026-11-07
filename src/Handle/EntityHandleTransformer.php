@@ -21,8 +21,12 @@ use Drupal\tool\TypedData\OutputDefinitionInterface;
  * This service provides reusable methods for resolving handles to entities
  * (input) and storing entities as handles (output). Connector modules
  * delegate to this after their own invoker checks.
+ *
+ * @internal
+ *   Service behind the EntityHandleTransformSubscriber and the Drush commands;
+ *   not a public API.
  */
-class EntityHandleTransformer {
+final class EntityHandleTransformer {
 
   /**
    * Constructs an EntityHandleTransformer.

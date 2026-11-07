@@ -17,6 +17,10 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
  * Search for tools by keywords.
+ *
+ * @internal
+ *   Drush command; the command line and its JSON output, documented in
+ *   docs/usage/drush.md, are the contract.
  */
 final class ToolSearchCommand extends DrushCommands {
 

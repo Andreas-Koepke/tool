@@ -6,6 +6,8 @@ namespace Drupal\tool\Tool;
 
 /**
  * Represents the direction of a tool definition during normalization.
+ *
+ * @api
  */
 enum ToolDefinitionNormalizeDirection: string {
 

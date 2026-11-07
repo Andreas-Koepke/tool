@@ -158,7 +158,7 @@ final class DocBlockFixture implements DocBlockFixtureInterface {
    *   alt?: string}
    *   The cover image.
    */
-  public array $cover = [];
+  public array $cover;
 
   /**
    * The summary stands in for the @var text.
@@ -172,7 +172,7 @@ final class DocBlockFixture implements DocBlockFixtureInterface {
    *   The tags.
    * @phpstan-var non-empty-array<string>
    */
-  public array $refinedVar = [];
+  public array $refinedVar;
 
   // phpcs:enable Drupal.Commenting.DocComment
   // phpcs:enable Drupal.Commenting.VariableComment

@@ -44,6 +44,8 @@ use Drupal\tool_test\Method\Image;
 use Drupal\tool_test\Method\InputOnMethodFixture;
 use Drupal\tool_test\Method\IntegerKeyedShapeFixture;
 use Drupal\tool_test\Method\InvokerAccessFixture;
+use Drupal\tool_test\Method\InvokerInputFixture;
+use Drupal\tool_test\Method\InvokerParameterFixture;
 use Drupal\tool_test\Method\ListChoiceFixture;
 use Drupal\tool_test\Method\MembersOnScalarFixture;
 use Drupal\tool_test\Method\MissingIdFixture;
@@ -53,6 +55,7 @@ use Drupal\tool_test\Method\NestedMembersOnScalarFixture;
 use Drupal\tool_test\Method\NestedOmitWhenNullFixture;
 use Drupal\tool_test\Method\NoAccessFixture;
 use Drupal\tool_test\Method\NonEmptyInputsFixture;
+use Drupal\tool_test\Method\NonNullableInvokerFixture;
 use Drupal\tool_test\Method\NonPublicMethodFixture;
 use Drupal\tool_test\Method\Notebook;
 use Drupal\tool_test\Method\NullabilityFixture;
@@ -67,6 +70,7 @@ use Drupal\tool_test\Method\Shelf;
 use Drupal\tool_test\Method\ShortClassNameFixture;
 use Drupal\tool_test\Method\StaffAccount;
 use Drupal\tool_test\Method\TreeNodeFixture;
+use Drupal\tool_test\Method\TwoInvokersFixture;
 use Drupal\tool_test\Method\FluentFixture;
 use Drupal\tool_test\Method\Greeter;
 use Drupal\tool_test\Method\UnknownMemberFixture;
@@ -437,6 +441,67 @@ final class MethodToolTest extends KernelTestBase {
       $this->assertSame(0, $access->getCacheMaxAge());
       $this->assertSame($allowed, $tool->access());
     }
+  }
+
+  /**
+   * A ?Invoker parameter receives the tool's invoker and is not an input.
+   */
+  public function testInvokerParameter(): void {
+    $service = new InvokerParameterFixture();
+    $this->container->set('fixture.invoker_parameter', $service);
+    $manager = $this->managerWithServices(['fixture.invoker_parameter' => InvokerParameterFixture::class], new TestLogger());
+
+    $definition = $manager->getDefinition('fixture.invoker_parameter');
+    $this->assertSame(['word'], array_keys($definition->getInputDefinitions()));
+    $this->assertSame('caller', $definition->getSignature()->invokerParameter);
+
+    $this->setUpCurrentUser([], ['access content']);
+    $schema = $this->container->get('tool.definition_serializer')->normalizeInputSchema($manager->createInstance('fixture.invoker_parameter'));
+    $this->assertSame(['word'], array_keys((array) $schema['properties']), 'The invoker parameter is left out of the input schema.');
+    $this->assertSame(['word'], $schema['required']);
+
+    $cases = [
+      [new Invoker('test_caller', InvokerCapability::EntitiesAsHandles), 'hi for test_caller'],
+      [NULL, 'hi for nobody'],
+    ];
+    foreach ($cases as [$invoker, $expected]) {
+      $tool = $manager->createInstance('fixture.invoker_parameter', [], $invoker);
+      $tool->setInputValue('word', 'hi');
+      $tool->execute();
+      $this->assertTrue($tool->getResultStatus(), (string) $tool->getResultMessage());
+      $this->assertSame($expected, $tool->getOutputValue('result'));
+      $this->assertSame($invoker, $service->lastInvoker, 'The method receives the same invoker object, or NULL, for each tool instance.');
+    }
+  }
+
+  /**
+   * An Invoker parameter cannot also be an input.
+   */
+  public function testInvokerParameterAsInputIsRejected(): void {
+    $builder = $this->createBuilder();
+    $this->expectException(InvalidPluginDefinitionException::class);
+    $this->expectExceptionMessage('Parameter $invoker of ' . InvokerInputFixture::class . '::run() is typed Invoker, which the runner fills, so it cannot also be an input.');
+    $builder->build(['fixture' => InvokerInputFixture::class]);
+  }
+
+  /**
+   * An Invoker parameter must accept NULL, since some calls have no invoker.
+   */
+  public function testNonNullableInvokerParameterIsRejected(): void {
+    $builder = $this->createBuilder();
+    $this->expectException(InvalidPluginDefinitionException::class);
+    $this->expectExceptionMessage('Parameter $invoker of ' . NonNullableInvokerFixture::class . '::run() is typed Invoker but does not accept NULL');
+    $builder->build(['fixture' => NonNullableInvokerFixture::class]);
+  }
+
+  /**
+   * A method takes the invoker in at most one parameter.
+   */
+  public function testSecondInvokerParameterIsRejected(): void {
+    $builder = $this->createBuilder();
+    $this->expectException(InvalidPluginDefinitionException::class);
+    $this->expectExceptionMessage(TwoInvokersFixture::class . '::run() declares $first and $second typed Invoker.');
+    $builder->build(['fixture' => TwoInvokersFixture::class]);
   }
 
   /**

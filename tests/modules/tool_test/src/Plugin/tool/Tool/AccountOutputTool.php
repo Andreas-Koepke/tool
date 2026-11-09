@@ -20,9 +20,9 @@ use Drupal\user\Entity\User;
 /**
  * A test tool that returns a user account as a single and a multiple output.
  *
- * The account is loaded by ID, so a caller that cannot pass entities, such
- * as tool:run, can still get one back. Used to verify that an entity output
- * never exposes its field values, such as the password hash.
+ * The account is loaded by ID, so a caller with no handle for it yet, such
+ * as a first tool:run call, can still get one back. Used to verify that an
+ * entity output never exposes its field values, such as the password hash.
  */
 #[Tool(
   id: 'account_output_tool',

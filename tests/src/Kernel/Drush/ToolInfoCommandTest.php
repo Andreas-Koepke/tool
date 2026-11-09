@@ -41,7 +41,7 @@ class ToolInfoCommandTest extends DrushCommandTestBase {
    *   The command instance.
    */
   protected function createCommand(ArrayInput $input, BufferedOutput $output): ToolInfoCommand {
-    $command = new ToolInfoCommand($this->toolManager, $this->container->get('tool.definition_serializer'), $this->container->get('user.permissions'));
+    $command = new ToolInfoCommand($this->toolManager, $this->container->get('tool.definition_serializer'), $this->container->get('user.permissions'), $this->container->get('tool.entity_handle_transformer'));
     $this->configureCommand($command, $input, $output);
     return $command;
   }

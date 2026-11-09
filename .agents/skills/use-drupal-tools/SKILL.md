@@ -32,8 +32,8 @@ drush tool:list --unmet=only                                    # what still nee
 
 ```json
 {"id": "canvas_add_component", "label": "Add component", "description": "…",
- "operation": "write", "destructive": false, "provider": "canvas_tools",
- "requirements": {"met": true, "message": null}}
+ "operation": "write", "destructive": false, "requires_handle": false,
+ "provider": "canvas_tools", "requirements": {"met": true, "message": null}}
 ```
 
 Filter by `operation` before reading descriptions:
@@ -53,6 +53,11 @@ Check `requirements.met` before you pick a tool. `false` means the site is not
 configured for it (a missing API key, a disabled module) and `message` says
 what is missing. Running it will not help; report the message instead. Pass
 `--unmet=hide` to leave those tools out of the listing.
+
+`requires_handle: true` marks a tool that requires a content entity as a handle
+printed by an earlier call, so it cannot be the first call of a chain. A tool
+that only returns an entity, or whose entity input is optional, works in one
+call. See "Chain entity tools" below.
 
 ## 2. Inspect before you run
 
@@ -93,13 +98,18 @@ When a string input is an entity id or a machine name and the schema gives no
 `enum` or `examples`, a sibling `explain` or `read` tool from the same module
 lists what is valid. Search for it before you guess.
 
-An input whose `type` is `entity` or starts with `entity:` cannot be passed from
-the command line (#3582977). An id, a map, or a string fails with
-`<name>: This input must be an entity.`, followed by
-`drush tool:run cannot pass entities; use a tool that takes an entity type and ID instead.`
-Use a tool that takes the entity type and id as scalars instead, such as Tool Belt's `tool_belt:entity_update`, which
-takes `entity_type_id` and `entity_id`. Search for one before you fall back to
-core Drush commands.
+An input whose `type` is `entity`, or `entity:` with a content entity type,
+takes a `handle:<uuid>` string printed by an earlier call in the same chain,
+never an id (#3582977): an id, a map, or any string without the `handle:`
+prefix fails with `<name>: This input must be an entity.` followed by
+`Pass the handle an earlier call returned.` A `handle:` string that is not well
+formed (truncated or mistyped) fails with `The handle "…" is not a valid handle.`
+The `input_schema` already describes such an input as a handle string. See
+"Chain entity tools". A config entity input, such as `entity:user_role`, takes
+the entity's machine name instead, for example `--input=role=editor`. A name
+that does not exist fails with `No user_role with the machine name "…" exists.`
+A value that is not a string fails with `This input must be an entity.`
+followed by `Pass the machine name of the user_role.`
 
 `--format=markdown` prints the same data as tables, with a `Constraints`
 column and a generated usage line. Use it to read; use `json` to act on.
@@ -183,6 +193,31 @@ permission, unblock or switch the account, or fall back to core Drush, SQL, or
 `php:eval` to get past it. Do not switch to `--uid=1` either; it hides the
 permission problems the real caller will hit over MCP or in the UI.
 
+## 5. Chain entity tools
+
+Over Drush a content entity travels as a handle string: an entity output
+prints `handle:<uuid>` and a hint naming the entity, and a tool with
+`requires_handle: true` takes that handle as its entity input. Run every call of
+the chain as the same `--uid`; a handle resolves only for the account that
+created it. A handle holds the entity as it was when the call ran. If anything
+else may have changed it, reload it with `tool_belt:entity_load_by_id` before
+you edit it.
+
+```bash
+drush tool:run tool_belt:entity_stub --uid=7 --input=entity_type_id=node --input=bundle=article --json
+# outputs.created_entity is "handle:…"; pass it on.
+drush tool:run tool_belt:field_set_value --uid=7 --json \
+  --input='{"entity":"handle:…","field_name":"title","value":[{"value":"Hello"}]}'
+drush tool:run tool_belt:entity_save --uid=7 --json --input=entity=handle:…
+```
+
+Under `--json` the hints are in a `hints` list. A handle that does not resolve
+(wrong account, or expired after a week) fails as `invalid_input`: rerun the
+chain from its first call. Run as anonymous, a chain cannot work: each drush
+process gets a new anonymous tempstore owner, and the command warns. Do not
+work around a chain with `php:script` or `php:eval`; it skips the access checks
+and event subscribers the tools rely on.
+
 ## Same operation, other invokers
 
 The plugin id from `tool:list` is the operation's name everywhere:
@@ -198,14 +233,14 @@ output is the fuller view of the contract.
 
 ## Gotchas
 
-- `tool:run --json` prints the raw PHP output values, not the published ones the
-  MCP bridge sends (#3583035). A timestamp prints as an integer where
-  `output_schema` says `date-time`. Chain ids and scalars; do not assume an
-  output's shape matches its schema until that lands.
-- An entity output prints as its full field array under `--json`, including a
-  user's password hash, and as a class name without it (#3583047). Do not copy
-  an entity output into a report. Read the id from another output or run a
-  `read` tool for the fields you need.
+- `tool:run --json` prints the same formatted outputs the MCP bridge sends:
+  a timestamp as the `date-time` string `output_schema` describes, and a
+  content entity as a handle.
+- An entity never prints its fields. A declared content entity output prints
+  as a handle and a declared config entity output as its machine name; any
+  other entity, such as one nested in a free-form map, prints as a reference
+  with its type, id, uuid and label. Read the id from the hint or the
+  reference, or run a `read` tool for the fields you need.
 - `requirements.met` is a configuration-time signal. Execution never checks it,
   so a tool with unmet requirements still runs and fails on its own terms.
 - A tool id can carry a provider prefix, e.g. `tool_belt:entity_list`. Pass the

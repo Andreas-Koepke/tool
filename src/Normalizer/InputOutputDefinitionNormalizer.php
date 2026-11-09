@@ -19,6 +19,7 @@ use Drupal\tool\TypedData\InputDefinitionInterface;
 use Drupal\tool\TypedData\ListDefinitionBase;
 use Drupal\Core\TypedData\ListDataDefinition;
 use Drupal\Core\TypedData\MapDataDefinition;
+use Drupal\tool\TypedData\MapDefinitionBase;
 use Drupal\tool\TypedData\OutputDefinitionInterface;
 use Symfony\Component\Serializer\Normalizer\NormalizerInterface;
 use Symfony\Component\Validator\Constraints\Choice;
@@ -210,6 +211,12 @@ class InputOutputDefinitionNormalizer extends ComplexDataNormalizer {
       // Without properties, an empty PHP array would encode as [] rather
       // than the {} JSON Schema expects for object members.
       $schema['properties'] ??= new \ArrayObject();
+      // A key the map does not declare holds an item, such as a bundle of
+      // target_bundles. Like a list item, it carries the map's own name in
+      // the context: its key is not known in advance (#3583070).
+      if ($object instanceof MapDefinitionBase && ($item_definition = $object->getItemDefinition())) {
+        $schema['additionalProperties'] = $this->serializer->normalize($item_definition, 'json_schema', $context);
+      }
       if ($constraints = $object->getConstraints()) {
         $schema = $this->applyMapConstraintSchema($constraints, $schema);
       }

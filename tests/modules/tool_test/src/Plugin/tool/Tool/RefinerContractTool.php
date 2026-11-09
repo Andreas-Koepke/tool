@@ -113,6 +113,22 @@ use Drupal\tool\TypedData\MapInputDefinition;
         description: '',
       ),
     ),
+    'keyed_map_bad_source' => new InputDefinition(
+      data_type: 'string',
+      label: new TranslatableMarkup('Keyed map bad source'),
+      description: new TranslatableMarkup('Triggers the illegal keyed map item refinement.'),
+      required: FALSE,
+    ),
+    'keyed_map_bad_target' => new MapInputDefinition(
+      label: new TranslatableMarkup('Keyed map bad target'),
+      description: new TranslatableMarkup('A map of strings keyed by name.'),
+      required: FALSE,
+      item_definition: new InputDefinition(
+        data_type: 'string',
+        label: new TranslatableMarkup('Bundle'),
+        description: new TranslatableMarkup('A bundle ID.'),
+      ),
+    ),
     'list_to_multiple_source' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup('List-to-multiple source'),
@@ -137,6 +153,7 @@ use Drupal\tool\TypedData\MapInputDefinition;
     'entity_target' => ['entity_source'],
     'multi_to_list_target' => ['multi_to_list_source'],
     'multi_to_list_bad_target' => ['multi_to_list_bad_source'],
+    'keyed_map_bad_target' => ['keyed_map_bad_source'],
     'list_to_multiple_target' => ['list_to_multiple_source'],
   ],
 )]
@@ -219,6 +236,17 @@ final class RefinerContractTool extends ToolBase implements InputDefinitionRefin
         required: FALSE,
         multiple: TRUE,
         constraints: ['Choice' => ['choices' => ['title', 'body']]],
+      ),
+      // Illegal: a map of strings keyed by name becomes a map of integers.
+      'keyed_map_bad_target' => new MapInputDefinition(
+        label: new TranslatableMarkup('Keyed map bad target'),
+        description: new TranslatableMarkup('Illegally refined to a map of integers.'),
+        required: FALSE,
+        item_definition: new InputDefinition(
+          data_type: 'integer',
+          label: new TranslatableMarkup('Weight'),
+          description: new TranslatableMarkup('An integer item, incompatible with string.'),
+        ),
       ),
       default => $definition,
     };

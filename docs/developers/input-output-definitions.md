@@ -22,7 +22,8 @@ core's `DataDefinition`). Its constructor takes:
 
 For structured and list inputs the module provides specialized definitions:
 
-- `MapInputDefinition` for an object with named properties.
+- `MapInputDefinition` for an object with named properties, or keyed by name
+  (see [Maps keyed by name](#maps-keyed-by-name)).
 - `ListInputDefinition` for a repeated value.
 - `EntityInputDefinition` for an entity reference.
 
@@ -38,6 +39,45 @@ moves from the array description to the item.
 `multiple` is removed before rc1
 ([#3583049](https://git.drupalcode.org/project/tool/-/work_items/3583049)).
 Convert your declarations now.
+
+### Maps keyed by name
+
+Some objects are keyed by name rather than by properties declared in advance:
+`target_bundles` maps each bundle ID to itself, and an image style's `effects`
+are keyed by effect UUID. Declare such a map with an `item_definition` that
+describes every value:
+
+```php
+'target_bundles' => new MapInputDefinition(
+  label: new TranslatableMarkup('Target bundles'),
+  description: new TranslatableMarkup('The bundles to reference, keyed by bundle ID.'),
+  item_definition: new InputDefinition(
+    data_type: 'string',
+    label: new TranslatableMarkup('Bundle'),
+    description: new TranslatableMarkup('A bundle ID.'),
+  ),
+),
+```
+
+The map is advertised as an object whose `additionalProperties` is the item's
+schema. Each value is validated and transformed against the item definition, an
+object sent to the map is not wrapped into a list, and an empty map is sent as
+`{}`. A map may declare properties as well: a declared key uses its own
+definition and every other key the item definition. Without an item definition,
+a key the map does not declare is neither advertised nor validated.
+`MapOutputDefinition` takes the same `item_definition` argument.
+
+`InputDefinition::fromConfigSchema()` derives a config schema `sequence` as a
+list unless it is keyed by name. A sequence with `orderby: key` is keyed. Config
+schema marks no other keyed sequence, so name those in the second argument as
+property paths, with dots between names and `*` for the items of a sequence:
+
+```php
+$settings = InputDefinition::fromConfigSchema(
+  ['type' => 'entity_reference_selection.default'],
+  ['target_bundles'],
+);
+```
 
 ### Required, empty, and NotBlank
 
@@ -168,8 +208,9 @@ removes it before rc1). Convert your declarations now.
 
 For structured and list outputs the module provides matching definitions:
 
-- `MapOutputDefinition` for an object with named properties. Every property must be
-  an `OutputDefinitionInterface`.
+- `MapOutputDefinition` for an object with named properties, or keyed by name.
+  Every property, and the item definition, must be an
+  `OutputDefinitionInterface`.
 - `ListOutputDefinition` for a repeated value.
 - `EntityOutputDefinition` for an entity reference.
 
@@ -222,3 +263,7 @@ class that does not implement it throws at definition build time.
 To replace the definition of a list input, return a `ListInputDefinition`. A
 refined definition declaring `multiple: TRUE` still converts to the list it means,
 with a deprecation notice, the same way a declaration does.
+
+A refiner must preserve or narrow the item data type of a list or keyed map.
+Changing string items to integer items throws a `LogicException`, since the
+advertised item schema still describes strings.

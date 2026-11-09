@@ -136,7 +136,10 @@ class OutputDefinition extends DataDefinition implements OutputDefinitionInterfa
       foreach ($definition->getPropertyDefinitions() as $property_name => $property_definition) {
         $properties[$property_name] = static::fromContextDefinition($property_definition, $property_name);
       }
-      return new MapOutputDefinition($label, $description, $definition->isRequired(), FALSE, $definition->getDefaultValue(), $definition->getConstraints(), $properties);
+      $item = $definition instanceof MapDefinitionBase && $definition->getItemDefinition()
+        ? static::fromContextDefinition($definition->getItemDefinition(), $name)
+        : NULL;
+      return new MapOutputDefinition($label, $description, $definition->isRequired(), FALSE, $definition->getDefaultValue(), $definition->getConstraints(), $properties, item_definition: $item);
     }
     if ($definition instanceof ListDataDefinition) {
       $item = static::fromContextDefinition($definition->getItemDefinition(), $name);

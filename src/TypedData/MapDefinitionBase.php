@@ -10,18 +10,33 @@ use Drupal\Core\TypedData\MapDataDefinition;
  * Base class of the map definition family.
  *
  * Extended by MapInputDefinition and MapOutputDefinition. Carries authored
- * property definitions that survive cloning and serialization, and a
- * default value assembled from the properties.
+ * property definitions and an optional item definition that survive cloning
+ * and serialization, and a default value assembled from the properties.
+ *
+ * The item definition describes the value of every key the map does not
+ * declare, such as a config sequence keyed by name: target_bundles maps each
+ * bundle ID to a string. It is advertised as the JSON Schema
+ * additionalProperties keyword, and each such value is validated and
+ * transformed against it (#3583070). Without one, a key the map does not
+ * declare is neither described nor validated.
  */
 abstract class MapDefinitionBase extends MapDataDefinition {
   use ToolDataDefinitionTrait;
 
   /**
-   * Ensures property definitions are not shared by cloned definitions.
+   * The definition of each value whose key the map does not declare.
+   */
+  protected InputDefinitionInterface|OutputDefinitionInterface|null $itemDefinition = NULL;
+
+  /**
+   * Ensures property and item definitions are not shared by cloned definitions.
    */
   public function __clone() {
     foreach ($this->propertyDefinitions ?? [] as $name => $definition) {
       $this->propertyDefinitions[$name] = clone $definition;
+    }
+    if (isset($this->itemDefinition)) {
+      $this->itemDefinition = clone $this->itemDefinition;
     }
   }
 
@@ -111,6 +126,49 @@ abstract class MapDefinitionBase extends MapDataDefinition {
   public function getPropertyDefinition($name): ?DataDefinitionInterface {
     $definition = $this->propertyDefinitions[$name] ?? NULL;
     return $definition instanceof InputDefinitionInterface || $definition instanceof OutputDefinitionInterface ? $definition : NULL;
+  }
+
+  /**
+   * Sets the definition of each value whose key the map does not declare.
+   *
+   * The parameter is typed like the list family's, and the family boundary
+   * is enforced at runtime the same way.
+   *
+   * @param \Drupal\Core\TypedData\DataDefinitionInterface|null $definition
+   *   The item definition, or NULL for none.
+   *
+   * @return $this
+   */
+  public function setItemDefinition(?DataDefinitionInterface $definition): static {
+    if ($definition !== NULL && !$definition instanceof InputDefinitionInterface && !$definition instanceof OutputDefinitionInterface) {
+      throw new \InvalidArgumentException('The item definition must be an input or output definition.');
+    }
+    $this->itemDefinition = $definition;
+    return $this;
+  }
+
+  /**
+   * Gets the definition of each value whose key the map does not declare.
+   *
+   * @return \Drupal\tool\TypedData\InputDefinitionInterface|\Drupal\tool\TypedData\OutputDefinitionInterface|null
+   *   The item definition, or NULL when the map has none.
+   */
+  public function getItemDefinition(): InputDefinitionInterface|OutputDefinitionInterface|null {
+    return $this->itemDefinition;
+  }
+
+  /**
+   * Gets the values whose keys the map does not declare.
+   *
+   * @param array $value
+   *   The map value.
+   *
+   * @return array
+   *   The members of the value that the item definition describes, keyed as
+   *   in the value; empty when the map has no item definition.
+   */
+  public function getItemValues(array $value): array {
+    return $this->itemDefinition ? array_diff_key($value, $this->propertyDefinitions ?? []) : [];
   }
 
   /**

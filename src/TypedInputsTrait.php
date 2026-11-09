@@ -28,6 +28,7 @@ use Drupal\tool\TypedData\InputDefinitionInterface;
 use Drupal\tool\TypedData\InputDefinitionRefinerInterface;
 use Drupal\tool\TypedData\ListDefinitionBase;
 use Drupal\tool\TypedData\ListInputDefinition;
+use Drupal\tool\TypedData\MapInputDefinition;
 use Symfony\Component\Validator\Constraints\NotNull;
 use Symfony\Component\Validator\ConstraintViolation;
 use Symfony\Component\Validator\ConstraintViolationList;
@@ -556,9 +557,12 @@ trait TypedInputsTrait {
     // A list narrows item by item: its item type follows the rule above for
     // a data type. A multiple input becomes a list when it is declared
     // (#3583049), so this keeps the item check the multiple carve-out gives.
-    if ($original instanceof ListDataDefinition && $refined instanceof ListDataDefinition) {
-      $original_item_type = $original->getItemDefinition()->getDataType();
-      $item_type = $refined->getItemDefinition()->getDataType();
+    // A map keyed by name narrows its items the same way (#3583070).
+    $original_item = $original instanceof ListDataDefinition || $original instanceof MapInputDefinition ? $original->getItemDefinition() : NULL;
+    $refined_item = $refined instanceof ListDataDefinition || $refined instanceof MapInputDefinition ? $refined->getItemDefinition() : NULL;
+    if ($original_item && $refined_item) {
+      $original_item_type = $original_item->getDataType();
+      $item_type = $refined_item->getDataType();
       if ($original_item_type !== 'any' && $item_type !== 'any' && $item_type !== $original_item_type && !str_starts_with($item_type, $original_item_type . ':')) {
         throw new \LogicException(sprintf(
           'Refining the %s input must not change its item data type (%s to %s): refinement may only narrow what the advertised schema accepts.',
@@ -690,8 +694,10 @@ trait TypedInputsTrait {
       // constraint gets fresh data so nothing leaks between them.)
       // Each property recurses through validateInputValue() which already
       // handles NULL+optional, entity type-checks, lists, and nested maps.
-      // (#3583004)
-      elseif ($definition instanceof MapDataDefinition && is_array($value) && $definition->getPropertyDefinitions()) {
+      // (#3583004) A key the map does not declare is validated against its
+      // item definition, the way a list item is (#3583070).
+      elseif ($definition instanceof MapDataDefinition && is_array($value)
+        && ($definition->getPropertyDefinitions() || ($definition instanceof MapInputDefinition && $definition->getItemDefinition()))) {
         foreach ($definition->getPropertyDefinitions() as $property_name => $property_definition) {
           if (!array_key_exists($property_name, $value)) {
             // Not provided — PATCH semantics: absence means "not touched".
@@ -710,6 +716,11 @@ trait TypedInputsTrait {
           }
           if ($property_definition instanceof InputDefinitionInterface) {
             $this->addItemViolations($violations, $this->validateInputValue($property_definition, $value[$property_name]), $property_name);
+          }
+        }
+        if ($definition instanceof MapInputDefinition && ($map_item_definition = $definition->getItemDefinition())) {
+          foreach ($definition->getItemValues($value) as $key => $item) {
+            $this->addItemViolations($violations, $this->validateInputValue($map_item_definition, $item), $key);
           }
         }
         $members_rejected = $violations->count() > 0;

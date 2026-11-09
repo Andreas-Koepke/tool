@@ -288,6 +288,24 @@ class ToolInfoCommandTest extends DrushCommandTestBase {
   }
 
   /**
+   * Tests the fallback for a map that holds items under keys it does not name.
+   */
+  public function testToolInfoUsageExampleWithMapItems(): void {
+    $input = new ArrayInput([]);
+    $output = new BufferedOutput();
+    $command = $this->createCommand($input, $output);
+
+    foreach (['table', 'markdown'] as $format) {
+      $command->toolInfo('keyed_map_tool', ['format' => $format]);
+
+      $this->assertStringContainsString(
+        '"bundles":{"example_key":"example_bundles"}',
+        $output->fetch(),
+      );
+    }
+  }
+
+  /**
    * Tests usage example for a tool with no inputs.
    */
   public function testToolInfoUsageExampleNoInputs(): void {

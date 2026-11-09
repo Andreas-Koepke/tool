@@ -15,6 +15,7 @@ use Drupal\tool\Tool\ToolDefinition;
 use Drupal\tool\Tool\ToolManager;
 use Drupal\tool\TypedData\InputDefinitionInterface;
 use Drupal\tool\TypedData\ListInputDefinition;
+use Drupal\tool\TypedData\MapInputDefinition;
 use Drupal\user\PermissionHandlerInterface;
 use Drush\Attributes\Argument;
 use Drush\Attributes\Command;
@@ -646,6 +647,10 @@ final class ToolInfoCommand extends DrushCommands {
 
     if ($definition instanceof ListInputDefinition) {
       return [$this->getExampleValue($definition->getItemDefinition(), $name)];
+    }
+    // A map keyed by name, such as target_bundles, holds items.
+    if ($definition instanceof MapInputDefinition && !$definition->getPropertyDefinitions() && ($item_definition = $definition->getItemDefinition())) {
+      return ['example_key' => $this->getExampleValue($item_definition, $name)];
     }
 
     // A config entity input takes its machine name (#3583059). The ID the

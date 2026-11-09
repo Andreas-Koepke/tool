@@ -222,6 +222,7 @@ class InputOutputDefinitionNormalizer extends ComplexDataNormalizer {
       }
     }
     elseif ($schema = $this->serializer->normalize($this->getTypedData($this->getDataDefinition($object)), 'json_schema', $context)) {
+      $schema = $this->flattenNullableOneOf($schema);
       // Both the legacy path and core's normalizers describe decimals with
       // the non-standard `format: number`; rebuild as a patterned string so
       // consumers get an enforceable contract that preserves precision.
@@ -574,6 +575,63 @@ class InputOutputDefinitionNormalizer extends ComplexDataNormalizer {
       }
     }
     return $schema;
+  }
+
+  /**
+   * Rewrites a nullable oneOf of bare types into a type list.
+   *
+   * Core's schema-aware normalizers (11.1+) describe an optional scalar as
+   * `oneOf: [{type: T}, {type: null}]`. The legacy path, and the null this
+   * normalizer adds itself, spell the same thing `type: [T, null]`. Both are
+   * valid JSON Schema, but a client that generates types from the schema
+   * gets two shapes for one idea, so every nullable scalar is spelled as a
+   * type list, with the keywords of the non-null branch, such as `format`,
+   * beside it (#3583114). A oneOf whose branches say more than a type, or
+   * that has no null branch, is left as it is.
+   *
+   * @param array $schema
+   *   The JSON Schema as core produced it.
+   *
+   * @return array
+   *   The schema with the null spelled on `type`.
+   */
+  protected function flattenNullableOneOf(array $schema): array {
+    if (!isset($schema['oneOf']) || !is_array($schema['oneOf'])) {
+      return $schema;
+    }
+    $types = [];
+    $keywords = [];
+    foreach ($schema['oneOf'] as $branch) {
+      if (!is_array($branch) || !isset($branch['type']) || !is_string($branch['type'])) {
+        return $schema;
+      }
+      $types[] = $branch['type'];
+      unset($branch['type']);
+      if ($branch === []) {
+        continue;
+      }
+      // Keywords of one branch are moved beside the type; two branches with
+      // their own keywords cannot be merged without changing their meaning.
+      if ($keywords !== []) {
+        return $schema;
+      }
+      $keywords = $branch;
+    }
+    if (!in_array('null', $types, TRUE)) {
+      return $schema;
+    }
+    $flattened = [];
+    foreach ($schema as $key => $value) {
+      if ($key !== 'oneOf') {
+        $flattened[$key] = $value;
+        continue;
+      }
+      $flattened['type'] = array_values(array_unique($types));
+      foreach ($keywords as $keyword => $keyword_value) {
+        $flattened[$keyword] ??= $keyword_value;
+      }
+    }
+    return $flattened;
   }
 
   /**

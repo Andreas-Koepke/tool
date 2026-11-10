@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\tool_explorer\Controller;
 
+use Drupal\Component\Utility\Html;
 use Drupal\Core\Controller\ControllerBase;
 use Drupal\Core\Extension\ModuleExtensionList;
 use Drupal\Core\Render\RendererInterface;
@@ -130,7 +131,6 @@ class ToolExplorerController extends ControllerBase {
       '#rows' => $rows,
       '#empty' => $this->t('No tools available.'),
       '#cache' => [
-        'tags' => ['tool_list'],
         'contexts' => ['user.permissions'],
       ],
     ];
@@ -237,10 +237,7 @@ class ToolExplorerController extends ControllerBase {
       if ($schema_exists) {
         if ($definition_exists) {
           // Schema exists - show the actual schema.
-          $build['config_schema']['message'] = [
-            '#type' => 'item',
-            '#markup' => '<div class="messages messages--status">' . $this->t('Schema file exists at: @path', ['@path' => $schema_file_path]) . '</div>',
-          ];
+          $build['config_schema']['message'] = self::buildMessage('status', $this->t('Schema file exists at: @path', ['@path' => $schema_file_path]));
 
           // Parse and display the actual schema.
           $all_schemas = Yaml::decode($schema_content);
@@ -248,42 +245,32 @@ class ToolExplorerController extends ControllerBase {
             $build['config_schema']['actual'] = [
               '#type' => 'item',
               '#title' => $this->t('Actual Schema'),
-              '#markup' => '<pre>' . Yaml::encode([$schema_key => $all_schemas[$schema_key]]) . '</pre>',
+              'yaml' => self::buildYaml([$schema_key => $all_schemas[$schema_key]]),
             ];
           }
         }
         else {
           // Schema file exists but doesn't contain this tool's schema.
-          $build['config_schema']['warning'] = [
-            '#type' => 'item',
-            '#markup' => '<div class="messages messages--warning">' .
-            $this->t('Schema file exists at @path but does not contain a schema for this tool. Add the following schema:', ['@path' => $schema_file_path]) .
-            '</div>',
-          ];
+          $build['config_schema']['warning'] = self::buildMessage('warning', $this->t('Schema file exists at @path but does not contain a schema for this tool. Add the following schema:', ['@path' => $schema_file_path]));
 
           $suggested_schema = $this->buildSuggestedConfigSchema($definition->getInputDefinitions());
           $build['config_schema']['suggested'] = [
             '#type' => 'item',
             '#title' => $this->t('Suggested Schema to Add'),
-            '#markup' => '<pre>' . Yaml::encode([$schema_key => $suggested_schema]) . '</pre>',
+            'yaml' => self::buildYaml([$schema_key => $suggested_schema]),
           ];
         }
       }
       else {
         // Schema file doesn't exist at all.
-        $build['config_schema']['warning'] = [
-          '#type' => 'item',
-          '#markup' => '<div class="messages messages--warning">' .
-          $this->t('No schema file found. Create @path with the following content:', ['@path' => $schema_file_path]) .
-          '</div>',
-        ];
+        $build['config_schema']['warning'] = self::buildMessage('warning', $this->t('No schema file found. Create @path with the following content:', ['@path' => $schema_file_path]));
 
         $suggested_schema = $this->buildSuggestedConfigSchema($definition->getInputDefinitions());
         $schema_key = 'tool.plugin.' . $plugin_id;
         $build['config_schema']['suggested'] = [
           '#type' => 'item',
           '#title' => $this->t('Suggested Schema'),
-          '#markup' => '<pre>' . Yaml::encode([$schema_key => $suggested_schema]) . '</pre>',
+          'yaml' => self::buildYaml([$schema_key => $suggested_schema]),
         ];
       }
     }
@@ -355,6 +342,48 @@ class ToolExplorerController extends ControllerBase {
 
     $definition = $this->toolManager->getDefinition($plugin_id);
     return $this->t('Execute: @label', ['@label' => $definition->getLabel() ?? $plugin_id]);
+  }
+
+  /**
+   * Builds an inline status message.
+   *
+   * @param string $type
+   *   The message type, e.g. 'status' or 'warning'.
+   * @param \Drupal\Core\StringTranslation\TranslatableMarkup $message
+   *   The message.
+   *
+   * @return array
+   *   A render array.
+   */
+  private static function buildMessage(string $type, TranslatableMarkup $message): array {
+    return [
+      '#theme' => 'status_messages',
+      '#message_list' => [$type => [$message]],
+      '#status_headings' => [
+        'status' => new TranslatableMarkup('Status message'),
+        'warning' => new TranslatableMarkup('Warning message'),
+      ],
+    ];
+  }
+
+  /**
+   * Builds a preformatted YAML block.
+   *
+   * Escaped here because html_tag runs a plain #value through
+   * Xss::filterAdmin(), which strips anything that looks like a tag.
+   *
+   * @param array $data
+   *   The data to encode.
+   *
+   * @return array
+   *   A render array.
+   */
+  private static function buildYaml(array $data): array {
+    return [
+      '#type' => 'html_tag',
+      '#tag' => 'pre',
+      '#value' => Html::escape(Yaml::encode($data)),
+    ];
   }
 
   /**

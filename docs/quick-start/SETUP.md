@@ -53,7 +53,7 @@ drush tool:list
 drush tool:run tool_belt:system_status --uid=1
 ```
 
-You can also browse and run tools in Tool Explorer at `/admin/config/tool/explorer`. To expose Tool API tools to MCP Server clients, install [MCP Server Tool Bridge](https://www.drupal.org/project/mcp_server_tool_bridge):
+You can also browse and run tools in Tool Explorer at `/admin/config/development/tool-explorer`. To expose Tool API tools to MCP Server clients, install [MCP Server Tool Bridge](https://www.drupal.org/project/mcp_server_tool_bridge):
 
 ```bash
 composer require 'drupal/mcp_server_tool_bridge:^1.0@beta'

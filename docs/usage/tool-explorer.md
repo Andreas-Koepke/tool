@@ -13,7 +13,7 @@ drush en tool_explorer
 Browsing requires the `view tool information` or `administer tool` permission,
 and the Execute operation requires `administer tool`. The UI lives at
 **Configuration > Development > Tool Explorer**
-(`/admin/config/tool/explorer`).
+(`/admin/config/development/tool-explorer`).
 
 ## Tool list
 

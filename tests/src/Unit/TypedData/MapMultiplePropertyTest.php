@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\Tests\tool\Unit\TypedData;
 
 use Drupal\Core\DependencyInjection\ContainerBuilder;
+use Drupal\Tests\tool\Traits\ExpectTriggeredDeprecationTrait;
 use Drupal\Tests\UnitTestCase;
 use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\TypedData\ListInputDefinition;
@@ -29,6 +30,8 @@ use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 #[Group('tool')]
 class MapMultiplePropertyTest extends UnitTestCase {
 
+  use ExpectTriggeredDeprecationTrait;
+
   /**
    * {@inheritdoc}
    */
@@ -50,7 +53,7 @@ class MapMultiplePropertyTest extends UnitTestCase {
   #[IgnoreDeprecations]
   #[Group('legacy')]
   public function testInputMapConvertsMultipleProperty(): void {
-    $this->expectDeprecation("Declaring the 'tags' property with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListInputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049");
+    $this->expectTriggeredDeprecation("Declaring the 'tags' property with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListInputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049");
     $name = new InputDefinition('string', 'Name', 'N.');
     $map = new MapInputDefinition('Profile', 'P.', property_definitions: [
       'name' => $name,
@@ -88,7 +91,7 @@ class MapMultiplePropertyTest extends UnitTestCase {
   #[IgnoreDeprecations]
   #[Group('legacy')]
   public function testOutputMapConvertsMultipleProperty(): void {
-    $this->expectDeprecation("Declaring the 'tags' property with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListOutputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049");
+    $this->expectTriggeredDeprecation("Declaring the 'tags' property with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListOutputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049");
     $map = new MapOutputDefinition('Stats', 'S.', property_definitions: [
       'tags' => new OutputDefinition('string', 'Tags', 'T.', required: FALSE, multiple: TRUE, constraints: [
         'Count' => ['max' => 3],
@@ -116,7 +119,11 @@ class MapMultiplePropertyTest extends UnitTestCase {
   public function testConvertsOnce(): void {
     $deprecations = [];
     set_error_handler(static function (int $level, string $message) use (&$deprecations): bool {
-      $deprecations[] = $message;
+      // Count the conversion's own deprecation only. Drupal 12 also reports
+      // core methods that might add a return type when a class loads.
+      if (str_contains($message, 'with multiple: TRUE is deprecated')) {
+        $deprecations[] = $message;
+      }
       return TRUE;
     }, E_USER_DEPRECATED);
     try {

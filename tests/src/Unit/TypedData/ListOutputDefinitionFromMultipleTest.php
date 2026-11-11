@@ -6,6 +6,7 @@ namespace Drupal\Tests\tool\Unit\TypedData;
 
 use Drupal\Core\DependencyInjection\ContainerBuilder;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\Tests\tool\Traits\ExpectTriggeredDeprecationTrait;
 use Drupal\Tests\UnitTestCase;
 use Drupal\tool\Tool\ToolDefinition;
 use Drupal\tool\TypedData\EntityOutputDefinition;
@@ -30,6 +31,8 @@ use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 #[CoversMethod(ToolDefinition::class, 'addOutputDefinition')]
 #[Group('tool')]
 class ListOutputDefinitionFromMultipleTest extends UnitTestCase {
+
+  use ExpectTriggeredDeprecationTrait;
 
   /**
    * {@inheritdoc}
@@ -179,7 +182,7 @@ class ListOutputDefinitionFromMultipleTest extends UnitTestCase {
   #[IgnoreDeprecations]
   #[Group('legacy')]
   public function testToolDefinitionConvertsMultipleOutput(): void {
-    $this->expectDeprecation("Declaring the 'tags' output with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListOutputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049");
+    $this->expectTriggeredDeprecation("Declaring the 'tags' output with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListOutputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049");
     $definition = new ToolDefinition([
       'id' => 'test',
       'output_definitions' => [

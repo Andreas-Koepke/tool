@@ -6,6 +6,7 @@ namespace Drupal\Tests\tool\Kernel\Tool;
 
 use Drupal\Component\Plugin\Exception\ContextException;
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\Tests\tool\Traits\ExpectTriggeredDeprecationTrait;
 use Drupal\tool\Tool\ToolDefinition;
 use Drupal\tool\Tool\ToolInterface;
 use Drupal\tool\Tool\ToolManager;
@@ -34,6 +35,8 @@ use Symfony\Component\Validator\Exception\MissingOptionsException;
 #[CoversMethod(TypedOutputsTrait::class, 'getOutputDefinition')]
 #[Group('tool')]
 class TypedOutputsTest extends KernelTestBase {
+
+  use ExpectTriggeredDeprecationTrait;
 
   /**
    * {@inheritdoc}
@@ -159,7 +162,7 @@ class TypedOutputsTest extends KernelTestBase {
   #[IgnoreDeprecations]
   #[Group('legacy')]
   public function testValidatesConvertedMultipleOutputConstraints(array $value, array $expected): void {
-    $this->expectDeprecation("Declaring the 'codes' output with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListOutputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049");
+    $this->expectTriggeredDeprecation("Declaring the 'codes' output with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListOutputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049");
     $definition = (new ToolDefinition(['id' => 'converted_tool']))
       ->addOutputDefinition('codes', new OutputDefinition(
         data_type: 'string',

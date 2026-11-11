@@ -91,7 +91,10 @@ abstract class DrushCommandTestBase extends KernelTestBase {
     $logger = new DrushLoggerManager();
     $logger->add('test', $this->logs);
     $command->setLogger($logger);
-    $command->restoreState($input, $output, new DrushStyle($input, $output));
+    // Drush 14 dropped restoreState(); both Drush 13 and 14 build io() from
+    // these.
+    $command->setInput($input);
+    $command->setOutput($output);
   }
 
 }

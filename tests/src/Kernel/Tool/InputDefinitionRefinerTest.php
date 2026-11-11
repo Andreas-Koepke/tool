@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\Tests\tool\Kernel\Tool;
 
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\Tests\tool\Traits\ExpectTriggeredDeprecationTrait;
 use Drupal\tool\Tool\ToolManager;
 use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\TypedData\ListInputDefinition;
@@ -31,6 +32,8 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 #[CoversMethod(TypedInputsTrait::class, 'splitRefinedMultipleConstraints')]
 #[Group('tool')]
 class InputDefinitionRefinerTest extends KernelTestBase {
+
+  use ExpectTriggeredDeprecationTrait;
 
   /**
    * {@inheritdoc}
@@ -259,7 +262,7 @@ class InputDefinitionRefinerTest extends KernelTestBase {
   #[IgnoreDeprecations]
   #[Group('legacy')]
   public function testRefinedChoiceBindsItemsOfConvertedMultiple(): void {
-    $this->expectDeprecation("Declaring the 'field' input with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListInputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049");
+    $this->expectTriggeredDeprecation("Declaring the 'field' input with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListInputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049");
     $plugin_definition = $this->toolManager->getDefinition('multi_dependency_refining_tool');
     $plugin_definition->addInputDefinition('field', new InputDefinition(
       data_type: 'string',

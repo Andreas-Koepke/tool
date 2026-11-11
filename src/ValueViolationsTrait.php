@@ -99,7 +99,6 @@ trait ValueViolationsTrait {
     }
     $typed_data_manager = \Drupal::service('typed_data_manager');
     $ref = new \ReflectionProperty($typed_data_manager, 'prototypes');
-    $ref->setAccessible(TRUE);
     $ref->setValue($typed_data_manager, []);
   }
 

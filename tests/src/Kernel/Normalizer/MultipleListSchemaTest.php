@@ -7,6 +7,7 @@ namespace Drupal\Tests\tool\Kernel\Normalizer;
 use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\Plugin\Context\EntityContextDefinition;
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\Tests\tool\Traits\ExpectTriggeredDeprecationTrait;
 use Drupal\tool\Tool\Invoker;
 use Drupal\tool\Tool\InvokerCapability;
 use Drupal\tool\Tool\ToolDefinition;
@@ -41,6 +42,8 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 #[RunTestsInSeparateProcesses]
 #[Group('tool')]
 class MultipleListSchemaTest extends KernelTestBase {
+
+  use ExpectTriggeredDeprecationTrait;
 
   /**
    * {@inheritdoc}
@@ -233,7 +236,7 @@ class MultipleListSchemaTest extends KernelTestBase {
   #[IgnoreDeprecations]
   #[Group('legacy')]
   public function testNativeOutputSchemaUnchanged(string $name): void {
-    $this->expectDeprecation("Declaring the 'result' output with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListOutputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049");
+    $this->expectTriggeredDeprecation("Declaring the 'result' output with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListOutputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049");
     $multiple = $this->multipleOutput($name);
     $list = (new ToolDefinition(['id' => 'converted_tool']))
       ->addOutputDefinition('result', $multiple)
@@ -273,7 +276,7 @@ class MultipleListSchemaTest extends KernelTestBase {
   #[Group('legacy')]
   public function testMapPropertySchemaUnchanged(string $family): void {
     $input = $family === 'input';
-    $this->expectDeprecation(sprintf("Declaring the 'tags' property with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a %s instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049", $input ? 'ListInputDefinition' : 'ListOutputDefinition'));
+    $this->expectTriggeredDeprecation(sprintf("Declaring the 'tags' property with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a %s instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049", $input ? 'ListInputDefinition' : 'ListOutputDefinition'));
     $constraints = ['Count' => ['max' => 3], 'Length' => ['min' => 3]];
     $multiple = $input
       ? new InputDefinition('string', 'Tags', 'Some tags.', required: FALSE, multiple: TRUE, constraints: $constraints)

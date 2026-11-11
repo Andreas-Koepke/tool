@@ -181,8 +181,11 @@ final class ToolPluginBase extends FunctionCallBase implements StructuredExecuta
    * failure inside the wrapped Tool plugin's own execute() already carries
    * a category on its result (\Drupal\tool\Tool\ToolBase::execute() sets
    * it); getStructuredOutput() reads that one instead of deciding again.
+   *
+   * @param object|null $object
+   *   Unused. Drupal 12 adds it to ExecutableInterface::execute().
    */
-  public function execute() {
+  public function execute(?object $object = NULL) {
     $this->structuredOutputOverride = NULL;
     $this->stringOutput = '';
 

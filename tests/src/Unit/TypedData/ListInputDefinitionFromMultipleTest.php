@@ -6,6 +6,7 @@ namespace Drupal\Tests\tool\Unit\TypedData;
 
 use Drupal\Core\DependencyInjection\ContainerBuilder;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\Tests\tool\Traits\ExpectTriggeredDeprecationTrait;
 use Drupal\Tests\UnitTestCase;
 use Drupal\tool\Tool\ToolDefinition;
 use Drupal\tool\TypedData\EntityInputDefinition;
@@ -29,6 +30,8 @@ use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 #[CoversMethod(ToolDefinition::class, 'addInputDefinition')]
 #[Group('tool')]
 class ListInputDefinitionFromMultipleTest extends UnitTestCase {
+
+  use ExpectTriggeredDeprecationTrait;
 
   /**
    * {@inheritdoc}
@@ -176,7 +179,7 @@ class ListInputDefinitionFromMultipleTest extends UnitTestCase {
   #[IgnoreDeprecations]
   #[Group('legacy')]
   public function testToolDefinitionConvertsMultipleInput(): void {
-    $this->expectDeprecation("Declaring the 'tags' input with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListInputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049");
+    $this->expectTriggeredDeprecation("Declaring the 'tags' input with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListInputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049");
     $definition = new ToolDefinition([
       'id' => 'test',
       'input_definitions' => [

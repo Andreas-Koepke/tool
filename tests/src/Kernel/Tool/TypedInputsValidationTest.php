@@ -8,6 +8,7 @@ use Drupal\Component\Plugin\Exception\PluginNotFoundException;
 use Drupal\Core\Access\AccessResultReasonInterface;
 use Drupal\Core\Logger\RfcLogLevel;
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\Tests\tool\Traits\ExpectTriggeredDeprecationTrait;
 use Drupal\tool\FailureCategory;
 use Drupal\tool\ToolMessages;
 use Drupal\tool\Tool\ToolDefinition;
@@ -40,6 +41,8 @@ use Symfony\Component\Validator\Exception\MissingOptionsException;
 #[CoversMethod(TypedInputsTrait::class, 'validateDeclaredConstraints')]
 #[Group('tool')]
 class TypedInputsValidationTest extends KernelTestBase {
+
+  use ExpectTriggeredDeprecationTrait;
 
   /**
    * {@inheritdoc}
@@ -322,7 +325,7 @@ class TypedInputsValidationTest extends KernelTestBase {
   #[IgnoreDeprecations]
   #[Group('legacy')]
   public function testValidatesConvertedMultipleConstraints(array $value, array $expected): void {
-    $this->expectDeprecation("Declaring the 'codes' input with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListInputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049");
+    $this->expectTriggeredDeprecation("Declaring the 'codes' input with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListInputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049");
     $definition = (new ToolDefinition(['id' => 'converted_tool']))
       ->addInputDefinition('codes', new InputDefinition(
         data_type: 'string',
@@ -475,7 +478,7 @@ class TypedInputsValidationTest extends KernelTestBase {
   #[IgnoreDeprecations]
   #[Group('legacy')]
   public function testConvertedMultipleItemViolationNamesInput(): void {
-    $this->expectDeprecation("Declaring the 'accounts' input with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListInputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049");
+    $this->expectTriggeredDeprecation("Declaring the 'accounts' input with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListInputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049");
     $definition = (new ToolDefinition(['id' => 'converted_tool']))
       ->addInputDefinition('accounts', new EntityInputDefinition(
         data_type: 'user',
@@ -506,7 +509,7 @@ class TypedInputsValidationTest extends KernelTestBase {
   #[IgnoreDeprecations]
   #[Group('legacy')]
   public function testValidatesConvertedMultipleProperty(): void {
-    $this->expectDeprecation("Declaring the 'codes' property with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListInputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049");
+    $this->expectTriggeredDeprecation("Declaring the 'codes' property with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListInputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049");
     $map_definition = new MapInputDefinition(
       label: 'Settings',
       description: 'A map holding a multiple property.',

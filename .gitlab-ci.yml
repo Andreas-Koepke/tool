@@ -46,3 +46,8 @@ phpcs:
   allow_failure: false
 phpstan:
   allow_failure: false
+
+# The ai and ai_agents dev dependencies don't allow Drupal 12 yet.
+composer (next major):
+  variables:
+    _LENIENT_ALLOW_LIST: 'ai,ai_agents'

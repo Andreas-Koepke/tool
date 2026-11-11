@@ -14,6 +14,7 @@ use Drupal\tool\Tool\ToolInterface;
 use Drupal\tool\TypedData\OutputDefinition;
 use Drupal\user\Entity\Role;
 use JsonSchema\Validator;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
@@ -35,6 +36,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
  * @group tool
  */
 #[RunTestsInSeparateProcesses]
+#[Group('tool')]
 class AdvertisedOutputSchemaConformanceTest extends KernelTestBase {
 
   use SchemaSampleGeneratorTrait;

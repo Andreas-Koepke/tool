@@ -8,6 +8,7 @@ use Drupal\KernelTests\KernelTestBase;
 use Drupal\tool\Event\ToolInputTransformEvent;
 use Drupal\tool\TypedData\InputDefinition;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Symfony\Component\Validator\Constraints\Choice;
 
@@ -20,6 +21,7 @@ use Symfony\Component\Validator\Constraints\Choice;
  * @group tool
  */
 #[RunTestsInSeparateProcesses]
+#[Group('tool')]
 class ChoiceConstraintObjectTest extends KernelTestBase {
 
   /**

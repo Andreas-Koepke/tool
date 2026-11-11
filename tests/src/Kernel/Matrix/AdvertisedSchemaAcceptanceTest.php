@@ -11,6 +11,7 @@ use Drupal\Tests\tool\Traits\SchemaSampleGeneratorTrait;
 use Drupal\user\Entity\Role;
 use Drupal\user\Entity\User;
 use JsonSchema\Validator;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
@@ -32,6 +33,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
  * @group tool
  */
 #[RunTestsInSeparateProcesses]
+#[Group('tool')]
 class AdvertisedSchemaAcceptanceTest extends KernelTestBase {
 
   use SchemaSampleGeneratorTrait;

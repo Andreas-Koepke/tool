@@ -9,6 +9,7 @@ use Drupal\tool\Tool\Invoker;
 use Drupal\tool\Tool\InvokerCapability;
 use Drupal\tool\Tool\ToolManager;
 use Drupal\tool_test\TestInvokerCapability;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
@@ -17,6 +18,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
  * @group tool
  */
 #[RunTestsInSeparateProcesses]
+#[Group('tool')]
 final class InvokerCapabilityTest extends KernelTestBase {
 
   /**

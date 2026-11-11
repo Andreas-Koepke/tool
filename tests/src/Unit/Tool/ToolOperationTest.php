@@ -6,20 +6,23 @@ namespace Drupal\Tests\tool\Unit\Tool;
 
 use Drupal\Tests\UnitTestCase;
 use Drupal\tool\Tool\ToolOperation;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\CoversMethod;
+use PHPUnit\Framework\Attributes\Group;
 
 /**
  * Tests the ToolOperation semantics matrix.
  *
  * @group tool
- * @coversDefaultClass \Drupal\tool\Tool\ToolOperation
  */
+#[CoversClass(ToolOperation::class)]
+#[CoversMethod(ToolOperation::class, 'isModifying')]
+#[CoversMethod(ToolOperation::class, 'isIdempotent')]
+#[Group('tool')]
 class ToolOperationTest extends UnitTestCase {
 
   /**
    * Tests the modifying/idempotent matrix, including Transform (#3582962).
-   *
-   * @covers ::isModifying
-   * @covers ::isIdempotent
    */
   public function testOperationSemantics(): void {
     $expected = [
@@ -41,9 +44,6 @@ class ToolOperationTest extends UnitTestCase {
    *
    * A non-modifying operation is by definition safe to repeat; consumers
    * deciding confirmation policy rely on this invariant.
-   *
-   * @covers ::isModifying
-   * @covers ::isIdempotent
    */
   public function testNonModifyingImpliesIdempotent(): void {
     foreach (ToolOperation::cases() as $operation) {

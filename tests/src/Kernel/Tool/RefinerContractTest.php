@@ -6,6 +6,7 @@ namespace Drupal\Tests\tool\Kernel\Tool;
 
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\tool\Tool\ToolManager;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
@@ -21,6 +22,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
  * @group tool
  */
 #[RunTestsInSeparateProcesses]
+#[Group('tool')]
 class RefinerContractTest extends KernelTestBase {
 
   /**
@@ -67,6 +69,7 @@ class RefinerContractTest extends KernelTestBase {
    * @group legacy
    */
   #[IgnoreDeprecations]
+  #[Group('legacy')]
   public function testMultiplicityChangingRefinementThrows(): void {
     $this->expectDeprecation("Refining the 'multiple_target' input to a definition with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Return a ListInputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049");
     $tool = $this->toolManager->createInstance('refiner_contract_tool');

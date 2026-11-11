@@ -9,17 +9,26 @@ use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Tests\UnitTestCase;
 use Drupal\tool\Tool\ToolDefinition;
 use Drupal\tool\TypedData\EntityOutputDefinition;
+use Drupal\tool\TypedData\ListDefinitionBase;
 use Drupal\tool\TypedData\ListOutputDefinition;
 use Drupal\tool\TypedData\MapOutputDefinition;
 use Drupal\tool\TypedData\OutputDefinition;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\CoversMethod;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 
 /**
  * Tests converting a multiple output definition to a list (#3583049).
  *
  * @group tool
- * @coversDefaultClass \Drupal\tool\TypedData\ListOutputDefinition
  */
+#[CoversClass(ListOutputDefinition::class)]
+#[CoversMethod(ListOutputDefinition::class, 'fromMultiple')]
+#[CoversMethod(ListDefinitionBase::class, 'splitMultipleConstraints')]
+#[CoversMethod(ListDefinitionBase::class, 'isConvertedFromMultiple')]
+#[CoversMethod(ToolDefinition::class, 'addOutputDefinition')]
+#[Group('tool')]
 class ListOutputDefinitionFromMultipleTest extends UnitTestCase {
 
   /**
@@ -53,8 +62,6 @@ class ListOutputDefinitionFromMultipleTest extends UnitTestCase {
 
   /**
    * Tests Count moves to the list and every other constraint to the item.
-   *
-   * @covers ::fromMultiple
    */
   public function testRoutesConstraints(): void {
     $list = ListOutputDefinition::fromMultiple($this->multipleTags());
@@ -77,9 +84,6 @@ class ListOutputDefinitionFromMultipleTest extends UnitTestCase {
    * A multiple's constraints bind its items; the list carries only a
    * declared Count. A required list may be empty, and "must not be empty"
    * is a NotBlank or Count declared on the list itself (#3583069).
-   *
-   * @covers ::fromMultiple
-   * @covers \Drupal\tool\TypedData\ListDefinitionBase::splitMultipleConstraints
    */
   public function testImpliesNothingForTheList(): void {
     $list = ListOutputDefinition::fromMultiple(new OutputDefinition('integer', 'Sizes', 'S.', required: FALSE, multiple: TRUE, constraints: [
@@ -99,9 +103,6 @@ class ListOutputDefinitionFromMultipleTest extends UnitTestCase {
 
   /**
    * Tests the list carries the definition-level state of the declaration.
-   *
-   * @covers ::fromMultiple
-   * @covers \Drupal\tool\TypedData\ListDefinitionBase::isConvertedFromMultiple
    */
   public function testCarriesDefinitionState(): void {
     $list = ListOutputDefinition::fromMultiple($this->multipleTags());
@@ -138,8 +139,6 @@ class ListOutputDefinitionFromMultipleTest extends UnitTestCase {
 
   /**
    * Tests the item keeps the data type and structure of the declaration.
-   *
-   * @covers ::fromMultiple
    */
   public function testItemKeepsDataType(): void {
     $item = ListOutputDefinition::fromMultiple($this->multipleTags())->getItemDefinition();
@@ -160,8 +159,6 @@ class ListOutputDefinitionFromMultipleTest extends UnitTestCase {
 
   /**
    * Tests the declaration itself is left unchanged.
-   *
-   * @covers ::fromMultiple
    */
   public function testLeavesDeclarationUnchanged(): void {
     $multiple = $this->multipleTags();
@@ -177,10 +174,10 @@ class ListOutputDefinitionFromMultipleTest extends UnitTestCase {
   /**
    * Tests a tool definition converts a multiple output with a deprecation.
    *
-   * @covers \Drupal\tool\Tool\ToolDefinition::addOutputDefinition
    * @group legacy
    */
   #[IgnoreDeprecations]
+  #[Group('legacy')]
   public function testToolDefinitionConvertsMultipleOutput(): void {
     $this->expectDeprecation("Declaring the 'tags' output with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListOutputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049");
     $definition = new ToolDefinition([
@@ -204,8 +201,6 @@ class ListOutputDefinitionFromMultipleTest extends UnitTestCase {
    *
    * A list definition marked multiple is left as it is: it would be a list
    * of lists, which a list definition declares explicitly instead.
-   *
-   * @covers \Drupal\tool\Tool\ToolDefinition::addOutputDefinition
    */
   public function testToolDefinitionKeepsOtherOutputs(): void {
     $single = new OutputDefinition('string', 'Name', 'N.');

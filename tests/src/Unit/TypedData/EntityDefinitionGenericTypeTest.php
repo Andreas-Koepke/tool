@@ -6,8 +6,11 @@ namespace Drupal\Tests\tool\Unit\TypedData;
 
 use Drupal\Core\DependencyInjection\ContainerBuilder;
 use Drupal\Tests\UnitTestCase;
+use Drupal\tool\TypedData\EntityDefinitionBase;
 use Drupal\tool\TypedData\EntityInputDefinition;
 use Drupal\tool\TypedData\EntityOutputDefinition;
+use PHPUnit\Framework\Attributes\CoversMethod;
+use PHPUnit\Framework\Attributes\Group;
 
 /**
  * Tests the entity definition family rejects the generic 'entity' type.
@@ -18,6 +21,8 @@ use Drupal\tool\TypedData\EntityOutputDefinition;
  *
  * @group tool
  */
+#[CoversMethod(EntityDefinitionBase::class, 'normalizeEntityDataType')]
+#[Group('tool')]
 class EntityDefinitionGenericTypeTest extends UnitTestCase {
 
   /**
@@ -32,8 +37,6 @@ class EntityDefinitionGenericTypeTest extends UnitTestCase {
 
   /**
    * Tests an entity input definition rejects the generic 'entity' type.
-   *
-   * @covers \Drupal\tool\TypedData\EntityDefinitionBase::normalizeEntityDataType
    */
   public function testInputDefinitionRejectsGenericEntityType(): void {
     $this->expectException(\InvalidArgumentException::class);
@@ -45,8 +48,6 @@ class EntityDefinitionGenericTypeTest extends UnitTestCase {
    * Tests an entity output definition rejects the generic 'entity' type.
    *
    * One guard in the shared base covers the whole family.
-   *
-   * @covers \Drupal\tool\TypedData\EntityDefinitionBase::normalizeEntityDataType
    */
   public function testOutputDefinitionRejectsGenericEntityType(): void {
     $this->expectException(\InvalidArgumentException::class);
@@ -56,8 +57,6 @@ class EntityDefinitionGenericTypeTest extends UnitTestCase {
 
   /**
    * Tests a concrete entity type is still accepted, bare or prefixed.
-   *
-   * @covers \Drupal\tool\TypedData\EntityDefinitionBase::normalizeEntityDataType
    */
   public function testConcreteEntityTypeIsAccepted(): void {
     $this->assertSame('entity:node', (new EntityInputDefinition('node', 'Node', 'A node.'))->getDataType());

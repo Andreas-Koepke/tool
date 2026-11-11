@@ -13,7 +13,11 @@ use Drupal\tool\TypedData\ListOutputDefinition;
 use Drupal\tool\TypedData\MapOutputDefinition;
 use Drupal\tool\TypedData\OutputDefinition;
 use Drupal\tool\TypedData\OutputDefinitionInterface;
+use Drupal\tool\TypedOutputsTrait;
+use PHPUnit\Framework\Attributes\CoversMethod;
+use PHPUnit\Framework\Attributes\CoversTrait;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Symfony\Component\Validator\Exception\MissingOptionsException;
@@ -22,9 +26,13 @@ use Symfony\Component\Validator\Exception\MissingOptionsException;
  * Tests the untested remainder of TypedOutputsTrait.
  *
  * @group tool
- * @coversDefaultClass \Drupal\tool\TypedOutputsTrait
  */
 #[RunTestsInSeparateProcesses]
+#[CoversTrait(TypedOutputsTrait::class)]
+#[CoversMethod(TypedOutputsTrait::class, 'validateOutputs')]
+#[CoversMethod(TypedOutputsTrait::class, 'setOutputValue')]
+#[CoversMethod(TypedOutputsTrait::class, 'getOutputDefinition')]
+#[Group('tool')]
 class TypedOutputsTest extends KernelTestBase {
 
   /**
@@ -53,9 +61,6 @@ class TypedOutputsTest extends KernelTestBase {
 
   /**
    * Tests validateOutputs() passes for a valid set output.
-   *
-   * @covers ::validateOutputs
-   * @covers ::setOutputValue
    */
   public function testValidateOutputsCleanPass(): void {
     $tool = $this->toolManager->createInstance('greeting_tool');
@@ -69,9 +74,6 @@ class TypedOutputsTest extends KernelTestBase {
    *
    * A structurally wrong value for a string output must produce a violation
    * rather than passing silently or throwing.
-   *
-   * @covers ::validateOutputs
-   * @covers ::setOutputValue
    */
   public function testValidateOutputsReportsViolation(): void {
     $tool = $this->toolManager->createInstance('greeting_tool');
@@ -82,9 +84,6 @@ class TypedOutputsTest extends KernelTestBase {
 
   /**
    * Tests setOutputValue() against an undeclared output name throws.
-   *
-   * @covers ::setOutputValue
-   * @covers ::getOutputDefinition
    */
   public function testSetOutputValueUndeclaredNameThrows(): void {
     $tool = $this->toolManager->createInstance('greeting_tool');
@@ -133,7 +132,6 @@ class TypedOutputsTest extends KernelTestBase {
    * @param string[] $expected
    *   The expected violations as plain text, each prefixed with its path.
    *
-   * @covers ::validateOutputs
    * @dataProvider listConstraintProvider
    */
   #[DataProvider('listConstraintProvider')]
@@ -154,12 +152,12 @@ class TypedOutputsTest extends KernelTestBase {
    * @param string[] $expected
    *   The expected violations as plain text, each prefixed with its path.
    *
-   * @covers ::validateOutputs
    * @dataProvider listConstraintProvider
    * @group legacy
    */
   #[DataProvider('listConstraintProvider')]
   #[IgnoreDeprecations]
+  #[Group('legacy')]
   public function testValidatesConvertedMultipleOutputConstraints(array $value, array $expected): void {
     $this->expectDeprecation("Declaring the 'codes' output with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListOutputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049");
     $definition = (new ToolDefinition(['id' => 'converted_tool']))
@@ -216,7 +214,6 @@ class TypedOutputsTest extends KernelTestBase {
    * @param string[] $expected
    *   The expected violations as plain text, each prefixed with its path.
    *
-   * @covers ::validateOutputs
    * @dataProvider mapConstraintProvider
    */
   #[DataProvider('mapConstraintProvider')]
@@ -229,8 +226,6 @@ class TypedOutputsTest extends KernelTestBase {
 
   /**
    * Tests a Count declared on a map output without properties is validated.
-   *
-   * @covers ::validateOutputs
    */
   public function testValidatesPropertylessMapOutputCount(): void {
     $map = new MapOutputDefinition(
@@ -249,8 +244,6 @@ class TypedOutputsTest extends KernelTestBase {
    * Tests a required list or map output without Count accepts an empty value.
    *
    * A minimum is expressed with an explicit Count (#3583040).
-   *
-   * @covers ::validateOutputs
    */
   public function testRequiredOutputWithoutCountAcceptsEmpty(): void {
     $list = new ListOutputDefinition(
@@ -277,8 +270,6 @@ class TypedOutputsTest extends KernelTestBase {
    *
    * The mistake is the tool author's, so it fails loudly in development
    * rather than being reported as an output violation, as on an input.
-   *
-   * @covers ::validateOutputs
    */
   public function testInvalidOutputConstraintThrows(): void {
     $definition = $this->getConstrainedListDefinition();

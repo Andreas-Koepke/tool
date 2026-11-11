@@ -9,17 +9,24 @@ use Drupal\Tests\UnitTestCase;
 use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\TypedData\ListInputDefinition;
 use Drupal\tool\TypedData\ListOutputDefinition;
+use Drupal\tool\TypedData\MapDefinitionBase;
 use Drupal\tool\TypedData\MapInputDefinition;
 use Drupal\tool\TypedData\MapOutputDefinition;
 use Drupal\tool\TypedData\OutputDefinition;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\CoversMethod;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 
 /**
  * Tests a map converts a multiple property to a list (#3583049).
  *
  * @group tool
- * @coversDefaultClass \Drupal\tool\TypedData\MapDefinitionBase
  */
+#[CoversClass(MapDefinitionBase::class)]
+#[CoversMethod(MapDefinitionBase::class, 'setPropertyDefinitions')]
+#[CoversMethod(MapDefinitionBase::class, '__clone')]
+#[Group('tool')]
 class MapMultiplePropertyTest extends UnitTestCase {
 
   /**
@@ -38,10 +45,10 @@ class MapMultiplePropertyTest extends UnitTestCase {
    * The property converts the way a multiple input does, through
    * ListInputDefinition::fromMultiple(); every other property is kept.
    *
-   * @covers ::setPropertyDefinitions
    * @group legacy
    */
   #[IgnoreDeprecations]
+  #[Group('legacy')]
   public function testInputMapConvertsMultipleProperty(): void {
     $this->expectDeprecation("Declaring the 'tags' property with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListInputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049");
     $name = new InputDefinition('string', 'Name', 'N.');
@@ -76,10 +83,10 @@ class MapMultiplePropertyTest extends UnitTestCase {
    * The property converts the way a multiple output does, through
    * ListOutputDefinition::fromMultiple().
    *
-   * @covers ::setPropertyDefinitions
    * @group legacy
    */
   #[IgnoreDeprecations]
+  #[Group('legacy')]
   public function testOutputMapConvertsMultipleProperty(): void {
     $this->expectDeprecation("Declaring the 'tags' property with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListOutputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049");
     $map = new MapOutputDefinition('Stats', 'S.', property_definitions: [
@@ -105,9 +112,6 @@ class MapMultiplePropertyTest extends UnitTestCase {
    * cloning the map, alone or inside the list a multiple map converts to,
    * converts nothing and triggers no further deprecation. A list declared
    * as a list is never converted, even when marked multiple.
-   *
-   * @covers ::setPropertyDefinitions
-   * @covers ::__clone
    */
   public function testConvertsOnce(): void {
     $deprecations = [];

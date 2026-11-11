@@ -15,6 +15,7 @@ use Drupal\tool\Tool\Invoker;
 use Drupal\tool\Tool\InvokerCapability;
 use Drupal\user\Entity\Role;
 use Drupal\user\RoleInterface;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
@@ -28,6 +29,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
  * @group tool
  */
 #[RunTestsInSeparateProcesses]
+#[Group('tool')]
 final class EntityHandleTransformSubscriberTest extends KernelTestBase {
 
   /**

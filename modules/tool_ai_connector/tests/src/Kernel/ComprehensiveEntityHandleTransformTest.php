@@ -11,6 +11,7 @@ use Drupal\tool\Handle\ToolHandleStore;
 use Drupal\tool\Normalizer\ToolDefinitionSerializer;
 use Drupal\tool\Tool\ToolManager;
 use Drupal\tool_ai_connector\ToolAiConnectorInvoker;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
@@ -23,6 +24,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
  * @group tool_ai_connector
  */
 #[RunTestsInSeparateProcesses]
+#[Group('tool_ai_connector')]
 final class ComprehensiveEntityHandleTransformTest extends KernelTestBase {
 
   /**

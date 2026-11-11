@@ -14,6 +14,8 @@ use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\TypedData\MapInputDefinition;
 use Drupal\tool_ai_connector\Context\ToolContextDefinition;
 use Drupal\tool_ai_connector\Plugin\AiFunctionCall\ToolPluginBase;
+use PHPUnit\Framework\Attributes\CoversMethod;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
@@ -21,11 +23,11 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
  * Tests per-instance context definition overrides on ToolPluginBase.
  *
  * @group tool_ai_connector
- *
- * @covers \Drupal\tool_ai_connector\Plugin\AiFunctionCall\ToolPluginBase::getContextDefinition
- * @covers \Drupal\tool_ai_connector\Plugin\AiFunctionCall\ToolPluginBase::getContextDefinitions
  */
 #[RunTestsInSeparateProcesses]
+#[CoversMethod(ToolPluginBase::class, 'getContextDefinition')]
+#[CoversMethod(ToolPluginBase::class, 'getContextDefinitions')]
+#[Group('tool_ai_connector')]
 final class ToolPluginBaseOverrideTest extends KernelTestBase {
 
   /**
@@ -192,6 +194,7 @@ final class ToolPluginBaseOverrideTest extends KernelTestBase {
    * @group legacy
    */
   #[IgnoreDeprecations]
+  #[Group('legacy')]
   public function testConvertedMultipleInputAdaptsAsCoreMultiple(): void {
     $this->expectDeprecation(self::MULTIPLE_DEPRECATION);
     $this->declareMultipleInput();
@@ -215,6 +218,7 @@ final class ToolPluginBaseOverrideTest extends KernelTestBase {
    * @group legacy
    */
   #[IgnoreDeprecations]
+  #[Group('legacy')]
   public function testOnlyAllowOverrideAdvertisesItemEnum(): void {
     $this->expectDeprecation(self::MULTIPLE_DEPRECATION);
     $this->declareMultipleInput();
@@ -237,6 +241,7 @@ final class ToolPluginBaseOverrideTest extends KernelTestBase {
    * @group legacy
    */
   #[IgnoreDeprecations]
+  #[Group('legacy')]
   public function testExecuteMirrorsConvertedMultipleInput(): void {
     $this->expectDeprecation(self::MULTIPLE_DEPRECATION);
     $this->declareMultipleInput();

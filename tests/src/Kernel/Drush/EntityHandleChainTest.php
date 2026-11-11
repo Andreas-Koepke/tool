@@ -14,6 +14,7 @@ use Drupal\user\Entity\Role;
 use Drupal\user\Entity\User;
 use Drupal\user\UserInterface;
 use Drush\Commands\DrushCommands;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Psr\Log\LogLevel;
 use Symfony\Component\Console\Input\ArrayInput;
@@ -29,6 +30,7 @@ use Symfony\Component\Console\Output\BufferedOutput;
  * @group tool
  */
 #[RunTestsInSeparateProcesses]
+#[Group('tool')]
 class EntityHandleChainTest extends DrushCommandTestBase {
 
   /**

@@ -7,6 +7,8 @@ namespace Drupal\Tests\tool\Unit;
 use Drupal\Core\TypedData\TypedDataManagerInterface;
 use Drupal\Tests\UnitTestCase;
 use Drupal\tool\ValueViolationsTrait;
+use PHPUnit\Framework\Attributes\CoversMethod;
+use PHPUnit\Framework\Attributes\Group;
 use Symfony\Component\Validator\Constraints\NotNull;
 use Symfony\Component\Validator\ConstraintViolation;
 use Symfony\Component\Validator\ConstraintViolationList;
@@ -17,6 +19,9 @@ use Symfony\Component\Validator\ConstraintViolationListInterface;
  *
  * @group tool
  */
+#[CoversMethod(ValueViolationsTrait::class, 'addItemViolations')]
+#[CoversMethod(ValueViolationsTrait::class, 'joinPath')]
+#[Group('tool')]
 class ValueViolationsTraitTest extends UnitTestCase {
 
   /**
@@ -25,9 +30,6 @@ class ValueViolationsTraitTest extends UnitTestCase {
    * The constructor takes the constraint before the cause; handing the cause
    * to the constraint slot dropped the constraint and threw for a violation
    * that carried a cause.
-   *
-   * @covers \Drupal\tool\ValueViolationsTrait::addItemViolations
-   * @covers \Drupal\tool\ValueViolationsTrait::joinPath
    */
   public function testRebuildKeepsTheViolationMetadata(): void {
     $constraint = new NotNull();

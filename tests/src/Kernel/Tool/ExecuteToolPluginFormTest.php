@@ -11,6 +11,7 @@ use Drupal\tool\Event\ToolInputTransformEvent;
 use Drupal\tool\Form\ExecuteToolPluginForm;
 use Drupal\tool\Tool\ToolInterface;
 use Drupal\tool_explorer\Form\ToolExecuteForm;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
@@ -24,6 +25,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
  * @group tool
  */
 #[RunTestsInSeparateProcesses]
+#[Group('tool')]
 final class ExecuteToolPluginFormTest extends KernelTestBase {
 
   use UserCreationTrait;

@@ -13,6 +13,7 @@ use Drupal\tool\Form\ConfigureToolPluginForm;
 use Drupal\tool\Form\ExecuteToolPluginForm;
 use Drupal\tool\Form\ToolPluginFormBase;
 use Drupal\tool\Tool\ToolInterface;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
@@ -24,6 +25,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
  * @group tool
  */
 #[RunTestsInSeparateProcesses]
+#[Group('tool')]
 final class ToolPluginFormValuesTest extends KernelTestBase {
 
   use UserCreationTrait;

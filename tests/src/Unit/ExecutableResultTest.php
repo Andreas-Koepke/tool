@@ -11,13 +11,25 @@ use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Tests\UnitTestCase;
 use Drupal\tool\ExecutableResult;
 use Drupal\tool\FailureCategory;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\CoversMethod;
+use PHPUnit\Framework\Attributes\Group;
 
 /**
  * Tests the ExecutableResult value object.
  *
  * @group tool
- * @coversDefaultClass \Drupal\tool\ExecutableResult
  */
+#[CoversClass(ExecutableResult::class)]
+#[CoversMethod(ExecutableResult::class, '__construct')]
+#[CoversMethod(ExecutableResult::class, 'getContextValues')]
+#[CoversMethod(ExecutableResult::class, 'getFailureCategory')]
+#[CoversMethod(ExecutableResult::class, 'failure')]
+#[CoversMethod(ExecutableResult::class, 'getCacheContexts')]
+#[CoversMethod(ExecutableResult::class, 'getCacheTags')]
+#[CoversMethod(ExecutableResult::class, 'getCacheMaxAge')]
+#[CoversMethod(ExecutableResult::class, 'withCacheableDependency')]
+#[Group('tool')]
 class ExecutableResultTest extends UnitTestCase {
 
   /**
@@ -25,9 +37,6 @@ class ExecutableResultTest extends UnitTestCase {
    *
    * The getter always returns an array so consumers can iterate without
    * null checks; a tool without outputs reports [].
-   *
-   * @covers ::__construct
-   * @covers ::getContextValues
    */
   public function testNullContextValuesNormalizeToEmptyArray(): void {
     $message = new TranslatableMarkup('Done.');
@@ -40,8 +49,6 @@ class ExecutableResultTest extends UnitTestCase {
 
   /**
    * Tests provided context values pass through unchanged.
-   *
-   * @covers ::getContextValues
    */
   public function testContextValuesPassThrough(): void {
     $result = ExecutableResult::success(new TranslatableMarkup('Done.'), ['a' => 1]);
@@ -51,8 +58,6 @@ class ExecutableResultTest extends UnitTestCase {
 
   /**
    * Tests a successful result never reports a failure category.
-   *
-   * @covers ::getFailureCategory
    */
   public function testSuccessHasNoFailureCategory(): void {
     $result = ExecutableResult::success(new TranslatableMarkup('Done.'));
@@ -66,9 +71,6 @@ class ExecutableResultTest extends UnitTestCase {
    * naming a category, keeps the behavior it had before #3582993: consumers
    * such as ToolPluginBase::getStructuredOutput() still attach the input
    * schema for it.
-   *
-   * @covers ::failure
-   * @covers ::getFailureCategory
    */
   public function testFailureDefaultsToInputCategory(): void {
     $result = ExecutableResult::failure(new TranslatableMarkup('Failed.'));
@@ -77,9 +79,6 @@ class ExecutableResultTest extends UnitTestCase {
 
   /**
    * Tests an explicit failure category comes back unchanged.
-   *
-   * @covers ::failure
-   * @covers ::getFailureCategory
    */
   public function testFailureReportsExplicitCategory(): void {
     $result = ExecutableResult::failure(new TranslatableMarkup('Denied.'), NULL, FailureCategory::Access);
@@ -91,10 +90,6 @@ class ExecutableResultTest extends UnitTestCase {
 
   /**
    * Tests a result that declares nothing is uncacheable (#3583095).
-   *
-   * @covers ::getCacheContexts
-   * @covers ::getCacheTags
-   * @covers ::getCacheMaxAge
    */
   public function testUndeclaredResultIsUncacheable(): void {
     $result = ExecutableResult::success(new TranslatableMarkup('Done.'));
@@ -109,9 +104,6 @@ class ExecutableResultTest extends UnitTestCase {
    *
    * The dependency's permanent max-age must not be lowered by the
    * uncacheable default the result started from.
-   *
-   * @covers ::withCacheableDependency
-   * @covers ::getCacheMaxAge
    */
   public function testDeclaredDependencyMakesResultCacheable(): void {
     $original = ExecutableResult::success(new TranslatableMarkup('Done.'), ['a' => 1]);
@@ -126,8 +118,6 @@ class ExecutableResultTest extends UnitTestCase {
 
   /**
    * Tests an empty CacheableMetadata declares a permanently cacheable result.
-   *
-   * @covers ::withCacheableDependency
    */
   public function testEmptyDependencyDeclaresPermanent(): void {
     $result = ExecutableResult::success(new TranslatableMarkup('Done.'))->withCacheableDependency(new CacheableMetadata());
@@ -136,8 +126,6 @@ class ExecutableResultTest extends UnitTestCase {
 
   /**
    * Tests dependencies merge, with the lowest max-age winning.
-   *
-   * @covers ::withCacheableDependency
    */
   public function testDependenciesMerge(): void {
     $result = ExecutableResult::success(new TranslatableMarkup('Done.'))
@@ -149,8 +137,6 @@ class ExecutableResultTest extends UnitTestCase {
 
   /**
    * Tests a dependency without cacheability keeps the result uncacheable.
-   *
-   * @covers ::withCacheableDependency
    */
   public function testUncacheableDependencyKeepsResultUncacheable(): void {
     $result = ExecutableResult::success(new TranslatableMarkup('Done.'))->withCacheableDependency(new \stdClass());
@@ -159,8 +145,6 @@ class ExecutableResultTest extends UnitTestCase {
 
   /**
    * Tests a failure is uncacheable even with a declared dependency.
-   *
-   * @covers ::getCacheMaxAge
    */
   public function testFailureIsUncacheable(): void {
     $result = ExecutableResult::failure(new TranslatableMarkup('Failed.'), NULL, FailureCategory::Runtime)

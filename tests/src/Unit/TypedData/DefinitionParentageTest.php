@@ -26,6 +26,7 @@ use Drupal\tool\TypedData\MapOutputDefinition;
 use Drupal\tool\TypedData\OutputDefinition;
 use Drupal\tool\TypedData\OutputDefinitionInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 
 /**
@@ -37,6 +38,7 @@ use PHPUnit\Framework\Attributes\IgnoreDeprecations;
  *
  * @group tool
  */
+#[Group('tool')]
 class DefinitionParentageTest extends UnitTestCase {
 
   /**
@@ -300,6 +302,7 @@ class DefinitionParentageTest extends UnitTestCase {
    * @group legacy
    */
   #[IgnoreDeprecations]
+  #[Group('legacy')]
   public function testMapSinglePropertySetterConvertsMultiple(): void {
     $this->expectDeprecation("Declaring the 'tags' property with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListInputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049");
     $map = new MapInputDefinition(label: 'Settings', description: 'The settings.');

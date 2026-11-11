@@ -12,6 +12,7 @@ use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
 use Drupal\tool\Handle\ToolHandleStore;
 use Drupal\tool_ai_connector\Plugin\AiFunctionCall\ToolPluginBase;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 // cspell:ignore numbr
@@ -21,6 +22,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
  * @group tool_ai_connector
  */
 #[RunTestsInSeparateProcesses]
+#[Group('tool_ai_connector')]
 final class ToolPluginBaseStructuredOutputTest extends KernelTestBase {
 
   use UserCreationTrait;

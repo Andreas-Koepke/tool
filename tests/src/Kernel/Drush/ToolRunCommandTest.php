@@ -13,6 +13,7 @@ use Drupal\tool\Event\ToolInputTransformEvent;
 use Drupal\user\Entity\Role;
 use Drush\Commands\DrushCommands;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\BufferedOutput;
@@ -23,6 +24,7 @@ use Symfony\Component\Console\Output\BufferedOutput;
  * @group tool
  */
 #[RunTestsInSeparateProcesses]
+#[Group('tool')]
 class ToolRunCommandTest extends DrushCommandTestBase {
 
   use UserCreationTrait;

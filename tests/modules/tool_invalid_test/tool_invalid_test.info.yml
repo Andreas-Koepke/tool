@@ -2,7 +2,7 @@ name: 'Tool Invalid Test'
 type: module
 description: 'Provides a tool plugin whose definition cannot be inferred.'
 package: Testing
-core_version_requirement: ^10.5 || ^11
+core_version_requirement: ^10.5 || ^11 || ^12
 dependencies:
   - tool:tool
   - tool:tool_test

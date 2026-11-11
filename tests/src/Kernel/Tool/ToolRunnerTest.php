@@ -26,6 +26,7 @@ use Drupal\tool_test\Plugin\tool\Tool\LockedTool;
 use Drupal\tool_test\Plugin\tool\Tool\QuotedConstraintTool;
 use Drupal\user\Entity\User;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Symfony\Component\ErrorHandler\BufferingLogger;
 
@@ -39,6 +40,7 @@ use Symfony\Component\ErrorHandler\BufferingLogger;
  * @group tool
  */
 #[RunTestsInSeparateProcesses]
+#[Group('tool')]
 final class ToolRunnerTest extends KernelTestBase {
 
   use UserCreationTrait;

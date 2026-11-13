@@ -84,8 +84,9 @@ final class DatetimeAdapter extends TypedDataAdapterBase {
    * Converts the stored value to the element's default value.
    *
    * A date and time without an offset is stored in UTC, as the input
-   * coercion and the datetime module store it; a date alone is read in the
-   * timezone it is shown in, so it stays on the same calendar day.
+   * coercion and the datetime module store it; a date alone, with or without
+   * the DateOnly constraint, is read in the timezone it is shown in, so it
+   * stays on the same calendar day.
    *
    * @param \Drupal\Core\TypedData\TypedDataInterface $data
    *   The typed data holding an ISO 8601 string, or NULL.
@@ -98,7 +99,10 @@ final class DatetimeAdapter extends TypedDataAdapterBase {
     if (!is_string($value) || $value === '') {
       return NULL;
     }
-    $date = new DrupalDateTime($value, static::isDateOnly($data->getDataDefinition()) ? NULL : 'UTC');
+    // A bare Y-m-d is a date even without the DateOnly constraint, as the
+    // input coercion treats it.
+    $is_date = static::isDateOnly($data->getDataDefinition()) || preg_match('/^\d{4}-\d{2}-\d{2}$/', $value);
+    $date = new DrupalDateTime($value, $is_date ? NULL : 'UTC');
     return $date->hasErrors() ? NULL : $date;
   }
 

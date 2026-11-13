@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\Tests\tool\Kernel\Tool;
 
 use Drupal\Core\Datetime\DrupalDateTime;
+use Drupal\Core\Datetime\Element\Datetime;
 use Drupal\Core\Form\FormState;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
@@ -133,6 +134,30 @@ final class DatetimeAdapterTest extends KernelTestBase {
   }
 
   /**
+   * Tests a stored date stays on its day west of UTC.
+   *
+   * Read as UTC midnight, a date would be shown as the day before, both for
+   * a date-only input and for an unmarked input holding a bare date.
+   */
+  public function testConfigureFormShowsStoredDateWestOfUtc(): void {
+    date_default_timezone_set('America/New_York');
+    $tool = $this->container->get('plugin.manager.tool')->createInstance('datetime_input_tool');
+    $tool->setInputValue('starts_on', '2026-10-23');
+    $tool->setInputValue('published_at', '2026-10-23');
+    $form_object = ConfigureToolPluginForm::create($this->container);
+    $form_object->setPlugin($tool);
+
+    $form = $form_object->buildConfigurationForm([], new FormState());
+
+    foreach (['starts_on', 'published_at'] as $name) {
+      // The element shows its default value in the user's timezone.
+      $element = $form[$name]['value'] + $this->container->get('element_info')->getInfo('datetime');
+      $shown = Datetime::valueCallback($element, FALSE, new FormState());
+      $this->assertSame('2026-10-23', $shown['date'], $name);
+    }
+  }
+
+  /**
    * Tests the configure form stores a submitted date and time in UTC.
    */
   public function testConfigureFormStoresSubmittedValue(): void {
@@ -161,9 +186,11 @@ final class DatetimeAdapterTest extends KernelTestBase {
   public function testInputWithoutWidgetShowsWarning(): void {
     [, $form] = $this->buildRequiredBinaryForm(new FormState());
 
-    $this->assertSame('status_messages', $form['payload']['content']['#theme']);
-    $warnings = array_map('strval', $form['payload']['content']['#message_list']['warning']);
-    $this->assertSame(['<em class="placeholder">Payload</em> cannot be set here: the data type <em class="placeholder">binary</em> has no form widget.'], $warnings);
+    $html = (string) $this->container->get('renderer')->renderInIsolation($form['payload']['content']);
+    $this->assertStringContainsString('messages--warning', $html);
+    $this->assertStringContainsString('<em class="placeholder">Payload</em> cannot be set here: the data type <em class="placeholder">binary</em> has no form widget.', $html);
+    // AJAX messages go to the first data-drupal-messages wrapper on the page.
+    $this->assertStringNotContainsString('data-drupal-messages', $html);
   }
 
   /**

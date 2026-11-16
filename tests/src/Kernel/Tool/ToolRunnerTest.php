@@ -13,6 +13,8 @@ use Drupal\Core\Session\AnonymousUserSession;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
+use Drupal\tool\Event\ToolCallFinishedEvent;
+use Drupal\tool\Event\ToolCallStartedEvent;
 use Drupal\tool\Event\ToolInputTransformEvent;
 use Drupal\tool\Event\ToolOutputTransformEvent;
 use Drupal\tool\Exception\InputException;
@@ -811,6 +813,113 @@ final class ToolRunnerTest extends KernelTestBase {
    */
   public function testRunnerCanBeAutowired(): void {
     $this->assertSame($this->container->get('tool.runner'), $this->container->get(ToolRunner::class));
+  }
+
+  /**
+   * Tests a denied call is started and finished without a tool.
+   */
+  public function testDeniedCallIsStartedAndFinished(): void {
+    $account = $this->createUser();
+    $this->setCurrentUser($account);
+    $events = $this->recordCallEvents();
+
+    $invocation = $this->container->get('tool.runner')
+      ->run('declared_permission_tool', ['subject' => 'probe']);
+
+    $this->assertSame(['started', 'finished'], array_column($events->getArrayCopy(), 0));
+    $started = $events[0][1];
+    $finished = $events[1][1];
+    $this->assertSame('declared_permission_tool', $started->getToolId());
+    $this->assertSame(['subject' => 'probe'], $started->getValues());
+    $this->assertSame('php', $started->getInvoker()->id);
+    $this->assertSame((int) $account->id(), (int) $started->getAccount()->id());
+    $this->assertSame($started->getCallId(), $finished->getCallId());
+    $this->assertSame($invocation, $finished->getInvocation());
+    $this->assertNull($finished->getThrowable());
+    $this->assertNull($invocation->getTool());
+  }
+
+  /**
+   * Tests a run-as call is finished after the switch back.
+   */
+  public function testRunAsCallIsFinishedAfterSwitchBack(): void {
+    $bystander = $this->createUser();
+    $this->setCurrentUser($bystander);
+    $granted = $this->createUser(['operate test tools', 'audit test tools']);
+    $events = $this->recordCallEvents();
+
+    $runner = $this->container->get('tool.runner');
+    $invocation = $runner->run('declared_permission_tool', ['subject' => 'probe'], invoker: new Invoker('mcp_server'), account: $granted);
+    $runner->run('declared_permission_tool', ['subject' => 'again'], account: $granted);
+
+    [, $started, $started_as] = $events[0];
+    [, $finished, $finished_as] = $events[1];
+    $this->assertSame((int) $bystander->id(), $started_as);
+    $this->assertSame((int) $granted->id(), (int) $started->getAccount()->id());
+    $this->assertSame('mcp_server', $started->getInvoker()->id);
+    $this->assertSame($invocation, $finished->getInvocation());
+    $this->assertTrue($invocation->getResult()->isSuccess());
+    $this->assertSame((int) $bystander->id(), $finished_as);
+    $this->assertNotSame($started->getCallId(), $events[2][1]->getCallId());
+    $this->assertSame($events[2][1]->getCallId(), $events[3][1]->getCallId());
+  }
+
+  /**
+   * Tests a call that throws is finished with the throwable.
+   */
+  public function testThrowingCallIsFinishedWithTheThrowable(): void {
+    $events = $this->recordCallEvents();
+
+    try {
+      $this->container->get('tool.runner')->run('no_such_tool');
+      $this->fail('The exception reaches the caller.');
+    }
+    catch (PluginNotFoundException $e) {
+      $this->assertSame(['started', 'finished'], array_column($events->getArrayCopy(), 0));
+      $this->assertSame($events[0][1]->getCallId(), $events[1][1]->getCallId());
+      $this->assertSame($e, $events[1][1]->getThrowable());
+      $this->assertNull($events[1][1]->getInvocation());
+    }
+  }
+
+  /**
+   * Tests a subscriber that throws is logged and does not change the call.
+   */
+  public function testThrowingCallSubscriberIsLogged(): void {
+    $logger = new BufferingLogger();
+    $this->container->get('logger.factory')->addLogger($logger);
+    $this->setCurrentUser($this->createUser(['operate test tools', 'audit test tools']));
+    $dispatcher = $this->container->get('event_dispatcher');
+    foreach ([ToolCallStartedEvent::class, ToolCallFinishedEvent::class] as $event_name) {
+      $dispatcher->addListener($event_name, static function () use ($event_name): void {
+        throw new \RuntimeException("$event_name boom");
+      });
+    }
+
+    $invocation = $this->container->get('tool.runner')
+      ->run('declared_permission_tool', ['subject' => 'probe']);
+
+    $this->assertTrue($invocation->getResult()->isSuccess());
+    $messages = array_column(array_column($logger->cleanLogs(), 2), '@message');
+    $this->assertSame([ToolCallStartedEvent::class . ' boom', ToolCallFinishedEvent::class . ' boom'], $messages);
+  }
+
+  /**
+   * Records the call events with the current user's ID when each fired.
+   *
+   * @return \ArrayObject<int, array{0: string, 1: \Drupal\tool\Event\ToolCallStartedEvent|\Drupal\tool\Event\ToolCallFinishedEvent, 2: int}>
+   *   The events, in the order they were dispatched.
+   */
+  private function recordCallEvents(): \ArrayObject {
+    $events = new \ArrayObject();
+    $dispatcher = $this->container->get('event_dispatcher');
+    $dispatcher->addListener(ToolCallStartedEvent::class, static function (ToolCallStartedEvent $event) use ($events): void {
+      $events[] = ['started', $event, (int) \Drupal::currentUser()->id()];
+    });
+    $dispatcher->addListener(ToolCallFinishedEvent::class, static function (ToolCallFinishedEvent $event) use ($events): void {
+      $events[] = ['finished', $event, (int) \Drupal::currentUser()->id()];
+    });
+    return $events;
   }
 
 }

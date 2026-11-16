@@ -18,7 +18,8 @@ the tool manager.
   `Plugin/tool/TypedData/Adapter/`. Add an adapter to support a new data type. See
   [Input and output definitions](input-output-definitions.md).
 - **Events.** Subscribe to input and output transform events to change values based
-  on the invoker, and to normalize events to change how definitions are serialized.
+  on the invoker, to normalize events to change how definitions are serialized, and
+  to call events to see when the runner starts and finishes a call.
   See [Events](events.md).
 
 ## Core services

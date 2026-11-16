@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\tool\Tool;
 
 use Drupal\Component\Render\FormattableMarkup;
+use Drupal\Component\Uuid\UuidInterface;
 use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Access\AccessResultReasonInterface;
 use Drupal\Core\Logger\LoggerChannelInterface;
@@ -12,6 +13,8 @@ use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\Session\AccountSwitcherInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\Utility\Error;
+use Drupal\tool\Event\ToolCallFinishedEvent;
+use Drupal\tool\Event\ToolCallStartedEvent;
 use Drupal\tool\ExecutableResult;
 use Drupal\tool\Exception\InputException;
 use Drupal\tool\FailureCategory;
@@ -21,6 +24,7 @@ use Drupal\tool\ToolMessages;
 use Drupal\user\UserInterface;
 use Symfony\Component\Validator\ConstraintViolation;
 use Symfony\Component\Validator\ConstraintViolationList;
+use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 /**
  * Runs one tool call through the invoker contract.
@@ -53,17 +57,26 @@ final class ToolRunner {
    *   The current user.
    * @param \Drupal\Core\Logger\LoggerChannelInterface $logger
    *   The tool logger channel.
+   * @param \Symfony\Contracts\EventDispatcher\EventDispatcherInterface $eventDispatcher
+   *   The event dispatcher.
+   * @param \Drupal\Component\Uuid\UuidInterface $uuid
+   *   The UUID generator, for call IDs.
    */
   public function __construct(
     private readonly ToolManager $toolManager,
     private readonly AccountSwitcherInterface $accountSwitcher,
     private readonly AccountInterface $currentUser,
     private readonly LoggerChannelInterface $logger,
+    private readonly EventDispatcherInterface $eventDispatcher,
+    private readonly UuidInterface $uuid,
   ) {
   }
 
   /**
    * Runs one tool call.
+   *
+   * Dispatches ToolCallStartedEvent first and ToolCallFinishedEvent on every
+   * exit.
    *
    * @param string $tool_id
    *   The tool plugin ID.
@@ -85,6 +98,31 @@ final class ToolRunner {
     array $configuration = [],
     string|Invoker|null $invoker = NULL,
     ?AccountInterface $account = NULL,
+  ): ToolInvocation {
+    $invoker = Invoker::from($invoker ?? 'php');
+    $call_id = $this->uuid->generate();
+    $checked_account = $account ?? $this->currentUser;
+    $this->dispatch(new ToolCallStartedEvent($call_id, $tool_id, $values, $invoker, $checked_account));
+    try {
+      $invocation = $this->doRun($tool_id, $values, $configuration, $invoker, $account);
+    }
+    catch (\Throwable $e) {
+      $this->dispatch(new ToolCallFinishedEvent($call_id, $tool_id, $invoker, $checked_account, NULL, $e));
+      throw $e;
+    }
+    $this->dispatch(new ToolCallFinishedEvent($call_id, $tool_id, $invoker, $checked_account, $invocation, NULL));
+    return $invocation;
+  }
+
+  /**
+   * Runs one tool call, without the started and finished events.
+   */
+  private function doRun(
+    string $tool_id,
+    array $values,
+    array $configuration,
+    Invoker $invoker,
+    ?AccountInterface $account,
   ): ToolInvocation {
     // 1. The gate runs before the plugin exists - a parameterized ask, no
     //    switching needed to answer it.
@@ -127,9 +165,8 @@ final class ToolRunner {
 
     $tool = NULL;
     try {
-      // Attach points: an at-most-once claim on a call id, and the audit
-      // record of the call opening, belong here.
-      $tool = $this->toolManager->createInstance($tool_id, $configuration, $invoker ?? Invoker::from('php'));
+      // Attach point: an at-most-once claim on a call id belongs here.
+      $tool = $this->toolManager->createInstance($tool_id, $configuration, $invoker);
 
       // Attach point: destructive confirmation belongs here, when the
       // invoker supports elicitation - $definition->isDestructive()
@@ -258,7 +295,21 @@ final class ToolRunner {
       if ($switched) {
         $this->accountSwitcher->switchBack();
       }
-      // [attach point: audit - call closed, outcome attached]
+    }
+  }
+
+  /**
+   * Dispatches a call event; a subscriber that throws is logged.
+   *
+   * The events only observe the call, so a failing subscriber must not
+   * change its outcome or keep the finished event from being dispatched.
+   */
+  private function dispatch(ToolCallStartedEvent|ToolCallFinishedEvent $event): void {
+    try {
+      $this->eventDispatcher->dispatch($event);
+    }
+    catch (\Throwable $e) {
+      Error::logException($this->logger, $e);
     }
   }
 

@@ -15,7 +15,7 @@ services:
 
   tool.runner:
     class: Drupal\tool\Tool\ToolRunner
-    arguments: ['@plugin.manager.tool', '@account_switcher', '@current_user', '@logger.channel.tool']
+    arguments: ['@plugin.manager.tool', '@account_switcher', '@current_user', '@logger.channel.tool', '@event_dispatcher', '@uuid']
 
   Drupal\tool\Tool\ToolRunner: '@tool.runner'
 

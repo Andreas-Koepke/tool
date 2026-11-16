@@ -59,6 +59,25 @@ messages that travel with the formatted result.
 The base class applies these only through `getFormattedResult()`. Call `getResult()`
 instead when you want the raw, untransformed values.
 
+## Call events
+
+These fire from `ToolRunner::run()`, so one subscriber sees the calls of every
+invoker that uses the runner. They report a call and cannot change it: an exception
+thrown by a subscriber is logged and the call goes on.
+
+### ToolCallStartedEvent
+
+Dispatched at the start of `run()`, before the permission check, so denied calls are
+seen too. The event exposes `getCallId()`, `getToolId()`, `getValues()` (as the caller
+passed them), `getInvoker()`, and `getAccount()` (the account access is checked for).
+
+### ToolCallFinishedEvent
+
+Dispatched on every exit from `run()`, after the account switch-back. It has the
+same `getCallId()` as its started event, and either `getInvocation()` or, when
+`run()` threw, `getThrowable()`. A call denied before the tool was instantiated has an
+invocation without a tool or resolved inputs.
+
 ## Definition normalize events
 
 These change how a tool's definitions are serialized, rather than the runtime values.

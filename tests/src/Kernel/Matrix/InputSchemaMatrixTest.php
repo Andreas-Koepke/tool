@@ -16,10 +16,11 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
  * the MCP bridge validate arguments against this schema strictly before the
  * tool ever sees them, so any drift here is a wire-contract change.
  *
- * Scalar leaves differ per core: 11.1+ cores emit oneOf branches for
- * nullable scalars from core's schema-aware normalizers, while older cores
- * go through LegacyTypedDataNormalizer and emit type arrays. Each case pins
- * both shapes.
+ * Scalar leaves come from core's schema-aware normalizers on 11.1+ cores
+ * and from LegacyTypedDataNormalizer on older ones. A nullable scalar is
+ * spelled `type: [T, null]` on both: the `oneOf` core emits is rewritten so
+ * clients see one shape (#3583114). Where the two paths still differ, such
+ * as the timestamp, each case pins both shapes.
  *
  * @group tool
  */
@@ -61,21 +62,19 @@ class InputSchemaMatrixTest extends KernelTestBase {
   }
 
   /**
-   * Builds the nullable scalar schema for the active core path.
+   * Builds the nullable scalar schema.
+   *
+   * The same shape on both core paths (#3583114).
    *
    * @param string $type
    *   The JSON Schema type of the non-null branch.
    * @param array $branch
-   *   Keywords emitted inside the non-null branch (e.g. format) on the core
-   *   path; the legacy path merges them beside the type.
+   *   Keywords emitted beside the type (e.g. format).
    *
    * @return array
-   *   The schema fragment for the active path.
+   *   The schema fragment.
    */
   protected static function nullableScalar(string $type, array $branch = []): array {
-    if (static::isCoreSchemaPath()) {
-      return ['oneOf' => [['type' => $type] + $branch, ['type' => 'null']]];
-    }
     return ['type' => [$type, 'null']] + $branch;
   }
 

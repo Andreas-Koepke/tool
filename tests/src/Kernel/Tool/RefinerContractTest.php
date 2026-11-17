@@ -147,4 +147,14 @@ class RefinerContractTest extends KernelTestBase {
     $tool->setInputValue('multi_to_list_bad_source', 'anything');
   }
 
+  /**
+   * Tests that a map keyed by name refined to another item type throws.
+   */
+  public function testKeyedMapItemTypeChangeThrows(): void {
+    $tool = $this->toolManager->createInstance('refiner_contract_tool');
+    $this->expectException(\LogicException::class);
+    $this->expectExceptionMessage('Refining the keyed_map_bad_target input must not change its item data type (string to integer)');
+    $tool->setInputValue('keyed_map_bad_source', 'anything');
+  }
+
 }

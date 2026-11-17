@@ -6,9 +6,10 @@ namespace Drupal\Tests\tool\Kernel\Drush;
 
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\tool\Tool\ToolManager;
+use Drush\Log\DrushLoggerManager;
 use Drush\Style\DrushStyle;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
-use Psr\Log\NullLogger;
+use Psr\Log\AbstractLogger;
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\BufferedOutput;
 
@@ -33,6 +34,13 @@ abstract class DrushCommandTestBase extends KernelTestBase {
    * @var \Drupal\tool\Tool\ToolManager
    */
   protected ToolManager $toolManager;
+
+  /**
+   * Collects what the configured commands log, as [level, message] pairs.
+   *
+   * @var \Psr\Log\AbstractLogger&object{records: list<array{0: string, 1: string}>}
+   */
+  protected AbstractLogger $logs;
 
   /**
    * {@inheritdoc}
@@ -61,7 +69,28 @@ abstract class DrushCommandTestBase extends KernelTestBase {
    *   The output.
    */
   protected function configureCommand(object $command, ArrayInput $input, BufferedOutput $output): void {
-    $command->setLogger(new NullLogger());
+    // DrushCommands::logger() asserts a DrushLoggerManager, so wrap the
+    // collecting logger in one instead of setting it directly.
+    $this->logs = new class() extends AbstractLogger {
+
+      /**
+       * The collected records.
+       *
+       * @var list<array{0: string, 1: string}>
+       */
+      public array $records = [];
+
+      /**
+       * {@inheritdoc}
+       */
+      public function log($level, string|\Stringable $message, array $context = []): void {
+        $this->records[] = [(string) $level, (string) $message];
+      }
+
+    };
+    $logger = new DrushLoggerManager();
+    $logger->add('test', $this->logs);
+    $command->setLogger($logger);
     $command->restoreState($input, $output, new DrushStyle($input, $output));
   }
 

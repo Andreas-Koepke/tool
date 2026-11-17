@@ -153,6 +153,18 @@ final class MapAdapterTest extends KernelTestBase {
     $this->assertSame([], $form_state->getErrors());
     $this->assertSame(['x' => [1, 2]], $form_state->get('extracted'));
 
+    // A JSON object whose keys run 0, 1 is still an object, and a map keyed
+    // that way is written as one, so it reads back unchanged.
+    $form_state = $this->submitHosted(MapDataDefinition::create()->setLabel('Fields'), '{"0": "a", "1": "b"}');
+    $this->assertSame([], $form_state->getErrors());
+    $this->assertSame(['a', 'b'], $form_state->get('extracted'));
+    $element = $this->buildHosted(MapDataDefinition::create()->setLabel('Fields'), ['a', 'b']);
+    $form_state = $this->submitHosted(MapDataDefinition::create()->setLabel('Fields'), $element['#default_value']);
+    $this->assertSame(['a', 'b'], $form_state->get('extracted'));
+
+    $form_state = $this->submitHosted(MapDataDefinition::create()->setLabel('Fields'), '["a", "b"]');
+    $this->assertSame(['settings][input' => 'Fields must be a JSON object.'], array_map('strval', $form_state->getErrors()));
+
     $form_state = $this->submitHosted(MapDataDefinition::create()->setLabel('Fields'), '{oops');
     $this->assertSame(['settings][input' => 'Fields must be a JSON object.'], array_map('strval', $form_state->getErrors()));
   }

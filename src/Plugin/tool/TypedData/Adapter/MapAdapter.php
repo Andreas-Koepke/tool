@@ -50,7 +50,8 @@ final class MapAdapter extends TypedDataAdapterBase {
         '#element_validate' => [[$this, 'validateJson']],
       ];
       $element['#description'] ??= $this->t('Enter a JSON object representation of the map data.');
-      $element['#default_value'] = is_array($value) && $value ? json_encode($value, JSON_PRETTY_PRINT) : '';
+      // Cast to an object so keys 0, 1 are written as an object, not a list.
+      $element['#default_value'] = is_array($value) && $value ? json_encode((object) $value, JSON_PRETTY_PRINT) : '';
       return $element;
     }
 
@@ -103,8 +104,10 @@ final class MapAdapter extends TypedDataAdapterBase {
    * Refuses text that is not a JSON object: the textarea's #element_validate.
    *
    * The same shape the input coercion accepts for a map given as a JSON
-   * string: an associative array, or an empty one, which is what both `{}`
-   * and `[]` decode to. A list with items is not a map.
+   * string: text that opens an object, or an empty structure, which is what
+   * both `{}` and `[]` decode to. The text is checked rather than the
+   * decoded array, because an object keyed 0, 1 decodes to the same array as
+   * a list (#3583070). A list with items is not a map.
    *
    * @param array $element
    *   The textarea.
@@ -119,7 +122,7 @@ final class MapAdapter extends TypedDataAdapterBase {
       return;
     }
     $decoded = json_decode($raw, TRUE);
-    if (!is_array($decoded) || ($decoded !== [] && array_is_list($decoded))) {
+    if (!is_array($decoded) || ($decoded !== [] && !str_starts_with(ltrim($raw), '{'))) {
       $form_state->setError($element, $this->t('@label must be a JSON object.', [
         '@label' => $element['#title'] ?? $this->t('Value'),
       ]));
@@ -141,7 +144,7 @@ final class MapAdapter extends TypedDataAdapterBase {
       // validateJson() refused anything that is not an object before the
       // value is read.
       $decoded = json_decode($submitted, TRUE);
-      return is_array($decoded) && ($decoded === [] || !array_is_list($decoded)) ? $decoded : NULL;
+      return is_array($decoded) && ($decoded === [] || str_starts_with(ltrim($submitted), '{')) ? $decoded : NULL;
     }
 
     $values = [];

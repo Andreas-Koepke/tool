@@ -160,10 +160,12 @@ class InputOutputDefinitionNormalizer extends ComplexDataNormalizer {
         // If multiple, clone and set multiple to false for item schema.
         // Mark the item required so its schema does not gain a null branch:
         // an item slot in a list cannot be "omitted" — it either holds a
-        // value or should not exist.
+        // value or should not exist. The default is the whole list's, so it
+        // does not describe an item.
         $item_definition = clone $object;
         $item_definition->setMultiple(FALSE);
         $item_definition->setRequired(TRUE);
+        $item_definition->setDefaultValue(NULL);
         $item_definition->setLabel('');
         $item_definition->setDescription('');
         $schema['items'] = $this->serializer->normalize($item_definition, 'json_schema', $context);
@@ -282,7 +284,7 @@ class InputOutputDefinitionNormalizer extends ComplexDataNormalizer {
           $type_note = 'An RFC 3339 date-time, or a date alone as YYYY-MM-DD.';
         }
       }
-      if ($default_value = $object->getDefaultValue()) {
+      if (($default_value = $object->getDefaultValue()) !== NULL) {
         $schema['default'] = $default_value;
       }
       if ($constraints = $object->getConstraints()) {

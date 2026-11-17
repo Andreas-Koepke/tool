@@ -66,6 +66,12 @@ use Drupal\Core\TypedData\MapDataDefinition;
  * declaration. It replaces the InputDefinitionInterface::getDataDefinition()
  * removed in #3583019.
  *
+ * To validate an input value, call
+ * TypedInputsInterface::validateInputValue() with the declared definition.
+ * Calling validate() on typed data built from the returned definition skips
+ * list items and the required check on lists and maps, and it runs entity
+ * field validation that tool inputs do not apply.
+ *
  * @see \Drupal\tool\Form\ConfigureToolPluginForm::buildConfigurationForm()
  * @see \Drupal\tool\Form\ExecuteToolPluginForm::buildConfigurationForm()
  */

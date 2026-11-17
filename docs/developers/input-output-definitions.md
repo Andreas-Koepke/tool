@@ -272,6 +272,12 @@ or `ListDataDefinition`, and the declared definition carries none of the
 typed-data defaults (`PrimitiveType`, `NotNull`, entity type and bundle) that
 validation of the widget's value relies on.
 
+Use the effective definition to build the widget and the typed data object. To
+validate an input value, call `$tool->validateInputValue($definition, $value)`
+with the declared definition. Calling `validate()` on the typed data skips list
+items and the required check on lists and maps, and it runs entity field
+validation that tool inputs don't apply.
+
 `EffectiveDataDefinition::createFrom()` replaces the `getDataDefinition()` method
 removed from the input and output definition interfaces in
 [#3583019](https://git.drupalcode.org/project/tool/-/work_items/3583019). The

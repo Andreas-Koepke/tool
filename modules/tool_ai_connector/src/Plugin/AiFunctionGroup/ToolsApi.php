@@ -13,8 +13,8 @@ use Drupal\ai\Service\FunctionCalling\FunctionGroupInterface;
  */
 #[FunctionGroup(
   id: 'tool',
-  group_name: new TranslatableMarkup('Tools API'),
-  description: new TranslatableMarkup('These expose tools from the Tools API as functions that you can call.'),
+  group_name: new TranslatableMarkup('Tool API'),
+  description: new TranslatableMarkup('These expose tools from the Tool API as functions that you can call.'),
 )]
 final class ToolsApi implements FunctionGroupInterface {
 

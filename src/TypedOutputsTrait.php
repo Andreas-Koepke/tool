@@ -175,12 +175,12 @@ trait TypedOutputsTrait {
    * Mirrors TypedInputsTrait::validateInputValue(), except that the author
    * constraints on entities do not run here: optional NULL values pass,
    * multiple values and list items are checked one by one with their position
-   * on the path, map properties are checked against their own definitions, a
-   * list or map is then checked against its own declared constraints, entity
-   * values are checked against the effective definition's EntityType and
-   * Bundle constraints only - not their fields, not the entity type's own
-   * constraints - and everything else goes through core's typed data
-   * validation.
+   * on the path, map properties are checked against their own definitions and
+   * any other key of a map against its item definition, a list or map is then
+   * checked against its own declared constraints, entity values are checked
+   * against the effective definition's EntityType and Bundle constraints only -
+   * not their fields, not the entity type's own constraints - and everything
+   * else goes through core's typed data validation.
    *
    * @param \Drupal\tool\TypedData\OutputDefinitionInterface $definition
    *   The output definition.
@@ -220,7 +220,9 @@ trait TypedOutputsTrait {
       $violations->addAll($this->validateDeclaredConstraints($definition, $value));
       return $violations;
     }
-    if ($definition instanceof MapOutputDefinition && is_array($value) && $definition->getPropertyDefinitions()) {
+    // A key the map does not declare is checked against its item
+    // definition, the way a list item is (#3583070).
+    if ($definition instanceof MapOutputDefinition && is_array($value) && ($definition->getPropertyDefinitions() || $definition->getItemDefinition())) {
       foreach ($definition->getPropertyDefinitions() as $property_name => $property_definition) {
         if (!array_key_exists($property_name, $value)) {
           if ($property_definition->isRequired()) {
@@ -237,6 +239,11 @@ trait TypedOutputsTrait {
         }
         if ($property_definition instanceof OutputDefinitionInterface) {
           $this->addItemViolations($violations, $this->validateOutputValue($property_definition, $value[$property_name]), $property_name);
+        }
+      }
+      if ($item_definition = $definition->getItemDefinition()) {
+        foreach ($definition->getItemValues($value) as $key => $item) {
+          $this->addItemViolations($violations, $this->validateOutputValue($item_definition, $item), $key);
         }
       }
       $members_rejected = $violations->count() > 0;

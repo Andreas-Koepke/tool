@@ -252,6 +252,32 @@ final class SchemaToolsPropertyConverterTest extends KernelTestBase {
   }
 
   /**
+   * Tests the item schema of a map keyed by name reaches the AI module.
+   *
+   * A map with an item definition advertises it as additionalProperties
+   * (#3583070). The AI module keeps a schema keyword it does not know as a
+   * custom value, and an empty properties member inside the item schema is
+   * dropped, as it is from an items schema.
+   */
+  public function testKeepsAdditionalProperties(): void {
+    $property = $this->getConverter()->convert('target_bundles', [
+      'type' => 'object',
+      'properties' => new \ArrayObject(),
+      'additionalProperties' => ['type' => 'string', 'title' => 'Bundle'],
+    ]);
+    $rendered = $property->renderPropertyArray();
+    $this->assertSame('object', $rendered['type']);
+    $this->assertSame(['type' => 'string', 'title' => 'Bundle'], $rendered['additionalProperties']);
+
+    $property = $this->getConverter()->convert('effects', [
+      'type' => 'object',
+      'properties' => new \ArrayObject(),
+      'additionalProperties' => ['type' => 'object', 'properties' => new \ArrayObject()],
+    ]);
+    $this->assertSame(['type' => 'object'], $property->renderPropertyArray()['additionalProperties']);
+  }
+
+  /**
    * Gets the schema to tools property converter.
    *
    * @return \Drupal\tool_ai_connector\SchemaToolsPropertyConverter

@@ -47,6 +47,7 @@ definitions and schemas:
     "description": "Sends an email to the given recipient.",
     "operation": "trigger",
     "destructive": false,
+    "requires_handle": false,
     "provider": "my_module",
     "requirements": {"met": true, "message": null}
   }
@@ -224,6 +225,59 @@ A tool that runs and reports its own failure is a result, not an error: that
 document has `success` `false`, the tool's `message`, and no `error_type`. An
 exception thrown inside `doExecute()` is one of these, because `ToolBase`
 catches it and reports a failed result.
+
+## Chain entity tools with handles
+
+Content entities cross the Drush boundary as handles, as they do over MCP and
+the AI connector. A content entity output prints as a handle string such as
+`handle:12345678-1234-4321-8765-123456789abc`, with a hint naming the entity
+behind it, and a content entity input takes such a handle. `tool:info`
+describes content entity inputs and outputs as handle strings in its schemas.
+
+A tool that requires a content entity requires a handle: the entity arrives
+as a handle printed by an earlier call, so the tool cannot start a chain such
+as create, then change a field, then save. The JSON summaries of `tool:list`
+and `tool:search` carry `requires_handle: true` for it, and `tool:info` says so
+and prints a usage example for one step of a chain. A tool that only returns
+an entity, such as one that creates or loads it by ID, or whose entity input
+is optional, works in one call, and the handle it prints can start a chain.
+
+Handles live in the private tempstore of the account that ran the call, so
+every call of a chain must run as the same `--uid`:
+
+```bash
+# Each call prints a handle; pass it to the next call in place of HANDLE.
+drush tool:run tool_belt:entity_stub --uid=2 --input=entity_type_id=node --input=bundle=article
+drush tool:run tool_belt:field_set_value --uid=2 --input='{"entity":"HANDLE","field_name":"title","value":[{"value":"Hello"}]}'
+drush tool:run tool_belt:entity_save --uid=2 --input=entity=HANDLE
+```
+
+These tools come from the [Tool Belt](https://www.drupal.org/project/tool_belt)
+project; run `tool:info` on a tool for its inputs.
+
+- With `--json`, the result carries the hints as a `hints` list next to
+  `outputs`, only when there are any.
+- A content entity input given anything without the `handle:` prefix, such as
+  an ID, fails as `invalid_input` with "Pass the handle an earlier call
+  returned." A `handle:` string that is not a well-formed handle fails with
+  "is not a valid handle".
+- A config entity input takes the entity's machine name, such as
+  `--input=role=editor`, not a handle. A name that does not exist fails as
+  `invalid_input` with "No user_role with the machine name … exists."; a
+  value that is not a string fails with "Pass the machine name of the
+  user_role."
+- A handle resolves only for the account that created it and until the
+  tempstore expires it (a week by default). A handle that does not resolve
+  fails as `invalid_input`, and the message says so.
+- A handle holds the entity as it was when the call ran. If anything else may
+  have changed it, reload it, for example with `tool_belt:entity_load_by_id`,
+  before you edit it.
+- Run as anonymous, a tool that requires or returns a content entity prints a
+  warning: an anonymous tempstore owner lives in a session a drush process does
+  not keep, so no handle reaches another call.
+- A declared config entity output prints as its machine name. An entity that
+  is not a declared entity output, such as one nested in a free-form map,
+  still prints as a reference with its type, ID, UUID and label.
 
 ## Exit codes
 

@@ -41,7 +41,7 @@ class ToolInfoCommandTest extends DrushCommandTestBase {
    *   The command instance.
    */
   protected function createCommand(ArrayInput $input, BufferedOutput $output): ToolInfoCommand {
-    $command = new ToolInfoCommand($this->toolManager, $this->container->get('tool.definition_serializer'), $this->container->get('user.permissions'));
+    $command = new ToolInfoCommand($this->toolManager, $this->container->get('tool.definition_serializer'), $this->container->get('user.permissions'), $this->container->get('tool.entity_handle_transformer'));
     $this->configureCommand($command, $input, $output);
     return $command;
   }
@@ -282,6 +282,24 @@ class ToolInfoCommandTest extends DrushCommandTestBase {
 
       $this->assertStringContainsString(
         'drush tool:run recursive_scalar_transform_tool --input=\'{"multiple_numbers":[1],"number_list":[1],"number_map":{"some":"object"},"multiple_number_lists":[[1]]}\'',
+        $output->fetch(),
+      );
+    }
+  }
+
+  /**
+   * Tests the fallback for a map that holds items under keys it does not name.
+   */
+  public function testToolInfoUsageExampleWithMapItems(): void {
+    $input = new ArrayInput([]);
+    $output = new BufferedOutput();
+    $command = $this->createCommand($input, $output);
+
+    foreach (['table', 'markdown'] as $format) {
+      $command->toolInfo('keyed_map_tool', ['format' => $format]);
+
+      $this->assertStringContainsString(
+        '"bundles":{"example_key":"example_bundles"}',
         $output->fetch(),
       );
     }

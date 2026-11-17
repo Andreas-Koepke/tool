@@ -2,6 +2,8 @@
 
 namespace Drupal\tool\TypedData;
 
+use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\Core\TypedData\DataDefinition;
 use Drupal\Core\TypedData\DataDefinitionInterface;
 use Drupal\Core\TypedData\ListDataDefinition;
 
@@ -53,6 +55,52 @@ abstract class ListDefinitionBase extends ListDataDefinition {
       array_intersect_key($constraints, ['Count' => TRUE]),
       array_diff_key($constraints, ['Count' => TRUE]),
     ];
+  }
+
+  /**
+   * Builds a list of a definition described as a single value.
+   *
+   * The list takes the label, description, required flag, default value
+   * and lock or nullable flag. The item is a copy that keeps the data type,
+   * structure and examples, is required, and carries no label, description
+   * or default of its own. Count binds the list and every other declared
+   * constraint each item, see splitMultipleConstraints().
+   *
+   * @param \Drupal\tool\TypedData\InputDefinitionInterface|\Drupal\tool\TypedData\OutputDefinitionInterface $definition
+   *   The definition of one value.
+   *
+   * @return \Drupal\tool\TypedData\ListInputDefinition|\Drupal\tool\TypedData\ListOutputDefinition
+   *   The list definition, in the same family.
+   *
+   * @internal
+   *   Shared by the method describer and tool_ai_connector; not a public
+   *   API.
+   */
+  public static function listOf(InputDefinitionInterface|OutputDefinitionInterface $definition): ListInputDefinition|ListOutputDefinition {
+    [$list_constraints, $item_constraints] = self::splitMultipleConstraints($definition->getConstraints());
+    $item = clone $definition;
+    // Every definition class is a DataDefinition; the interface has no
+    // label, description or constraint setters.
+    assert($item instanceof DataDefinition);
+    $item->setLabel('')
+      ->setDescription('')
+      ->setConstraints($item_constraints);
+    $item->setRequired(TRUE)
+      ->setDefaultValue(NULL);
+    $label = $definition->getLabel();
+    $label = $label instanceof TranslatableMarkup ? $label : (string) $label;
+    $description = $definition->getDescription();
+    $description = $description instanceof TranslatableMarkup ? $description : (string) $description;
+    if ($definition instanceof InputDefinitionInterface) {
+      assert($item instanceof InputDefinitionInterface);
+      $item->setLocked(FALSE);
+      return new ListInputDefinition($label, $description, $definition->isRequired(), $definition->getDefaultValue(), $list_constraints, $item, $definition->isLocked());
+    }
+    assert($item instanceof OutputDefinitionInterface);
+    // The nullable flag belongs to the whole value, so the list carries it
+    // and an item slot never holds null (#3583043).
+    $item->setNullable(FALSE);
+    return new ListOutputDefinition($label, $description, $definition->isRequired(), $definition->getDefaultValue(), $list_constraints, $item, $definition->isNullable());
   }
 
   /**

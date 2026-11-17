@@ -14,7 +14,9 @@ use Drupal\tool\TypedData\EntityInputDefinition;
 use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\TypedData\InputDefinitionInterface;
 use Drupal\tool\TypedData\ListInputDefinition;
+use Drupal\tool\TypedData\ListOutputDefinition;
 use Drupal\tool\TypedData\MapInputDefinition;
+use Drupal\tool\TypedData\OutputDefinition;
 use Drupal\tool_ai_connector\Context\ToolContextDefinition;
 use Drupal\tool_ai_connector\Context\ToolEntityContextDefinition;
 use PHPUnit\Framework\Attributes\Group;
@@ -96,6 +98,28 @@ final class ContextDefinitionAdapterTest extends KernelTestBase {
     ));
     $this->assertInstanceOf(ToolContextDefinition::class, $bare);
     $this->assertSame('entity', $bare->getDataType());
+  }
+
+  /**
+   * Tests an adapter made multiple builds the list the method describer does.
+   *
+   * The list carries the nullable or locked flag of the single value, and
+   * its item carries neither: an item slot never holds null (#3583043).
+   */
+  public function testMultipleOverSingleValueClearsItemFlags(): void {
+    $adapted = ToolContextDefinition::fromToolDefinition(new OutputDefinition('string', new TranslatableMarkup('Title'), new TranslatableMarkup('A title.'), nullable: TRUE));
+    $adapted->setMultiple(TRUE);
+    $list = $adapted->toToolDefinition();
+    $this->assertInstanceOf(ListOutputDefinition::class, $list);
+    $this->assertTrue($list->isNullable());
+    $this->assertFalse($list->getItemDefinition()->isNullable());
+
+    $adapted = ToolContextDefinition::fromToolDefinition(new InputDefinition('string', new TranslatableMarkup('Title'), new TranslatableMarkup('A title.'), locked: TRUE));
+    $adapted->setMultiple(TRUE);
+    $list = $adapted->toToolDefinition();
+    $this->assertInstanceOf(ListInputDefinition::class, $list);
+    $this->assertTrue($list->isLocked());
+    $this->assertFalse($list->getItemDefinition()->isLocked());
   }
 
   /**

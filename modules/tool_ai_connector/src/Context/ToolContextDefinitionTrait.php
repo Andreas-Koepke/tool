@@ -11,8 +11,6 @@ use Drupal\Core\TypedData\ListDataDefinitionInterface;
 use Drupal\tool\TypedData\EffectiveDataDefinition;
 use Drupal\tool\TypedData\InputDefinitionInterface;
 use Drupal\tool\TypedData\ListDefinitionBase;
-use Drupal\tool\TypedData\ListInputDefinition;
-use Drupal\tool\TypedData\ListOutputDefinition;
 use Drupal\tool\TypedData\OutputDefinitionInterface;
 
 /**
@@ -109,43 +107,13 @@ trait ToolContextDefinitionTrait {
     if ($definition instanceof InputDefinitionInterface || $definition instanceof OutputDefinitionInterface) {
       $definition->setDefaultValue($this->getDefaultValue());
       // An adapter made multiple over a single value means a list of it.
+      // The definition already carries the adapter's label, description,
+      // required flag, default value and constraints.
       if ($this->isMultiple()) {
-        return $this->toListOf($definition);
+        return ListDefinitionBase::listOf($definition);
       }
     }
     return $definition;
-  }
-
-  /**
-   * Wraps a single-value definition in a list, as core's multiple means.
-   *
-   * Count goes to the list and every other constraint of the adapter to
-   * the item, the way ListDefinitionBase::splitMultipleConstraints() reads
-   * constraints declared for one value.
-   *
-   * @param \Drupal\tool\TypedData\InputDefinitionInterface|\Drupal\tool\TypedData\OutputDefinitionInterface $definition
-   *   The copy of the wrapped definition carrying the adapter's state.
-   *
-   * @return \Drupal\Core\TypedData\DataDefinitionInterface
-   *   A list definition in the same family whose item is the definition.
-   */
-  protected function toListOf(InputDefinitionInterface|OutputDefinitionInterface $definition): DataDefinitionInterface {
-    [$list_constraints, $item_constraints] = ListDefinitionBase::splitMultipleConstraints($definition->getConstraints());
-    assert($definition instanceof DataDefinition);
-    $item = clone $definition;
-    $item->setLabel('')
-      ->setDescription('')
-      ->setConstraints($item_constraints);
-    $item->setRequired(TRUE)
-      ->setDefaultValue(NULL);
-    $label = $this->getLabel() ?? '';
-    $description = $this->getDescription() ?? '';
-    if ($definition instanceof InputDefinitionInterface) {
-      assert($item instanceof InputDefinitionInterface);
-      return new ListInputDefinition($label, $description, $this->isRequired(), $this->getDefaultValue(), $list_constraints, $item, $definition->isLocked());
-    }
-    assert($item instanceof OutputDefinitionInterface);
-    return new ListOutputDefinition($label, $description, $this->isRequired(), $this->getDefaultValue(), $list_constraints, $item, $definition->isNullable());
   }
 
   /**

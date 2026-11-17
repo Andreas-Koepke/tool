@@ -301,6 +301,9 @@ abstract class ToolBase extends PluginBase implements ToolInterface, ContainerFa
    * @throws \LogicException
    *   When the plugin has no typed method, which discovery guarantees never
    *   reaches execution for a plugin created through the tool manager.
+   *
+   * @internal
+   *   Read at execution; MethodSignature is not a public API.
    */
   protected function typedMethodSignature(): MethodSignature {
     $definition = $this->getPluginDefinition();

@@ -58,6 +58,10 @@ final class MethodToolDefinition extends ToolDefinition {
    * {@inheritdoc}
    *
    * A method tool always has a signature.
+   *
+   * @internal
+   *   Set by discovery and read at execution; MethodSignature is not a
+   *   public API.
    */
   public function getSignature(): MethodSignature {
     assert($this->signature !== NULL);

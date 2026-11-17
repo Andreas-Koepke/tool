@@ -75,6 +75,11 @@ function hook_tool_typed_data_adapter_info_alter(array &$definitions): void {
  *    transform is actually needed. Definition normalization already runs
  *    through the serializer; values are transformed by events.
  *
+ * Some cases are not behaviors but facts the invoker states about the call,
+ * such as \Drupal\tool\Tool\InvokerCapability::PersonApproved. No subscriber
+ * acts on them; a tool reads them with $this->getInvoker()?->has(). The rules
+ * above govern behaviors.
+ *
  * Capabilities are enum cases typed as \UnitEnum, so a module defines its
  * own enum for the behavior its subscribers gate on and checks it with
  * Invoker::has(). Cases from different enums never collide.

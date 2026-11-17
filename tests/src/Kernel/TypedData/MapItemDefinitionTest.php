@@ -167,7 +167,7 @@ class MapItemDefinitionTest extends KernelTestBase {
   public function testOutputConversionKeepsItem(): void {
     $input = new MapInputDefinition('Bundles', 'The bundle IDs.', item_definition: new InputDefinition('string', 'Bundle', 'A bundle ID.'));
 
-    $output = OutputDefinition::fromContextDefinition($input, 'bundles');
+    $output = OutputDefinition::fromInputDefinition($input, 'bundles');
 
     $this->assertInstanceOf(MapOutputDefinition::class, $output);
     $item = $output->getItemDefinition();

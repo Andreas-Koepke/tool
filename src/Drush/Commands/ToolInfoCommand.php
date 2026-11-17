@@ -13,7 +13,6 @@ use Drupal\tool\Handle\EntityHandleTransformer;
 use Drupal\tool\Normalizer\ToolDefinitionSerializer;
 use Drupal\tool\Tool\ToolDefinition;
 use Drupal\tool\Tool\ToolManager;
-use Drupal\Core\TypedData\ListDataDefinitionInterface;
 use Drupal\tool\TypedData\InputDefinitionInterface;
 use Drupal\tool\TypedData\ListInputDefinition;
 use Drupal\tool\TypedData\MapInputDefinition;

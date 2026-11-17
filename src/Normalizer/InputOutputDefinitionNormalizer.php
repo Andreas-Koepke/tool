@@ -261,7 +261,7 @@ class InputOutputDefinitionNormalizer extends ComplexDataNormalizer {
           $type_note = 'An RFC 3339 date-time, or a date alone as YYYY-MM-DD.';
         }
       }
-      if ($default_value = $object->getDefaultValue()) {
+      if (($default_value = $object->getDefaultValue()) !== NULL) {
         $schema['default'] = $default_value;
       }
       if ($constraints = $object->getConstraints()) {

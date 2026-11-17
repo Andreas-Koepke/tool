@@ -26,6 +26,17 @@ For structured and list inputs the module provides specialized definitions:
 - `ListInputDefinition` for a repeated value.
 - `EntityInputDefinition` for an entity reference.
 
+When a caller sends a map without an optional property, the tool receives that
+property's `default_value`. The same applies inside a nested map, a map that
+falls back to its own `default_value`, each map in a list, and each item of a
+map keyed by name. A required property is not filled: a caller that sends the
+map must send it. A property sent as `null` stays `null` until
+[#3583106](https://git.drupalcode.org/project/tool/-/work_items/3583106) lands.
+
+A map the caller leaves out reads as its own `default_value`. Without one, an
+optional map reads as `NULL`, and a required map is built from its properties'
+defaults.
+
 A list is declared with `ListInputDefinition`: its own constraints, such as
 `Count`, bind the list, and its item definition carries the constraints of each
 item. The definition classes have no `multiple` flag

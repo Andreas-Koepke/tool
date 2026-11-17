@@ -81,8 +81,10 @@ are a contract a subscriber of your own can rely on:
 Pick a priority from where your transform belongs in that order. A subscriber
 that turns a wire representation into a value, the way the handle subscriber
 does, runs above 50, so the coercion sees the value it produced. A subscriber
-that reads a value in its declared type runs below 50. A subscriber that must
-see a nested member runs above -100, or it only ever sees the whole structure.
+that reads a value in its declared type runs below 50. Every subscriber sees
+each nested member, because the recursive subscriber dispatches a new event
+for it. Above -100, a subscriber sees the whole structure before its members
+are transformed; below -100, after.
 None of the built in subscribers stops propagation, and yours should not
 either: a stopped event skips the recursion below it.
 

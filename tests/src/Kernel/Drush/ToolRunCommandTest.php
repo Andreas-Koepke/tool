@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\tool\Kernel\Drush;
 
+use Drupal\Component\Serialization\Json;
 use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
 use Drupal\Tests\user\Traits\UserCreationTrait;
@@ -83,10 +84,11 @@ class ToolRunCommandTest extends DrushCommandTestBase {
   }
 
   /**
-   * Tests an entity reference carries a label only the run-as account sees.
+   * Tests a handle hint carries a label only the run-as account sees.
    *
-   * The command prints after the run, so the label is checked for the
-   * account the tool ran as, with the entity's view label operation.
+   * Content entities print as handles (#3582977), and the hint behind each
+   * is built while the runner has made the run-as account the current user,
+   * so its label follows that account's view label access (#3583108).
    */
   public function testEntityReferenceLabelFollowsTheRunAsAccount(): void {
     $this->installEntitySchema('node');
@@ -103,26 +105,42 @@ class ToolRunCommandTest extends DrushCommandTestBase {
     $command = $this->createCommand($input, $output);
 
     $command->runTool('entity_list_output_tool', ['input' => ['{"count":2}'], 'json' => TRUE, 'uid' => $reader->id()]);
-    $entities = json_decode($output->fetch(), TRUE)['outputs']['entities'];
-    $this->assertSame(['Published title', NULL], array_column($entities, 'label'));
-    $this->assertCount(2, array_filter(array_column($entities, 'id')), 'Both references keep their identity.');
+    $decoded = json_decode($output->fetch(), TRUE);
+    $this->assertCount(2, $decoded['outputs']['entities'], 'Both handles keep their identity.');
+    $hints = implode("\n", $decoded['hints']);
+    $this->assertSame(2, substr_count($hints, "\n  id: "), 'Both handles are described.');
+    $this->assertSame(['Published title'], $this->hintLabels($hints));
 
     $command->runTool('entity_list_output_tool', ['input' => ['{"count":2}'], 'json' => FALSE, 'uid' => $reader->id()]);
     $content = $output->fetch();
-    $this->assertStringContainsString('"label":"Published title"', $content);
+    $this->assertStringContainsString('label: Published title', $content);
     $this->assertStringNotContainsString('Unpublished title', $content);
 
     $command->runTool('entity_list_output_tool', ['input' => ['{"count":2}'], 'json' => TRUE, 'uid' => 1]);
-    $entities = json_decode($output->fetch(), TRUE)['outputs']['entities'];
-    $this->assertSame(['Published title', 'Unpublished title'], array_column($entities, 'label'));
+    $hints = implode("\n", json_decode($output->fetch(), TRUE)['hints']);
+    $this->assertSame(['Published title', 'Unpublished title'], $this->hintLabels($hints));
 
-    // A site that denies the title field hides the label too, as handle
-    // hints do (tool_test.module).
+    // A site that denies the title field hides the label too
+    // (tool_test.module).
     $this->container->get('state')->set('tool_test.deny_node_title', TRUE);
     $command->runTool('entity_list_output_tool', ['input' => ['{"count":2}'], 'json' => TRUE, 'uid' => $reader->id()]);
     $content = $output->fetch();
-    $this->assertSame([NULL, NULL], array_column(json_decode($content, TRUE)['outputs']['entities'], 'label'));
+    $this->assertSame([], $this->hintLabels(implode("\n", json_decode($content, TRUE)['hints'])));
     $this->assertStringNotContainsString('Published title', $content);
+  }
+
+  /**
+   * Reads the labels the handle hints carry, in order.
+   *
+   * @param string $hints
+   *   The hint text.
+   *
+   * @return string[]
+   *   The labels.
+   */
+  private function hintLabels(string $hints): array {
+    preg_match_all('/^  label: (.*)$/m', $hints, $matches);
+    return $matches[1];
   }
 
   /**
@@ -343,12 +361,15 @@ class ToolRunCommandTest extends DrushCommandTestBase {
   }
 
   /**
-   * Tests that an entity output is printed as a reference, not its fields.
+   * Tests that an entity output is printed as a handle or a reference.
    *
-   * A user's fields include the password hash, which must never reach the
+   * A declared content entity output leaves tool:run as a handle, with a
+   * hint naming the entity (#3582977). An entity nested in a free-form map
+   * is not a declared entity output, so it still prints as a reference. A
+   * user's fields include the password hash, which must never reach the
    * caller, in either output mode.
    */
-  public function testRunToolPrintsEntityOutputAsReference(): void {
+  public function testRunToolPrintsEntityOutputAsHandleOrReference(): void {
     $account = $this->container->get('entity_type.manager')
       ->getStorage('user')
       ->create([
@@ -380,8 +401,14 @@ class ToolRunCommandTest extends DrushCommandTestBase {
     $this->assertStringNotContainsString('"pass"', $content);
     $decoded = json_decode($content, TRUE);
     $this->assertTrue($decoded['success']);
-    $this->assertEquals($reference, $decoded['outputs']['account']);
-    $this->assertEquals([$reference], $decoded['outputs']['accounts']);
+    $handle = $decoded['outputs']['account'];
+    $this->assertMatchesRegularExpression('/^handle:[0-9a-f-]{36}$/', $handle);
+    // The same entity object maps to the same handle.
+    $this->assertSame([$handle], $decoded['outputs']['accounts']);
+    $this->assertCount(2, $decoded['hints']);
+    $this->assertStringContainsString("handle: `$handle`", $decoded['hints'][0]);
+    $this->assertStringContainsString('type: user', $decoded['hints'][0]);
+    $this->assertStringContainsString('id: ' . $account->id(), $decoded['hints'][0]);
     // A map keyed from zero serializes as an object (#3583073), and the
     // entity inside it is still replaced by its reference.
     $this->assertStringContainsString('"record":{"0":{"entity_type":"user"', $content);
@@ -394,10 +421,16 @@ class ToolRunCommandTest extends DrushCommandTestBase {
     ]);
     $content = $output->fetch();
     $this->assertStringNotContainsString($password_hash, $content);
-    $this->assertStringContainsString('account: {"entity_type":"user","id":', $content);
-    $this->assertStringContainsString('"uuid":"' . $account->uuid() . '","label":"sample"}', $content);
-    $this->assertStringContainsString('accounts: [{"entity_type":"user"', $content);
+    $this->assertStringNotContainsString('"pass"', $content);
+    $this->assertMatchesRegularExpression('/account: (handle:[0-9a-f-]{36})\n/', $content);
+    preg_match('/account: (handle:[0-9a-f-]{36})\n/', $content, $matches);
+    $this->assertStringContainsString("- handle: `{$matches[1]}`", $content);
+    $this->assertStringContainsString('type: user', $content);
+    $this->assertStringContainsString('id: ' . $account->id(), $content);
+    $this->assertMatchesRegularExpression('/accounts: \["handle:[0-9a-f-]{36}"\]/', $content);
     $this->assertStringContainsString('record: {"0":{"entity_type":"user"', $content);
+    $this->assertStringContainsString('"uuid":"' . $account->uuid() . '","label":"sample"}', $content);
+    $this->assertStringContainsString('Hints:', $content);
   }
 
   /**
@@ -427,13 +460,13 @@ class ToolRunCommandTest extends DrushCommandTestBase {
   }
 
   /**
-   * Tests the command advises on an entity input it cannot fill.
+   * Tests the command points an entity input at handles.
    *
-   * Validation states the reason only; the command, which passes strings and
-   * JSON, adds the workaround (#3583083). A violation on another input gets
-   * no advice.
+   * Validation states the reason only (#3583083); the command, which passes
+   * content entities as the handles earlier calls returned (#3582977), adds
+   * where to get one. A violation on another input gets no advice.
    */
-  public function testEntityViolationNamesTheWorkaround(): void {
+  public function testEntityViolationPointsToHandles(): void {
     // The fixture's entity input is node-typed; the data type plugin needs
     // the module, though nothing is saved or loaded.
     $this->enableModules(['field', 'text', 'node']);
@@ -450,7 +483,29 @@ class ToolRunCommandTest extends DrushCommandTestBase {
     $content = $output->fetch();
     $this->assertSame(DrushCommands::EXIT_FAILURE, $result);
     $this->assertStringContainsString('entity: This input must be an entity.', $content);
-    $this->assertStringContainsString('drush tool:run cannot pass entities; use a tool that takes an entity type and ID instead.', $content);
+    $this->assertStringContainsString("\nPass the handle an earlier call returned.", $content);
+
+    // A content entity nested in a map, or in a map inside a list, takes a
+    // handle too.
+    $result = $command->runTool('complex_entity_event_tool', [
+      'input' => [
+        Json::encode([
+          'payload' => [
+            'title' => 'Title',
+            'profile' => ['alias' => 'alias', 'featured_entity' => '1'],
+            'items' => [['label' => 'Label', 'metadata' => ['related_entity' => '1']]],
+          ],
+        ]),
+      ],
+      'json' => FALSE,
+      'uid' => 1,
+    ]);
+    $content = $output->fetch();
+    $this->assertSame(DrushCommands::EXIT_FAILURE, $result);
+    $this->assertStringContainsString('payload.profile.featured_entity: This input must be an entity.', $content);
+    $this->assertStringContainsString('payload.items.0.metadata.related_entity: This input must be an entity.', $content);
+    $this->assertStringContainsString("\nPass the handle an earlier call returned.", $content);
+    $this->assertStringNotContainsString('passes only content entities', $content);
 
     // A required entity input left out gets the same advice (#3583098).
     $result = $command->runTool('comprehensive_types_tool', [
@@ -461,7 +516,7 @@ class ToolRunCommandTest extends DrushCommandTestBase {
     $content = $output->fetch();
     $this->assertSame(DrushCommands::EXIT_FAILURE, $result);
     $this->assertStringContainsString("Invalid input:\nentity: This input is required.\n", $content);
-    $this->assertStringContainsString('drush tool:run cannot pass entities; use a tool that takes an entity type and ID instead.', $content);
+    $this->assertStringContainsString("\nPass the handle an earlier call returned.", $content);
 
     $result = $command->runTool('account_output_tool', [
       'input' => ['account_id=not-a-number'],
@@ -471,7 +526,85 @@ class ToolRunCommandTest extends DrushCommandTestBase {
     $content = $output->fetch();
     $this->assertSame(DrushCommands::EXIT_FAILURE, $result);
     $this->assertStringContainsString('account_id:', $content);
-    $this->assertStringNotContainsString('cannot pass entities', $content);
+    $this->assertStringNotContainsString('Pass the handle', $content);
+  }
+
+  /**
+   * Tests a config entity input takes the entity's machine name.
+   *
+   * Config entities cross the handle boundary as machine names (#3583059),
+   * so the advice for a config entity input names the machine name, never
+   * a handle.
+   */
+  public function testConfigEntityInputTakesMachineName(): void {
+    Role::create(['id' => 'editor', 'label' => 'Editor'])->save();
+    $input = new ArrayInput([]);
+    $output = new BufferedOutput();
+    $command = $this->createCommand($input, $output);
+
+    // A machine name loads the role, and the role prints as its machine
+    // name.
+    $result = $command->runTool('config_entity_tool', [
+      'input' => ['role=editor', 'roles=["editor"]'],
+      'json' => TRUE,
+      'uid' => 1,
+    ]);
+    $decoded = json_decode($output->fetch(), TRUE);
+    $this->assertSame(DrushCommands::EXIT_SUCCESS, $result);
+    $this->assertSame(['role' => 'editor', 'roles' => ['editor']], $decoded['outputs']);
+
+    // A name that does not exist says so, with no handle advice.
+    $result = $command->runTool('config_entity_tool', [
+      'input' => ['role=missing'],
+      'json' => FALSE,
+      'uid' => 1,
+    ]);
+    $content = $output->fetch();
+    $this->assertSame(DrushCommands::EXIT_FAILURE, $result);
+    $this->assertStringContainsString('No user_role with the machine name "missing" exists.', $content);
+    $this->assertStringNotContainsString('handle', $content);
+
+    // A value that is not a string, at the top level or as a list item, and
+    // the required input left out, point at the machine name.
+    foreach ([['role=5'], ['role=editor', 'roles=[5]'], []] as $inputs) {
+      $result = $command->runTool('config_entity_tool', [
+        'input' => $inputs,
+        'json' => FALSE,
+        'uid' => 1,
+      ]);
+      $content = $output->fetch();
+      $this->assertSame(DrushCommands::EXIT_FAILURE, $result);
+      $this->assertStringContainsString("\nPass the machine name of the user_role.", $content);
+      $this->assertStringNotContainsString('handle', $content);
+      $this->assertStringNotContainsString('passes only content entities', $content);
+    }
+  }
+
+  /**
+   * Tests an entity input of a type the site lacks gets no advice.
+   *
+   * Neither a handle nor a machine name can fill it, so the command adds
+   * nothing to the reason validation states.
+   */
+  public function testUnknownEntityTypeInputGetsNoAdvice(): void {
+    // The fixture's entity input is node-typed; without node, neither the
+    // content nor the config check knows the type.
+    $this->disableModules(['node']);
+    $this->toolManager = $this->container->get('plugin.manager.tool');
+    $output = new BufferedOutput();
+    $command = $this->createCommand(new ArrayInput([]), $output);
+
+    $result = $command->runTool('comprehensive_types_tool', [
+      'input' => ['name=a', 'count=1'],
+      'json' => FALSE,
+      'uid' => 1,
+    ]);
+
+    $content = $output->fetch();
+    $this->assertSame(DrushCommands::EXIT_FAILURE, $result);
+    $this->assertStringContainsString("Invalid input:\nentity: This input is required.", $content);
+    $this->assertStringNotContainsString('Pass the', $content);
+    $this->assertStringNotContainsString('passes only content entities', $content);
   }
 
   /**

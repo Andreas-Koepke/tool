@@ -14,9 +14,9 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
  *
  * Asserts the full schema produced for each constraint and type-format
  * combination on ComprehensiveTypesTool, on both scalar paths: pre-11.1
- * cores use LegacyTypedDataNormalizer (optional scalars emit
- * `type: [X, null]`), 11.1+ cores use core's schema-aware normalizers
- * (optional scalars emit `oneOf`).
+ * cores use LegacyTypedDataNormalizer, 11.1+ cores use core's schema-aware
+ * normalizers. An optional scalar is spelled `type: [X, null]` on both; the
+ * `oneOf` core emits is rewritten so clients see one shape (#3583114).
  *
  * @group tool
  */
@@ -73,7 +73,9 @@ class RicherSchemaEmissionTest extends KernelTestBase {
   }
 
   /**
-   * Builds the expected schema of an optional scalar for the active path.
+   * Builds the expected schema of an optional scalar.
+   *
+   * The same shape on both scalar paths (#3583114).
    *
    * @param string $type
    *   The JSON Schema type of the non-null branch.
@@ -84,10 +86,7 @@ class RicherSchemaEmissionTest extends KernelTestBase {
    *   The expected schema.
    */
   protected function optionalScalar(string $type, array $extra = []): array {
-    $schema = $this->isCoreSchemaPath()
-      ? ['oneOf' => [['type' => $type], ['type' => 'null']]]
-      : ['type' => [$type, 'null']];
-    return $schema + $extra;
+    return ['type' => [$type, 'null']] + $extra;
   }
 
   /**

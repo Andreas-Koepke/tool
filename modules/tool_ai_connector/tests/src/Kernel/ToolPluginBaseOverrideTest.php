@@ -14,7 +14,6 @@ use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\TypedData\ListInputDefinition;
 use Drupal\tool\TypedData\MapInputDefinition;
 use Drupal\tool_ai_connector\Context\ToolContextDefinition;
-use Drupal\tool_ai_connector\Context\ToolContextDefinitionInterface;
 use Drupal\tool_ai_connector\Plugin\AiFunctionCall\ToolPluginBase;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
@@ -191,7 +190,7 @@ final class ToolPluginBaseOverrideTest extends KernelTestBase {
 
     $definition = $instance->getContextDefinition('tags');
     $this->assertInstanceOf(ContextDefinitionInterface::class, $definition);
-    $this->assertInstanceOf(ToolContextDefinitionInterface::class, $definition);
+    $this->assertInstanceOf(ToolContextDefinition::class, $definition);
     $this->assertSame('string', $definition->getDataType());
     $this->assertTrue($definition->isMultiple());
     $this->assertFalse($definition->isRequired());

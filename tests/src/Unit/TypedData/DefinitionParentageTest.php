@@ -145,6 +145,11 @@ class DefinitionParentageTest extends UnitTestCase {
     // A list declared without an item definition must clone without error.
     $bare = clone new ListInputDefinition('L', 'D');
     $this->assertSame('any', $bare->getItemDefinition()->getDataType());
+
+    $keyed = new MapOutputDefinition('L', 'D', item_definition: new OutputDefinition('string', 'I', 'I.'));
+    $clone = clone $keyed;
+    $this->assertNotSame($keyed->getItemDefinition(), $clone->getItemDefinition());
+    $this->assertNull((clone new MapInputDefinition('L', 'D'))->getItemDefinition());
   }
 
   /**
@@ -175,6 +180,47 @@ class DefinitionParentageTest extends UnitTestCase {
     assert($restored instanceof ListInputDefinition);
     $this->assertSame('integer', $restored->getItemDefinition()->getDataType());
     $this->assertSame([1], $restored->getDefaultValue());
+
+    $keyed = new MapInputDefinition('L', 'D', item_definition: new InputDefinition('string', 'I', 'I.'));
+    $restored = unserialize(serialize($keyed), [
+      'allowed_classes' => [MapInputDefinition::class, InputDefinition::class],
+    ]);
+    assert($restored instanceof MapInputDefinition);
+    $this->assertSame('string', $restored->getItemDefinition()?->getDataType());
+  }
+
+  /**
+   * Each map family takes an item definition of its own family only.
+   *
+   * An accepted one of the other family would be ignored: the walks read the
+   * item of an input map as an input and that of an output map as an output.
+   */
+  public function testMapItemBoundary(): void {
+    $input = new MapInputDefinition('L', 'D');
+    $input->setItemDefinition(new InputDefinition('string', 'S', 'S.'));
+    $this->assertSame('string', $input->getItemDefinition()?->getDataType());
+    $input->setItemDefinition(NULL);
+    $this->assertNull($input->getItemDefinition());
+    try {
+      $input->setItemDefinition(new OutputDefinition('string', 'O', 'O.'));
+      $this->fail('An input map took an output item.');
+    }
+    catch (\InvalidArgumentException $e) {
+      $this->assertSame('The item definition must be an instance of InputDefinitionInterface.', $e->getMessage());
+    }
+
+    $output = new MapOutputDefinition('L', 'D');
+    $this->expectException(\InvalidArgumentException::class);
+    $this->expectExceptionMessage('The item definition must be an instance of OutputDefinitionInterface.');
+    $output->setItemDefinition(new InputDefinition('string', 'S', 'S.'));
+  }
+
+  /**
+   * The map constructors reject an item of the other family by type.
+   */
+  public function testMapConstructorRejectsItemOfOtherFamily(): void {
+    $this->expectException(\TypeError::class);
+    new MapInputDefinition('L', 'D', item_definition: new OutputDefinition('string', 'O', 'O.'));
   }
 
   /**

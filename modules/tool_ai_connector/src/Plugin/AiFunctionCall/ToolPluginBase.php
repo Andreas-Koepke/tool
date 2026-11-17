@@ -24,7 +24,7 @@ use Drupal\tool\Tool\ToolRunner;
 use Drupal\tool\ToolMessages;
 use Drupal\tool\TypedData\InputDefinitionInterface;
 use Drupal\tool_ai_connector\Context\ToolContextDefinition;
-use Drupal\tool_ai_connector\Context\ToolContextDefinitionInterface;
+use Drupal\tool_ai_connector\Context\ToolEntityContextDefinition;
 use Drupal\tool_ai_connector\Plugin\AiFunctionCall\Derivative\ToolPluginDeriver;
 use Drupal\tool_ai_connector\SchemaToolsPropertyConverter;
 use Drupal\tool_ai_connector\ToolAiConnectorInvoker;
@@ -74,7 +74,7 @@ final class ToolPluginBase extends FunctionCallBase implements StructuredExecuta
   /**
    * Context definition adapters keyed by input name.
    *
-   * @var array<string, \Drupal\Core\Plugin\Context\ContextDefinitionInterface&\Drupal\tool_ai_connector\Context\ToolContextDefinitionInterface>
+   * @var array<string, \Drupal\tool_ai_connector\Context\ToolContextDefinition|\Drupal\tool_ai_connector\Context\ToolEntityContextDefinition>
    */
   protected array $adaptedContextDefinitions = [];
 
@@ -551,7 +551,7 @@ final class ToolPluginBase extends FunctionCallBase implements StructuredExecuta
     $tool = $this->getPluginInstance();
     foreach ($this->contextDefinitionOverrides as $name => $definition) {
       $target = $definition;
-      if ($definition instanceof ToolContextDefinitionInterface) {
+      if ($definition instanceof ToolContextDefinition || $definition instanceof ToolEntityContextDefinition) {
         // An override cloned from one of this class's adapters - the ai
         // module does this to pin values or change the required flag -
         // carries the original tool definition. toToolDefinition() rebuilds

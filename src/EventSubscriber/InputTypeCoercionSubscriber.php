@@ -336,11 +336,12 @@ final class InputTypeCoercionSubscriber implements EventSubscriberInterface {
     if (!\is_array($decoded)) {
       return NULL;
     }
-    // A list target needs a sequential array; a map target needs an
-    // associative array (or an empty object, which decodes to []).
+    // A list target needs a sequential array. A map target needs a JSON
+    // object, whatever its keys: {"0": "x"} decodes to a sequential array
+    // (#3583070). An empty array counts too, since {} decodes to [].
     $shape_matches = $for_list
       ? \array_is_list($decoded)
-      : ($decoded === [] || !\array_is_list($decoded));
+      : ($first === '{' || $decoded === []);
     return $shape_matches ? $decoded : NULL;
   }
 

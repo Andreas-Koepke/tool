@@ -6,14 +6,17 @@ namespace Drupal\tool\Drush\Commands;
 
 use Drupal\Component\Serialization\Json;
 use Drupal\Component\Utility\Unicode;
+use Drupal\Core\TypedData\ListDataDefinitionInterface;
 use Drupal\tool\Drush\DrushInvoker;
 use Drupal\tool\Drush\RequirementStatus;
+use Drupal\tool\Handle\EntityHandleTransformer;
 use Drupal\tool\Normalizer\ToolDefinitionSerializer;
 use Drupal\tool\Tool\ToolDefinition;
 use Drupal\tool\Tool\ToolManager;
 use Drupal\Core\TypedData\ListDataDefinitionInterface;
 use Drupal\tool\TypedData\InputDefinitionInterface;
 use Drupal\tool\TypedData\ListInputDefinition;
+use Drupal\tool\TypedData\MapInputDefinition;
 use Drupal\user\PermissionHandlerInterface;
 use Drush\Attributes\Argument;
 use Drush\Attributes\Command;
@@ -42,6 +45,8 @@ final class ToolInfoCommand extends DrushCommands {
    *   The tool definition serializer.
    * @param \Drupal\user\PermissionHandlerInterface $permissionHandler
    *   The permission handler.
+   * @param \Drupal\tool\Handle\EntityHandleTransformer $entityHandleTransformer
+   *   The entity handle transformer.
    */
   public function __construct(
     #[Autowire(service: 'plugin.manager.tool')]
@@ -50,6 +55,8 @@ final class ToolInfoCommand extends DrushCommands {
     private readonly ToolDefinitionSerializer $definitionSerializer,
     #[Autowire(service: 'user.permissions')]
     private readonly PermissionHandlerInterface $permissionHandler,
+    #[Autowire(service: 'tool.entity_handle_transformer')]
+    private readonly EntityHandleTransformer $entityHandleTransformer,
   ) {
     parent::__construct();
   }
@@ -107,6 +114,7 @@ final class ToolInfoCommand extends DrushCommands {
     foreach ($this->unknownPermissions($definition) as $name) {
       $this->io()->writeln("<error>Warning:</error> '$name' matches no defined permission.");
     }
+    $this->io()->writeln('<comment>Requires handle:</comment> ' . ($this->requiresHandle($this->entityHandleTransformer, $definition) ? 'Yes (a content entity input takes a handle printed by an earlier call run as the same --uid)' : 'No'));
     $this->io()->writeln('<comment>Provider:</comment> ' . ($definition->getProvider() ?? 'Unknown'));
     $this->io()->writeln('<comment>Requirements:</comment> ' . $requirements->label());
     $this->io()->writeln('');
@@ -144,6 +152,7 @@ final class ToolInfoCommand extends DrushCommands {
     foreach ($this->unknownPermissions($definition) as $name) {
       $output->writeln("**Warning:** '$name' matches no defined permission.");
     }
+    $output->writeln('**Requires handle:** ' . ($this->requiresHandle($this->entityHandleTransformer, $definition) ? 'Yes (a content entity input takes a handle printed by an earlier call run as the same --uid)' : 'No'));
     $output->writeln('**Provider:** ' . ($definition->getProvider() ?? 'Unknown'));
     $output->writeln('**Requirements:** ' . $requirements->label());
     $output->writeln('');
@@ -259,7 +268,7 @@ final class ToolInfoCommand extends DrushCommands {
    *   instantiated.
    */
   private function outputInfoAsJson(string $tool_id, ToolDefinition $definition, RequirementStatus $requirements, ?array $schemas): void {
-    $data = $this->buildToolSummary($tool_id, $definition, $requirements);
+    $data = $this->buildToolSummary($tool_id, $definition, $requirements, $this->entityHandleTransformer);
     $data['permission'] = $definition->getPermission();
 
     $inputDefinitions = $definition->getInputDefinitions(TRUE);
@@ -584,19 +593,40 @@ final class ToolInfoCommand extends DrushCommands {
     /** @var \Drupal\tool\TypedData\InputDefinitionInterface[] $inputDefinitions */
     $inputDefinitions = $definition->getInputDefinitions();
 
-    if (empty($inputDefinitions)) {
-      $out->writeln("drush tool:run $tool_id");
-      return;
+    // A tool that requires a handle runs as a step in a chain: every call
+    // needs the same --uid so its handles resolve. A content entity input
+    // takes a handle printed by an earlier call, never an ID.
+    $command = "drush tool:run $tool_id";
+    if ($this->requiresHandle($this->entityHandleTransformer, $definition)) {
+      $command .= ' --uid=UID';
     }
 
     $exampleInputs = [];
     foreach ($inputDefinitions as $name => $inputDef) {
       /** @var string $name */
-      $exampleInputs[$name] = $this->getExampleValue($inputDef, $name);
+      $isEntity = $this->entityHandleTransformer->isContentEntityDefinition($inputDef);
+      $isEntityList = !$isEntity && $inputDef instanceof ListDataDefinitionInterface && $this->entityHandleTransformer->isContentEntityDefinition($inputDef->getItemDefinition());
+      $isConfigEntity = $this->entityHandleTransformer->isConfigEntityDefinition($inputDef instanceof ListDataDefinitionInterface ? $inputDef->getItemDefinition() : $inputDef);
+      // An optional entity input is left out, the rule requires_handle uses:
+      // a placeholder handle or machine name there would make the printed
+      // command fail, and the tool runs without it.
+      if (($isEntity || $isEntityList || $isConfigEntity) && !$inputDef->isRequired()) {
+        continue;
+      }
+      $exampleInputs[$name] = match (TRUE) {
+        $isEntity => 'HANDLE',
+        $isEntityList => ['HANDLE'],
+        default => $this->getExampleValue($inputDef, $name),
+      };
+    }
+
+    if ($exampleInputs === []) {
+      $out->writeln($command);
+      return;
     }
 
     $jsonInput = Json::encode($exampleInputs);
-    $out->writeln("drush tool:run $tool_id --input='$jsonInput'");
+    $out->writeln("$command --input='$jsonInput'");
   }
 
   /**
@@ -618,6 +648,16 @@ final class ToolInfoCommand extends DrushCommands {
 
     if ($definition instanceof ListInputDefinition) {
       return [$this->getExampleValue($definition->getItemDefinition(), $name)];
+    }
+    // A map keyed by name, such as target_bundles, holds items.
+    if ($definition instanceof MapInputDefinition && !$definition->getPropertyDefinitions() && ($item_definition = $definition->getItemDefinition())) {
+      return ['example_key' => $this->getExampleValue($item_definition, $name)];
+    }
+
+    // A config entity input takes its machine name (#3583059). The ID the
+    // fallback below prints is not one, so the printed command would fail.
+    if ($this->entityHandleTransformer->isConfigEntityDefinition($definition)) {
+      return 'MACHINE_NAME';
     }
 
     $dataType = $definition->getDataType();

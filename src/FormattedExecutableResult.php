@@ -2,6 +2,7 @@
 
 namespace Drupal\tool;
 
+use Drupal\Core\Cache\CacheableDependencyInterface;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Symfony\Component\Validator\ConstraintViolationListInterface;
@@ -13,7 +14,7 @@ use Symfony\Component\Validator\ConstraintViolationListInterface;
  * context values, the original message, and any hints added by
  * output transform subscribers.
  */
-final readonly class FormattedExecutableResult implements FormattedToolResultInterface {
+final readonly class FormattedExecutableResult implements CacheableDependencyInterface {
 
   /**
    * Constructs a FormattedExecutableResult.
@@ -64,14 +65,24 @@ final readonly class FormattedExecutableResult implements FormattedToolResultInt
   }
 
   /**
-   * {@inheritdoc}
+   * Gets the original result's failure category.
+   *
+   * @return \Drupal\tool\FailureCategory|null
+   *   The failure category, or NULL when isSuccess() is TRUE.
+   *
+   * @see \Drupal\tool\ExecutableResult::getFailureCategory()
    */
   public function getFailureCategory(): ?FailureCategory {
     return $this->originalResult->getFailureCategory();
   }
 
   /**
-   * {@inheritdoc}
+   * Gets the original result's violations.
+   *
+   * @return \Symfony\Component\Validator\ConstraintViolationListInterface
+   *   The violations; empty for a success or a failure that has none.
+   *
+   * @see \Drupal\tool\ExecutableResult::getViolations()
    */
   public function getViolations(): ConstraintViolationListInterface {
     return $this->originalResult->getViolations();

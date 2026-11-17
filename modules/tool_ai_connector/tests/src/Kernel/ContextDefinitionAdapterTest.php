@@ -16,7 +16,6 @@ use Drupal\tool\TypedData\InputDefinitionInterface;
 use Drupal\tool\TypedData\ListInputDefinition;
 use Drupal\tool\TypedData\MapInputDefinition;
 use Drupal\tool_ai_connector\Context\ToolContextDefinition;
-use Drupal\tool_ai_connector\Context\ToolContextDefinitionInterface;
 use Drupal\tool_ai_connector\Context\ToolEntityContextDefinition;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -357,9 +356,9 @@ final class ContextDefinitionAdapterTest extends KernelTestBase {
 
     $definitions = $function_call->getContextDefinitions();
     $this->assertArrayHasKey('number', $definitions);
-    $this->assertInstanceOf(ToolContextDefinitionInterface::class, $definitions['number']);
+    $this->assertInstanceOf(ToolContextDefinition::class, $definitions['number']);
     $this->assertInstanceOf(InputDefinition::class, $definitions['number']->getToolDefinition());
-    $this->assertInstanceOf(ToolContextDefinitionInterface::class, $function_call->getContextDefinition('number'));
+    $this->assertInstanceOf(ToolContextDefinition::class, $function_call->getContextDefinition('number'));
   }
 
   /**

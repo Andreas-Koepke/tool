@@ -115,7 +115,9 @@ class OutputDefinition extends DataDefinition implements OutputDefinitionInterfa
         assert($property_definition instanceof InputDefinitionInterface);
         $properties[$property_name] = static::fromInputDefinition($property_definition, $property_name);
       }
-      return new MapOutputDefinition($label, $description, $definition->isRequired(), $definition->getDefaultValue(), $definition->getConstraints(), $properties);
+      $map_item_definition = $definition instanceof MapDefinitionBase ? $definition->getItemDefinition() : NULL;
+      $item = $map_item_definition instanceof InputDefinitionInterface ? static::fromInputDefinition($map_item_definition, $name) : NULL;
+      return new MapOutputDefinition($label, $description, $definition->isRequired(), $definition->getDefaultValue(), $definition->getConstraints(), $properties, item_definition: $item);
     }
     if ($definition instanceof ListDataDefinition) {
       $item_definition = $definition->getItemDefinition();

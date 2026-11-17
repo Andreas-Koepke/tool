@@ -12,7 +12,6 @@ use Drupal\tool\TypedData\ListOutputDefinition;
 use Drupal\tool\TypedData\MapOutputDefinition;
 use Drupal\tool\TypedData\OutputDefinition;
 use Drupal\tool\TypedData\OutputDefinitionInterface;
-use Drupal\tool\TypedOutputsDefinitionInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Symfony\Component\Validator\Exception\MissingOptionsException;
@@ -266,7 +265,7 @@ class TypedOutputsTest extends KernelTestBase {
     $tool = $this->toolManager->createInstance('greeting_tool');
     assert($tool instanceof ToolInterface);
     $tool_definition = $tool->getPluginDefinition();
-    assert($tool_definition instanceof TypedOutputsDefinitionInterface);
+    assert($tool_definition instanceof ToolDefinition);
     $tool_definition->addOutputDefinition('codes', $definition);
     $tool->setOutputValue('message', 'A valid string message.');
     $tool->setOutputValue('codes', $value);

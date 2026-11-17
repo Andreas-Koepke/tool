@@ -12,6 +12,7 @@ use Drupal\tool\Handle\EntityHandleTransformer;
 use Drupal\tool\Handle\InvalidHandleException;
 use Drupal\tool\Handle\ToolHandleStore;
 use Drupal\tool\Handle\UnexpectedHandleValueException;
+use Drupal\tool\Tool\ToolDefinition;
 use Drupal\tool\TypedData\EntityInputDefinition;
 use Drupal\tool\TypedData\EntityOutputDefinition;
 use Drupal\tool\TypedData\InputDefinition;
@@ -528,6 +529,87 @@ class EntityHandleTransformerTest extends KernelTestBase {
     $output = $this->transformer->transformOutputDefinition($config_entity_output);
     $this->assertSame('string', $output->getDataType());
     $this->assertStringContainsString('machine name of the node_type', (string) $output->getDescription());
+  }
+
+  /**
+   * Tests detecting entity definitions on each side of a tool's signature.
+   *
+   * @covers ::hasContentEntityInputs
+   * @covers ::hasContentEntityOutputs
+   */
+  public function testHasContentEntityInputsAndOutputs(): void {
+    $manager = $this->container->get('plugin.manager.tool');
+    $check = fn(string $plugin_id): array => [
+      $this->transformer->hasContentEntityInputs($manager->getDefinition($plugin_id)),
+      $this->transformer->hasContentEntityOutputs($manager->getDefinition($plugin_id)),
+    ];
+
+    // Top-level entity input and output definitions.
+    $this->assertSame([TRUE, TRUE], $check('entity_output_tool'));
+    // Entity definitions nested as list item definitions.
+    $this->assertSame([TRUE, TRUE], $check('entity_list_input_output_tool'));
+    // Entity definitions nested inside map property definitions.
+    $this->assertSame([TRUE, TRUE], $check('complex_entity_event_tool'));
+    // An entity on one side only: the two checks stay independent.
+    $this->assertSame([FALSE, TRUE], $check('entity_list_output_tool'));
+    // The bare 'entity' data type, detected without an entity type ID.
+    $this->assertSame([TRUE, FALSE], $check('refiner_contract_tool'));
+    // Scalar-only signatures, and a map of scalars, carry no entities.
+    $this->assertSame([FALSE, FALSE], $check('greeting_tool'));
+    $this->assertSame([FALSE, FALSE], $check('optional_map_tool'));
+
+    // A locked entity input is never supplied by the caller, so it does not
+    // count; the same input unlocked does.
+    $tool = fn(bool $locked): ToolDefinition => new ToolDefinition([
+      'id' => 'locked_entity_input',
+      'input_definitions' => [
+        'entity' => new EntityInputDefinition('entity:node', 'Node', 'A node.', locked: $locked),
+      ],
+    ]);
+    $this->assertFalse($this->transformer->hasContentEntityInputs($tool(TRUE)));
+    $this->assertTrue($this->transformer->hasContentEntityInputs($tool(FALSE)));
+
+    // A bundle-qualified type is checked by its entity type. Core throws for
+    // a type ID that still carries the bundle, which would break every
+    // listing that flags tools that require a handle.
+    $bundled = new ToolDefinition([
+      'id' => 'bundled_entity_input',
+      'input_definitions' => [
+        'article' => new EntityInputDefinition('entity:node:article', 'Article', 'An article.'),
+      ],
+    ]);
+    $this->assertTrue($this->transformer->isContentEntityDefinition($bundled->getInputDefinition('article')));
+    $this->assertTrue($this->transformer->hasContentEntityInputs($bundled));
+    // The config check runs first for every entity input and definition, so
+    // it drops the bundle the same way rather than throw (#3583059).
+    $this->assertFalse($this->transformer->isConfigEntityDefinition($bundled->getInputDefinition('article')));
+    $this->assertStringContainsString('handle', (string) $this->transformer->transformInputDefinition($bundled->getInputDefinition('article'))->getDescription());
+  }
+
+  /**
+   * Tests that only a required entity input counts as requiring one.
+   *
+   * Modeled on Tool Belt's entity_metadata, whose generic entity input is
+   * optional next to scalar entity_type_id and entity_id inputs: it works in
+   * one call, so it does not need a handle from an earlier call.
+   *
+   * @covers ::hasRequiredContentEntityInputs
+   */
+  public function testHasRequiredContentEntityInputs(): void {
+    $tool = fn(bool $required): ToolDefinition => new ToolDefinition([
+      'id' => 'entity_metadata_like',
+      'input_definitions' => [
+        'entity' => new InputDefinition('entity', 'Entity', 'An entity.', required: $required),
+        'entity_id' => new InputDefinition('string', 'Entity ID', 'An entity ID.', required: FALSE),
+      ],
+    ]);
+    $this->assertTrue($this->transformer->hasContentEntityInputs($tool(FALSE)));
+    $this->assertFalse($this->transformer->hasRequiredContentEntityInputs($tool(FALSE)));
+    $this->assertTrue($this->transformer->hasRequiredContentEntityInputs($tool(TRUE)));
+
+    $manager = $this->container->get('plugin.manager.tool');
+    $this->assertTrue($this->transformer->hasRequiredContentEntityInputs($manager->getDefinition('entity_output_tool')));
+    $this->assertFalse($this->transformer->hasRequiredContentEntityInputs($manager->getDefinition('entity_list_output_tool')));
   }
 
 }

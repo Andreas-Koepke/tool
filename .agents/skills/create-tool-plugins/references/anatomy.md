@@ -133,7 +133,8 @@ new InputDefinition(
 Specialized subclasses (same package):
 
 - `MapInputDefinition` — structured object input; takes `property_definitions`
-  (nested `InputDefinition`s).
+  (nested `InputDefinition`s), and an `item_definition` for an object keyed by
+  name, such as bundle IDs, whose keys are not known in advance.
 - `ListInputDefinition` — list input; takes an `item_definition`.
 - `EntityInputDefinition` — entity input; `data_type` like `'entity:node'`.
 

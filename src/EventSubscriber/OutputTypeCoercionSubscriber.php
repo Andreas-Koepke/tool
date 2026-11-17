@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\tool\EventSubscriber;
 
 use Drupal\tool\Event\ToolOutputTransformEvent;
+use Drupal\tool\TypedData\MapOutputDefinition;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 
 /**
@@ -72,8 +73,11 @@ final class OutputTypeCoercionSubscriber implements EventSubscriberInterface {
     // it writes an \ArrayObject as an object whatever its keys (#3583073).
     // Every list-keyed map is wrapped, empty or not: such a map is
     // free-form in practice (declared properties have string keys), so it
-    // has no property definitions for the recursive subscriber to walk.
-    if (\is_array($value) && \array_is_list($value) && $definition->getDataType() === 'map') {
+    // has no property definitions for the recursive subscriber to walk. A
+    // map with an item definition has items to walk, so the recursive
+    // subscriber wraps it once they are transformed (#3583070).
+    if (\is_array($value) && \array_is_list($value) && $definition->getDataType() === 'map'
+      && !($definition instanceof MapOutputDefinition && $definition->getItemDefinition())) {
       $event->setValue(new \ArrayObject($value));
       return;
     }

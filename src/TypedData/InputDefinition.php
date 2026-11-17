@@ -75,20 +75,38 @@ class InputDefinition extends DataDefinition implements InputDefinitionInterface
    *
    * @param array $config_schema
    *   The config schema array.
+   * @param string[] $keyed_sequences
+   *   The property paths of the sequences keyed by name, relative to the
+   *   schema; see fromDataDefinition().
    */
-  public static function fromConfigSchema(array $config_schema): InputDefinitionInterface {
+  public static function fromConfigSchema(array $config_schema, array $keyed_sequences = []): InputDefinitionInterface {
     $typed_config_manager = \Drupal::service('config.typed');
     $data_definition = $typed_config_manager->buildDataDefinition($config_schema, NULL);
-    return self::fromDataDefinition($data_definition);
+    return self::fromDataDefinition($data_definition, $keyed_sequences);
   }
 
   /**
    * Creates an InputDefinition from a DataDefinition.
    *
+   * A config schema sequence is derived as a list, unless it is keyed by
+   * name, such as target_bundles, which maps each bundle ID to a string, or
+   * an image style's effects, keyed by effect UUID. A keyed sequence is
+   * derived as a map whose item definition describes every value, so it is
+   * advertised as an object and its names survive (#3583070). Config schema
+   * does not mark keyed sequences in general: a sequence sorted by key
+   * (orderby: key) is keyed, and the caller names any other, since it knows
+   * the setting.
+   *
    * @param \Drupal\Core\TypedData\DataDefinitionInterface $definition
    *   The data definition.
+   * @param string[] $keyed_sequences
+   *   The property paths of further sequences keyed by name, relative to the
+   *   definition: property names joined with dots, such as
+   *   "handler_settings.target_bundles", with "*" standing for the items of
+   *   a sequence, and the empty string for the definition itself. A path
+   *   that names no sequence changes nothing.
    */
-  public static function fromDataDefinition(DataDefinitionInterface $definition): InputDefinitionInterface {
+  public static function fromDataDefinition(DataDefinitionInterface $definition, array $keyed_sequences = []): InputDefinitionInterface {
     // @phpstan-ignore-next-line
     $definition_array = $definition->toArray();
     // @phpstan-ignore-next-line
@@ -112,7 +130,7 @@ class InputDefinition extends DataDefinition implements InputDefinitionInterface
         if (!empty($definition_array['mapping'])) {
           $property_definitions = [];
           foreach ($definition_array['mapping'] as $name => $property) {
-            $property_definitions[$name] = self::fromConfigSchema($property);
+            $property_definitions[$name] = self::fromConfigSchema($property, self::keyedSequencesBelow($keyed_sequences, (string) $name));
           }
           $map_definition->setPropertyDefinitions($property_definitions);
         }
@@ -120,7 +138,7 @@ class InputDefinition extends DataDefinition implements InputDefinitionInterface
       else {
         $property_definitions = [];
         foreach ($definition->getPropertyDefinitions() as $name => $property_definition) {
-          $property_definitions[$name] = self::fromDataDefinition($property_definition);
+          $property_definitions[$name] = self::fromDataDefinition($property_definition, self::keyedSequencesBelow($keyed_sequences, (string) $name));
         }
         $map_definition->setPropertyDefinitions($property_definitions);
       }
@@ -131,22 +149,27 @@ class InputDefinition extends DataDefinition implements InputDefinitionInterface
       // @todo It appears that sequence data is improperly handled upstream
       // for setting item definitions from config schema, as the item definition
       // is mapping to 'any' instead of the actual type.
-      // @todo A sequence is more like a map with dynamic properties, but we
-      // we don't have a DynamicMapInputDefinition option.
-      $list_definition = new ListInputDefinition(
+      $item_paths = self::keyedSequencesBelow($keyed_sequences, '*');
+      $item_definition = $is_config_based && isset($definition_array['sequence']['type'])
+        ? self::fromConfigSchema($definition_array['sequence'], $item_paths)
+        : self::fromDataDefinition($definition->getItemDefinition(), $item_paths);
+
+      if (($definition_array['orderby'] ?? NULL) === 'key' || in_array('', $keyed_sequences, TRUE)) {
+        return new MapInputDefinition(
+          label: $label,
+          description: $description,
+          required: $definition->isRequired(),
+          default_value: $definition_array['default_value'] ?? NULL,
+          item_definition: $item_definition,
+        );
+      }
+      return new ListInputDefinition(
         label: $label,
         description: $description,
         required: $definition->isRequired(),
         default_value: $definition_array['default_value'] ?? NULL,
+        item_definition: $item_definition,
       );
-
-      if ($is_config_based && isset($definition_array['sequence']['type'])) {
-        $list_definition->setItemDefinition(self::fromConfigSchema($definition_array['sequence']));
-      }
-      else {
-        $list_definition->setItemDefinition(self::fromDataDefinition($definition->getItemDefinition()));
-      }
-      return $list_definition;
     }
     elseif ($definition instanceof ListDataDefinitionInterface) {
       $list_definition = new ListInputDefinition(
@@ -156,7 +179,7 @@ class InputDefinition extends DataDefinition implements InputDefinitionInterface
         default_value: $definition_array['default_value'] ?? NULL,
       );
       if (!$is_config_based) {
-        $list_definition->setItemDefinition(self::fromDataDefinition($definition->getItemDefinition()));
+        $list_definition->setItemDefinition(self::fromDataDefinition($definition->getItemDefinition(), self::keyedSequencesBelow($keyed_sequences, '*')));
       }
       return $list_definition;
     }
@@ -182,6 +205,31 @@ class InputDefinition extends DataDefinition implements InputDefinitionInterface
       required: $definition->isRequired(),
       default_value: $default_value,
     );
+  }
+
+  /**
+   * Gets the keyed sequence paths relative to one member of a definition.
+   *
+   * @param string[] $keyed_sequences
+   *   The property paths relative to the definition.
+   * @param string $member
+   *   The name of a map property, or "*" for the items of a sequence.
+   *
+   * @return string[]
+   *   The paths that run through the member, relative to it: the empty
+   *   string when a path names the member itself.
+   */
+  private static function keyedSequencesBelow(array $keyed_sequences, string $member): array {
+    $below = [];
+    foreach ($keyed_sequences as $path) {
+      if ($path === $member) {
+        $below[] = '';
+      }
+      elseif (str_starts_with($path, $member . '.')) {
+        $below[] = substr($path, strlen($member) + 1);
+      }
+    }
+    return $below;
   }
 
 }

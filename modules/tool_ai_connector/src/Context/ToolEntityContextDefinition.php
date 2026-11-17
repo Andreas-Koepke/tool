@@ -15,7 +15,7 @@ use Drupal\Core\Plugin\Context\EntityContextDefinition;
  *
  * @see \Drupal\tool_ai_connector\Context\ToolContextDefinition
  */
-final class ToolEntityContextDefinition extends EntityContextDefinition implements ToolContextDefinitionInterface {
+final class ToolEntityContextDefinition extends EntityContextDefinition {
 
   use ToolContextDefinitionTrait;
 

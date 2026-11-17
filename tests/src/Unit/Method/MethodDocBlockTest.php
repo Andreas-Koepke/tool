@@ -71,6 +71,39 @@ final class MethodDocBlockTest extends TestCase {
   }
 
   /**
+   * A refining tag discovery cannot read falls back to the plain tag's type.
+   */
+  public function testUnreadableRefinementFallsBack(): void {
+    $doc = MethodDocBlock::fromComment(<<<'DOC'
+/**
+ * Counts.
+ *
+ * @param int[] $ids
+ *   The ids.
+ * @param int $limit
+ *   The limit.
+ * @param string $class
+ *   The class.
+ *
+ * @return \Drupal\tool\ExecutableResult
+ *   The result.
+ *
+ * @phpstan-param list<positive-int> $ids
+ * @phpstan-param int<1, 100> $limit
+ * @phpstan-param class-string<\Stringable> $class
+ * @phpstan-return \Drupal\tool\ExecutableResult<array{count: int}>
+ */
+DOC);
+    $this->assertSame(['ids' => 'int[]', 'limit' => 'int', 'class' => 'string'], $doc->paramTypes);
+    $this->assertSame('The ids.', $doc->paramDescriptions['ids']);
+    // A class with type arguments is not a scalar refinement, so it stays.
+    $this->assertSame('\Drupal\tool\ExecutableResult<array{count: int}>', $doc->returnType);
+
+    $doc = MethodDocBlock::fromComment("/**\n * The count.\n *\n * @var int\n * @phpstan-var positive-int\n */");
+    $this->assertSame('int', $doc->varType);
+  }
+
+  /**
    * An inheritdoc docblock borrows the interface's docblock.
    */
   public function testInheritDoc(): void {

@@ -63,6 +63,7 @@ use Drupal\tool_test\Method\NoteSeverity;
 use Drupal\tool_test\Method\OmitOnRequiredFixture;
 use Drupal\tool_test\Method\OptionalEntityAccessFixture;
 use Drupal\tool_test\Method\PermissionSyntaxFixture;
+use Drupal\tool_test\Method\RefinedDocTypeFixture;
 use Drupal\tool_test\Method\Shelf;
 use Drupal\tool_test\Method\ShortClassNameFixture;
 use Drupal\tool_test\Method\UnsupportedDocTypeFixture;
@@ -1099,6 +1100,19 @@ final class MethodToolTest extends KernelTestBase {
     $this->expectException(InvalidPluginDefinitionException::class);
     $this->expectExceptionMessage('The documented type of parameter $ids of ' . UnsupportedDocTypeFixture::class . '::count() cannot be inferred: The type "positive-int" is not supported. Supported spellings:');
     $builder->build(['fixture' => UnsupportedDocTypeFixture::class]);
+  }
+
+  /**
+   * A @phpstan-* type discovery cannot read leaves the plain tag in charge.
+   */
+  public function testUnreadableRefinementKeepsPlainType(): void {
+    $builder = $this->createBuilder();
+    $count = $builder->build(['fixture' => RefinedDocTypeFixture::class])['fixture.count'];
+    $ids = $count->getInputDefinition('ids');
+    $this->assertInstanceOf(ListInputDefinition::class, $ids);
+    $this->assertSame('integer', $ids->getItemDefinition()->getDataType());
+    $this->assertSame('The album ids.', (string) $ids->getDescription());
+    $this->assertSame('integer', $count->getInputDefinition('limit')->getDataType());
   }
 
   /**

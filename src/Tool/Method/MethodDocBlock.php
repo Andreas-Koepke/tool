@@ -19,8 +19,10 @@ namespace Drupal\tool\Tool\Method;
  * as @throws, belongs to that tag and never reaches the summary.
  *
  * A @phpstan-param, @phpstan-return or @phpstan-var tag replaces the type of
- * the plain tag it refines, the way PHPStan reads it, and keeps the plain
- * tag's description (#3583100).
+ * the plain tag it refines when discovery can read the refined type, and
+ * keeps the plain tag's description. A scalar refinement such as
+ * positive-int or int<1, 100> has no tool data type, so the plain tag's type
+ * stays (#3583100).
  *
  * @internal
  *   Docblock parsing for tool discovery.
@@ -184,17 +186,39 @@ final class MethodDocBlock {
     }
 
     foreach ($refined_params as $name => $type) {
-      $params[$name]['type'] = $type;
+      $params[$name]['type'] = self::refinedType($type, $params[$name]['type']);
     }
     return new self(
       implode(' ', $summary),
       array_map(static fn(array $param): string => $param['type'], array_filter($params, static fn(array $param): bool => $param['type'] !== NULL)),
       array_map(static fn(array $param): string => $param['description'], $params),
-      $refinedReturnType ?? $returnType,
+      self::refinedType($refinedReturnType, $returnType),
       $returnDescription,
-      $refinedVarType ?? $varType,
+      self::refinedType($refinedVarType, $varType),
       $varDescription,
     );
+  }
+
+  /**
+   * Picks a @phpstan-* type over the plain one when discovery can read it.
+   *
+   * PHPStan refinements such as positive-int or int<1, 100> have no tool
+   * data type, so a method that also has a plain tag keeps it.
+   */
+  private static function refinedType(?string $refined, ?string $plain): ?string {
+    if ($refined === NULL) {
+      return $plain;
+    }
+    try {
+      DocType::parse($refined);
+      return $refined;
+    }
+    catch (\InvalidArgumentException) {
+      // A class with type arguments, such as
+      // \Drupal\tool\ExecutableResult<array{...}>, is read by the method
+      // describer rather than DocType, so it stays.
+      return preg_match('/^\\\\?[A-Z]\w*(?:\\\\\w+)*</', $refined) ? $refined : $plain;
+    }
   }
 
   /**

@@ -3,6 +3,7 @@
 namespace Drupal\tool\TypedData;
 
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\Core\TypedData\DataDefinitionInterface;
 
 /**
  * Defines a map input definition.
@@ -33,11 +34,15 @@ class MapInputDefinition extends MapDefinitionBase implements InputDefinitionInt
    * @param bool $locked
    *   Whether the input is locked, meaning it cannot be changed by context or
    *   configuration.
+   * @param \Drupal\tool\TypedData\InputDefinitionInterface|null $item_definition
+   *   The definition of each value whose key the map does not declare, such
+   *   as each bundle of target_bundles, or NULL for none.
    */
-  public function __construct(string|TranslatableMarkup $label, string|TranslatableMarkup $description, $required = TRUE, $multiple = FALSE, $default_value = NULL, array $constraints = [], array $property_definitions = [], bool $locked = FALSE) {
+  public function __construct(string|TranslatableMarkup $label, string|TranslatableMarkup $description, $required = TRUE, $multiple = FALSE, $default_value = NULL, array $constraints = [], array $property_definitions = [], bool $locked = FALSE, ?InputDefinitionInterface $item_definition = NULL) {
     parent::__construct(['type' => 'map']);
     $this->initializeDefinition($label, $description, $required, $multiple, $default_value, $constraints);
     $this->setPropertyDefinitions($property_definitions);
+    $this->setItemDefinition($item_definition);
     $this->isLocked = $locked;
   }
 
@@ -67,6 +72,27 @@ class MapInputDefinition extends MapDefinitionBase implements InputDefinitionInt
       }
     }
     return parent::setPropertyDefinitions($property_definitions);
+  }
+
+  /**
+   * {@inheritdoc}
+   *
+   * Enforces the input boundary before the shared check in the base runs.
+   */
+  public function setItemDefinition(?DataDefinitionInterface $definition): static {
+    if ($definition !== NULL && !$definition instanceof InputDefinitionInterface) {
+      throw new \InvalidArgumentException('The item definition must be an instance of InputDefinitionInterface.');
+    }
+    return parent::setItemDefinition($definition);
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function getItemDefinition(): ?InputDefinitionInterface {
+    $definition = parent::getItemDefinition();
+    assert($definition === NULL || $definition instanceof InputDefinitionInterface);
+    return $definition;
   }
 
 }

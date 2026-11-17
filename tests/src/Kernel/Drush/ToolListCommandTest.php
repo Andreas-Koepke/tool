@@ -31,7 +31,7 @@ class ToolListCommandTest extends DrushCommandTestBase {
    *   The command instance.
    */
   protected function createCommand(ArrayInput $input, BufferedOutput $output): ToolListCommand {
-    $command = new ToolListCommand($this->toolManager);
+    $command = new ToolListCommand($this->toolManager, $this->container->get('tool.entity_handle_transformer'));
     $this->configureCommand($command, $input, $output);
     return $command;
   }
@@ -194,6 +194,7 @@ class ToolListCommandTest extends DrushCommandTestBase {
       'description' => 'A test tool with no requirements.',
       'operation' => 'read',
       'destructive' => FALSE,
+      'requires_handle' => FALSE,
       'provider' => 'tool_test',
       'requirements' => ['met' => TRUE, 'message' => NULL],
     ], $byId['no_requirements_tool']);

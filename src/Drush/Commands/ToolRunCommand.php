@@ -12,11 +12,15 @@ use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Logger\LoggerChannelInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\Session\AnonymousUserSession;
+use Drupal\Core\TypedData\ComplexDataDefinitionInterface;
+use Drupal\Core\TypedData\DataDefinitionInterface;
+use Drupal\Core\TypedData\ListDataDefinitionInterface;
 use Drupal\Core\Utility\Error;
 use Drupal\tool\Drush\DrushInvoker;
 use Drupal\tool\Drush\RunErrorType;
 use Drupal\tool\FailureCategory;
 use Drupal\tool\Handle\EntityHandleTransformer;
+use Drupal\tool\Tool\ToolInvocation;
 use Drupal\tool\Tool\ToolManager;
 use Drupal\tool\Tool\ToolRunner;
 use Drupal\tool\ToolMessages;
@@ -86,6 +90,7 @@ final class ToolRunCommand extends DrushCommands {
   #[Usage(name: 'drush tool:run send_email --uid=2 --input=\'{"recipient":"test@example.com","subject":"Test","message":"Hello"}\'', description: 'Run send_email as user 2 with JSON input.')]
   #[Usage(name: 'drush tool:run system_status', description: 'Run system_status tool.')]
   #[Usage(name: 'drush tool:run send_email --uid=2 --input=recipient=test@example.com --input=subject=Test --input=message=Hello', description: 'Run send_email as user 2 with key=value inputs.')]
+  #[Usage(name: 'drush tool:run tool_belt:entity_save --uid=2 --input=entity=handle:12345678-1234-4321-8765-123456789abc', description: 'Pass an entity handle printed by an earlier call run as user 2.')]
   public function runTool(
     string $tool_id,
     array $options = [
@@ -126,6 +131,18 @@ final class ToolRunCommand extends DrushCommands {
         $this->writeError("User '$uid' is blocked.", $options['json'], RunErrorType::UserBlocked);
         return self::EXIT_FAILURE;
       }
+    }
+
+    // Handles live in the private tempstore of the account that created them.
+    // An anonymous owner is a random key in the session, which a drush
+    // process does not keep, so no handle crosses to or from another call.
+    // That holds for a tool that only returns an entity as much as for one
+    // that requires one. An optional entity input alone does not count, the
+    // rule requires_handle uses: the tool runs without a handle.
+    /** @var \Drupal\tool\Tool\ToolDefinition $definition */
+    $definition = $this->toolManager->getDefinition($tool_id);
+    if ($uid === 0 && ($this->entityHandleTransformer->hasRequiredContentEntityInputs($definition) || $this->entityHandleTransformer->hasContentEntityOutputs($definition))) {
+      $this->logger()?->warning("Running '$tool_id' as anonymous: entity handles are kept per account, so a handle this call prints cannot be passed to a later call, and one from an earlier call does not resolve. Pass --uid=<id> to chain calls.");
     }
 
     // The runner performs the run-as switch (and enforces that the target
@@ -205,12 +222,16 @@ final class ToolRunCommand extends DrushCommands {
       if ($denied && ($options['uid'] ?? NULL) === NULL) {
         $message .= ' Ran as anonymous (uid 0); pass --uid=<id> to run as a user.';
       }
-      // The command passes strings and JSON, never an entity, so an entity
-      // input given a value that is not an entity, or left out, gets the
-      // command's own advice (#3583083, #3583098). Validation states the
-      // reason only: it cannot know what an invoker can supply.
-      if (!$denied && self::hasNotAnEntityViolation($result->getViolations())) {
-        $message .= "\ndrush tool:run cannot pass entities; use a tool that takes an entity type and ID instead.";
+      // The command passes content entities as handles an earlier call
+      // returned (#3582977) and config entities as machine names
+      // (#3583059), so an entity input given a value that is not an entity,
+      // or left out, gets the command's own advice (#3583083, #3583098).
+      // Validation states the reason only: it cannot know what an invoker
+      // can supply.
+      if (!$denied) {
+        foreach ($this->entityInputAdvice($invocation, $result->getViolations()) as $advice) {
+          $message .= "\n" . $advice;
+        }
       }
       // Runtime here means the runner caught a bug before execute(); other
       // arguments would not fix it.
@@ -234,9 +255,12 @@ final class ToolRunCommand extends DrushCommands {
     $message = PlainTextOutput::renderFromHtml((string) $result->getMessage());
     // The formatted result is what leaves the process: timestamps, decimals,
     // dates, and maps keyed from zero spelled the way the advertised schema
-    // describes them. A failure prints the values it carried, which may leave
-    // out a required output (#3583039).
-    $outputs = $invocation->getFormattedResult()->getContextValues();
+    // describes them, and content entities as handles. A failure prints the
+    // values it carried, which may leave out a required output (#3583039).
+    $formatted = $invocation->getFormattedResult();
+    $outputs = $formatted->getContextValues();
+    // Each handle output comes with a hint naming the entity behind it.
+    $hints = array_map('strval', $formatted->getHints());
 
     if ($options['json']) {
       $result = [
@@ -244,6 +268,9 @@ final class ToolRunCommand extends DrushCommands {
         'message' => $message,
         'outputs' => $this->serializeOutputs($outputs, $account),
       ];
+      if ($hints !== []) {
+        $result['hints'] = $hints;
+      }
       $this->io()->writeln(Json::encode($result));
     }
     else {
@@ -261,28 +288,67 @@ final class ToolRunCommand extends DrushCommands {
           $this->io()->writeln("  <comment>$name:</comment> " . $this->formatOutputValue($value, $account));
         }
       }
+
+      if ($hints !== []) {
+        $this->io()->writeln('');
+        $this->io()->writeln('<info>Hints:</info>');
+        foreach ($hints as $hint) {
+          $this->io()->writeln($hint);
+        }
+      }
     }
 
     return $success ? self::EXIT_SUCCESS : self::EXIT_FAILURE;
   }
 
   /**
-   * Checks whether an entity input got no entity.
+   * Builds the advice for each entity input a violation says got no entity.
    *
+   * A content entity input takes the handle an earlier call returned; a
+   * config entity input takes the entity's machine name (#3583059). An input
+   * whose definition cannot be told apart gets no advice rather than a wrong
+   * one. One line per kind, however many inputs.
+   *
+   * @param \Drupal\tool\Tool\ToolInvocation $invocation
+   *   The invocation, for the input definitions.
    * @param \Symfony\Component\Validator\ConstraintViolationListInterface $violations
-   *   The violations on the failed call.
+   *   The result's violations.
    *
-   * @return bool
-   *   TRUE when a violation carries the entity type check's code, on any
-   *   entity input, a list item or a map property included.
+   * @return string[]
+   *   The advice lines, in the order the violations name the inputs.
    */
-  private static function hasNotAnEntityViolation(ConstraintViolationListInterface $violations): bool {
+  private function entityInputAdvice(ToolInvocation $invocation, ConstraintViolationListInterface $violations): array {
+    $definitions = $invocation->hasResolvedInputs() ? $invocation->getInputDefinitions() : [];
+    $advice = [];
     foreach ($violations as $violation) {
-      if ($violation->getCode() === TypedInputsInterface::NOT_AN_ENTITY_ERROR) {
-        return TRUE;
+      if ($violation->getCode() !== TypedInputsInterface::NOT_AN_ENTITY_ERROR) {
+        continue;
+      }
+      // Walk the violation path down to the definition it names.
+      $segments = explode('.', $violation->getPropertyPath());
+      $definition = $definitions[array_shift($segments)] ?? NULL;
+      foreach ($segments as $segment) {
+        $definition = match (TRUE) {
+          $definition instanceof ListDataDefinitionInterface => $definition->getItemDefinition(),
+          $definition instanceof ComplexDataDefinitionInterface => $definition->getPropertyDefinition($segment),
+          default => NULL,
+        };
+      }
+      if ($definition instanceof ListDataDefinitionInterface) {
+        $definition = $definition->getItemDefinition();
+      }
+      if (!$definition instanceof DataDefinitionInterface) {
+        continue;
+      }
+      if ($this->entityHandleTransformer->isContentEntityDefinition($definition)) {
+        $advice[] = 'Pass the handle an earlier call returned.';
+      }
+      elseif ($this->entityHandleTransformer->isConfigEntityDefinition($definition)) {
+        [$entity_type_id] = explode(':', substr($definition->getDataType(), strlen('entity:')), 2);
+        $advice[] = "Pass the machine name of the $entity_type_id.";
       }
     }
-    return FALSE;
+    return array_values(array_unique($advice));
   }
 
   /**

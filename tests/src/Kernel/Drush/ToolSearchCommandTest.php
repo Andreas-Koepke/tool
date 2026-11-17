@@ -31,7 +31,7 @@ class ToolSearchCommandTest extends DrushCommandTestBase {
    *   The command instance.
    */
   protected function createCommand(ArrayInput $input, BufferedOutput $output): ToolSearchCommand {
-    $command = new ToolSearchCommand($this->toolManager);
+    $command = new ToolSearchCommand($this->toolManager, $this->container->get('tool.entity_handle_transformer'));
     $this->configureCommand($command, $input, $output);
     return $command;
   }

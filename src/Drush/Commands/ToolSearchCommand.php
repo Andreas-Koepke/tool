@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\tool\Drush\Commands;
 
 use Drupal\tool\Drush\UnmetFilter;
+use Drupal\tool\Handle\EntityHandleTransformer;
 use Drupal\tool\Tool\ToolManager;
 use Drupal\tool\Tool\ToolOperation;
 use Drush\Attributes\Argument;
@@ -32,10 +33,14 @@ final class ToolSearchCommand extends DrushCommands {
    *
    * @param \Drupal\tool\Tool\ToolManager $toolManager
    *   The tool plugin manager.
+   * @param \Drupal\tool\Handle\EntityHandleTransformer $entityHandleTransformer
+   *   The entity handle transformer.
    */
   public function __construct(
     #[Autowire(service: 'plugin.manager.tool')]
     private readonly ToolManager $toolManager,
+    #[Autowire(service: 'tool.entity_handle_transformer')]
+    private readonly EntityHandleTransformer $entityHandleTransformer,
   ) {
     parent::__construct();
   }
@@ -135,7 +140,7 @@ final class ToolSearchCommand extends DrushCommands {
     $matchingTools = $this->filterByRequirementStatus($matchingTools, $statuses, $unmetFilter);
 
     if ($options['format'] === 'json') {
-      $this->outputToolsAsJson($matchingTools, $statuses, $this->output());
+      $this->outputToolsAsJson($matchingTools, $statuses, $this->output(), $this->entityHandleTransformer);
       return self::EXIT_SUCCESS;
     }
 

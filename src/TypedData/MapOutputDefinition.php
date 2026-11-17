@@ -3,6 +3,7 @@
 namespace Drupal\tool\TypedData;
 
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\Core\TypedData\DataDefinitionInterface;
 
 /**
  * Defines a map output definition.
@@ -34,11 +35,15 @@ class MapOutputDefinition extends MapDefinitionBase implements OutputDefinitionI
    * @param bool $nullable
    *   Whether a present value may be null. Defaults to FALSE: null means
    *   the output is absent.
+   * @param \Drupal\tool\TypedData\OutputDefinitionInterface|null $item_definition
+   *   The definition of each value whose key the map does not declare, such
+   *   as each bundle of target_bundles, or NULL for none.
    */
-  public function __construct(string|TranslatableMarkup $label, string|TranslatableMarkup $description, $required = TRUE, $multiple = FALSE, $default_value = NULL, array $constraints = [], array $property_definitions = [], bool $nullable = FALSE) {
+  public function __construct(string|TranslatableMarkup $label, string|TranslatableMarkup $description, $required = TRUE, $multiple = FALSE, $default_value = NULL, array $constraints = [], array $property_definitions = [], bool $nullable = FALSE, ?OutputDefinitionInterface $item_definition = NULL) {
     parent::__construct(['type' => 'map']);
     $this->initializeDefinition($label, $description, $required, $multiple, $default_value, $constraints);
     $this->setPropertyDefinitions($property_definitions);
+    $this->setItemDefinition($item_definition);
     $this->setNullable($nullable);
   }
 
@@ -68,6 +73,27 @@ class MapOutputDefinition extends MapDefinitionBase implements OutputDefinitionI
       }
     }
     return parent::setPropertyDefinitions($property_definitions);
+  }
+
+  /**
+   * {@inheritdoc}
+   *
+   * Enforces the output boundary before the shared check in the base runs.
+   */
+  public function setItemDefinition(?DataDefinitionInterface $definition): static {
+    if ($definition !== NULL && !$definition instanceof OutputDefinitionInterface) {
+      throw new \InvalidArgumentException('The item definition must be an instance of OutputDefinitionInterface.');
+    }
+    return parent::setItemDefinition($definition);
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function getItemDefinition(): ?OutputDefinitionInterface {
+    $definition = parent::getItemDefinition();
+    assert($definition === NULL || $definition instanceof OutputDefinitionInterface);
+    return $definition;
   }
 
 }

@@ -12,6 +12,7 @@ use Drupal\tool\TypedData\InputDefinitionInterface;
 use Drupal\Core\TypedData\ListDataDefinition;
 use Drupal\tool\TypedData\ListOutputDefinition;
 use Drupal\Core\TypedData\MapDataDefinition;
+use Drupal\tool\TypedData\MapInputDefinition;
 use Drupal\tool\TypedData\MapOutputDefinition;
 use Drupal\tool\TypedData\OutputDefinitionInterface;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
@@ -148,6 +149,13 @@ final class RecursiveToolValueTransformSubscriber implements EventSubscriberInte
           $value[$property_name] = $this->dispatchInputValue($tool, (string) $property_name, $property_definition, $value[$property_name], $invoker);
         }
       }
+      // A key the map does not declare is an item, which carries the map's
+      // name the way a list item does (#3583070).
+      if ($definition instanceof MapInputDefinition && ($item_definition = $definition->getItemDefinition())) {
+        foreach ($definition->getItemValues($value) as $key => $item) {
+          $value[$key] = $this->dispatchInputValue($tool, $name, $item_definition, $item, $invoker);
+        }
+      }
     }
 
     return $value;
@@ -236,6 +244,26 @@ final class RecursiveToolValueTransformSubscriber implements EventSubscriberInte
           continue;
         }
         $value[$property_name] = $this->dispatchOutputValue($parent_event, (string) $property_name, $property_definition, $value[$property_name]);
+      }
+      if ($item_definition = $definition->getItemDefinition()) {
+        // A key the map does not declare is an item, which carries the map's
+        // name the way a list item does. Unlike a list item, it can be left
+        // out on its own, so a null in an optional item is absence, as in an
+        // optional property (#3583070).
+        foreach ($definition->getItemValues($value) as $key => $item) {
+          if ($item === NULL && !$item_definition->isRequired() && !$item_definition->isNullable()) {
+            unset($value[$key]);
+            continue;
+          }
+          $value[$key] = $this->dispatchOutputValue($parent_event, $name, $item_definition, $item);
+        }
+        // Keys running 0, 1, 2 in order, or none at all, would be written as
+        // a JSON array, where the schema says object (#3583073). The output
+        // coercion leaves such a map to this walk, so its items are
+        // transformed first.
+        if (array_is_list($value)) {
+          return new \ArrayObject($value);
+        }
       }
     }
 

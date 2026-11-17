@@ -8,6 +8,7 @@ use Drupal\Component\Serialization\Json;
 use Drupal\Component\Utility\Unicode;
 use Drupal\tool\Drush\RequirementStatus;
 use Drupal\tool\Drush\UnmetFilter;
+use Drupal\tool\Handle\EntityHandleTransformer;
 use Drupal\tool\Tool\ToolDefinition;
 use Drupal\tool\Tool\ToolManager;
 use Symfony\Component\Console\Helper\Table;
@@ -21,6 +22,28 @@ use Symfony\Component\Console\Output\OutputInterface;
  *   docs/usage/drush.md, are the contract.
  */
 trait ToolOutputTrait {
+
+  /**
+   * Determines whether a tool requires a handle on the command line.
+   *
+   * A tool requires a handle when it requires a content entity. Over Drush
+   * that arrives as a handle printed by an earlier call run as the same
+   * --uid, so the tool cannot be the first call of a chain (#3582977). A tool
+   * that only returns an entity, or whose entity input is optional, works in
+   * one call. The commands list and label these tools, and neither hide nor
+   * refuse them (#3583088).
+   *
+   * @param \Drupal\tool\Handle\EntityHandleTransformer $transformer
+   *   The entity handle transformer.
+   * @param \Drupal\tool\Tool\ToolDefinition $definition
+   *   The tool definition.
+   *
+   * @return bool
+   *   TRUE when the tool requires a handle.
+   */
+  private function requiresHandle(EntityHandleTransformer $transformer, ToolDefinition $definition): bool {
+    return $transformer->hasRequiredContentEntityInputs($definition);
+  }
 
   /**
    * Probes the requirements of every listed tool.
@@ -71,17 +94,20 @@ trait ToolOutputTrait {
    *   The tool definition.
    * @param \Drupal\tool\Drush\RequirementStatus $requirements
    *   The tool's requirement status.
+   * @param \Drupal\tool\Handle\EntityHandleTransformer $transformer
+   *   The entity handle transformer.
    *
-   * @return array{id: string, label: string, description: string, operation: string, destructive: bool, provider: string, requirements: array{met: bool, message: string|null}}
+   * @return array{id: string, label: string, description: string, operation: string, destructive: bool, requires_handle: bool, provider: string, requirements: array{met: bool, message: string|null}}
    *   The summary fields.
    */
-  private function buildToolSummary(string $plugin_id, ToolDefinition $definition, RequirementStatus $requirements): array {
+  private function buildToolSummary(string $plugin_id, ToolDefinition $definition, RequirementStatus $requirements, EntityHandleTransformer $transformer): array {
     return [
       'id' => $plugin_id,
       'label' => (string) $definition->getLabel(),
       'description' => (string) $definition->getDescription(),
       'operation' => $definition->getOperation()->value,
       'destructive' => $definition->isDestructive(),
+      'requires_handle' => $this->requiresHandle($transformer, $definition),
       'provider' => $definition->getProvider() ?? 'unknown',
       'requirements' => $requirements->toArray(),
     ];
@@ -98,11 +124,13 @@ trait ToolOutputTrait {
    *   The statuses keyed by plugin ID.
    * @param \Symfony\Component\Console\Output\OutputInterface $output
    *   The output interface.
+   * @param \Drupal\tool\Handle\EntityHandleTransformer $transformer
+   *   The entity handle transformer.
    */
-  private function outputToolsAsJson(array $definitions, array $statuses, OutputInterface $output): void {
+  private function outputToolsAsJson(array $definitions, array $statuses, OutputInterface $output, EntityHandleTransformer $transformer): void {
     $tools = [];
     foreach ($definitions as $plugin_id => $definition) {
-      $tools[] = $this->buildToolSummary((string) $plugin_id, $definition, $statuses[$plugin_id]);
+      $tools[] = $this->buildToolSummary((string) $plugin_id, $definition, $statuses[$plugin_id], $transformer);
     }
     $output->writeln(Json::encode($tools));
   }

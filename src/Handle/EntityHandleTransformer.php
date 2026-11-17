@@ -8,8 +8,11 @@ use Drupal\Core\Config\Entity\ConfigEntityInterface;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Plugin\Context\ContextDefinitionInterface;
+use Drupal\Core\TypedData\ComplexDataDefinitionInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\TypedData\DataDefinitionInterface;
+use Drupal\Core\TypedData\ListDataDefinitionInterface;
+use Drupal\tool\Tool\ToolDefinition;
 use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\TypedData\InputDefinitionInterface;
 use Drupal\tool\TypedData\OutputDefinition;
@@ -275,7 +278,11 @@ final class EntityHandleTransformer {
     if (!str_starts_with($data_type, 'entity:')) {
       return FALSE;
     }
-    $entity_type = $this->entityTypeManager->getDefinition(substr($data_type, strlen('entity:')), FALSE);
+    // Drop a bundle, as isContentEntityDefinition() does: the subscriber asks
+    // this first for every entity input, and EntityTypeManager throws a
+    // LogicException for a type ID such as "node:article".
+    [$entity_type_id] = explode(':', substr($data_type, strlen('entity:')), 2);
+    $entity_type = $this->entityTypeManager->getDefinition($entity_type_id, FALSE);
     return $entity_type !== NULL && is_subclass_of($entity_type->getClass(), ConfigEntityInterface::class);
   }
 
@@ -346,10 +353,123 @@ final class EntityHandleTransformer {
       return FALSE;
     }
 
-    $entity_type_id = substr($data_type, strlen('entity:'));
+    // A bundle-qualified type such as "entity:node:article" names its entity
+    // type first. EntityTypeManager::getDefinition() throws a LogicException
+    // for an ID that still carries the bundle, whatever $exception_on_invalid
+    // says, so the bundle is dropped before the lookup.
+    [$entity_type_id] = explode(':', substr($data_type, strlen('entity:')), 2);
     $entity_type = $this->entityTypeManager->getDefinition($entity_type_id, FALSE);
     return $entity_type !== NULL
       && is_subclass_of($entity_type->getClass(), ContentEntityInterface::class);
+  }
+
+  /**
+   * Determines whether any of a tool's inputs takes a content entity.
+   *
+   * Such an input can only be supplied as a handle returned by an earlier
+   * call, under an invoker with the EntitiesAsHandles capability. Kept apart
+   * from hasContentEntityOutputs() so an invoker that learns to accept
+   * entities another way (an entity ID, for example) can relax the input side
+   * alone (#3582977). Locked inputs do not count: the caller never supplies
+   * them.
+   *
+   * @param \Drupal\tool\Tool\ToolDefinition $definition
+   *   The tool definition.
+   *
+   * @return bool
+   *   TRUE when any input definition a caller supplies is or nests a content
+   *   entity definition.
+   */
+  public function hasContentEntityInputs(ToolDefinition $definition): bool {
+    foreach ($definition->getInputDefinitions() as $input_definition) {
+      if ($this->containsContentEntityDefinition($input_definition)) {
+        return TRUE;
+      }
+    }
+    return FALSE;
+  }
+
+  /**
+   * Determines whether a tool requires a content entity input.
+   *
+   * Like hasContentEntityInputs(), but an optional input does not count: a
+   * tool whose entity input may be left out can be called without a handle
+   * from an earlier call, so it can start a chain (#3582977).
+   *
+   * @param \Drupal\tool\Tool\ToolDefinition $definition
+   *   The tool definition.
+   *
+   * @return bool
+   *   TRUE when any required input definition a caller supplies is or nests
+   *   a content entity definition.
+   */
+  public function hasRequiredContentEntityInputs(ToolDefinition $definition): bool {
+    foreach ($definition->getInputDefinitions() as $input_definition) {
+      if ($input_definition->isRequired() && $this->containsContentEntityDefinition($input_definition)) {
+        return TRUE;
+      }
+    }
+    return FALSE;
+  }
+
+  /**
+   * Determines whether any of a tool's outputs returns a content entity.
+   *
+   * Under an invoker with the EntitiesAsHandles capability such an output
+   * leaves the tool as a handle, which is only useful to a later call.
+   *
+   * @param \Drupal\tool\Tool\ToolDefinition $definition
+   *   The tool definition.
+   *
+   * @return bool
+   *   TRUE when any output definition is or nests a content entity
+   *   definition.
+   */
+  public function hasContentEntityOutputs(ToolDefinition $definition): bool {
+    foreach ($definition->getOutputDefinitions() as $output_definition) {
+      if ($this->containsContentEntityDefinition($output_definition)) {
+        return TRUE;
+      }
+    }
+    return FALSE;
+  }
+
+  /**
+   * Determines whether a definition is or nests a content entity definition.
+   *
+   * Recurses into list item definitions and map property definitions, the two
+   * shapes the definition families nest. An entity definition that is not a
+   * content entity (a config entity, or an entity type the site does not
+   * have) is not walked further: its property definitions describe entity
+   * fields, not tool values.
+   *
+   * @param \Drupal\Core\TypedData\DataDefinitionInterface|\Drupal\Core\Plugin\Context\ContextDefinitionInterface $definition
+   *   The definition to check.
+   *
+   * @return bool
+   *   TRUE if the definition is or nests a content entity definition.
+   */
+  private function containsContentEntityDefinition(DataDefinitionInterface|ContextDefinitionInterface $definition): bool {
+    if ($this->isContentEntityDefinition($definition)) {
+      return TRUE;
+    }
+    $data_type = $definition->getDataType();
+    if ($data_type === 'entity' || str_starts_with($data_type, 'entity:')) {
+      return FALSE;
+    }
+    if ($definition instanceof ListDataDefinitionInterface) {
+      $item_definition = $definition->getItemDefinition();
+      return $item_definition instanceof DataDefinitionInterface
+        && $this->containsContentEntityDefinition($item_definition);
+    }
+    if ($definition instanceof ComplexDataDefinitionInterface) {
+      foreach ($definition->getPropertyDefinitions() as $property_definition) {
+        if ($this->containsContentEntityDefinition($property_definition)) {
+          return TRUE;
+        }
+      }
+    }
+    return FALSE;
   }
 
   /**

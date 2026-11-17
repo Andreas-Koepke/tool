@@ -6,8 +6,6 @@ namespace Drupal\tool\TypedData\Adapter;
 
 use Drupal\Component\Plugin\PluginBase;
 use Drupal\Core\DependencyInjection\DependencySerializationTrait;
-use Drupal\Core\Form\FormStateInterface;
-use Drupal\Core\Form\SubformStateInterface;
 use Drupal\Core\StringTranslation\StringTranslationTrait;
 use Drupal\Core\TypedData\DataDefinitionInterface;
 use Drupal\Core\TypedData\TypedDataInterface;
@@ -106,46 +104,6 @@ abstract class TypedDataAdapterBase extends PluginBase implements TypedDataAdapt
       }
     }
     return $properties;
-  }
-
-  /**
-   * {@inheritdoc}
-   */
-  public function formElement(TypedDataInterface $data, array $element, SubformStateInterface $form_state): array {
-    @trigger_error(sprintf('%s::formElement() is deprecated in tool:1.0.0-beta12 and is removed from tool:1.0.0-rc1. Use buildElement() instead. See https://git.drupalcode.org/project/tool/-/work_items/3583052', static::class), E_USER_DEPRECATED);
-    $element['value'] = $this->buildElement($data->getDataDefinition(), $data->getValue(), $element['value'] ?? []);
-    return $element;
-  }
-
-  /**
-   * {@inheritdoc}
-   */
-  public function extractFormValues(TypedDataInterface $data, array &$form, FormStateInterface $form_state): void {
-    @trigger_error(sprintf('%s::extractFormValues() is deprecated in tool:1.0.0-beta12 and is removed from tool:1.0.0-rc1. Use extractValue() instead. See https://git.drupalcode.org/project/tool/-/work_items/3583052', static::class), E_USER_DEPRECATED);
-    $data->setValue($this->extractValue($data->getDataDefinition(), $form['value'] ?? [], $form_state->getValue('value')));
-  }
-
-  /**
-   * Extracts an element's values into typed data and flags its violations.
-   *
-   * @param array $element
-   *   The element, as formElement() built it.
-   * @param \Drupal\Core\TypedData\TypedDataInterface $data
-   *   The typed data to fill.
-   * @param \Drupal\Core\Form\SubformStateInterface $form_state
-   *   The subform state of the element.
-   *
-   * @deprecated in tool:1.0.0-beta12 and is removed from tool:1.0.0-rc1.
-   *   Hosts validate the value extractValue() returns against the definition
-   *   and flag errorElement() themselves.
-   * @see https://www.drupal.org/project/tool/issues/3583052
-   */
-  public function validateElement(array $element, TypedDataInterface $data, SubformStateInterface $form_state) {
-    @trigger_error(sprintf('%s::validateElement() is deprecated in tool:1.0.0-beta12 and is removed from tool:1.0.0-rc1. Validate the value extractValue() returns and flag errorElement() instead. See https://git.drupalcode.org/project/tool/-/work_items/3583052', static::class), E_USER_DEPRECATED);
-    $this->extractFormValues($data, $element, $form_state);
-    foreach ($data->validate() as $violation) {
-      $form_state->setError($this->errorElement($element['value'] ?? $element, $violation), $violation->getMessage());
-    }
   }
 
   /**

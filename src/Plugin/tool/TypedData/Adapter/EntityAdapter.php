@@ -271,24 +271,6 @@ final class EntityAdapter extends TypedDataAdapterBase implements ContainerFacto
 
   /**
    * {@inheritdoc}
-   *
-   * The legacy element was the composite itself, never nested under 'value'.
-   */
-  public function formElement(TypedDataInterface $data, array $element, SubformStateInterface $form_state): array {
-    @trigger_error(sprintf('%s::formElement() is deprecated in tool:1.0.0-beta12 and is removed from tool:1.0.0-rc1. Use buildElement() instead. See https://git.drupalcode.org/project/tool/-/work_items/3583052', static::class), E_USER_DEPRECATED);
-    return $this->buildElement($data->getDataDefinition(), $data->getValue(), $element);
-  }
-
-  /**
-   * {@inheritdoc}
-   */
-  public function extractFormValues(TypedDataInterface $data, array &$form, FormStateInterface $form_state): void {
-    @trigger_error(sprintf('%s::extractFormValues() is deprecated in tool:1.0.0-beta12 and is removed from tool:1.0.0-rc1. Use extractValue() instead. See https://git.drupalcode.org/project/tool/-/work_items/3583052', static::class), E_USER_DEPRECATED);
-    $data->setValue($this->extractValue($data->getDataDefinition(), $form, $form_state->getValues()));
-  }
-
-  /**
-   * {@inheritdoc}
    */
   public function getConfigurationFromData(TypedDataInterface $data): array {
     $value = $data->getValue();

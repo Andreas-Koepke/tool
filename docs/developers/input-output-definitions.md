@@ -277,9 +277,10 @@ choice, and a value the options do not include is never put back into the list.
 A `Length` constraint sets `#maxlength` on text inputs and a `Range` constraint
 sets `#min` and `#max` on number inputs.
 
-The previous methods, `formElement()` and `extractFormValues()`, which took typed
-data and a subform state and nested the element under `value`, are deprecated in
-beta12 and removed in rc1. They wrap the new ones.
+The previous methods, `formElement()`, `extractFormValues()` and
+`validateElement()`, which took typed data and a subform state and nested the
+element under `value`, are removed. A custom adapter must implement
+`buildElement()`.
 
 ## Config schema
 

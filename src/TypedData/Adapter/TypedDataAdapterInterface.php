@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Drupal\tool\TypedData\Adapter;
 
-use Drupal\Core\Form\SubformStateInterface;
 use Drupal\Core\TypedData\DataDefinitionInterface;
 use Drupal\Core\TypedData\TypedDataInterface;
 use Symfony\Component\Validator\ConstraintViolationInterface;
@@ -88,25 +87,6 @@ interface TypedDataAdapterInterface {
    *   better place.
    */
   public function errorElement(array $element, ConstraintViolationInterface $violation): array;
-
-  /**
-   * Returns a form element for the given typed data.
-   *
-   * @deprecated in tool:1.0.0-beta12 and is removed from tool:1.0.0-rc1.
-   *   Use buildElement() with the definition and a plain value instead;
-   *   the element is no longer nested under 'value'.
-   * @see https://www.drupal.org/project/tool/issues/3583052
-   */
-  public function formElement(TypedDataInterface $data, array $element, SubformStateInterface $form_state): array;
-
-  /**
-   * Extracts form values into the given typed data.
-   *
-   * @deprecated in tool:1.0.0-beta12 and is removed from tool:1.0.0-rc1.
-   *   Use extractValue() with the submitted tree instead.
-   * @see https://www.drupal.org/project/tool/issues/3583052
-   */
-  public function extractFormValues(TypedDataInterface $data, array &$form, SubformStateInterface $form_state): void;
 
   /**
    * Returns the schema definition array for the given data definition.

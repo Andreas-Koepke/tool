@@ -836,6 +836,7 @@ final class ToolRunnerTest extends KernelTestBase {
     $this->assertSame($started->getCallId(), $finished->getCallId());
     $this->assertSame($invocation, $finished->getInvocation());
     $this->assertNull($finished->getThrowable());
+    $this->assertSame(FailureCategory::Access, $invocation->getResult()->getFailureCategory());
     $this->assertNull($invocation->getTool());
   }
 

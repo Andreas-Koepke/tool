@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\tool\Kernel\Tool;
 
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\tool\Tool\ToolDefinition;
 use Drupal\tool\TypedData\InputDefinitionInterface;
@@ -21,6 +22,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
  * @group tool
  */
 #[RunTestsInSeparateProcesses]
+#[Group('tool')]
 class DefinitionCacheSerializationTest extends KernelTestBase {
 
   /**

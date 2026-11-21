@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\tool\Unit\Exception;
 
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Component\Render\PlainTextOutput;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Tests\UnitTestCase;
@@ -16,6 +17,7 @@ use Symfony\Component\Validator\ConstraintViolationList;
  *
  * @group tool
  */
+#[Group('tool')]
 class InputExceptionTest extends UnitTestCase {
 
   /**

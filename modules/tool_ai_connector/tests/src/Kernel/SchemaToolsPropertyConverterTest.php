@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\tool_ai_connector\Kernel;
 
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\tool_ai_connector\SchemaToolsPropertyConverter;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -16,6 +17,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
  * @covers \Drupal\tool_ai_connector\SchemaToolsPropertyConverter
  */
 #[RunTestsInSeparateProcesses]
+#[Group('tool_ai_connector')]
 final class SchemaToolsPropertyConverterTest extends KernelTestBase {
 
   /**

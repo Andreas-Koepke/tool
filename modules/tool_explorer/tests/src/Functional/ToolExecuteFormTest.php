@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\tool_explorer\Functional;
 
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Drupal\Tests\BrowserTestBase;
 
 /**
@@ -11,6 +13,8 @@ use Drupal\Tests\BrowserTestBase;
  *
  * @group tool_explorer
  */
+#[Group('tool_explorer')]
+#[RunTestsInSeparateProcesses]
 class ToolExecuteFormTest extends BrowserTestBase {
 
   /**

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\tool\Kernel\Tool;
 
+use PHPUnit\Framework\Attributes\Group;
+use Drupal\Component\Utility\DeprecationHelper;
 use Drupal\Component\Plugin\Exception\PluginNotFoundException;
 use Drupal\Core\Access\AccessResultReasonInterface;
 use Drupal\Core\Logger\RfcLogLevel;
@@ -31,6 +33,7 @@ use Symfony\Component\Validator\Exception\MissingOptionsException;
  * @coversDefaultClass \Drupal\tool\TypedInputsTrait
  */
 #[RunTestsInSeparateProcesses]
+#[Group('tool')]
 class TypedInputsValidationTest extends KernelTestBase {
 
   /**
@@ -334,7 +337,7 @@ class TypedInputsValidationTest extends KernelTestBase {
   #[DataProvider('listConstraintProvider')]
   #[IgnoreDeprecations]
   public function testValidatesConvertedMultipleConstraints(array $value, array $expected): void {
-    $this->expectDeprecation("Declaring the 'codes' input with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListInputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049");
+    DeprecationHelper::backwardsCompatibleCall(\Drupal::VERSION, '11.4.0', fn() => $this->expectUserDeprecationMessage("Declaring the 'codes' input with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListInputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049"), fn() => $this->expectDeprecation("Declaring the 'codes' input with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListInputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049"));
     $definition = (new ToolDefinition(['id' => 'converted_tool']))
       ->addInputDefinition('codes', new InputDefinition(
         data_type: 'string',
@@ -492,7 +495,7 @@ class TypedInputsValidationTest extends KernelTestBase {
    */
   #[IgnoreDeprecations]
   public function testConvertedMultipleItemViolationNamesInput(): void {
-    $this->expectDeprecation("Declaring the 'accounts' input with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListInputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049");
+    DeprecationHelper::backwardsCompatibleCall(\Drupal::VERSION, '11.4.0', fn() => $this->expectUserDeprecationMessage("Declaring the 'accounts' input with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListInputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049"), fn() => $this->expectDeprecation("Declaring the 'accounts' input with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListInputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049"));
     $definition = (new ToolDefinition(['id' => 'converted_tool']))
       ->addInputDefinition('accounts', new EntityInputDefinition(
         data_type: 'user',
@@ -523,7 +526,7 @@ class TypedInputsValidationTest extends KernelTestBase {
    */
   #[IgnoreDeprecations]
   public function testValidatesConvertedMultipleProperty(): void {
-    $this->expectDeprecation("Declaring the 'codes' property with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListInputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049");
+    DeprecationHelper::backwardsCompatibleCall(\Drupal::VERSION, '11.4.0', fn() => $this->expectUserDeprecationMessage("Declaring the 'codes' property with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListInputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049"), fn() => $this->expectDeprecation("Declaring the 'codes' property with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListInputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049"));
     $map_definition = new MapInputDefinition(
       label: 'Settings',
       description: 'A map holding a multiple property.',

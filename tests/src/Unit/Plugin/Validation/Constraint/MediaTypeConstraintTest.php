@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\tool\Unit\Plugin\Validation\Constraint;
 
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Tests\UnitTestCase;
 use Drupal\tool\Plugin\Validation\Constraint\MediaTypeConstraint;
 use Symfony\Component\Validator\Exception\MissingOptionsException;
@@ -14,6 +15,7 @@ use Symfony\Component\Validator\Exception\MissingOptionsException;
  * @group tool
  * @coversDefaultClass \Drupal\tool\Plugin\Validation\Constraint\MediaTypeConstraint
  */
+#[Group('tool')]
 class MediaTypeConstraintTest extends UnitTestCase {
 
   /**

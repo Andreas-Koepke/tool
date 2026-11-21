@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\tool\Kernel\Tool;
 
+use PHPUnit\Framework\Attributes\Group;
 use ColinODell\PsrTestLogger\TestLogger;
 use Drupal\Component\Plugin\Exception\PluginNotFoundException;
 use Drupal\Component\Render\PlainTextOutput;
@@ -39,6 +40,7 @@ use Symfony\Component\ErrorHandler\BufferingLogger;
  * @group tool
  */
 #[RunTestsInSeparateProcesses]
+#[Group('tool')]
 final class ToolRunnerTest extends KernelTestBase {
 
   use UserCreationTrait;

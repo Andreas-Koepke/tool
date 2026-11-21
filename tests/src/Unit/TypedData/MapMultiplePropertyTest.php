@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\tool\Unit\TypedData;
 
+use PHPUnit\Framework\Attributes\Group;
+use Drupal\Component\Utility\DeprecationHelper;
 use Drupal\Core\DependencyInjection\ContainerBuilder;
 use Drupal\Tests\UnitTestCase;
 use Drupal\tool\TypedData\InputDefinition;
@@ -20,6 +22,7 @@ use PHPUnit\Framework\Attributes\IgnoreDeprecations;
  * @group tool
  * @coversDefaultClass \Drupal\tool\TypedData\MapDefinitionBase
  */
+#[Group('tool')]
 class MapMultiplePropertyTest extends UnitTestCase {
 
   /**
@@ -43,7 +46,7 @@ class MapMultiplePropertyTest extends UnitTestCase {
    */
   #[IgnoreDeprecations]
   public function testInputMapConvertsMultipleProperty(): void {
-    $this->expectDeprecation("Declaring the 'tags' property with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListInputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049");
+    DeprecationHelper::backwardsCompatibleCall(\Drupal::VERSION, '11.4.0', fn() => $this->expectUserDeprecationMessage("Declaring the 'tags' property with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListInputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049"), fn() => $this->expectDeprecation("Declaring the 'tags' property with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListInputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049"));
     $name = new InputDefinition('string', 'Name', 'N.');
     $map = new MapInputDefinition('Profile', 'P.', property_definitions: [
       'name' => $name,
@@ -81,7 +84,7 @@ class MapMultiplePropertyTest extends UnitTestCase {
    */
   #[IgnoreDeprecations]
   public function testOutputMapConvertsMultipleProperty(): void {
-    $this->expectDeprecation("Declaring the 'tags' property with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListOutputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049");
+    DeprecationHelper::backwardsCompatibleCall(\Drupal::VERSION, '11.4.0', fn() => $this->expectUserDeprecationMessage("Declaring the 'tags' property with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListOutputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049"), fn() => $this->expectDeprecation("Declaring the 'tags' property with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListOutputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049"));
     $map = new MapOutputDefinition('Stats', 'S.', property_definitions: [
       'tags' => new OutputDefinition('string', 'Tags', 'T.', required: FALSE, multiple: TRUE, constraints: [
         'Count' => ['max' => 3],

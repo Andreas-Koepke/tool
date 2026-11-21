@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\tool\Unit;
 
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Tests\UnitTestCase;
 use Drupal\tool\FailureCategory;
 
@@ -13,6 +14,7 @@ use Drupal\tool\FailureCategory;
  * @group tool
  * @coversDefaultClass \Drupal\tool\FailureCategory
  */
+#[Group('tool')]
 class FailureCategoryTest extends UnitTestCase {
 
   /**

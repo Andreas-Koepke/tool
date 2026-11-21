@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\tool\Kernel\Tool;
 
+use PHPUnit\Framework\Attributes\Group;
+use Drupal\Component\Utility\DeprecationHelper;
 use Drupal\Component\Plugin\Exception\ContextException;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\tool\Tool\ToolDefinition;
@@ -25,6 +27,7 @@ use Symfony\Component\Validator\Exception\MissingOptionsException;
  * @coversDefaultClass \Drupal\tool\TypedOutputsTrait
  */
 #[RunTestsInSeparateProcesses]
+#[Group('tool')]
 class TypedOutputsTest extends KernelTestBase {
 
   /**
@@ -161,7 +164,7 @@ class TypedOutputsTest extends KernelTestBase {
   #[DataProvider('listConstraintProvider')]
   #[IgnoreDeprecations]
   public function testValidatesConvertedMultipleOutputConstraints(array $value, array $expected): void {
-    $this->expectDeprecation("Declaring the 'codes' output with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListOutputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049");
+    DeprecationHelper::backwardsCompatibleCall(\Drupal::VERSION, '11.4.0', fn() => $this->expectUserDeprecationMessage("Declaring the 'codes' output with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListOutputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049"), fn() => $this->expectDeprecation("Declaring the 'codes' output with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListOutputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049"));
     $definition = (new ToolDefinition(['id' => 'converted_tool']))
       ->addOutputDefinition('codes', new OutputDefinition(
         data_type: 'string',

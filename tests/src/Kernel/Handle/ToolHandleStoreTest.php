@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\tool\Kernel\Handle;
 
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\tool\Handle\HandleNotFoundException;
 use Drupal\tool\Handle\InvalidHandleException;
@@ -17,6 +18,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
  * @coversDefaultClass \Drupal\tool\Handle\ToolHandleStore
  */
 #[RunTestsInSeparateProcesses]
+#[Group('tool')]
 class ToolHandleStoreTest extends KernelTestBase {
 
   /**

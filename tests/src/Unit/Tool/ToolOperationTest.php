@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\tool\Unit\Tool;
 
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Tests\UnitTestCase;
 use Drupal\tool\Tool\ToolOperation;
 
@@ -13,6 +14,7 @@ use Drupal\tool\Tool\ToolOperation;
  * @group tool
  * @coversDefaultClass \Drupal\tool\Tool\ToolOperation
  */
+#[Group('tool')]
 class ToolOperationTest extends UnitTestCase {
 
   /**

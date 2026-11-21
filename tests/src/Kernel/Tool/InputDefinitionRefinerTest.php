@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\tool\Kernel\Tool;
 
+use PHPUnit\Framework\Attributes\Group;
+use Drupal\Component\Utility\DeprecationHelper;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\tool\Tool\ToolManager;
 use Drupal\tool\TypedData\InputDefinition;
@@ -19,6 +21,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
  * @coversDefaultClass \Drupal\tool\TypedInputsTrait
  */
 #[RunTestsInSeparateProcesses]
+#[Group('tool')]
 class InputDefinitionRefinerTest extends KernelTestBase {
 
   /**
@@ -275,7 +278,7 @@ class InputDefinitionRefinerTest extends KernelTestBase {
    */
   #[IgnoreDeprecations]
   public function testRefinedChoiceBindsItemsOfConvertedMultiple(): void {
-    $this->expectDeprecation("Declaring the 'field' input with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListInputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049");
+    DeprecationHelper::backwardsCompatibleCall(\Drupal::VERSION, '11.4.0', fn() => $this->expectUserDeprecationMessage("Declaring the 'field' input with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListInputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049"), fn() => $this->expectDeprecation("Declaring the 'field' input with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListInputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049"));
     $plugin_definition = $this->toolManager->getDefinition('multi_dependency_refining_tool');
     $plugin_definition->addInputDefinition('field', new InputDefinition(
       data_type: 'string',

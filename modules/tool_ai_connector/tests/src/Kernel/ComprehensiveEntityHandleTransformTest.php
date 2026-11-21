@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\tool_ai_connector\Kernel;
 
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
@@ -23,6 +24,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
  * @group tool_ai_connector
  */
 #[RunTestsInSeparateProcesses]
+#[Group('tool_ai_connector')]
 final class ComprehensiveEntityHandleTransformTest extends KernelTestBase {
 
   /**

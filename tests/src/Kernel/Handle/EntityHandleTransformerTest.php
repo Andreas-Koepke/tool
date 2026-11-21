@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\tool\Kernel\Handle;
 
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Core\Plugin\Context\EntityContextDefinition;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
@@ -29,6 +30,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
  * @coversDefaultClass \Drupal\tool\Handle\EntityHandleTransformer
  */
 #[RunTestsInSeparateProcesses]
+#[Group('tool')]
 class EntityHandleTransformerTest extends KernelTestBase {
 
   use UserCreationTrait;

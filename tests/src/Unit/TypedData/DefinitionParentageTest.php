@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\tool\Unit\TypedData;
 
+use PHPUnit\Framework\Attributes\Group;
+use Drupal\Component\Utility\DeprecationHelper;
 use Drupal\Core\Entity\TypedData\EntityDataDefinition;
 use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\Plugin\Context\ContextDefinitionInterface;
@@ -37,6 +39,7 @@ use PHPUnit\Framework\Attributes\IgnoreDeprecations;
  *
  * @group tool
  */
+#[Group('tool')]
 class DefinitionParentageTest extends UnitTestCase {
 
   /**
@@ -301,7 +304,7 @@ class DefinitionParentageTest extends UnitTestCase {
    */
   #[IgnoreDeprecations]
   public function testMapSinglePropertySetterConvertsMultiple(): void {
-    $this->expectDeprecation("Declaring the 'tags' property with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListInputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049");
+    DeprecationHelper::backwardsCompatibleCall(\Drupal::VERSION, '11.4.0', fn() => $this->expectUserDeprecationMessage("Declaring the 'tags' property with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListInputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049"), fn() => $this->expectDeprecation("Declaring the 'tags' property with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListInputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049"));
     $map = new MapInputDefinition(label: 'Settings', description: 'The settings.');
     $map->setPropertyDefinition('tags', new InputDefinition(
       data_type: 'string',

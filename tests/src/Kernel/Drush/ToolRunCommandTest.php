@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\tool\Kernel\Drush;
 
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Component\Serialization\Json;
 use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
@@ -23,6 +24,7 @@ use Symfony\Component\Console\Output\BufferedOutput;
  * @group tool
  */
 #[RunTestsInSeparateProcesses]
+#[Group('tool')]
 class ToolRunCommandTest extends DrushCommandTestBase {
 
   use UserCreationTrait;

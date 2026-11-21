@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\tool\Unit\TypedData;
 
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Core\DependencyInjection\ContainerBuilder;
 use Drupal\Tests\UnitTestCase;
 use Drupal\tool\TypedData\EntityInputDefinition;
@@ -18,6 +19,7 @@ use Drupal\tool\TypedData\EntityOutputDefinition;
  *
  * @group tool
  */
+#[Group('tool')]
 class EntityDefinitionGenericTypeTest extends UnitTestCase {
 
   /**

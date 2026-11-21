@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\tool\Kernel\Tool;
 
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\tool\Tool\ToolDefinition;
@@ -17,6 +18,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
  * @coversDefaultClass \Drupal\tool\Tool\ToolDefinition
  */
 #[RunTestsInSeparateProcesses]
+#[Group('tool')]
 class ToolDefinitionTest extends KernelTestBase {
 
   /**

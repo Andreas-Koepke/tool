@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\tool\Unit;
 
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Core\Cache\Cache;
 use Drupal\Core\Cache\CacheableDependencyInterface;
 use Drupal\Core\Cache\CacheableMetadata;
@@ -18,6 +19,7 @@ use Drupal\tool\FailureCategory;
  * @group tool
  * @coversDefaultClass \Drupal\tool\ExecutableResult
  */
+#[Group('tool')]
 class ExecutableResultTest extends UnitTestCase {
 
   /**

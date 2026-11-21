@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\tool\Kernel\Tool;
 
+use PHPUnit\Framework\Attributes\Group;
 use ColinODell\PsrTestLogger\TestLogger;
 use Drupal\Component\Plugin\Exception\ContextException;
 use Drupal\Component\Render\PlainTextOutput;
@@ -29,6 +30,7 @@ use Symfony\Component\Validator\Constraint;
  * @coversDefaultClass \Drupal\tool\Tool\ToolBase
  */
 #[RunTestsInSeparateProcesses]
+#[Group('tool')]
 class ToolBaseTest extends KernelTestBase {
 
   /**

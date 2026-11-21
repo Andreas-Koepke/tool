@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\tool_ai_connector\Kernel;
 
+use PHPUnit\Framework\Attributes\Group;
+use Drupal\Component\Utility\DeprecationHelper;
 use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\Plugin\Context\ContextDefinitionInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
@@ -26,6 +28,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
  * @covers \Drupal\tool_ai_connector\Plugin\AiFunctionCall\ToolPluginBase::getContextDefinitions
  */
 #[RunTestsInSeparateProcesses]
+#[Group('tool_ai_connector')]
 final class ToolPluginBaseOverrideTest extends KernelTestBase {
 
   /**
@@ -193,7 +196,7 @@ final class ToolPluginBaseOverrideTest extends KernelTestBase {
    */
   #[IgnoreDeprecations]
   public function testConvertedMultipleInputAdaptsAsCoreMultiple(): void {
-    $this->expectDeprecation(self::MULTIPLE_DEPRECATION);
+    DeprecationHelper::backwardsCompatibleCall(\Drupal::VERSION, '11.4.0', fn() => $this->expectUserDeprecationMessage(self::MULTIPLE_DEPRECATION), fn() => $this->expectDeprecation(self::MULTIPLE_DEPRECATION));
     $this->declareMultipleInput();
     $instance = $this->functionCallManager->createInstance('tool:greeting_tool');
 
@@ -216,7 +219,7 @@ final class ToolPluginBaseOverrideTest extends KernelTestBase {
    */
   #[IgnoreDeprecations]
   public function testOnlyAllowOverrideAdvertisesItemEnum(): void {
-    $this->expectDeprecation(self::MULTIPLE_DEPRECATION);
+    DeprecationHelper::backwardsCompatibleCall(\Drupal::VERSION, '11.4.0', fn() => $this->expectUserDeprecationMessage(self::MULTIPLE_DEPRECATION), fn() => $this->expectDeprecation(self::MULTIPLE_DEPRECATION));
     $this->declareMultipleInput();
     $instance = $this->functionCallManager->createInstance('tool:greeting_tool');
     $this->assertInstanceOf(ToolPluginBase::class, $instance);
@@ -238,7 +241,7 @@ final class ToolPluginBaseOverrideTest extends KernelTestBase {
    */
   #[IgnoreDeprecations]
   public function testExecuteMirrorsConvertedMultipleInput(): void {
-    $this->expectDeprecation(self::MULTIPLE_DEPRECATION);
+    DeprecationHelper::backwardsCompatibleCall(\Drupal::VERSION, '11.4.0', fn() => $this->expectUserDeprecationMessage(self::MULTIPLE_DEPRECATION), fn() => $this->expectDeprecation(self::MULTIPLE_DEPRECATION));
     $this->declareMultipleInput();
     $instance = $this->functionCallManager->createInstance('tool:greeting_tool');
     $this->assertInstanceOf(ToolPluginBase::class, $instance);

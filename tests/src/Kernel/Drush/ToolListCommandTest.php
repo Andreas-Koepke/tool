@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\tool\Kernel\Drush;
 
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Component\Serialization\Json;
 use Drupal\tool\Drush\Commands\ToolListCommand;
 use Drush\Commands\DrushCommands;
@@ -17,6 +18,7 @@ use Symfony\Component\Console\Output\BufferedOutput;
  * @group tool
  */
 #[RunTestsInSeparateProcesses]
+#[Group('tool')]
 class ToolListCommandTest extends DrushCommandTestBase {
 
   /**

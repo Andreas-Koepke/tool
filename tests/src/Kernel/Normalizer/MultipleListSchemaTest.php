@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\tool\Kernel\Normalizer;
 
+use PHPUnit\Framework\Attributes\Group;
+use Drupal\Component\Utility\DeprecationHelper;
 use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\Plugin\Context\EntityContextDefinition;
 use Drupal\KernelTests\KernelTestBase;
@@ -38,6 +40,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
  * @group tool
  */
 #[RunTestsInSeparateProcesses]
+#[Group('tool')]
 class MultipleListSchemaTest extends KernelTestBase {
 
   /**
@@ -230,7 +233,7 @@ class MultipleListSchemaTest extends KernelTestBase {
   #[DataProvider('multipleOutputProvider')]
   #[IgnoreDeprecations]
   public function testNativeOutputSchemaUnchanged(string $name): void {
-    $this->expectDeprecation("Declaring the 'result' output with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListOutputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049");
+    DeprecationHelper::backwardsCompatibleCall(\Drupal::VERSION, '11.4.0', fn() => $this->expectUserDeprecationMessage("Declaring the 'result' output with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListOutputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049"), fn() => $this->expectDeprecation("Declaring the 'result' output with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListOutputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049"));
     $multiple = $this->multipleOutput($name);
     $list = (new ToolDefinition(['id' => 'converted_tool']))
       ->addOutputDefinition('result', $multiple)
@@ -269,7 +272,7 @@ class MultipleListSchemaTest extends KernelTestBase {
   #[IgnoreDeprecations]
   public function testMapPropertySchemaUnchanged(string $family): void {
     $input = $family === 'input';
-    $this->expectDeprecation(sprintf("Declaring the 'tags' property with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a %s instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049", $input ? 'ListInputDefinition' : 'ListOutputDefinition'));
+    DeprecationHelper::backwardsCompatibleCall(\Drupal::VERSION, '11.4.0', fn() => $this->expectUserDeprecationMessage(sprintf("Declaring the 'tags' property with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a %s instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049", $input ? 'ListInputDefinition' : 'ListOutputDefinition')), fn() => $this->expectDeprecation(sprintf("Declaring the 'tags' property with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a %s instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049", $input ? 'ListInputDefinition' : 'ListOutputDefinition')));
     $constraints = ['Count' => ['max' => 3], 'Length' => ['min' => 3]];
     $multiple = $input
       ? new InputDefinition('string', 'Tags', 'Some tags.', required: FALSE, multiple: TRUE, constraints: $constraints)

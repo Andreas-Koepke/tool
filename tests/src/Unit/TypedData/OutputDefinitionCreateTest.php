@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\tool\Unit\TypedData;
 
+use PHPUnit\Framework\Attributes\Group;
+use Drupal\Component\Utility\DeprecationHelper;
 use Drupal\Core\DependencyInjection\ContainerBuilder;
 use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\Plugin\Context\EntityContextDefinition;
@@ -26,6 +28,7 @@ use PHPUnit\Framework\Attributes\IgnoreDeprecations;
  *
  * @group tool
  */
+#[Group('tool')]
 class OutputDefinitionCreateTest extends UnitTestCase {
 
   /**
@@ -171,7 +174,7 @@ class OutputDefinitionCreateTest extends UnitTestCase {
    */
   #[IgnoreDeprecations]
   public function testToolDefinitionBridgesCoreOutput(): void {
-    $this->expectDeprecation("Declaring the 'message' output with Drupal\\Core\\Plugin\\Context\\ContextDefinition is deprecated in tool:1.0.0-beta9 and is removed from tool:1.0.0-rc1. Use an OutputDefinitionInterface class instead. See https://git.drupalcode.org/project/tool/-/work_items/3583050");
+    DeprecationHelper::backwardsCompatibleCall(\Drupal::VERSION, '11.4.0', fn() => $this->expectUserDeprecationMessage("Declaring the 'message' output with Drupal\\Core\\Plugin\\Context\\ContextDefinition is deprecated in tool:1.0.0-beta9 and is removed from tool:1.0.0-rc1. Use an OutputDefinitionInterface class instead. See https://git.drupalcode.org/project/tool/-/work_items/3583050"), fn() => $this->expectDeprecation("Declaring the 'message' output with Drupal\\Core\\Plugin\\Context\\ContextDefinition is deprecated in tool:1.0.0-beta9 and is removed from tool:1.0.0-rc1. Use an OutputDefinitionInterface class instead. See https://git.drupalcode.org/project/tool/-/work_items/3583050"));
     $definition = new ToolDefinition([
       'id' => 'test',
       'output_definitions' => [

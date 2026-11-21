@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\tool\Unit;
 
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Core\TypedData\TypedDataManagerInterface;
 use Drupal\Tests\UnitTestCase;
 use Drupal\tool\ValueViolationsTrait;
@@ -17,6 +18,7 @@ use Symfony\Component\Validator\ConstraintViolationListInterface;
  *
  * @group tool
  */
+#[Group('tool')]
 class ValueViolationsTraitTest extends UnitTestCase {
 
   /**

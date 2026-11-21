@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\tool_ai_connector\Kernel;
 
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\ai\OperationType\Chat\Tools\ToolsFunctionOutput;
@@ -21,6 +22,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
  * @group tool_ai_connector
  */
 #[RunTestsInSeparateProcesses]
+#[Group('tool_ai_connector')]
 final class ToolPluginBaseStructuredOutputTest extends KernelTestBase {
 
   use UserCreationTrait;

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\tool\Unit\TypedData;
 
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Tests\UnitTestCase;
 use Drupal\tool\TypedData\EntityInputDefinition;
 use Drupal\tool\TypedData\InputDefinition;
@@ -20,6 +21,7 @@ use Drupal\tool\TypedData\MapInputDefinition;
  *
  * @group tool
  */
+#[Group('tool')]
 class InputDefinitionCreateTest extends UnitTestCase {
 
   /**

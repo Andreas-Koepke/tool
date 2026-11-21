@@ -296,16 +296,13 @@ final class ToolPluginBase extends FunctionCallBase implements StructuredExecuta
     $structured_output = $this->getStructuredOutput();
     $message = (string) ($structured_output['message'] ?? '');
 
-    if (!empty($structured_output['success'])) {
-      $output = (string) $this->t('Tool Plugin executed successfully: @result', [
-        '@result' => $message,
-      ]);
-    }
-    else {
-      $output = (string) $this->t('Tool Plugin executed unsuccessfully: @result', [
-        '@result' => $message,
-      ]);
-    }
+    // The message is already plain text. It is concatenated rather than
+    // passed through a placeholder, which would escape its quotes, & and
+    // angle brackets into HTML entities a second time (#3583128).
+    $prefix = !empty($structured_output['success'])
+      ? $this->t('Tool Plugin executed successfully:')
+      : $this->t('Tool Plugin executed unsuccessfully:');
+    $output = $prefix . ' ' . $message;
 
     foreach ($structured_output['outputs'] ?? [] as $key => $value) {
       $output .= "\nOutput for " . $key . ": " . $this->stringifyOutputValue($value);

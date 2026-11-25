@@ -38,6 +38,22 @@ into a nested object schema so the model receives the correct parameter shape ra
 than an opaque value. This is handled through the AI module's tools property alter
 hook.
 
+## Tool usage limits of AI Agents
+
+[AI Agents](https://www.drupal.org/project/ai_agents) lets a site builder limit how
+an agent uses a tool: force the value of an input, optionally hiding the input from
+the model, or allow only certain values. These limits apply to Tool API tools as they
+do to any other function call:
+
+- A forced value is passed to the tool when the model sends no value for the input,
+  which is always the case for a hidden input.
+- A value other than the forced one, or one that is not in the list of allowed values,
+  refuses the call before the tool runs. The model gets the reason as the tool's
+  answer and can correct its arguments.
+
+A limit is compared with the value as the model sends it, before the tool transforms
+it.
+
 ## Handles at the boundary
 
 When a tool returns an entity, exposing the raw entity to a language model is both

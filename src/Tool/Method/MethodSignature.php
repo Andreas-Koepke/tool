@@ -49,6 +49,9 @@ final class MethodSignature {
    *   The native scalar type of each parameter that has one. Validation
    *   accepts values PHP would juggle, such as TRUE for a string, and the
    *   call is made under strict types, so values are cast to these first.
+   * @param string|null $invokerParameter
+   *   The parameter typed ?Invoker, which receives the tool's invoker rather
+   *   than an input value, or NULL when the method takes none.
    */
   public function __construct(
     public readonly array $parameters,
@@ -60,6 +63,7 @@ final class MethodSignature {
     public readonly array $omittedWhenNull = [],
     public readonly array $nullableWithoutDefault = [],
     public readonly array $scalarTypes = [],
+    public readonly ?string $invokerParameter = NULL,
   ) {}
 
 }

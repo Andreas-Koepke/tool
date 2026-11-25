@@ -16,6 +16,7 @@ use Drupal\tool\Attribute\ToolInput;
 use Drupal\tool\Attribute\ToolOutput;
 use Drupal\tool\Attribute\ToolProperty;
 use Drupal\tool\ExecutableResult;
+use Drupal\tool\Tool\Invoker;
 use Drupal\tool\TypedData\EntityInputDefinition;
 use Drupal\tool\TypedData\EntityOutputDefinition;
 use Drupal\tool\TypedData\InputDefinition;
@@ -202,11 +203,16 @@ final class TypedMethodDescriber {
       }
     }
 
+    $invoker_parameter = self::invokerParameter($method, $explicit_inputs, $where, $tool_id);
+
     $inputs = [];
     $entity_access = [];
     $converters = [];
     foreach ($method->getParameters() as $parameter) {
       $name = $parameter->getName();
+      if ($name === $invoker_parameter) {
+        continue;
+      }
       $input_attributes = $parameter->getAttributes(ToolInput::class, \ReflectionAttribute::IS_INSTANCEOF);
       $input = $input_attributes ? $input_attributes[0]->newInstance() : new ToolInput();
       $explicit = $explicit_inputs[$name] ?? $input->definition;
@@ -280,8 +286,53 @@ final class TypedMethodDescriber {
     return [
       'inputs' => $inputs,
       'outputs' => $outputs,
-      'signature' => new MethodSignature($parameter_names, $converters, $output_name, $returns_output_map, $entity_access, $output_members, $omitted_when_null, self::nullableWithoutDefault($method), self::scalarTypes($method)),
+      'signature' => new MethodSignature($parameter_names, $converters, $output_name, $returns_output_map, $entity_access, $output_members, $omitted_when_null, self::nullableWithoutDefault($method), self::scalarTypes($method), $invoker_parameter),
     ];
+  }
+
+  /**
+   * Finds the parameter the runner fills with the tool's invoker, if any.
+   *
+   * A parameter typed Invoker is not an input: the method receives the
+   * invoker the tool was created with, or NULL when none was set, so it must
+   * accept NULL and cannot also be declared as an input.
+   *
+   * @param \ReflectionMethod $method
+   *   The method.
+   * @param array<string, \Drupal\tool\TypedData\InputDefinitionInterface> $explicit_inputs
+   *   Input definitions keyed by parameter name that replace inference.
+   * @param string $where
+   *   The method, for error messages.
+   * @param string $tool_id
+   *   The tool ID, for error messages.
+   *
+   * @return string|null
+   *   The parameter name, or NULL when the method takes no invoker.
+   *
+   * @throws \Drupal\Component\Plugin\Exception\InvalidPluginDefinitionException
+   *   When the parameter is also an input, does not accept NULL, or is one of
+   *   several.
+   */
+  private static function invokerParameter(\ReflectionMethod $method, array $explicit_inputs, string $where, string $tool_id): ?string {
+    $found = NULL;
+    foreach ($method->getParameters() as $parameter) {
+      $type = $parameter->getType();
+      if (!$type instanceof \ReflectionNamedType || $type->getName() !== Invoker::class) {
+        continue;
+      }
+      $name = $parameter->getName();
+      if ($found !== NULL) {
+        throw new InvalidPluginDefinitionException($tool_id, sprintf('%s declares $%s and $%s typed Invoker. Declare one; both would receive the same invoker.', $where, $found, $name));
+      }
+      if ($parameter->getAttributes(ToolInput::class, \ReflectionAttribute::IS_INSTANCEOF) !== [] || isset($explicit_inputs[$name])) {
+        throw new InvalidPluginDefinitionException($tool_id, sprintf('Parameter $%s of %s is typed Invoker, which the runner fills, so it cannot also be an input. Remove its #[ToolInput] or input definition.', $name, $where));
+      }
+      if (!$type->allowsNull()) {
+        throw new InvalidPluginDefinitionException($tool_id, sprintf('Parameter $%s of %s is typed Invoker but does not accept NULL, which it receives when the tool has no invoker. Type it ?Invoker.', $name, $where));
+      }
+      $found = $name;
+    }
+    return $found;
   }
 
   /**

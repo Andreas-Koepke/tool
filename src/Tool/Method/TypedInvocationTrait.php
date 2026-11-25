@@ -123,7 +123,9 @@ trait TypedInvocationTrait {
    * nullable parameter without a default gets the NULL, since PHP requires
    * an argument for it. Values for enum and DateTime parameters are converted
    * from the scalar the input definition advertised into the object the
-   * method expects, and other scalars are cast to the parameter's type.
+   * method expects, and other scalars are cast to the parameter's type. The
+   * parameter typed ?Invoker, if any, receives the tool's invoker, or NULL
+   * when none was set, and never an input value.
    *
    * @param array<string, mixed> $values
    *   The validated input values keyed by input name.
@@ -135,7 +137,10 @@ trait TypedInvocationTrait {
     $signature = $this->typedMethodSignature();
     $arguments = [];
     foreach ($signature->parameters as $parameter) {
-      if (array_key_exists($parameter, $values) && $values[$parameter] !== NULL) {
+      if ($parameter === $signature->invokerParameter) {
+        $arguments[$parameter] = $this->getInvoker();
+      }
+      elseif (array_key_exists($parameter, $values) && $values[$parameter] !== NULL) {
         $value = $values[$parameter];
         if (isset($signature->argumentConverters[$parameter])) {
           $value = $this->convert($signature->argumentConverters[$parameter], $value);

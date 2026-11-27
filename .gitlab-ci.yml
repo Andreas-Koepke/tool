@@ -51,3 +51,7 @@ phpstan:
 composer (next major):
   variables:
     _LENIENT_ALLOW_LIST: 'ai,ai_agents'
+  # Unpinned, the template installs the newest Drush. Drush 15 removed the
+  # DrushCommands API the tool commands use.
+  before_script:
+    - composer require --dev --no-update 'drush/drush:^14'

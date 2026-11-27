@@ -17,8 +17,8 @@ use Symfony\Component\Validator\Constraints\Choice;
 /**
  * Tests a Choice constraint object whose choices come from a callback.
  *
- * Code that adds constraints in hook_tool_info_alter() can pass a Choice
- * object instead of an options array.
+ * A definition constructor takes a Choice object in place of an options
+ * array. On Drupal 12, addConstraint() takes options arrays only.
  *
  * @group tool
  */

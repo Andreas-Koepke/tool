@@ -57,7 +57,7 @@ final class EntityList extends ToolBase implements InputDefinitionRefinerInterfa
     switch ($name) {
       case 'bundle':
         // Add a constraint now that we know the entity type.
-        $definition->addConstraint('EntityBundleExists', $values['entity_type_id']);
+        $definition->addConstraint('EntityBundleExists', ['entityTypeId' => $values['entity_type_id']]);
         break;
 
       case 'fields':

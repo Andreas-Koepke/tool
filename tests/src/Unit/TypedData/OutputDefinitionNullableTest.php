@@ -49,15 +49,22 @@ final class OutputDefinitionNullableTest extends UnitTestCase {
    *
    * @param \Drupal\tool\TypedData\OutputDefinitionInterface $required
    *   A required definition without an explicit flag.
+   * @param \Drupal\tool\TypedData\OutputDefinitionInterface $optional
+   *   An optional definition without an explicit flag.
    *
    * @dataProvider families
    */
   #[DataProvider('families')]
-  public function testExplicitFlagIsIndependent(OutputDefinitionInterface $required): void {
+  public function testExplicitFlagIsIndependent(OutputDefinitionInterface $required, OutputDefinitionInterface $optional): void {
     $this->assertTrue($required->setNullable()->isNullable());
     $this->assertTrue($required->isRequired(), 'Allowing null does not make the output optional.');
     $this->assertTrue($required->setRequired(FALSE)->isNullable(), 'An explicit TRUE survives the output becoming optional.');
     $this->assertFalse($required->setNullable(FALSE)->isNullable());
+
+    $this->assertTrue($optional->setNullable()->isNullable());
+    $this->assertFalse($optional->isRequired(), 'Allowing null does not make the output required.');
+    $this->assertTrue($optional->setRequired(TRUE)->isNullable(), 'An explicit TRUE survives the output becoming required.');
+    $this->assertFalse($optional->setNullable(FALSE)->isNullable());
   }
 
   /**

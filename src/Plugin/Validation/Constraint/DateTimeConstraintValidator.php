@@ -27,6 +27,12 @@ class DateTimeConstraintValidator extends ConstraintValidator {
       return;
     }
 
+    // Some PHP versions parse whitespace as the current time.
+    if (trim($value) === '') {
+      $this->context->addViolation('The value must be a datetime string in ISO 8601 format.');
+      return;
+    }
+
     // Attempt to parse as a datetime. Bare Y-m-d is also valid for datetime
     // fields (they accept date-only input), so we allow that too.
     try {

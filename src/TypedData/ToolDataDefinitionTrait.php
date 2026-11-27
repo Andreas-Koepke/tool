@@ -2,6 +2,8 @@
 
 namespace Drupal\tool\TypedData;
 
+use Symfony\Component\Validator\Constraints\Choice;
+
 /**
  * Carries the value semantics shared by the definition families.
  *
@@ -60,6 +62,48 @@ trait ToolDataDefinitionTrait {
     foreach ($constraints as $constraint_name => $options) {
       $this->addConstraint($constraint_name, $options);
     }
+  }
+
+  /**
+   * {@inheritdoc}
+   *
+   * Core builds constraints from options arrays only, so a Choice object is
+   * stored as one.
+   */
+  public function addConstraint($constraint_name, $options = NULL): static {
+    parent::addConstraint($constraint_name, self::constraintOptions($options));
+    return $this;
+  }
+
+  /**
+   * {@inheritdoc}
+   *
+   * @see self::addConstraint()
+   */
+  public function setConstraints(array $constraints) {
+    return parent::setConstraints(array_map(self::constraintOptions(...), $constraints));
+  }
+
+  /**
+   * Turns a Choice object into the options array that builds it again.
+   *
+   * @param mixed $options
+   *   The constraint options as given.
+   *
+   * @return mixed
+   *   The options of a Choice object that differ from a default Choice, or
+   *   the given options unchanged.
+   */
+  private static function constraintOptions(mixed $options): mixed {
+    if (!$options instanceof Choice) {
+      return $options;
+    }
+    $defaults = get_object_vars(new Choice());
+    return array_filter(
+      get_object_vars($options),
+      static fn (mixed $value, string $name): bool => !array_key_exists($name, $defaults) || $defaults[$name] !== $value,
+      ARRAY_FILTER_USE_BOTH,
+    );
   }
 
   /**

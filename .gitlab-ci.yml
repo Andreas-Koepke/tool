@@ -53,5 +53,7 @@ composer (next major):
     _LENIENT_ALLOW_LIST: 'ai,ai_agents'
   # Unpinned, the template installs the newest Drush. Drush 15 removed the
   # DrushCommands API the tool commands use.
+  # ai releases before 1.6.0-beta1 fatal on Drupal 12's execute() signature.
   before_script:
     - composer require --dev --no-update 'drush/drush:^14'
+    - composer require --dev --no-update 'drupal/ai:1.6.0-beta1'

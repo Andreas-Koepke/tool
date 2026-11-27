@@ -1,0 +1,130 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Drupal\tool_sdc\Plugin\tool\Tool;
+
+use Drupal\Core\Plugin\Context\ContextDefinition;
+use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\tool\Attribute\Tool;
+use Drupal\tool\ExecutableResult;
+use Drupal\tool\Tool\ToolOperation;
+use Drupal\tool\TypedData\InputDefinition;
+use Symfony\Component\Finder\Finder;
+
+/**
+ * Plugin implementation of the list component files tool.
+ */
+#[Tool(
+  id: 'list_component_files',
+  label: new TranslatableMarkup('List component files'),
+  description: new TranslatableMarkup('Lists all files in a Single Directory Component.'),
+  operation: ToolOperation::Read,
+  input_definitions: [
+    'component_name' => new InputDefinition(
+      data_type: 'string',
+      label: new TranslatableMarkup('Component Name'),
+      description: new TranslatableMarkup('The machine name of the component (e.g., my_button).'),
+      required: TRUE,
+      constraints: [
+        'Regex' => [
+          'pattern' => '/^[a-z][a-z0-9_-]*$/',
+          'message' => 'Component name must start with a lowercase letter and contain only lowercase letters, numbers, and underscores.',
+        ],
+      ],
+    ),
+    'extension_type' => new InputDefinition(
+      data_type: 'string',
+      label: new TranslatableMarkup('Extension Type'),
+      description: new TranslatableMarkup('The type of extension (theme or module).'),
+      required: TRUE,
+      constraints: [
+        'Choice' => [
+          'choices' => ['theme', 'module'],
+          'message' => 'Extension type must be either "theme" or "module".',
+        ],
+      ],
+    ),
+    'extension_name' => new InputDefinition(
+      data_type: 'string',
+      label: new TranslatableMarkup('Extension Name'),
+      description: new TranslatableMarkup('The machine name of the theme or module where the component exists.'),
+      required: TRUE,
+    ),
+  ],
+  output_definitions: [
+    'files' => new ContextDefinition(
+      data_type: 'map',
+      label: new TranslatableMarkup('Files'),
+      description: new TranslatableMarkup('Array of files in the component directory with their relative paths.')
+    ),
+  ],
+)]
+class ListComponentFiles extends SdcToolBase {
+
+  /**
+   * {@inheritdoc}
+   */
+  protected function doExecute(array $values): ExecutableResult {
+    [
+      'component_name' => $component_name,
+      'extension_type' => $extension_type,
+      'extension_name' => $extension_name,
+    ] = $values;
+
+    try {
+      // Validate extension exists.
+      $extension_path = $this->validateExtension($extension_type, $extension_name);
+      if (!$extension_path) {
+        return ExecutableResult::failure($this->t('The @type "@name" does not exist.', [
+          '@type' => $extension_type,
+          '@name' => $extension_name,
+        ]));
+      }
+
+      // Check if component directory exists.
+      $component_dir = $this->getComponentDirectory($extension_path, $component_name);
+      if (!$component_dir) {
+        return ExecutableResult::failure($this->t('Invalid component directory path.'));
+      }
+      if (!is_dir($component_dir)) {
+        return ExecutableResult::failure($this->t('Component "@component" does not exist in @type "@extension".', [
+          '@component' => $component_name,
+          '@type' => $extension_type,
+          '@extension' => $extension_name,
+        ]));
+      }
+
+      // List all files in the component directory.
+      $finder = new Finder();
+      $finder->files()->in($component_dir);
+
+      $files = [];
+      foreach ($finder as $file) {
+        $relative_path = $file->getRelativePathname();
+        $files[] = [
+          'path' => $relative_path,
+          'name' => $file->getFilename(),
+          'size' => $file->getSize(),
+          'extension' => $file->getExtension(),
+          'type' => $file->getType(),
+        ];
+      }
+
+      return ExecutableResult::success(
+        $this->t('Found @count files in component "@component"', [
+          '@count' => count($files),
+          '@component' => $component_name,
+        ]),
+        ['files' => $files]
+      );
+
+    }
+    catch (\Exception $e) {
+      return ExecutableResult::failure($this->t('Error listing component files: @message', [
+        '@message' => $e->getMessage(),
+      ]));
+    }
+  }
+
+}

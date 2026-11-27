@@ -1,0 +1,8 @@
+read filesystem components:
+  title: 'Read filesystem components'
+  description: 'View Single Directory Component files.'
+
+write filesystem components:
+  title: 'Write filesystem components'
+  description: 'Create, modify, and delete Single Directory Component files.'
+  restrict access: true

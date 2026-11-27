@@ -1,0 +1,7 @@
+name: 'Tool - SDC'
+type: module
+description: 'Provides tools for creating, modifying and managing Single Directory Components (SDC).'
+package: Tools
+core_version_requirement: ^10.3 || ^11
+dependencies:
+  - tool:tool

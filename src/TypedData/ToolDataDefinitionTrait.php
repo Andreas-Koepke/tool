@@ -60,32 +60,16 @@ trait ToolDataDefinitionTrait {
     $this->isMultiple = $multiple;
     $this->defaultValue = $default_value;
     foreach ($constraints as $constraint_name => $options) {
-      $this->addConstraint($constraint_name, $options);
+      // Drupal 12 types addConstraint() options as ?array.
+      $this->addConstraint($constraint_name, self::constraintOptions($options));
     }
   }
 
   /**
-   * {@inheritdoc}
-   *
-   * Core builds constraints from options arrays only, so a Choice object is
-   * stored as one.
-   */
-  public function addConstraint($constraint_name, $options = NULL): static {
-    parent::addConstraint($constraint_name, self::constraintOptions($options));
-    return $this;
-  }
-
-  /**
-   * {@inheritdoc}
-   *
-   * @see self::addConstraint()
-   */
-  public function setConstraints(array $constraints) {
-    return parent::setConstraints(array_map(self::constraintOptions(...), $constraints));
-  }
-
-  /**
    * Turns a Choice object into the options array that builds it again.
+   *
+   * Core builds constraints from options arrays only. Validating a Choice
+   * object throws a TypeError.
    *
    * @param mixed $options
    *   The constraint options as given.
@@ -159,9 +143,11 @@ trait ToolDataDefinitionTrait {
    * merge would change what every tool advertises. The defaults still
    * apply to validation: EffectiveDataDefinition rebuilds a definition
    * that merges them.
+   *
+   * A Choice object added after construction is returned as its options.
    */
   public function getConstraints() {
-    return $this->definition['constraints'] ?? [];
+    return array_map(self::constraintOptions(...), $this->definition['constraints'] ?? []);
   }
 
 }

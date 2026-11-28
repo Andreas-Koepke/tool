@@ -79,6 +79,13 @@ function hook_tool_typed_data_adapter_info_alter(array &$definitions): void {
  * own enum for the behavior its subscribers gate on and checks it with
  * Invoker::has(). Cases from different enums never collide.
  *
+ * A capability can also state a fact about the invoker's callers, for tools
+ * to read instead of a subscriber to act on; the rules above are about
+ * behaviors. Tool API defines one fact, InvokerCapability::Remote: every
+ * invoker that relays calls from clients outside the site sets it, and a tool
+ * that must not serve those clients checks it in checkAccess() instead of
+ * keeping a list of invoker IDs.
+ *
  * @see \Drupal\tool\Tool\Invoker
  * @see \Drupal\tool\Tool\InvokerCapability
  * @}

@@ -649,22 +649,25 @@ Tool Explorer and `ToolManager::createInstance()` without an invoker leave
 it unset. `ToolRunner::run()` supplies the invoker ID `php` when its caller
 omits the invoker, while `drush tool:run` explicitly supplies `drush`.
 
-For example, a tool with `access: 'invokerAccess'` can read the argument to
-allow only the illustrative invoker ID `example_caller`:
+For example, a tool with `access: 'localAccess'` can refuse clients outside
+the site, such as MCP clients, by checking the invoker's `Remote` capability
+(see [Callers outside the site](events.md#callers-outside-the-site)):
 
 ```php
 use Drupal\tool\Tool\Invoker;
+use Drupal\tool\Tool\InvokerCapability;
 
-public function invokerAccess(array $values, AccountInterface $account, ?Invoker $invoker): AccessResultInterface {
-  return AccessResult::allowedIf($invoker?->id === 'example_caller')
-    ->setCacheMaxAge(0);
+public function localAccess(array $values, AccountInterface $account, ?Invoker $invoker): AccessResultInterface {
+  $access = $invoker?->has(InvokerCapability::Remote)
+    ? AccessResult::forbidden('Not available to clients outside the site.')
+    : AccessResult::allowed();
+  return $access->setCacheMaxAge(0);
 }
 ```
 
-This example shows how to read the argument and denies every other ID and
-`NULL`. An ID comparison does not identify remote callers; caller-kind
-capabilities are tracked in
-[#3583130](https://git.drupalcode.org/project/tool/-/work_items/3583130).
+Check the capability, not the invoker ID: a list of IDs allows or denies a
+new invoker by accident. A `NULL` invoker has no capabilities, so it passes
+this check.
 
 The runner does not cache access results. The zero cache max age tells
 callers that honor Drupal's cacheability metadata not to cache this

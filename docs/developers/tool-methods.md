@@ -372,7 +372,9 @@ built from plain return values has max-age 0.
 The values a failure carries become outputs the same way, so
 `$tool->getOutputValue('files')` reads them after the export above fails. A
 failure may be partial: a required output it leaves out still throws from
-`getOutputValue()`, and `getOutputValues()` leaves it out.
+`getOutputValue()`, and `getOutputValues()` leaves it out. A value its output
+cannot store, such as a string for a list, is logged and left out of both the
+outputs and the formatted result.
 
 ### Value objects
 

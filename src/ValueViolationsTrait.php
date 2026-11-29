@@ -11,6 +11,7 @@ use Drupal\Core\TypedData\Validation\RecursiveValidator;
 use Drupal\tool\TypedData\EffectiveDataDefinition;
 use Drupal\tool\TypedData\InputDefinitionInterface;
 use Drupal\tool\TypedData\OutputDefinitionInterface;
+use Drupal\tool\TypedData\Validation\ScopedValidator;
 use Symfony\Component\Validator\ConstraintViolation;
 use Symfony\Component\Validator\ConstraintViolationList;
 use Symfony\Component\Validator\ConstraintViolationListInterface;
@@ -119,7 +120,8 @@ trait ValueViolationsTrait {
    * Each constraint is therefore validated as a non-root call, the way
    * core's ComplexData validates the properties it names: only the given
    * constraint runs, and a member is visited only when that constraint
-   * reads it.
+   * reads it. Core descends on a non-root call too before 11.3, so there
+   * the call goes through a ScopedValidator, which does not.
    *
    * A map is built from its effective definition, so a constraint reading
    * its structure - ComplexData naming a declared property - finds the
@@ -172,6 +174,11 @@ trait ValueViolationsTrait {
     $this->resetTypedDataPrototypes($definition);
     $validator = $typed_data_manager->getValidator();
     assert($validator instanceof RecursiveValidator);
+    // Core below 11.3 descends into the members even on a non-root call
+    // (#3583093).
+    if (version_compare(\Drupal::VERSION, '11.3', '<')) {
+      $validator = ScopedValidator::createFrom($validator);
+    }
     foreach ($constraints as $constraint) {
       // Each constraint gets its own data: reading a property the value
       // lacks adds it to the map's value, which a later Count would count.

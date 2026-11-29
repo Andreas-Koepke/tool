@@ -68,6 +68,24 @@ final class BundleClassInputTest extends KernelTestBase {
   }
 
   /**
+   * A bundle class parameter accepts its bundle and rejects another one.
+   *
+   * Core below 11.4 reads a Bundle constraint as the bare list of bundles,
+   * not from the 'bundle' option the describer declares (#3583093).
+   */
+  public function testBundleClassInputValidatesTheBundle(): void {
+    $builder = new MethodToolDefinitionBuilder(new TypedMethodDescriber($this->container->get('entity_type.manager'), $this->container->get('config.typed'), $this->container->get('entity_type.bundle.info')));
+    $input = $builder->build(['fixture' => EntityTestBundleClassFixture::class])['fixture.rename_bundle_class']->getInputDefinition('entity');
+    $tool = $this->container->get('plugin.manager.tool')->createInstance('no_requirements_tool');
+    $storage = $this->container->get('entity_type.manager')->getStorage('entity_test');
+
+    $this->assertCount(0, $tool->validateInputValue($input, $storage->create(['type' => 'bundle_class'])));
+    $violations = $tool->validateInputValue($input, $storage->create(['type' => 'entity_test']));
+    $this->assertCount(1, $violations);
+    $this->assertStringContainsString('must be of bundle bundle_class', strip_tags((string) $violations->get(0)->getMessage()));
+  }
+
+  /**
    * An interface several entity types implement accepts any entity.
    *
    * The generic entity type keeps an entity of every one of them valid.

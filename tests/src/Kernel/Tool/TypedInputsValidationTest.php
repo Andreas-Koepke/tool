@@ -298,9 +298,6 @@ class TypedInputsValidationTest extends KernelTestBase {
    */
   #[DataProvider('mapConstraintProvider')]
   public function testValidatesMapDefinitionConstraints(array $value, array $expected): void {
-    if (version_compare(\Drupal::VERSION, '11.0.0', '<')) {
-      $this->markTestSkipped('Core 10 recurses into map properties and entity fields on a non-root validation with explicit constraints; see https://www.drupal.org/project/tool/issues/3583093');
-    }
     $violations = $this->getTool()->validateInputValue(
       $this->getConstrainedMapDefinition(),
       $value,
@@ -466,9 +463,6 @@ class TypedInputsValidationTest extends KernelTestBase {
    */
   #[DataProvider('structureReadingMapConstraintProvider')]
   public function testValidatesStructureReadingMapConstraints(array $constraints, array $value, array $expected): void {
-    if (version_compare(\Drupal::VERSION, '11.0.0', '<')) {
-      $this->markTestSkipped('Core 10 recurses into map properties and entity fields on a non-root validation with explicit constraints; see https://www.drupal.org/project/tool/issues/3583093');
-    }
     $violations = $this->getTool()->validateInputValue(
       $this->getStructuredMapDefinition($constraints),
       $value,
@@ -623,9 +617,6 @@ class TypedInputsValidationTest extends KernelTestBase {
    * @covers ::validateDeclaredConstraints
    */
   public function testDeclaredMapConstraintsSkipEntityValidation(): void {
-    if (version_compare(\Drupal::VERSION, '11.0.0', '<')) {
-      $this->markTestSkipped('Core 10 recurses into map properties and entity fields on a non-root validation with explicit constraints; see https://www.drupal.org/project/tool/issues/3583093');
-    }
     $definition = new MapInputDefinition(
       label: 'Assignment',
       description: 'A map holding an account.',
@@ -641,6 +632,45 @@ class TypedInputsValidationTest extends KernelTestBase {
 
     $violations = $this->getTool()->validateInputValue($definition, ['account' => User::create()]);
     $this->assertCount(0, $violations, (string) $violations);
+  }
+
+  /**
+   * Tests a map constraint naming a nested map does not validate it again.
+   *
+   * ComplexData checks the nested map against the constraints it names for
+   * it, without descending into the nested map's own properties: the walk
+   * reports their faults, once.
+   *
+   * @covers ::validateDeclaredConstraints
+   */
+  public function testDeclaredMapConstraintsSkipNestedMapProperties(): void {
+    $definition = new MapInputDefinition(
+      label: 'Product',
+      description: 'A product with settings.',
+      constraints: ['ComplexData' => ['settings' => ['NotNull' => []]]],
+      property_definitions: [
+        'settings' => new MapInputDefinition(
+          label: 'Settings',
+          description: 'A nested map.',
+          property_definitions: [
+            'mode' => new InputDefinition(
+              data_type: 'string',
+              label: 'Mode',
+              description: 'A mode name.',
+              constraints: ['Length' => ['min' => 3]],
+            ),
+          ],
+        ),
+      ],
+    );
+
+    $violations = $this->getTool()->validateInputValue($definition, ['settings' => ['mode' => 'x']]);
+    $this->assertSame([
+      ['settings.mode', 'This value is too short. It should have 3 characters or more.'],
+    ], array_map(
+      static fn($violation) => [$violation->getPropertyPath(), strip_tags((string) $violation->getMessage())],
+      iterator_to_array($violations),
+    ));
   }
 
   /**

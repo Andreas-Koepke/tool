@@ -107,9 +107,6 @@ final class EntityInputTypeCheckTest extends KernelTestBase {
    * other than the type checks narrows even the bare "entity" type.
    */
   public function testDeclaredConstraintsAreChecked(): void {
-    if (version_compare(\Drupal::VERSION, '11.0.0', '<')) {
-      $this->markTestSkipped('Core 10 recurses into map properties and entity fields on a non-root validation with explicit constraints; see https://www.drupal.org/project/tool/issues/3583093');
-    }
     $tool = $this->tool();
     $article = new EntityInputDefinition('entity:node', 'Article', 'An article.', constraints: [
       'Bundle' => ['bundle' => ['article']],
@@ -119,6 +116,13 @@ final class EntityInputTypeCheckTest extends KernelTestBase {
     $violations = $tool->validateInputValue($article, Node::create(['type' => 'page', 'title' => 'Sample']));
     $this->assertCount(1, $violations);
     $this->assertStringContainsString('must be of bundle article', strip_tags((string) $violations->get(0)->getMessage()));
+
+    $custom_message = new EntityInputDefinition('entity:node', 'Article', 'An article.', constraints: [
+      'Bundle' => ['bundle' => ['article'], 'message' => 'Only articles here.'],
+    ]);
+    $violations = $tool->validateInputValue($custom_message, Node::create(['type' => 'page', 'title' => 'Sample']));
+    $this->assertCount(1, $violations);
+    $this->assertStringContainsString('Only articles here.', strip_tags((string) $violations->get(0)->getMessage()));
 
     $promotable = new InputDefinition('entity', 'Promotable', 'An entity with a promote field.', constraints: [
       'EntityHasField' => ['field_name' => 'promote'],

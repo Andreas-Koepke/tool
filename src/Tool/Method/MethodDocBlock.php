@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\tool\Tool\Method;
 
+use Drupal\tool\ExecutableResult;
+
 /**
  * Reads the parts of a method docblock that describe a tool.
  *
@@ -107,15 +109,17 @@ final class MethodDocBlock {
     $varType = NULL;
     $refinedVarType = NULL;
     $varDescription = '';
-    $current = NULL;
+    $reading_summary = TRUE;
     foreach ($lines as $line) {
+      if (str_starts_with($line, '@')) {
+        $reading_summary = FALSE;
+      }
       if (preg_match('/^@(phpstan-)?(param|return|var)\s+(.*)$/s', $line, $tag)) {
         $refined = $tag[1] !== '';
         $text = trim($tag[3]);
         if ($tag[2] === 'param') {
           [$type, $rest] = str_starts_with($text, '$') || str_starts_with($text, '...$') ? [NULL, $text] : DocType::takeFromLine($text);
           if (!preg_match('/^(?:\.\.\.)?\$(\w+)\s*(.*)$/s', $rest, $matches)) {
-            $current = ['other'];
             continue;
           }
           $name = $matches[1];
@@ -133,7 +137,6 @@ final class MethodDocBlock {
               'description' => $description !== '' ? $description : ($params[$name]['description'] ?? ''),
             ];
           }
-          $current = ['param', $name];
           continue;
         }
         [$type, $rest] = DocType::takeFromLine($text);
@@ -146,7 +149,6 @@ final class MethodDocBlock {
             $returnType = $type;
             $returnDescription = $rest !== '' ? $rest : $returnDescription;
           }
-          $current = ['return'];
           continue;
         }
         if ($refined) {
@@ -157,31 +159,15 @@ final class MethodDocBlock {
           $varType = $type;
           $varDescription = $rest !== '' ? $rest : $varDescription;
         }
-        $current = ['var'];
         continue;
       }
-      if (str_starts_with($line, '@')) {
-        $current = ['other'];
-        continue;
-      }
-      if ($current === NULL) {
+      if ($reading_summary) {
         if ($line === '' && $summary !== []) {
-          $current = ['done'];
-          continue;
+          $reading_summary = FALSE;
         }
-        if ($line !== '') {
+        elseif ($line !== '') {
           $summary[] = trim($line);
         }
-        continue;
-      }
-      if ($current[0] === 'param') {
-        $params[$current[1]]['description'] = trim($params[$current[1]]['description'] . ' ' . trim($line));
-      }
-      elseif ($current[0] === 'return') {
-        $returnDescription = trim($returnDescription . ' ' . trim($line));
-      }
-      elseif ($current[0] === 'var') {
-        $varDescription = trim($varDescription . ' ' . trim($line));
       }
     }
 
@@ -192,7 +178,7 @@ final class MethodDocBlock {
       implode(' ', $summary),
       array_map(static fn(array $param): string => $param['type'], array_filter($params, static fn(array $param): bool => $param['type'] !== NULL)),
       array_map(static fn(array $param): string => $param['description'], $params),
-      self::refinedType($refinedReturnType, $returnType),
+      self::refinedType($refinedReturnType, $returnType, TRUE),
       $returnDescription,
       self::refinedType($refinedVarType, $varType),
       $varDescription,
@@ -205,64 +191,51 @@ final class MethodDocBlock {
    * PHPStan refinements such as positive-int or int<1, 100> have no tool
    * data type, so a method that also has a plain tag keeps it.
    */
-  private static function refinedType(?string $refined, ?string $plain): ?string {
+  private static function refinedType(?string $refined, ?string $plain, bool $is_return = FALSE): ?string {
     if ($refined === NULL) {
       return $plain;
     }
+    if ($is_return && in_array(strtolower($refined), ['void', 'never'], TRUE)) {
+      return $refined;
+    }
+    $type = $refined;
+    // The method describer reads the payload of an ExecutableResult<T> return.
+    $prefix = ExecutableResult::class . '<';
+    $trimmed = ltrim($type, '\\');
+    if ($is_return && str_starts_with($trimmed, $prefix) && str_ends_with($trimmed, '>')) {
+      $type = substr($trimmed, strlen($prefix), -1);
+    }
     try {
-      DocType::parse($refined);
+      DocType::parse($type, TRUE);
       return $refined;
     }
     catch (\InvalidArgumentException) {
-      // A class with type arguments, such as
-      // \Drupal\tool\ExecutableResult<array{...}>, is read by the method
-      // describer rather than DocType, so it stays.
-      return preg_match('/^\\\\?[A-Z]\w*(?:\\\\\w+)*</', $refined) ? $refined : $plain;
+      return $plain;
     }
   }
 
   /**
-   * Strips comment decoration and joins tag lines whose type wraps.
+   * Strips comment decoration and joins each tag with its continuation.
    *
    * @return string[]
    *   The cleaned lines.
    */
   private static function lines(string $comment): array {
     $lines = [];
+    $tag = NULL;
     foreach (preg_split('/\R/', $comment) ?: [] as $line) {
       $line = preg_replace('~^\s*(/\*\*|\*/|\*)\s?~', '', $line) ?? '';
       $line = preg_replace('~\s*\*/\s*$~', '', $line) ?? '';
+      if (str_starts_with($line, '@')) {
+        $tag = count($lines);
+      }
+      elseif ($tag !== NULL) {
+        $lines[$tag] = rtrim($lines[$tag] . ' ' . trim($line));
+        continue;
+      }
       $lines[] = rtrim($line);
     }
-
-    $joined = [];
-    $pending = NULL;
-    foreach ($lines as $line) {
-      if ($pending !== NULL) {
-        $pending .= ' ' . trim($line);
-        if (!DocType::continuesPastLine(self::tagText($pending))) {
-          $joined[] = $pending;
-          $pending = NULL;
-        }
-        continue;
-      }
-      if (preg_match('/^@(?:phpstan-)?(?:param|return|var)\s/', $line) && DocType::continuesPastLine(self::tagText($line))) {
-        $pending = $line;
-        continue;
-      }
-      $joined[] = $line;
-    }
-    if ($pending !== NULL) {
-      $joined[] = $pending;
-    }
-    return $joined;
-  }
-
-  /**
-   * Removes the tag name from a @param, @return or @var line.
-   */
-  private static function tagText(string $line): string {
-    return preg_replace('/^@(?:phpstan-)?(?:param|return|var)\s+/', '', $line) ?? $line;
+    return $lines;
   }
 
 }

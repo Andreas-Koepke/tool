@@ -78,12 +78,16 @@ final class MethodDocBlockTest extends TestCase {
 /**
  * Counts.
  *
+ * @param string $mode
+ * @phpstan-param 'a<b' $mode
  * @param int[] $ids
  *   The ids.
  * @param int $limit
  *   The limit.
  * @param string $class
  *   The class.
+ * @param \DateTimeImmutable[] $dates
+ *   The dates.
  *
  * @return \Drupal\tool\ExecutableResult
  *   The result.
@@ -91,13 +95,22 @@ final class MethodDocBlockTest extends TestCase {
  * @phpstan-param list<positive-int> $ids
  * @phpstan-param int<1, 100> $limit
  * @phpstan-param class-string<\Stringable> $class
+ * @phpstan-param list<EventDate> $dates
  * @phpstan-return \Drupal\tool\ExecutableResult<array{count: int}>
  */
 DOC);
-    $this->assertSame(['ids' => 'int[]', 'limit' => 'int', 'class' => 'string'], $doc->paramTypes);
+    $this->assertSame([
+      'mode' => 'string',
+      'ids' => 'int[]',
+      'limit' => 'int',
+      'class' => 'string',
+      'dates' => '\DateTimeImmutable[]',
+    ], $doc->paramTypes);
     $this->assertSame('The ids.', $doc->paramDescriptions['ids']);
-    // A class with type arguments is not a scalar refinement, so it stays.
     $this->assertSame('\Drupal\tool\ExecutableResult<array{count: int}>', $doc->returnType);
+
+    $doc = MethodDocBlock::fromComment("/**\n * Labels.\n *\n * @return iterable<string>\n * @phpstan-return \\ArrayIterator<int, string>\n */");
+    $this->assertSame('iterable<string>', $doc->returnType);
 
     $doc = MethodDocBlock::fromComment("/**\n * The count.\n *\n * @var int\n * @phpstan-var positive-int\n */");
     $this->assertSame('int', $doc->varType);

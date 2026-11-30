@@ -750,7 +750,10 @@ trait TypedInputsTrait {
         foreach ($definition->getPropertyDefinitions() as $property_name => $property_definition) {
           if (!array_key_exists($property_name, $value)) {
             // Not provided — PATCH semantics: absence means "not touched".
-            // Required-but-absent properties produce a violation.
+            // Required-but-absent properties produce a violation. It carries
+            // a NotNull constraint, the same as a property set to NULL, so a
+            // caller reading getConstraint() gets one answer for both ways
+            // of leaving a required property out (#3583132).
             if ($property_definition->isRequired()) {
               $violations->add(new ConstraintViolation(
                 new TranslatableMarkup('This property is required.'),
@@ -758,7 +761,10 @@ trait TypedInputsTrait {
                 [],
                 NULL,
                 $property_name,
-                NULL
+                NULL,
+                NULL,
+                NULL,
+                new NotNull(),
               ));
             }
             continue;

@@ -6,6 +6,7 @@ namespace Drupal\tool_test\Method;
 
 use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Access\AccessResultInterface;
+use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Config\ImmutableConfig;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
@@ -123,6 +124,48 @@ final class Notebook implements NotebookInterface {
       return ExecutableResult::failure(new TranslatableMarkup('There is nothing to archive.'), ['archived' => 0], FailureCategory::Runtime);
     }
     return ExecutableResult::success(new TranslatableMarkup('Archived @count notes.', ['@count' => $limit]), ['archived' => $limit]);
+  }
+
+  /**
+   * Lists the albums of a year.
+   *
+   * @param int $year
+   *   The year to list.
+   *
+   * @return \Drupal\tool\ExecutableResult<array{year: int, albums: list<\Drupal\tool_test\Method\Album>}>
+   *   The year and its albums.
+   */
+  #[ToolMethod(id: 'tool_test.notebook.albums_of_year', operation: ToolOperation::Read, permission: 'access content')]
+  #[ToolOutput(name: 'year', description: 'The year that was listed.')]
+  public function albumsOfYear(int $year): ExecutableResult {
+    if ($year < 2000) {
+      return ExecutableResult::failure(new TranslatableMarkup('There are no albums before 2000.'), [], FailureCategory::Input);
+    }
+    return ExecutableResult::success(new TranslatableMarkup('One album in @year.', ['@year' => $year]), [
+      'year' => $year,
+      'albums' => [new Album('Summer', $year, updated: new \DateTimeImmutable('2026-07-01T10:00:00+00:00'))],
+    ])->withCacheableDependency((new CacheableMetadata())->setCacheTags(['album_year:' . $year]));
+  }
+
+  /**
+   * Finds the newest album.
+   *
+   * @return \Drupal\tool\ExecutableResult<\Drupal\tool_test\Method\Album>
+   *   The newest album.
+   */
+  #[ToolMethod(id: 'tool_test.notebook.newest_album', operation: ToolOperation::Read, permission: 'access content')]
+  #[ToolOutput(name: 'album', members: ['title', 'year'])]
+  public function newestAlbum(): ExecutableResult {
+    return ExecutableResult::success(new TranslatableMarkup('Found it.'), ['album' => new Album('Summer', 2026)]);
+  }
+
+  /**
+   * Hands over the newest album as an object, with nothing documented.
+   */
+  #[ToolMethod(id: 'tool_test.notebook.album_object', operation: ToolOperation::Read, permission: 'access content')]
+  #[ToolOutput(name: 'album', data_type: 'any', description: 'The album object.')]
+  public function albumObject(): ExecutableResult {
+    return ExecutableResult::success(new TranslatableMarkup('Found it.'), ['album' => new Album('Summer', 2026)]);
   }
 
   /**

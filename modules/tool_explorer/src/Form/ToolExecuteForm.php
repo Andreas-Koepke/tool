@@ -10,6 +10,7 @@ use Drupal\Core\Form\FormBase;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Form\SubformState;
 use Drupal\Core\Url;
+use Drupal\tool\Form\ToolPluginFormBase;
 use Drupal\tool\Tool\ToolManager;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
@@ -122,7 +123,13 @@ class ToolExecuteForm extends FormBase {
    */
   public function submitForm(array &$form, FormStateInterface $form_state) {
     $subform_state = SubformState::createForSubform($form, $form, $form_state);
-    $this->getPluginForm($form_state)->submitConfigurationForm($form, $subform_state);
+    $plugin_form = $this->getPluginForm($form_state);
+    $plugin_form->submitConfigurationForm($form, $subform_state);
+    // The runner executed a fresh instance; expose that one, so a reader of
+    // the form state sees this submission's result.
+    if ($plugin_form instanceof ToolPluginFormBase) {
+      $form_state->set('tool_plugin', $plugin_form->getPlugin());
+    }
   }
 
   /**

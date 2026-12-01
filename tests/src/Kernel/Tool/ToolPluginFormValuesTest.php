@@ -125,13 +125,14 @@ final class ToolPluginFormValuesTest extends KernelTestBase {
       'limit' => ['value' => '10'],
     ]);
 
-    $this->assertTrue($tool->getResult()->isSuccess(), (string) $tool->getResult()->getMessage());
+    $result = $plugin_form->getPlugin()->getResult();
+    $this->assertTrue($result->isSuccess(), (string) $result->getMessage());
     $this->assertSame([
       'count' => 5,
       'ratio' => 2.5,
       'enabled' => TRUE,
       'limit' => 10,
-    ], $tool->getResult()->getContextValues()['received']);
+    ], $result->getContextValues()['received']);
   }
 
   /**
@@ -151,7 +152,7 @@ final class ToolPluginFormValuesTest extends KernelTestBase {
       'enabled' => ['value' => NULL],
     ]);
 
-    $this->assertFalse($tool->getResult()->getContextValues()['received']['enabled']);
+    $this->assertFalse($plugin_form->getPlugin()->getResult()->getContextValues()['received']['enabled']);
   }
 
   /**
@@ -168,7 +169,7 @@ final class ToolPluginFormValuesTest extends KernelTestBase {
       'limit' => ['value' => ''],
     ]);
 
-    $received = $tool->getResult()->getContextValues()['received'];
+    $received = $plugin_form->getPlugin()->getResult()->getContextValues()['received'];
     $this->assertSame(9, $received['limit']);
   }
 

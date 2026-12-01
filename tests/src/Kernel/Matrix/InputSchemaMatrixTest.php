@@ -93,6 +93,7 @@ class InputSchemaMatrixTest extends KernelTestBase {
     yield 'optional string is nullable' => ['plain_string'];
     yield 'length constraint emits bounds' => ['length_string'];
     yield 'regex constraint emits ECMA pattern' => ['regex_string'];
+    yield 'regex constraint with a modifier emits no pattern' => ['regex_modifier_string'];
     yield 'email data type emits email format' => ['email_type'];
     yield 'uri data type emits uri format' => ['uri_type'];
     yield 'optional integer is nullable' => ['plain_integer'];
@@ -153,6 +154,12 @@ class InputSchemaMatrixTest extends KernelTestBase {
         'pattern' => '^[a-z]{3}-\d{2}$',
         'description' => 'A pattern-constrained string input.',
         'title' => 'Regex string',
+      ],
+      // JSON Schema `pattern` carries no flags, and without `i` the pattern
+      // would reject 'ABC-12', which the constraint accepts (#3583145).
+      'regex_modifier_string' => static::nullableScalar('string') + [
+        'description' => 'A case-insensitive pattern-constrained string input.',
+        'title' => 'Regex modifier string',
       ],
       'email_type' => static::nullableScalar('string', ['format' => 'email']) + [
         'description' => 'An email data type input.',

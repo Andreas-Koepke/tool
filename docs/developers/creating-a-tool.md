@@ -152,6 +152,11 @@ A `ToolBase` plugin either overrides `doExecute()` or declares a typed
   validated. Declare a value-independent rule as `permission` and keep
   `checkAccess()` for what genuinely depends on the values.
 
+  A rule about the caller rather than the account belongs in `checkAccess()`
+  too. To refuse clients outside the site, such as MCP clients, check
+  `$this->getInvoker()?->has(InvokerCapability::Remote)` (see
+  [Callers outside the site](events.md#callers-outside-the-site)).
+
 For an input error, throw `Drupal\tool\Exception\InputException` with the reason
 and `inputNames: ['input_name']`. Pass strings as plain text. For translated
 messages, pass the `TranslatableMarkup` object directly, without casting it to a

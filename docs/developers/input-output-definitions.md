@@ -175,6 +175,18 @@ carries markup, not that the markup is safe or was filtered. An input marked
 whatever your tool returned. Filter it before you render it, through a text
 format or `Xss::filterAdmin()`.
 
+### Patterns
+
+A `Regex` constraint is advertised as the JSON Schema `pattern` keyword,
+without its delimiters. A JSON Schema pattern carries no flags, so a pattern
+with a modifier, such as `/^[a-z]+$/i`, is not advertised at all, and neither
+is one with `match: false`. Dropping the modifier would advertise a stricter
+rule than the one Drupal enforces, and a caller that validates against the
+schema would reject values your tool accepts
+([#3583145](https://git.drupalcode.org/project/tool/-/work_items/3583145)).
+Drupal still validates the constraint. To have a case-insensitive rule
+advertised, spell out both cases: `/^[a-zA-Z]+$/`.
+
 ## Output definitions
 
 Outputs are declared with `OutputDefinition`. It mirrors `InputDefinition`: the

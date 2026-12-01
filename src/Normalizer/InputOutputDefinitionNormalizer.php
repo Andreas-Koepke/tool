@@ -778,15 +778,15 @@ class InputOutputDefinitionNormalizer extends ComplexDataNormalizer {
   /**
    * Converts a PCRE pattern to an ECMA-262 pattern for JSON Schema.
    *
-   * Strips the delimiters and any modifiers whose removal can only make the
-   * schema stricter than the server-side validator (`i`, `m`, `s`), so every
-   * schema-valid value stays validator-valid. Modifiers that change how the
-   * pattern text itself is parsed (such as `x` or `u`) cannot be stripped
-   * safely, so those patterns are not converted. The pattern body is emitted
-   * as-is and is not checked for PCRE-only syntax.
+   * Strips the delimiters. A JSON Schema `pattern` carries no flags, so a
+   * pattern with any modifier is not converted: dropping `i`, `m` or `s`
+   * would advertise a pattern that rejects values the Regex constraint
+   * accepts, such as 'ABC' for '/^abc$/i', and the rest (such as `x` or `u`)
+   * change how the pattern text itself is parsed (#3583145). The pattern
+   * body is emitted as-is and is not checked for PCRE-only syntax.
    *
    * @param string $pattern
-   *   The PCRE pattern including delimiters, e.g. '/^[a-z]+$/i'.
+   *   The PCRE pattern including delimiters, e.g. '/^[a-z]+$/'.
    *
    * @return string|null
    *   The ECMA-262 pattern, or NULL if the pattern cannot be converted.
@@ -806,8 +806,7 @@ class InputOutputDefinitionNormalizer extends ComplexDataNormalizer {
     if ($end === FALSE || $end < 2) {
       return NULL;
     }
-    $modifiers = substr($pattern, $end + 1);
-    if ($modifiers !== '' && !preg_match('/^[ims]+$/', $modifiers)) {
+    if ($end !== strlen($pattern) - 1) {
       return NULL;
     }
     return substr($pattern, 1, $end - 1);

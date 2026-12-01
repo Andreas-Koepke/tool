@@ -57,6 +57,13 @@ use Drupal\tool\TypedData\OutputDefinition;
       required: FALSE,
       constraints: ['Regex' => ['pattern' => '/^[a-z]{3}-\d{2}$/']],
     ),
+    'regex_modifier_string' => new InputDefinition(
+      data_type: 'string',
+      label: new TranslatableMarkup('Regex modifier string'),
+      description: new TranslatableMarkup('A case-insensitive pattern-constrained string input.'),
+      required: FALSE,
+      constraints: ['Regex' => ['pattern' => '/^[a-z]{3}-\d{2}$/i']],
+    ),
     'email_type' => new InputDefinition(
       data_type: 'email',
       label: new TranslatableMarkup('Email type'),

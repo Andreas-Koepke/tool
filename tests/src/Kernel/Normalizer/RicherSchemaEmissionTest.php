@@ -7,6 +7,8 @@ namespace Drupal\Tests\tool\Kernel\Normalizer;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\node\Entity\NodeType;
 use Drupal\tool\TypedData\InputDefinition;
+use JsonSchema\Validator;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
@@ -98,6 +100,47 @@ class RicherSchemaEmissionTest extends KernelTestBase {
       'title' => 'Code',
       'description' => 'A pattern-constrained string input.',
     ]), $this->normalized['code']);
+  }
+
+  /**
+   * Tests that a Regex constraint with a modifier emits no pattern.
+   *
+   * JSON Schema `pattern` carries no flags. Dropping the modifier would
+   * advertise a pattern that rejects values the constraint accepts, so a
+   * client validating against the schema, or a model reading it, would turn
+   * them away (#3583145).
+   *
+   * @param string $pattern
+   *   The PCRE pattern of the Regex constraint.
+   * @param string $value
+   *   A value the constraint accepts only because of the modifier.
+   *
+   * @dataProvider modifierPatternProvider
+   */
+  #[DataProvider('modifierPatternProvider')]
+  public function testRegexModifierEmitsNoPattern(string $pattern, string $value): void {
+    $definition = new InputDefinition('string', 'Code', 'A code.', constraints: ['Regex' => ['pattern' => $pattern]]);
+    $tool = $this->container->get('plugin.manager.tool')->createInstance('comprehensive_types_tool');
+    $this->assertCount(0, $tool->validateInputValue($definition, $value));
+
+    $schema = $this->container->get('serializer')->normalize($definition, 'json_schema');
+    $this->assertArrayNotHasKey('pattern', $schema);
+    $validator = new Validator();
+    $validator->validate($value, json_decode(json_encode($schema, JSON_THROW_ON_ERROR), FALSE, 512, JSON_THROW_ON_ERROR));
+    $this->assertSame([], $validator->getErrors());
+  }
+
+  /**
+   * Provides Regex patterns with modifiers and a value only they accept.
+   *
+   * @return \Generator
+   *   Cases of [pattern, value].
+   */
+  public static function modifierPatternProvider(): \Generator {
+    yield 'i makes letters match either case' => ['/^abc$/i', 'ABC'];
+    yield 's makes the dot match a newline' => ['/^a.b$/s', "a\nb"];
+    yield 'm makes the anchors match at a line break' => ['/^x$/m', "y\nx"];
+    yield 'several modifiers' => ['/^abc$/ims', 'ABC'];
   }
 
   /**

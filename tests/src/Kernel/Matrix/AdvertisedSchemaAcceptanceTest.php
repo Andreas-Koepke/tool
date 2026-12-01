@@ -130,6 +130,12 @@ class AdvertisedSchemaAcceptanceTest extends KernelTestBase {
    */
   protected function sampleOverrides(): array {
     return [
+      // The pattern has a modifier, which JSON Schema cannot carry, so the
+      // schema advertises no pattern and its generic sample does not match
+      // the constraint (#3583145).
+      'schema_matrix_tool' => [
+        'regex_modifier_string' => 'ABC-12',
+      ],
       'comprehensive_types_tool' => [
         'entity' => $this->node,
         'multiple_entities' => [$this->node],

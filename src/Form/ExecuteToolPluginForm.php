@@ -95,7 +95,13 @@ class ExecuteToolPluginForm extends ToolPluginFormBase implements ContainerInjec
       }
       catch (ContextException) {
         // An empty required input with no default already fails the
-        // element's own #required validation; nothing more to add here.
+        // element's own #required validation. An input without a widget has
+        // no such check and would throw on submit, so report it here
+        // (#3583117).
+        if (!$this->hasErrorWithin($form[$name], $form_state)) {
+          $element = $form[$name]['value'] ?? $form[$name];
+          $form_state->setError($element, $this->t('@name field is required.', ['@name' => $definition->getLabel()]));
+        }
         continue;
       }
       $violations = $this->plugin->validateInputValue($definition, $value);
@@ -195,6 +201,29 @@ class ExecuteToolPluginForm extends ToolPluginFormBase implements ContainerInjec
       $this->plugin->setFailureResult($message, FailureCategory::Access);
     }
     $this->messenger->addError($message);
+  }
+
+  /**
+   * Checks whether an error is set on an element or any element inside it.
+   *
+   * @param array $element
+   *   The form element.
+   * @param \Drupal\Core\Form\FormStateInterface $form_state
+   *   The current state of the form.
+   *
+   * @return bool
+   *   TRUE when the element or one of its children has an error.
+   */
+  private function hasErrorWithin(array $element, FormStateInterface $form_state): bool {
+    $name = implode('][', $element['#parents']);
+    foreach (array_keys($form_state->getErrors()) as $error_name) {
+      // A numeric input name comes back as an integer key.
+      $error_name = (string) $error_name;
+      if ($error_name === $name || str_starts_with($error_name, $name . '][')) {
+        return TRUE;
+      }
+    }
+    return FALSE;
   }
 
   /**

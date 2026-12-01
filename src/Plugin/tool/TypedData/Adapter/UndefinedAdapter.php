@@ -33,10 +33,18 @@ final class UndefinedAdapter extends TypedDataAdapterBase {
    * {@inheritdoc}
    */
   public function formElement(TypedDataInterface $data, array $element, SubformStateInterface $form_state): array {
+    // A warning, so an input the form cannot take is not missed (#3583117).
+    // A plain container, not status_messages: its data-drupal-messages
+    // wrapper would draw AJAX messages into the form.
     $form['content'] = [
-      '#type' => 'markup',
-      '#markup' => $this->t('This data type "%type" is not defined.', ['%type' => $data->getDataDefinition()->getDataType()]),
-      '#disabled' => $data->getDataDefinition()->isReadOnly(),
+      '#type' => 'container',
+      '#attributes' => ['class' => ['messages', 'messages--warning']],
+      'message' => [
+        '#markup' => $this->t('%label cannot be set here: the data type %type has no form widget.', [
+          '%label' => $data->getDataDefinition()->getLabel(),
+          '%type' => $data->getDataDefinition()->getDataType(),
+        ]),
+      ],
     ];
     return $form;
   }

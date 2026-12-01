@@ -35,6 +35,8 @@ final class RemoteInvokerCapabilityTest extends KernelTestBase {
 
   /**
    * Tests an invoker with the capability is denied with the tool's reason.
+   *
+   * @dataProvider remoteInvokers
    */
   #[DataProvider('remoteInvokers')]
   public function testRemoteInvokerIsDenied(Invoker $invoker): void {
@@ -64,6 +66,8 @@ final class RemoteInvokerCapabilityTest extends KernelTestBase {
 
   /**
    * Tests an invoker without the capability runs, whatever its ID.
+   *
+   * @dataProvider invokersWithoutRemote
    */
   #[DataProvider('invokersWithoutRemote')]
   public function testInvokerWithoutRemoteRuns(string|Invoker|null $invoker): void {

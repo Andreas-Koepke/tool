@@ -33,6 +33,8 @@ final class ToolCallFinishedEvent extends Event {
    *   The returned invocation, or NULL when run() threw.
    * @param \Throwable|null $throwable
    *   The throwable, or NULL when run() returned.
+   * @param array $context
+   *   The caller's context for this call, as passed to ToolRunner::run().
    */
   public function __construct(
     protected readonly string $callId,
@@ -41,6 +43,7 @@ final class ToolCallFinishedEvent extends Event {
     protected readonly AccountInterface $account,
     protected readonly ?ToolInvocation $invocation,
     protected readonly ?\Throwable $throwable,
+    protected readonly array $context = [],
   ) {
   }
 
@@ -102,6 +105,17 @@ final class ToolCallFinishedEvent extends Event {
    */
   public function getThrowable(): ?\Throwable {
     return $this->throwable;
+  }
+
+  /**
+   * Gets the caller's context for this call.
+   *
+   * @return array
+   *   The context as the caller passed it to ToolRunner::run(), keyed by the
+   *   caller's module name; empty when the caller passed none.
+   */
+  public function getContext(): array {
+    return $this->context;
   }
 
 }

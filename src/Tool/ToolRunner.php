@@ -88,6 +88,10 @@ final class ToolRunner {
    *   The invoker, as createInstance() takes it.
    * @param \Drupal\Core\Session\AccountInterface|null $account
    *   The account to run as, or NULL for the current user.
+   * @param array $context
+   *   Data about this call from the caller, such as its own ID for the call,
+   *   for the call events' subscribers. Key it by the caller's module name.
+   *   The runner passes it unchanged to both events and does not read it.
    *
    * @return \Drupal\tool\Tool\ToolInvocation
    *   The invocation: result, formatted result, resolved inputs.
@@ -98,19 +102,20 @@ final class ToolRunner {
     array $configuration = [],
     string|Invoker|null $invoker = NULL,
     ?AccountInterface $account = NULL,
+    array $context = [],
   ): ToolInvocation {
     $invoker = Invoker::from($invoker ?? 'php');
     $call_id = $this->uuid->generate();
     $checked_account = $account ?? $this->currentUser;
-    $this->dispatch(new ToolCallStartedEvent($call_id, $tool_id, $values, $invoker, $checked_account));
+    $this->dispatch(new ToolCallStartedEvent($call_id, $tool_id, $values, $invoker, $checked_account, $context));
     try {
       $invocation = $this->doRun($tool_id, $values, $configuration, $invoker, $account);
     }
     catch (\Throwable $e) {
-      $this->dispatch(new ToolCallFinishedEvent($call_id, $tool_id, $invoker, $checked_account, NULL, $e));
+      $this->dispatch(new ToolCallFinishedEvent($call_id, $tool_id, $invoker, $checked_account, NULL, $e, $context));
       throw $e;
     }
-    $this->dispatch(new ToolCallFinishedEvent($call_id, $tool_id, $invoker, $checked_account, $invocation, NULL));
+    $this->dispatch(new ToolCallFinishedEvent($call_id, $tool_id, $invoker, $checked_account, $invocation, NULL, $context));
     return $invocation;
   }
 

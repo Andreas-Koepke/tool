@@ -29,6 +29,8 @@ final class ToolCallStartedEvent extends Event {
    *   The invoker.
    * @param \Drupal\Core\Session\AccountInterface $account
    *   The account access is checked for.
+   * @param array $context
+   *   The caller's context for this call, as passed to ToolRunner::run().
    */
   public function __construct(
     protected readonly string $callId,
@@ -36,6 +38,7 @@ final class ToolCallStartedEvent extends Event {
     protected readonly array $values,
     protected readonly Invoker $invoker,
     protected readonly AccountInterface $account,
+    protected readonly array $context = [],
   ) {
   }
 
@@ -87,6 +90,17 @@ final class ToolCallStartedEvent extends Event {
    */
   public function getAccount(): AccountInterface {
     return $this->account;
+  }
+
+  /**
+   * Gets the caller's context for this call.
+   *
+   * @return array
+   *   The context as the caller passed it to ToolRunner::run(), keyed by the
+   *   caller's module name; empty when the caller passed none.
+   */
+  public function getContext(): array {
+    return $this->context;
   }
 
 }

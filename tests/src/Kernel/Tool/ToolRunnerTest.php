@@ -838,6 +838,38 @@ final class ToolRunnerTest extends KernelTestBase {
     $this->assertNull($finished->getThrowable());
     $this->assertSame(FailureCategory::Access, $invocation->getResult()->getFailureCategory());
     $this->assertNull($invocation->getTool());
+    $this->assertSame([], $started->getContext());
+    $this->assertSame([], $finished->getContext());
+  }
+
+  /**
+   * Tests the caller's context reaches both events and nothing else.
+   */
+  public function testContextReachesBothEvents(): void {
+    // Falsy leaves catch a runner that filters or normalizes the context.
+    $context = [
+      'caller_a' => ['id' => 'x', 'n' => 0, 'flag' => FALSE, 'empty' => '', 'list' => []],
+      'caller_b' => NULL,
+    ];
+    $granted = $this->createUser(['operate test tools', 'audit test tools']);
+    $denied = $this->createUser();
+    $runner = $this->container->get('tool.runner');
+    $without = $runner->run('declared_permission_tool', ['subject' => 'probe'], account: $granted);
+    $events = $this->recordCallEvents();
+
+    $with = $runner->run('declared_permission_tool', ['subject' => 'probe'], account: $granted, context: $context);
+    $denied_invocation = $runner->run('declared_permission_tool', ['subject' => 'probe'], account: $denied, context: $context);
+
+    $this->assertSame(['started', 'finished', 'started', 'finished'], array_column($events->getArrayCopy(), 0));
+    foreach ($events as [, $event]) {
+      $this->assertSame($context, $event->getContext());
+    }
+    $this->assertTrue($with->getResult()->isSuccess());
+    $this->assertSame((string) $without->getResult()->getMessage(), (string) $with->getResult()->getMessage());
+    $this->assertSame($without->getResult()->getContextValues(), $with->getResult()->getContextValues());
+    $this->assertSame($without->getInputValue('subject'), $with->getInputValue('subject'));
+    $this->assertSame(FailureCategory::Access, $denied_invocation->getResult()->getFailureCategory());
+    $this->assertNull($denied_invocation->getTool());
   }
 
   /**
@@ -872,11 +904,13 @@ final class ToolRunnerTest extends KernelTestBase {
     $events = $this->recordCallEvents();
 
     try {
-      $this->container->get('tool.runner')->run('no_such_tool');
+      $this->container->get('tool.runner')->run('no_such_tool', context: ['caller_a' => ['id' => 'x']]);
       $this->fail('The exception reaches the caller.');
     }
     catch (PluginNotFoundException $e) {
       $this->assertSame(['started', 'finished'], array_column($events->getArrayCopy(), 0));
+      $this->assertSame(['caller_a' => ['id' => 'x']], $events[0][1]->getContext());
+      $this->assertSame(['caller_a' => ['id' => 'x']], $events[1][1]->getContext());
       $this->assertSame($events[0][1]->getCallId(), $events[1][1]->getCallId());
       $this->assertSame($e, $events[1][1]->getThrowable());
       $this->assertNull($events[1][1]->getInvocation());

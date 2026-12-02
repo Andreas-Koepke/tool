@@ -868,6 +868,9 @@ final class ToolRunnerTest extends KernelTestBase {
     $this->assertSame((string) $without->getResult()->getMessage(), (string) $with->getResult()->getMessage());
     $this->assertSame($without->getResult()->getContextValues(), $with->getResult()->getContextValues());
     $this->assertSame($without->getInputValue('subject'), $with->getInputValue('subject'));
+    $this->assertSame($without->getResult()->getCacheContexts(), $with->getResult()->getCacheContexts());
+    $this->assertSame($without->getResult()->getCacheTags(), $with->getResult()->getCacheTags());
+    $this->assertSame($without->getResult()->getCacheMaxAge(), $with->getResult()->getCacheMaxAge());
     $this->assertSame(FailureCategory::Access, $denied_invocation->getResult()->getFailureCategory());
     $this->assertNull($denied_invocation->getTool());
   }

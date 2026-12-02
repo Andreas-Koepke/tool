@@ -189,6 +189,12 @@ final class ToolPluginBase extends FunctionCallBase implements StructuredExecuta
     // Every name is forwarded; the runner rejects undeclared and locked ones.
     $values = array_map($this->unescapePropertyKeys(...), $this->values);
 
+    // The function call's ID lets call event subscribers link the call to
+    // what asked for it: usually the model's tool call ID, though a caller
+    // may set its own (ai_agents does for default information tools).
+    // Empty when none was set.
+    $tool_call_id = $this->getToolsId();
+
     try {
       // The runner owns the sequence (#3583078): the declared permission
       // before any model-provided value is processed, inputs (each
@@ -196,11 +202,6 @@ final class ToolPluginBase extends FunctionCallBase implements StructuredExecuta
       // resolution), validation, access(), execute(), with the formatted
       // result materialized at execute time so handles downcast now and
       // later calls in the same batch can resolve them.
-      // The function call's ID lets call event subscribers link the call to
-      // what asked for it: usually the model's tool call ID, though a caller
-      // may set its own (ai_agents does for default information tools).
-      // Empty when none was set.
-      $tool_call_id = $this->getToolsId();
       $invocation = $this->toolRunner->run(
         $this->getDerivativeId(),
         $values,

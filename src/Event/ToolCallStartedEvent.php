@@ -96,8 +96,9 @@ final class ToolCallStartedEvent extends Event {
    * Gets the caller's context for this call.
    *
    * @return array
-   *   The context as the caller passed it to ToolRunner::run(), keyed by the
-   *   caller's module name; empty when the caller passed none.
+   *   The context as the caller passed it to ToolRunner::run(), by
+   *   convention keyed by the caller's module name; empty when the caller
+   *   passed none.
    */
   public function getContext(): array {
     return $this->context;

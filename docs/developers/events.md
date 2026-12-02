@@ -84,7 +84,9 @@ as the started event.
 
 A caller can pass data about the call, such as its own ID for it, as the last
 argument of `run()`. The runner passes it unchanged to both events and does not read
-it, so it changes no input, access check or result. Key it by your module name:
+it, so it changes no input, access check or result. Pass plain values: an object or
+a PHP reference in the context is shared with every subscriber and the caller. Key it
+by your module name:
 
 ```php
 $runner->run($tool_id, $values, invoker: $invoker, context: [
@@ -93,9 +95,11 @@ $runner->run($tool_id, $values, invoker: $invoker, context: [
 ```
 
 The AI connector sets `['tool_ai_connector' => ['tool_call_id' => $id]]` when the
-function call has an ID, usually the model's tool call ID. A subscriber can record it
-as the OpenTelemetry attribute `gen_ai.tool.call.id`. Without a context, `getContext()`
-returns an empty array.
+function call has an ID. This is usually the model's tool call ID, which a subscriber
+can record as the OpenTelemetry attribute `gen_ai.tool.call.id`. ai_agents sets a
+generated ID on the default information tools it runs itself, and that ID can repeat
+within a run, so use `getCallId()` when you need a unique one. Without a context,
+`getContext()` returns an empty array.
 
 ## Definition normalize events
 

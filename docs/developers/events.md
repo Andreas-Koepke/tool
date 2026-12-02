@@ -69,14 +69,33 @@ thrown by a subscriber is logged and the call goes on.
 
 Dispatched at the start of `run()`, before the permission check, so denied calls are
 seen too. The event exposes `getCallId()`, `getToolId()`, `getValues()` (as the caller
-passed them), `getInvoker()`, and `getAccount()` (the account access is checked for).
+passed them), `getInvoker()`, `getAccount()` (the account access is checked for), and
+`getContext()`.
 
 ### ToolCallFinishedEvent
 
 Dispatched on every exit from `run()`, after the account switch-back. It has the
 same `getCallId()` as its started event, and either `getInvocation()` or, when
 `run()` threw, `getThrowable()`. A call denied before the tool was instantiated has an
-invocation without a tool or resolved inputs.
+invocation without a tool or resolved inputs. `getContext()` returns the same context
+as the started event.
+
+### Caller context
+
+A caller can pass data about the call, such as its own ID for it, as the last
+argument of `run()`. The runner passes it unchanged to both events and does not read
+it, so it changes no input, access check or result. Key it by your module name:
+
+```php
+$runner->run($tool_id, $values, invoker: $invoker, context: [
+  'my_module' => ['request_id' => $request_id],
+]);
+```
+
+The AI connector sets `['tool_ai_connector' => ['tool_call_id' => $id]]` when the
+function call has an ID, usually the model's tool call ID. A subscriber can record it
+as the OpenTelemetry attribute `gen_ai.tool.call.id`. Without a context, `getContext()`
+returns an empty array.
 
 ## Definition normalize events
 

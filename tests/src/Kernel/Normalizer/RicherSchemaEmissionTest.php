@@ -7,6 +7,7 @@ namespace Drupal\Tests\tool\Kernel\Normalizer;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\node\Entity\NodeType;
 use Drupal\tool\TypedData\InputDefinition;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
@@ -21,6 +22,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
  * @group tool
  */
 #[RunTestsInSeparateProcesses]
+#[Group('tool')]
 class RicherSchemaEmissionTest extends KernelTestBase {
 
   /**

@@ -33,7 +33,7 @@ just add more keys.
 | `Email` | Valid email. | — |
 | `NotNull` / `Required` | Presence (usually prefer `required: TRUE` on the definition). | — |
 | `PluginExists` | Value is a valid plugin id of a given manager (optionally implementing an interface). | `['manager' => 'entity_type.manager', 'interface' => ContentEntityInterface::class]` |
-| `EntityBundleExists` | Value is a real bundle of an entity type. | usually added in a refiner: `addConstraint('EntityBundleExists', $entity_type_id)` |
+| `EntityBundleExists` | Value is a real bundle of an entity type. | usually added in a refiner: `addConstraint('EntityBundleExists', ['entityTypeId' => $entity_type_id])` |
 | `FieldExists` | Field exists on an entity type + bundle. **(Defined by the `tool` module.)** | `['entityTypeId' => 'node', 'bundle' => 'article']` |
 
 `FieldExists` lives at
@@ -65,7 +65,7 @@ Everything else above is a Drupal core / Symfony validation constraint.
 ),
 
 // Added dynamically in a refiner once the entity type is known:
-$definition->addConstraint('EntityBundleExists', $values['entity_type_id']);
+$definition->addConstraint('EntityBundleExists', ['entityTypeId' => $values['entity_type_id']]);
 ```
 
 ## Picking constraints

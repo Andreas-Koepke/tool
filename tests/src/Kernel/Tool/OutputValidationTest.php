@@ -12,6 +12,7 @@ use Drupal\tool\FailureCategory;
 use Drupal\tool\Tool\ToolInterface;
 use Drupal\tool\TypedData\ListOutputDefinition;
 use Drupal\tool\TypedData\OutputDefinition;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
@@ -24,6 +25,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
  * @group tool
  */
 #[RunTestsInSeparateProcesses]
+#[Group('tool')]
 final class OutputValidationTest extends KernelTestBase {
 
   /**

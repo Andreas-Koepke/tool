@@ -8,6 +8,7 @@ use Drupal\Component\Plugin\Exception\PluginNotFoundException;
 use Drupal\Core\Access\AccessResultReasonInterface;
 use Drupal\Core\Logger\RfcLogLevel;
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\Tests\tool\Traits\ExpectTriggeredDeprecationTrait;
 use Drupal\tool\FailureCategory;
 use Drupal\tool\ToolMessages;
 use Drupal\tool\Tool\ToolDefinition;
@@ -17,8 +18,12 @@ use Drupal\tool\TypedData\EntityInputDefinition;
 use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\TypedData\ListInputDefinition;
 use Drupal\tool\TypedData\MapInputDefinition;
+use Drupal\tool\TypedInputsTrait;
 use Drupal\user\Entity\User;
+use PHPUnit\Framework\Attributes\CoversMethod;
+use PHPUnit\Framework\Attributes\CoversTrait;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Symfony\Component\ErrorHandler\BufferingLogger;
@@ -28,10 +33,16 @@ use Symfony\Component\Validator\Exception\MissingOptionsException;
  * Tests validation for typed tool inputs.
  *
  * @group tool
- * @coversDefaultClass \Drupal\tool\TypedInputsTrait
  */
 #[RunTestsInSeparateProcesses]
+#[CoversTrait(TypedInputsTrait::class)]
+#[CoversMethod(TypedInputsTrait::class, 'validateInputs')]
+#[CoversMethod(TypedInputsTrait::class, 'validateInputValue')]
+#[CoversMethod(TypedInputsTrait::class, 'validateDeclaredConstraints')]
+#[Group('tool')]
 class TypedInputsValidationTest extends KernelTestBase {
+
+  use ExpectTriggeredDeprecationTrait;
 
   /**
    * {@inheritdoc}
@@ -57,8 +68,6 @@ class TypedInputsValidationTest extends KernelTestBase {
 
   /**
    * Tests validateInputs() convenience method returns violations directly.
-   *
-   * @covers ::validateInputs
    */
   public function testValidateInputsReturnsViolationsWithoutThrowing(): void {
     $tool = $this->toolManager->createInstance('numeric_input_tool');
@@ -70,8 +79,6 @@ class TypedInputsValidationTest extends KernelTestBase {
 
   /**
    * Tests validateInputs() handles an explicitly NULL required input.
-   *
-   * @covers ::validateInputs
    */
   public function testValidateInputsReturnsViolationForExplicitNull(): void {
     $tool = $this->toolManager->createInstance('numeric_input_tool');
@@ -84,8 +91,6 @@ class TypedInputsValidationTest extends KernelTestBase {
 
   /**
    * Tests validateInputs() handles an explicitly NULL configuration value.
-   *
-   * @covers ::validateInputs
    */
   public function testValidateInputsReturnsViolationForNullConfiguration(): void {
     $tool = $this->toolManager->createInstance('numeric_input_tool');
@@ -98,8 +103,6 @@ class TypedInputsValidationTest extends KernelTestBase {
 
   /**
    * Tests an empty context resolves to its definition default.
-   *
-   * @covers ::validateInputs
    */
   public function testValidateInputsUsesDefaultForExplicitNullContexts(): void {
     foreach (['input', 'configuration'] as $source) {
@@ -119,8 +122,6 @@ class TypedInputsValidationTest extends KernelTestBase {
 
   /**
    * Tests validateInputs() returns empty list for valid inputs.
-   *
-   * @covers ::validateInputs
    */
   public function testValidateInputsPassesWithValidInputs(): void {
     $tool = $this->toolManager->createInstance('numeric_input_tool');
@@ -132,8 +133,6 @@ class TypedInputsValidationTest extends KernelTestBase {
 
   /**
    * Tests every item in a multiple input is validated.
-   *
-   * @covers ::validateInputValue
    */
   public function testValidatesAllMultipleInputItems(): void {
     $violations = $this->getTool()->validateInputValue(
@@ -154,8 +153,6 @@ class TypedInputsValidationTest extends KernelTestBase {
 
   /**
    * Tests valid multiple input items produce no violations.
-   *
-   * @covers ::validateInputValue
    */
   public function testValidMultipleInputItemsPassValidation(): void {
     $violations = $this->getTool()->validateInputValue(
@@ -171,8 +168,6 @@ class TypedInputsValidationTest extends KernelTestBase {
    *
    * Required validates that an input value is present; a minimum item count
    * must be expressed with an explicit Count constraint.
-   *
-   * @covers ::validateInputValue
    */
   public function testRequiredMultipleInputAllowsEmptyArray(): void {
     $violations = $this->getTool()->validateInputValue(
@@ -190,8 +185,6 @@ class TypedInputsValidationTest extends KernelTestBase {
    * bypass the multiple-input branch; typed-data validation does not surface
    * ItemList item violations either, making the explicit per-item pass the
    * only gate (#3582982).
-   *
-   * @covers ::validateInputValue
    */
   public function testValidatesListDefinitionItems(): void {
     $tool = $this->toolManager->createInstance('coercion_test_tool');
@@ -238,7 +231,6 @@ class TypedInputsValidationTest extends KernelTestBase {
    *   The expected violations as plain text, each prefixed with its property
    *   path when it has one.
    *
-   * @covers ::validateInputValue
    * @dataProvider listConstraintProvider
    */
   #[DataProvider('listConstraintProvider')]
@@ -293,7 +285,6 @@ class TypedInputsValidationTest extends KernelTestBase {
    *   The expected violations as plain text, each prefixed with its property
    *   path when it has one.
    *
-   * @covers ::validateInputValue
    * @dataProvider mapConstraintProvider
    */
   #[DataProvider('mapConstraintProvider')]
@@ -327,14 +318,14 @@ class TypedInputsValidationTest extends KernelTestBase {
    *   The expected violations as plain text, each prefixed with its property
    *   path when it has one.
    *
-   * @covers ::validateInputValue
    * @dataProvider listConstraintProvider
    * @group legacy
    */
   #[DataProvider('listConstraintProvider')]
   #[IgnoreDeprecations]
+  #[Group('legacy')]
   public function testValidatesConvertedMultipleConstraints(array $value, array $expected): void {
-    $this->expectDeprecation("Declaring the 'codes' input with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListInputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049");
+    $this->expectTriggeredDeprecation("Declaring the 'codes' input with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListInputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049");
     $definition = (new ToolDefinition(['id' => 'converted_tool']))
       ->addInputDefinition('codes', new InputDefinition(
         data_type: 'string',
@@ -360,9 +351,6 @@ class TypedInputsValidationTest extends KernelTestBase {
    * ComplexData names a property the map declares, so validateInputs()
    * reports its Length violation once, on that property, rather than
    * throwing because the property is unknown (#3583060).
-   *
-   * @covers ::validateInputs
-   * @covers ::validateDeclaredConstraints
    */
   public function testStructureReadingMapConstraintThroughValidateInputs(): void {
     $tool = $this->getTool();
@@ -460,8 +448,6 @@ class TypedInputsValidationTest extends KernelTestBase {
    *   The expected violations as pairs of property path and plain text
    *   message.
    *
-   * @covers ::validateInputValue
-   * @covers ::validateDeclaredConstraints
    * @dataProvider structureReadingMapConstraintProvider
    */
   #[DataProvider('structureReadingMapConstraintProvider')]
@@ -487,12 +473,12 @@ class TypedInputsValidationTest extends KernelTestBase {
    * (#3583049), so a message built from it names the list instead, as it
    * named the multiple input before the conversion.
    *
-   * @covers ::validateInputValue
    * @group legacy
    */
   #[IgnoreDeprecations]
+  #[Group('legacy')]
   public function testConvertedMultipleItemViolationNamesInput(): void {
-    $this->expectDeprecation("Declaring the 'accounts' input with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListInputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049");
+    $this->expectTriggeredDeprecation("Declaring the 'accounts' input with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListInputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049");
     $definition = (new ToolDefinition(['id' => 'converted_tool']))
       ->addInputDefinition('accounts', new EntityInputDefinition(
         data_type: 'user',
@@ -518,12 +504,12 @@ class TypedInputsValidationTest extends KernelTestBase {
    * property declared, which a multiple property left unchecked, and each
    * item keeps its Length.
    *
-   * @covers ::validateInputValue
    * @group legacy
    */
   #[IgnoreDeprecations]
+  #[Group('legacy')]
   public function testValidatesConvertedMultipleProperty(): void {
-    $this->expectDeprecation("Declaring the 'codes' property with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListInputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049");
+    $this->expectTriggeredDeprecation("Declaring the 'codes' property with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListInputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049");
     $map_definition = new MapInputDefinition(
       label: 'Settings',
       description: 'A map holding a multiple property.',
@@ -600,7 +586,6 @@ class TypedInputsValidationTest extends KernelTestBase {
    * @param class-string<\Throwable> $exception
    *   The expected exception class.
    *
-   * @covers ::validateDeclaredConstraints
    * @dataProvider invalidMapConstraintProvider
    */
   #[DataProvider('invalidMapConstraintProvider')]
@@ -619,8 +604,6 @@ class TypedInputsValidationTest extends KernelTestBase {
    * constraint declared on the map reaches the entity property without
    * descending into its fields, so an unsaved account with no name or email
    * passes.
-   *
-   * @covers ::validateDeclaredConstraints
    */
   public function testDeclaredMapConstraintsSkipEntityValidation(): void {
     if (version_compare(\Drupal::VERSION, '11.0.0', '<')) {
@@ -648,8 +631,6 @@ class TypedInputsValidationTest extends KernelTestBase {
    *
    * Typed-data validation covers scalar map properties, but a list-typed
    * property hits the same ItemList hole one level down.
-   *
-   * @covers ::validateInputValue
    */
   public function testValidatesListItemsInsideMaps(): void {
     $map_definition = new MapInputDefinition(
@@ -719,7 +700,6 @@ class TypedInputsValidationTest extends KernelTestBase {
    * The wording is the input schema's, so an agent is asked for what the
    * schema it read advertises.
    *
-   * @covers ::validateInputValue
    * @dataProvider wrongPrimitiveTypeProvider
    */
   #[DataProvider('wrongPrimitiveTypeProvider')]

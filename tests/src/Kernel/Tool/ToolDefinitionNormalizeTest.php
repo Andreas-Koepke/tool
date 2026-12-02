@@ -10,6 +10,7 @@ use Drupal\tool\Event\ToolInputDefinitionNormalizeEvent;
 use Drupal\tool\Event\ToolOutputDefinitionNormalizeEvent;
 use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool_test\EventSubscriber\TestToolTransformSubscriber;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
@@ -18,6 +19,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
  * @group tool
  */
 #[RunTestsInSeparateProcesses]
+#[Group('tool')]
 class ToolDefinitionNormalizeTest extends KernelTestBase {
 
   /**

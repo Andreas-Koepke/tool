@@ -20,15 +20,30 @@ use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\TypedData\ListInputDefinition;
 use Drupal\tool\TypedData\ListOutputDefinition;
 use Drupal\tool\TypedData\OutputDefinition;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\CoversMethod;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests the EntityHandleTransformer service.
  *
  * @group tool
- * @coversDefaultClass \Drupal\tool\Handle\EntityHandleTransformer
  */
 #[RunTestsInSeparateProcesses]
+#[CoversClass(EntityHandleTransformer::class)]
+#[CoversMethod(EntityHandleTransformer::class, 'transformOutput')]
+#[CoversMethod(EntityHandleTransformer::class, 'transformConfigOutput')]
+#[CoversMethod(EntityHandleTransformer::class, 'resolveConfigInput')]
+#[CoversMethod(EntityHandleTransformer::class, 'resolveInput')]
+#[CoversMethod(EntityHandleTransformer::class, 'getAccessibleLabel')]
+#[CoversMethod(EntityHandleTransformer::class, 'transformInputDefinition')]
+#[CoversMethod(EntityHandleTransformer::class, 'transformOutputDefinition')]
+#[CoversMethod(EntityHandleTransformer::class, 'isConfigEntityDefinition')]
+#[CoversMethod(EntityHandleTransformer::class, 'hasContentEntityInputs')]
+#[CoversMethod(EntityHandleTransformer::class, 'hasContentEntityOutputs')]
+#[CoversMethod(EntityHandleTransformer::class, 'hasRequiredContentEntityInputs')]
+#[Group('tool')]
 class EntityHandleTransformerTest extends KernelTestBase {
 
   use UserCreationTrait;
@@ -80,8 +95,6 @@ class EntityHandleTransformerTest extends KernelTestBase {
 
   /**
    * Tests transformOutput stores entity and returns handle.
-   *
-   * @covers ::transformOutput
    */
   public function testTransformOutputStoresEntity(): void {
     $node = Node::create([
@@ -116,10 +129,6 @@ class EntityHandleTransformerTest extends KernelTestBase {
    *
    * The handle transform, transformOutput(), leaves them alone, and
    * transformConfigOutput() and resolveConfigInput() handle them instead.
-   *
-   * @covers ::transformOutput
-   * @covers ::transformConfigOutput
-   * @covers ::resolveConfigInput
    */
   public function testConfigEntitiesTransformAsMachineNames(): void {
     $node_type = NodeType::load('article');
@@ -136,8 +145,6 @@ class EntityHandleTransformerTest extends KernelTestBase {
 
   /**
    * Tests transformOutput reuses a handle for the same entity object.
-   *
-   * @covers ::transformOutput
    */
   public function testTransformOutputReusesHandleForSameEntityObject(): void {
     $node = Node::create([
@@ -163,8 +170,6 @@ class EntityHandleTransformerTest extends KernelTestBase {
 
   /**
    * Tests resolveInput resolves handle to entity.
-   *
-   * @covers ::resolveInput
    */
   public function testResolveInputResolvesEntity(): void {
     $node = Node::create([
@@ -195,8 +200,6 @@ class EntityHandleTransformerTest extends KernelTestBase {
 
   /**
    * Tests resolveInput rejects malformed handle strings.
-   *
-   * @covers ::resolveInput
    */
   public function testResolveInputRejectsMalformedHandle(): void {
     $this->expectException(InvalidHandleException::class);
@@ -205,8 +208,6 @@ class EntityHandleTransformerTest extends KernelTestBase {
 
   /**
    * Tests resolveInput rejects handles that do not reference content entities.
-   *
-   * @covers ::resolveInput
    */
   public function testResolveInputRejectsNonContentEntityHandles(): void {
     $handle = $this->handleStore->store(['foo' => 'bar']);
@@ -217,8 +218,6 @@ class EntityHandleTransformerTest extends KernelTestBase {
 
   /**
    * Tests resolveInput rejects handles that reference config entities.
-   *
-   * @covers ::resolveInput
    */
   public function testResolveInputRejectsConfigEntityHandles(): void {
     $handle = $this->handleStore->store(NodeType::load('article'));
@@ -229,8 +228,6 @@ class EntityHandleTransformerTest extends KernelTestBase {
 
   /**
    * Tests resolveInput ignores non-handle strings.
-   *
-   * @covers ::resolveInput
    */
   public function testResolveInputIgnoresNonHandles(): void {
     $value = $this->transformer->resolveInput('just a regular string');
@@ -239,8 +236,6 @@ class EntityHandleTransformerTest extends KernelTestBase {
 
   /**
    * Tests transformOutput ignores non-entity values.
-   *
-   * @covers ::transformOutput
    */
   public function testTransformOutputIgnoresNonEntities(): void {
     $result = $this->transformer->transformOutput('message', 'plain string');
@@ -249,8 +244,6 @@ class EntityHandleTransformerTest extends KernelTestBase {
 
   /**
    * Tests hint includes new/unsaved indicator.
-   *
-   * @covers ::transformOutput
    */
   public function testHintForNewEntity(): void {
     $node = Node::create([
@@ -266,8 +259,6 @@ class EntityHandleTransformerTest extends KernelTestBase {
 
   /**
    * Tests hint includes entity metadata for saved entity.
-   *
-   * @covers ::transformOutput
    */
   public function testHintForSavedEntity(): void {
     $node = Node::create([
@@ -290,9 +281,6 @@ class EntityHandleTransformerTest extends KernelTestBase {
    * Field access to the title allows it on an unpublished node, but the
    * entity's view label operation does not, so the hint keeps the identity
    * lines and drops the label.
-   *
-   * @covers ::transformOutput
-   * @covers ::getAccessibleLabel
    */
   public function testHintLeavesOutLabelTheAccountMayNotSee(): void {
     // The first account is uid 1, which passes every check.
@@ -331,8 +319,6 @@ class EntityHandleTransformerTest extends KernelTestBase {
    *
    * The node passes view label, but a site denies its title field, so the
    * label stays hidden as the field is (tool_test.module).
-   *
-   * @covers ::getAccessibleLabel
    */
   public function testHintLeavesOutLabelWhoseFieldIsHidden(): void {
     $this->createUser();
@@ -354,8 +340,6 @@ class EntityHandleTransformerTest extends KernelTestBase {
    *
    * A user has no label field, so view label alone decides, and core allows
    * it for every account: the name shows although the profile does not.
-   *
-   * @covers ::getAccessibleLabel
    */
   public function testUserLabelFollowsViewLabel(): void {
     $this->createUser();
@@ -369,8 +353,6 @@ class EntityHandleTransformerTest extends KernelTestBase {
 
   /**
    * Tests entity input definitions are transformed to handle strings.
-   *
-   * @covers ::transformInputDefinition
    */
   public function testTransformInputDefinition(): void {
     $definitions = [
@@ -391,9 +373,6 @@ class EntityHandleTransformerTest extends KernelTestBase {
 
   /**
    * Tests a definition with an empty description gets only the handle note.
-   *
-   * @covers ::transformInputDefinition
-   * @covers ::transformOutputDefinition
    */
   public function testTransformedDescriptionsWithoutOriginalDescription(): void {
     $input = new EntityInputDefinition('node', 'Loaded entity', '');
@@ -409,9 +388,6 @@ class EntityHandleTransformerTest extends KernelTestBase {
    * Wrapping the assembled description in a TranslatableMarkup '@'
    * placeholder ran it through Html::escape(), so apostrophes reached
    * LLM-facing schemas as &#039; on every invoker path.
-   *
-   * @covers ::transformInputDefinition
-   * @covers ::transformOutputDefinition
    */
   public function testTransformedDescriptionsAreNotHtmlEscaped(): void {
     $input = new EntityInputDefinition(
@@ -437,8 +413,6 @@ class EntityHandleTransformerTest extends KernelTestBase {
 
   /**
    * Tests entity output definitions are transformed to handle strings.
-   *
-   * @covers ::transformOutputDefinition
    */
   public function testTransformOutputDefinition(): void {
     $definition = new EntityOutputDefinition(
@@ -466,9 +440,6 @@ class EntityHandleTransformerTest extends KernelTestBase {
    * definition (#3583049), becomes a handle string described by the handle
    * note alone, with no label. An item that describes itself keeps its label
    * and gets the note appended, as a top-level entity does.
-   *
-   * @covers ::transformInputDefinition
-   * @covers ::transformOutputDefinition
    */
   public function testEntityListItemCarriesHandleNote(): void {
     $input = ListInputDefinition::fromMultiple(new EntityInputDefinition('node', 'Nodes', 'Some nodes.', FALSE, TRUE));
@@ -501,9 +472,6 @@ class EntityHandleTransformerTest extends KernelTestBase {
 
   /**
    * Tests non-content-entity definitions are not transformed.
-   *
-   * @covers ::transformInputDefinition
-   * @covers ::transformOutputDefinition
    */
   public function testNonContentEntityDefinitionsAreNotTransformed(): void {
     $input = new InputDefinition('string', 'Message', 'A plain string.');
@@ -515,10 +483,6 @@ class EntityHandleTransformerTest extends KernelTestBase {
 
   /**
    * Tests config entity definitions are described as machine names.
-   *
-   * @covers ::transformInputDefinition
-   * @covers ::transformOutputDefinition
-   * @covers ::isConfigEntityDefinition
    */
   public function testConfigEntityDefinitionsBecomeMachineNames(): void {
     $config_entity_input = new EntityInputDefinition('node_type', 'Node type', 'A node type.');
@@ -534,9 +498,6 @@ class EntityHandleTransformerTest extends KernelTestBase {
 
   /**
    * Tests detecting entity definitions on each side of a tool's signature.
-   *
-   * @covers ::hasContentEntityInputs
-   * @covers ::hasContentEntityOutputs
    */
   public function testHasContentEntityInputsAndOutputs(): void {
     $manager = $this->container->get('plugin.manager.tool');
@@ -593,8 +554,6 @@ class EntityHandleTransformerTest extends KernelTestBase {
    * Modeled on Tool Belt's entity_metadata, whose generic entity input is
    * optional next to scalar entity_type_id and entity_id inputs: it works in
    * one call, so it does not need a handle from an earlier call.
-   *
-   * @covers ::hasRequiredContentEntityInputs
    */
   public function testHasRequiredContentEntityInputs(): void {
     $tool = fn(bool $required): ToolDefinition => new ToolDefinition([

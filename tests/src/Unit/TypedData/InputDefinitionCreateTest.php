@@ -10,6 +10,8 @@ use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\TypedData\InputDefinitionInterface;
 use Drupal\tool\TypedData\ListInputDefinition;
 use Drupal\tool\TypedData\MapInputDefinition;
+use PHPUnit\Framework\Attributes\CoversMethod;
+use PHPUnit\Framework\Attributes\Group;
 
 /**
  * Tests the InputDefinition static factories (#3582962).
@@ -20,12 +22,15 @@ use Drupal\tool\TypedData\MapInputDefinition;
  *
  * @group tool
  */
+#[CoversMethod(InputDefinition::class, 'create')]
+#[CoversMethod(EntityInputDefinition::class, 'create')]
+#[CoversMethod(MapInputDefinition::class, 'create')]
+#[CoversMethod(ListInputDefinition::class, 'create')]
+#[Group('tool')]
 class InputDefinitionCreateTest extends UnitTestCase {
 
   /**
    * Tests creating a scalar input definition.
-   *
-   * @covers \Drupal\tool\TypedData\InputDefinition::create
    */
   public function testCreateScalar(): void {
     $definition = InputDefinition::create('string');
@@ -35,8 +40,6 @@ class InputDefinitionCreateTest extends UnitTestCase {
 
   /**
    * Tests the entity branch returns an input definition.
-   *
-   * @covers \Drupal\tool\TypedData\InputDefinition::create
    */
   public function testCreateEntityReturnsInputDefinition(): void {
     $definition = InputDefinition::create('entity:node');
@@ -47,8 +50,6 @@ class InputDefinitionCreateTest extends UnitTestCase {
 
   /**
    * Tests the entity factory accepts both prefixed and bare forms.
-   *
-   * @covers \Drupal\tool\TypedData\EntityInputDefinition::create
    */
   public function testEntityCreateNormalizesPrefix(): void {
     $this->assertSame('entity:node', EntityInputDefinition::create('node')->getDataType());
@@ -57,9 +58,6 @@ class InputDefinitionCreateTest extends UnitTestCase {
 
   /**
    * Tests the structured definition factories construct their own class.
-   *
-   * @covers \Drupal\tool\TypedData\MapInputDefinition::create
-   * @covers \Drupal\tool\TypedData\ListInputDefinition::create
    */
   public function testStructuredCreateFactories(): void {
     $map = MapInputDefinition::create();

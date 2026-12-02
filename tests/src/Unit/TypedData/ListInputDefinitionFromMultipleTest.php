@@ -6,21 +6,32 @@ namespace Drupal\Tests\tool\Unit\TypedData;
 
 use Drupal\Core\DependencyInjection\ContainerBuilder;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\Tests\tool\Traits\ExpectTriggeredDeprecationTrait;
 use Drupal\Tests\UnitTestCase;
 use Drupal\tool\Tool\ToolDefinition;
 use Drupal\tool\TypedData\EntityInputDefinition;
 use Drupal\tool\TypedData\InputDefinition;
+use Drupal\tool\TypedData\ListDefinitionBase;
 use Drupal\tool\TypedData\ListInputDefinition;
 use Drupal\tool\TypedData\MapInputDefinition;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\CoversMethod;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 
 /**
  * Tests converting a multiple input definition to a list (#3583049).
  *
  * @group tool
- * @coversDefaultClass \Drupal\tool\TypedData\ListInputDefinition
  */
+#[CoversClass(ListInputDefinition::class)]
+#[CoversMethod(ListInputDefinition::class, 'fromMultiple')]
+#[CoversMethod(ListDefinitionBase::class, 'splitMultipleConstraints')]
+#[CoversMethod(ToolDefinition::class, 'addInputDefinition')]
+#[Group('tool')]
 class ListInputDefinitionFromMultipleTest extends UnitTestCase {
+
+  use ExpectTriggeredDeprecationTrait;
 
   /**
    * {@inheritdoc}
@@ -53,8 +64,6 @@ class ListInputDefinitionFromMultipleTest extends UnitTestCase {
 
   /**
    * Tests Count moves to the list and every other constraint to the item.
-   *
-   * @covers ::fromMultiple
    */
   public function testRoutesConstraints(): void {
     $list = ListInputDefinition::fromMultiple($this->multipleTags());
@@ -77,9 +86,6 @@ class ListInputDefinitionFromMultipleTest extends UnitTestCase {
    * A multiple's constraints bind its items; the list carries only a
    * declared Count. A required list may be empty, and "must not be empty"
    * is a NotBlank or Count declared on the list itself (#3583069).
-   *
-   * @covers ::fromMultiple
-   * @covers \Drupal\tool\TypedData\ListDefinitionBase::splitMultipleConstraints
    */
   public function testImpliesNothingForTheList(): void {
     $list = ListInputDefinition::fromMultiple(new InputDefinition('integer', 'Sizes', 'S.', required: FALSE, multiple: TRUE, constraints: [
@@ -99,8 +105,6 @@ class ListInputDefinitionFromMultipleTest extends UnitTestCase {
 
   /**
    * Tests the list carries the definition-level state of the declaration.
-   *
-   * @covers ::fromMultiple
    */
   public function testCarriesDefinitionState(): void {
     $multiple = $this->multipleTags();
@@ -136,8 +140,6 @@ class ListInputDefinitionFromMultipleTest extends UnitTestCase {
 
   /**
    * Tests the item keeps the data type and structure of the declaration.
-   *
-   * @covers ::fromMultiple
    */
   public function testItemKeepsDataType(): void {
     $item = ListInputDefinition::fromMultiple($this->multipleTags())->getItemDefinition();
@@ -158,8 +160,6 @@ class ListInputDefinitionFromMultipleTest extends UnitTestCase {
 
   /**
    * Tests the declaration itself is left unchanged.
-   *
-   * @covers ::fromMultiple
    */
   public function testLeavesDeclarationUnchanged(): void {
     $multiple = $this->multipleTags();
@@ -174,12 +174,12 @@ class ListInputDefinitionFromMultipleTest extends UnitTestCase {
   /**
    * Tests a tool definition converts a multiple input with a deprecation.
    *
-   * @covers \Drupal\tool\Tool\ToolDefinition::addInputDefinition
    * @group legacy
    */
   #[IgnoreDeprecations]
+  #[Group('legacy')]
   public function testToolDefinitionConvertsMultipleInput(): void {
-    $this->expectDeprecation("Declaring the 'tags' input with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListInputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049");
+    $this->expectTriggeredDeprecation("Declaring the 'tags' input with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListInputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049");
     $definition = new ToolDefinition([
       'id' => 'test',
       'input_definitions' => [
@@ -200,8 +200,6 @@ class ListInputDefinitionFromMultipleTest extends UnitTestCase {
    *
    * A list definition marked multiple is left as it is: it would be a list
    * of lists, which a list definition declares explicitly instead.
-   *
-   * @covers \Drupal\tool\Tool\ToolDefinition::addInputDefinition
    */
   public function testToolDefinitionKeepsOtherInputs(): void {
     $single = new InputDefinition('string', 'Name', 'N.');

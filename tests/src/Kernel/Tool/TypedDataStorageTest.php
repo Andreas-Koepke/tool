@@ -11,10 +11,16 @@ use Drupal\KernelTests\KernelTestBase;
 use Drupal\tool\Tool\ToolDefinition;
 use Drupal\tool\Tool\ToolManager;
 use Drupal\tool\Exception\InputException;
+use Drupal\tool\TypedData\EffectiveDataDefinition;
 use Drupal\tool\TypedData\EntityInputDefinition;
 use Drupal\tool\TypedData\EntityOutputDefinition;
 use Drupal\tool\TypedData\InputDefinition;
+use Drupal\tool\TypedInputsTrait;
+use Drupal\tool\TypedOutputsTrait;
 use Drupal\user\Entity\User;
+use PHPUnit\Framework\Attributes\CoversMethod;
+use PHPUnit\Framework\Attributes\CoversTrait;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
@@ -24,9 +30,18 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
  * are a deprecated compatibility layer that mints core contexts on demand.
  *
  * @group tool
- * @coversDefaultClass \Drupal\tool\TypedInputsTrait
  */
 #[RunTestsInSeparateProcesses]
+#[CoversTrait(TypedInputsTrait::class)]
+#[CoversMethod(TypedInputsTrait::class, 'getInputData')]
+#[CoversMethod(TypedInputsTrait::class, 'setInputValue')]
+#[CoversMethod(EffectiveDataDefinition::class, 'createFrom')]
+#[CoversMethod(TypedInputsTrait::class, 'validateInputs')]
+#[CoversMethod(TypedOutputsTrait::class, 'validateOutputs')]
+#[CoversMethod(TypedOutputsTrait::class, 'getOutputData')]
+#[CoversMethod(TypedOutputsTrait::class, 'getOutputValue')]
+#[CoversMethod(TypedInputsTrait::class, 'validateInputValue')]
+#[Group('tool')]
 class TypedDataStorageTest extends KernelTestBase {
 
   /**
@@ -60,8 +75,6 @@ class TypedDataStorageTest extends KernelTestBase {
    * It carries the stored value but never the stored object, so mutating
    * the result does not change the input and cannot bypass the setter's
    * guards and refinement processing.
-   *
-   * @covers ::getInputData
    */
   public function testGetInputDataIsInspectionOnly(): void {
     $tool = $this->toolManager->createInstance('numeric_input_tool');
@@ -82,8 +95,6 @@ class TypedDataStorageTest extends KernelTestBase {
    * The wrapper is detached, not a deep copy: replacing its value does
    * not change the input, but an object value is the shared instance, so
    * mutating the contained entity remains visible through the tool.
-   *
-   * @covers ::getInputData
    */
   public function testInspectionAccessorSharesContainedObjects(): void {
     $this->installEntitySchema('user');
@@ -113,8 +124,6 @@ class TypedDataStorageTest extends KernelTestBase {
 
   /**
    * Tests getInputData() for an unset input carries the default value.
-   *
-   * @covers ::getInputData
    */
   public function testGetInputDataForUnsetInputCarriesDefault(): void {
     $tool = $this->toolManager->createInstance('numeric_input_tool');
@@ -133,8 +142,6 @@ class TypedDataStorageTest extends KernelTestBase {
    * context whose reads resolved through the definition default. The
    * marker keeps the input the executable source - an explicit NULL does
    * not fall through to a configuration value.
-   *
-   * @covers ::setInputValue
    */
   public function testExplicitNullStoresValuelessMarker(): void {
     $tool = $this->toolManager->createInstance('numeric_input_tool');
@@ -165,9 +172,6 @@ class TypedDataStorageTest extends KernelTestBase {
    * A 'map' or 'list' data type on the scalar InputDefinition and
    * OutputDefinition classes must build typed data of the matching core
    * definition class (#3583018).
-   *
-   * @covers ::setInputValue
-   * @covers \Drupal\tool\TypedData\EffectiveDataDefinition::createFrom
    */
   public function testPlainStructuredDefinitions(): void {
     $tool = $this->toolManager->createInstance('plain_structure_tool');
@@ -200,9 +204,6 @@ class TypedDataStorageTest extends KernelTestBase {
    * A list property, declared as the list a multiple property converts to
    * (#3583049), must stay addressable through the map's effective
    * definition.
-   *
-   * @covers ::validateInputs
-   * @covers \Drupal\tool\TypedOutputsTrait::validateOutputs
    */
   public function testStructuredChildren(): void {
     $tool = $this->toolManager->createInstance('plain_structure_tool');
@@ -216,9 +217,6 @@ class TypedDataStorageTest extends KernelTestBase {
 
   /**
    * Tests getOutputData() and the output value resolution.
-   *
-   * @covers \Drupal\tool\TypedOutputsTrait::getOutputData
-   * @covers \Drupal\tool\TypedOutputsTrait::getOutputValue
    */
   public function testOutputDataAndValueResolution(): void {
     $tool = $this->toolManager->createInstance('numeric_input_tool');
@@ -250,8 +248,6 @@ class TypedDataStorageTest extends KernelTestBase {
    * Entity inputs are type-checked only - a value that is not a content
    * entity is one violation, an entity passes without running entity
    * validation - exactly as before typed-data storage (#3583018).
-   *
-   * @covers ::validateInputValue
    */
   public function testEntityValidationParity(): void {
     $this->installEntitySchema('user');
@@ -277,8 +273,6 @@ class TypedDataStorageTest extends KernelTestBase {
    * dynamic EntityType constraint, which the families' author-only
    * getConstraints() does not report. Only the declared-type checks run, so
    * the mismatch is the one violation reported.
-   *
-   * @covers \Drupal\tool\TypedOutputsTrait::validateOutputs
    */
   public function testEntityOutputTypeMismatch(): void {
     $this->installEntitySchema('user');
@@ -315,8 +309,6 @@ class TypedDataStorageTest extends KernelTestBase {
    * rejects an entity object older than what storage holds. Output
    * validation only runs the declared-type checks, so a stale but
    * otherwise valid entity passes.
-   *
-   * @covers \Drupal\tool\TypedOutputsTrait::validateOutputs
    */
   public function testEntityOutputSkipsEntityLevelConstraints(): void {
     $this->installEntitySchema('user');

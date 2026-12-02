@@ -19,6 +19,9 @@ use Drupal\tool\ExecutableResult;
 use Drupal\tool\FailureCategory;
 use Drupal\tool\Tool\ToolBase;
 use Drupal\tool\TypedData\InputDefinition;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\CoversMethod;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Symfony\Component\Validator\Constraint;
 
@@ -26,9 +29,20 @@ use Symfony\Component\Validator\Constraint;
  * Tests ToolBase plugin behavior.
  *
  * @group tool
- * @coversDefaultClass \Drupal\tool\Tool\ToolBase
  */
 #[RunTestsInSeparateProcesses]
+#[CoversClass(ToolBase::class)]
+#[CoversMethod(ToolBase::class, 'checkRequirements')]
+#[CoversMethod(ToolBase::class, 'execute')]
+#[CoversMethod(ToolBase::class, 'access')]
+#[CoversMethod(ToolBase::class, 'getResult')]
+#[CoversMethod(ToolBase::class, 'getResultStatus')]
+#[CoversMethod(ToolBase::class, 'getResultMessage')]
+#[CoversMethod(ToolBase::class, 'getFormattedResult')]
+#[CoversMethod(ToolBase::class, 'getOutputValue')]
+#[CoversMethod(ToolBase::class, 'getOutputValues')]
+#[CoversMethod(ToolBase::class, 'hasResult')]
+#[Group('tool')]
 class ToolBaseTest extends KernelTestBase {
 
   /**
@@ -57,8 +71,6 @@ class ToolBaseTest extends KernelTestBase {
 
   /**
    * A tool with no checkRequirements() override does not throw.
-   *
-   * @covers ::checkRequirements
    */
   public function testNoRequirementsToolDoesNotThrow(): void {
     $tool = $this->toolManager->createInstance('no_requirements_tool');
@@ -69,8 +81,6 @@ class ToolBaseTest extends KernelTestBase {
 
   /**
    * A tool overriding checkRequirements() throws the expected exception.
-   *
-   * @covers ::checkRequirements
    */
   public function testUnmetRequirementsToolThrows(): void {
     $tool = $this->toolManager->createInstance('unmet_requirements_tool');
@@ -86,9 +96,6 @@ class ToolBaseTest extends KernelTestBase {
    * add-prevention in curation UIs; execute() and access() deliberately do
    * not consult it (#3582975), so tool authors are never tempted to put
    * per-call runtime health checks into it.
-   *
-   * @covers ::execute
-   * @covers ::access
    */
   public function testUnmetRequirementsDoNotBlockExecution(): void {
     $tool = $this->toolManager->createInstance('unmet_requirements_tool');
@@ -100,11 +107,6 @@ class ToolBaseTest extends KernelTestBase {
 
   /**
    * Tests successful tool execution.
-   *
-   * @covers ::execute
-   * @covers ::getResult
-   * @covers ::getResultStatus
-   * @covers ::getResultMessage
    */
   public function testSuccessfulExecution(): void {
     $tool = $this->toolManager->createInstance('no_requirements_tool');
@@ -119,9 +121,6 @@ class ToolBaseTest extends KernelTestBase {
 
   /**
    * Tests that execute() always sets a result even when doExecute() throws.
-   *
-   * @covers ::execute
-   * @covers ::getResult
    */
   public function testExecutionWithException(): void {
     $tool = $this->toolManager->createInstance('throwing_tool');
@@ -147,10 +146,6 @@ class ToolBaseTest extends KernelTestBase {
 
   /**
    * Tests tool execution that returns a failure result.
-   *
-   * @covers ::execute
-   * @covers ::getResult
-   * @covers ::getResultStatus
    */
   public function testFailedExecution(): void {
     $tool = $this->toolManager->createInstance('failing_tool');
@@ -171,9 +166,6 @@ class ToolBaseTest extends KernelTestBase {
 
   /**
    * Tests execution with invalid input throws InvalidArgumentException.
-   *
-   * @covers ::execute
-   * @covers ::getResult
    */
   public function testExecutionWithInvalidInput(): void {
     $tool = $this->toolManager->createInstance('numeric_input_tool');
@@ -191,9 +183,6 @@ class ToolBaseTest extends KernelTestBase {
 
   /**
    * Tests execution with missing required input.
-   *
-   * @covers ::execute
-   * @covers ::getResult
    */
   public function testExecutionWithMissingRequiredInput(): void {
     $tool = $this->toolManager->createInstance('numeric_input_tool');
@@ -215,8 +204,6 @@ class ToolBaseTest extends KernelTestBase {
    * that declares an output as required and does not set it has a bug, and
    * the caller cannot fix it by changing the arguments, so the failure is
    * Runtime rather than Input.
-   *
-   * @covers ::execute
    */
   public function testExecutionWithMissingRequiredOutput(): void {
     $tool = $this->toolManager->createInstance('required_output_tool');
@@ -231,8 +218,6 @@ class ToolBaseTest extends KernelTestBase {
 
   /**
    * Tests a required output set to NULL counts as not provided.
-   *
-   * @covers ::execute
    */
   public function testExecutionWithNullRequiredOutput(): void {
     $tool = $this->toolManager->createInstance('required_output_tool');
@@ -247,8 +232,6 @@ class ToolBaseTest extends KernelTestBase {
 
   /**
    * Tests a success whose output fails its definition becomes a failure.
-   *
-   * @covers ::execute
    */
   public function testExecutionWithInvalidOutput(): void {
     $tool = $this->toolManager->createInstance('required_output_tool');
@@ -270,8 +253,6 @@ class ToolBaseTest extends KernelTestBase {
    * same list through ToolMessages::violationList(). The failure carries no
    * values, so the rejected ones are not readable as outputs either; the
    * optional link reads as its default (#3583039).
-   *
-   * @covers ::execute
    */
   public function testOutputFailureCarriesViolationsByOutput(): void {
     $modes = [
@@ -309,9 +290,6 @@ class ToolBaseTest extends KernelTestBase {
    *
    * Null means absence unless the output carries null: the key is not sent,
    * and the PHP side reads the output as its default (#3583043).
-   *
-   * @covers ::execute
-   * @covers ::getFormattedResult
    */
   public function testNullOnOptionalOutputIsLeftOutOfTheResult(): void {
     $tool = $this->toolManager->createInstance('required_output_tool');
@@ -330,8 +308,6 @@ class ToolBaseTest extends KernelTestBase {
    *
    * The exception message can carry internal detail, so the result names
    * only the exception class.
-   *
-   * @covers ::execute
    */
   public function testExecutionWithThrowingOutputValidation(): void {
     $tool = $this->toolManager->createInstance('required_output_tool');
@@ -353,8 +329,6 @@ class ToolBaseTest extends KernelTestBase {
    *
    * ExtraOutputTool covers the other side: an optional output a tool never
    * sets does not fail the execution.
-   *
-   * @covers ::execute
    */
   public function testExecutionWithCompleteOutputs(): void {
     $tool = $this->toolManager->createInstance('required_output_tool');
@@ -379,10 +353,6 @@ class ToolBaseTest extends KernelTestBase {
    * still throws there, and getOutputValues() leaves that output out. The
    * result stays the tool's own failure; a partial one is not an output
    * failure.
-   *
-   * @covers ::execute
-   * @covers ::getOutputValue
-   * @covers ::getOutputValues
    */
   public function testFailureOutputsMayBePartial(): void {
     $tool = $this->toolManager->createInstance('partial_failure_tool');
@@ -410,8 +380,6 @@ class ToolBaseTest extends KernelTestBase {
    * must not replace the tool's result with an exception that hides its
    * message (#3582942): the value is logged and left out, and the rest of
    * the failure's values are published.
-   *
-   * @covers ::execute
    */
   public function testFailureValueOfTheWrongShapeIsLeftOut(): void {
     $logger = new TestLogger();
@@ -433,8 +401,6 @@ class ToolBaseTest extends KernelTestBase {
    *
    * A rejected input fails before doExecute() runs, so that failure carries
    * no values, and the outputs the first execution set are gone.
-   *
-   * @covers ::execute
    */
   public function testFailureClearsEarlierOutputs(): void {
     $tool = $this->toolManager->createInstance('required_output_tool');
@@ -450,8 +416,6 @@ class ToolBaseTest extends KernelTestBase {
 
   /**
    * Tests access is denied when a required input is missing.
-   *
-   * @covers ::access
    */
   public function testAccessWithMissingRequiredInput(): void {
     $tool = $this->toolManager->createInstance('numeric_input_tool');
@@ -468,8 +432,6 @@ class ToolBaseTest extends KernelTestBase {
 
   /**
    * Tests access is denied when a required input is invalid.
-   *
-   * @covers ::access
    */
   public function testAccessWithInvalidRequiredInput(): void {
     $tool = $this->toolManager->createInstance('numeric_input_tool');
@@ -487,8 +449,6 @@ class ToolBaseTest extends KernelTestBase {
 
   /**
    * Tests access delegates valid input to the tool plugin.
-   *
-   * @covers ::access
    */
   public function testAccessWithValidInput(): void {
     $tool = $this->toolManager->createInstance('numeric_input_tool');
@@ -514,8 +474,6 @@ class ToolBaseTest extends KernelTestBase {
 
   /**
    * Tests that getResult() throws an exception when called before execute().
-   *
-   * @covers ::getResult
    */
   public function testGetResultBeforeExecute(): void {
     $tool = $this->toolManager->createInstance('no_requirements_tool');
@@ -528,10 +486,6 @@ class ToolBaseTest extends KernelTestBase {
 
   /**
    * Tests successful execution with valid numeric input and output values.
-   *
-   * @covers ::execute
-   * @covers ::getResult
-   * @covers ::getOutputValue
    */
   public function testExecutionWithValidInput(): void {
     $tool = $this->toolManager->createInstance('numeric_input_tool');
@@ -549,8 +503,6 @@ class ToolBaseTest extends KernelTestBase {
 
   /**
    * Tests hasResult() before and after execution.
-   *
-   * @covers ::hasResult
    */
   public function testHasResult(): void {
     $tool = $this->toolManager->createInstance('no_requirements_tool');
@@ -571,9 +523,6 @@ class ToolBaseTest extends KernelTestBase {
    *
    * Repeated getters must not re-run the output transform event pipeline,
    * but a fresh execution must produce a fresh formatted result.
-   *
-   * @covers ::getFormattedResult
-   * @covers ::execute
    */
   public function testFormattedResultMemoized(): void {
     $tool = $this->toolManager->createInstance('greeting_tool');
@@ -595,9 +544,6 @@ class ToolBaseTest extends KernelTestBase {
    * transform event with a NULL definition for undeclared keys, causing a
    * TypeError. Undeclared values must pass through untransformed, mirroring
    * the isset() filter in execute().
-   *
-   * @covers ::getFormattedResult
-   * @covers ::execute
    */
   public function testUndeclaredResultContextValuePassesThrough(): void {
     $tool = $this->toolManager->createInstance('extra_output_tool');
@@ -621,9 +567,6 @@ class ToolBaseTest extends KernelTestBase {
    * time: getOutputValues() previously threw ContextException for any
    * declared output the tool did not set, even optional ones, disagreeing
    * with getOutputs() which tolerates the same state.
-   *
-   * @covers ::getOutputValue
-   * @covers ::getOutputValues
    */
   public function testOptionalOutputSkippedByToolReadsAsNull(): void {
     $tool = $this->toolManager->createInstance('extra_output_tool');
@@ -642,8 +585,6 @@ class ToolBaseTest extends KernelTestBase {
 
   /**
    * Tests that a required output that was never set still throws.
-   *
-   * @covers ::getOutputValue
    */
   public function testRequiredUnsetOutputStillThrows(): void {
     $tool = $this->toolManager->createInstance('greeting_tool');
@@ -654,8 +595,6 @@ class ToolBaseTest extends KernelTestBase {
 
   /**
    * Tests that reading an undeclared output still throws.
-   *
-   * @covers ::getOutputValue
    */
   public function testUndeclaredOutputNameThrows(): void {
     $tool = $this->toolManager->createInstance('greeting_tool');
@@ -671,8 +610,6 @@ class ToolBaseTest extends KernelTestBase {
    * the runner: the failed result exposes the real violations, each with the
    * input's name as its property path and the reason alone as its message,
    * and the message renders through the shared formatter (#3583085).
-   *
-   * @covers ::execute
    */
   public function testExecutionFailureCarriesViolationsByInput(): void {
     $tool = $this->toolManager->createInstance('numeric_input_tool');
@@ -694,8 +631,6 @@ class ToolBaseTest extends KernelTestBase {
    * The stateful path catches the exception itself, so it must preserve
    * its plain text, carry one violation per named input, and name
    * each input from its path in the text - the same shape as the runner.
-   *
-   * @covers ::execute
    */
   public function testDoExecuteInputExceptionCarriesNamedViolations(): void {
     $tool = $this->toolManager->createInstance('named_input_exception_tool');
@@ -726,8 +661,6 @@ class ToolBaseTest extends KernelTestBase {
 
   /**
    * Tests named and unnamed plain-text exceptions retain tags and entities.
-   *
-   * @covers ::execute
    */
   public function testPlainTextInputExceptionPreservesLiteralMarkup(): void {
     foreach ([[], ['body']] as $input_names) {
@@ -767,9 +700,6 @@ class ToolBaseTest extends KernelTestBase {
    * The explicit-NULL rule in the shared resolver reports it as a violation
    * naming the input; before, execute() recorded a ContextException as a
    * runtime failure and access() threw it (#3583094).
-   *
-   * @covers ::execute
-   * @covers ::access
    */
   public function testExplicitNullRequiredInputIsAnInputFailure(): void {
     $tool = $this->toolManager->createInstance('numeric_input_tool');
@@ -796,8 +726,6 @@ class ToolBaseTest extends KernelTestBase {
    * and execute(), which reads through getExecutableValues(), honor a
    * subclass that supplies a value there. The override keeps the accessor's
    * contract: it validates the values it returns unless asked to skip.
-   *
-   * @covers ::execute
    */
   public function testExecutableValuesOverrideAppliesToValidationAndExecution(): void {
     $tool = new class(...$this->toolArguments()) extends ToolBase {

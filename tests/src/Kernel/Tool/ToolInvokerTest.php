@@ -7,15 +7,28 @@ namespace Drupal\Tests\tool\Kernel\Tool;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\tool\Event\ToolInputTransformEvent;
 use Drupal\tool\Event\ToolOutputTransformEvent;
+use Drupal\tool\Tool\ToolBase;
+use Drupal\tool\Tool\ToolManager;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\CoversMethod;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests invoker-aware input/output transformations for tools.
  *
  * @group tool
- * @coversDefaultClass \Drupal\tool\Tool\ToolBase
  */
 #[RunTestsInSeparateProcesses]
+#[CoversClass(ToolBase::class)]
+#[CoversMethod(ToolBase::class, 'setInvoker')]
+#[CoversMethod(ToolBase::class, 'getInvoker')]
+#[CoversMethod(ToolBase::class, 'hasInvoker')]
+#[CoversMethod(ToolManager::class, 'createInstance')]
+#[CoversMethod(ToolBase::class, 'setInputValue')]
+#[CoversMethod(ToolBase::class, 'getResult')]
+#[CoversMethod(ToolBase::class, 'getFormattedResult')]
+#[Group('tool')]
 class ToolInvokerTest extends KernelTestBase {
 
   /**
@@ -44,10 +57,6 @@ class ToolInvokerTest extends KernelTestBase {
 
   /**
    * Tests that setInvoker() and getInvoker() work correctly.
-   *
-   * @covers ::setInvoker
-   * @covers ::getInvoker
-   * @covers ::hasInvoker
    */
   public function testInvokerGetterSetter(): void {
     $tool = $this->toolManager->createInstance('greeting_tool');
@@ -65,8 +74,6 @@ class ToolInvokerTest extends KernelTestBase {
 
   /**
    * Tests that createInstance() with invoker argument sets it on the tool.
-   *
-   * @covers \Drupal\tool\Tool\ToolManager::createInstance
    */
   public function testCreateInstanceWithInvoker(): void {
     $tool = $this->toolManager->createInstance('greeting_tool', [], 'mcp_server');
@@ -77,8 +84,6 @@ class ToolInvokerTest extends KernelTestBase {
 
   /**
    * Tests that createInstance() without invoker leaves it NULL.
-   *
-   * @covers \Drupal\tool\Tool\ToolManager::createInstance
    */
   public function testCreateInstanceWithoutInvoker(): void {
     $tool = $this->toolManager->createInstance('greeting_tool');
@@ -89,8 +94,6 @@ class ToolInvokerTest extends KernelTestBase {
 
   /**
    * Tests that ToolInputTransformEvent is dispatched on setInputValue().
-   *
-   * @covers ::setInputValue
    */
   public function testInputTransformEventDispatched(): void {
     $dispatched = [];
@@ -120,8 +123,6 @@ class ToolInvokerTest extends KernelTestBase {
 
   /**
    * Tests that ToolInputTransformEvent allows value transformation.
-   *
-   * @covers ::setInputValue
    */
   public function testInputTransformEventTransformsValue(): void {
     // Register a subscriber that transforms the value.
@@ -150,8 +151,6 @@ class ToolInvokerTest extends KernelTestBase {
    *
    * The event still dispatches but invoker is NULL, so conditional
    * subscribers can skip transformation.
-   *
-   * @covers ::setInputValue
    */
   public function testInputTransformEventWithoutInvoker(): void {
     $dispatched = [];
@@ -179,8 +178,6 @@ class ToolInvokerTest extends KernelTestBase {
 
   /**
    * Tests that getResult() returns raw untransformed result.
-   *
-   * @covers ::getResult
    */
   public function testGetResultReturnsRawResult(): void {
     // Register a subscriber that would transform output.
@@ -202,8 +199,6 @@ class ToolInvokerTest extends KernelTestBase {
 
   /**
    * Tests that getFormattedResult() dispatches per-output transform events.
-   *
-   * @covers ::getFormattedResult
    */
   public function testFormattedResultPerOutputTransform(): void {
     $dispatched = [];
@@ -239,8 +234,6 @@ class ToolInvokerTest extends KernelTestBase {
 
   /**
    * Tests getFormattedResult() without invoker still works.
-   *
-   * @covers ::getFormattedResult
    */
   public function testFormattedResultWithoutInvoker(): void {
     $tool = $this->toolManager->createInstance('greeting_tool');
@@ -257,8 +250,6 @@ class ToolInvokerTest extends KernelTestBase {
 
   /**
    * Tests getFormattedResult() throws before execute.
-   *
-   * @covers ::getFormattedResult
    */
   public function testFormattedResultBeforeExecuteThrows(): void {
     $tool = $this->toolManager->createInstance('greeting_tool', [], 'ai_agents');
@@ -269,8 +260,6 @@ class ToolInvokerTest extends KernelTestBase {
 
   /**
    * Tests multiple output values are each transformed individually.
-   *
-   * @covers ::getFormattedResult
    */
   public function testMultipleOutputValuesTransformed(): void {
     $transformed = [];
@@ -296,8 +285,6 @@ class ToolInvokerTest extends KernelTestBase {
 
   /**
    * Tests that messages added during output transform are appended to result.
-   *
-   * @covers ::getFormattedResult
    */
   public function testOutputTransformMessagesAggregated(): void {
     $this->container->get('event_dispatcher')->addListener(
@@ -327,8 +314,6 @@ class ToolInvokerTest extends KernelTestBase {
 
   /**
    * Tests that no messages results in original message unchanged.
-   *
-   * @covers ::getFormattedResult
    */
   public function testNoMessagesKeepsOriginalMessage(): void {
     $tool = $this->toolManager->createInstance('greeting_tool', [], 'ai_agents');

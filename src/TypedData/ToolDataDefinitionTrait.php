@@ -2,6 +2,8 @@
 
 namespace Drupal\tool\TypedData;
 
+use Symfony\Component\Validator\Constraints\Choice;
+
 /**
  * Carries the value semantics shared by the definition families.
  *
@@ -58,8 +60,34 @@ trait ToolDataDefinitionTrait {
     $this->isMultiple = $multiple;
     $this->defaultValue = $default_value;
     foreach ($constraints as $constraint_name => $options) {
-      $this->addConstraint($constraint_name, $options);
+      // Drupal 12 types addConstraint() options as ?array.
+      $this->addConstraint($constraint_name, self::constraintOptions($options));
     }
+  }
+
+  /**
+   * Turns a Choice object into the options array that builds it again.
+   *
+   * Core builds constraints from options arrays only. Validating a Choice
+   * object throws a TypeError.
+   *
+   * @param mixed $options
+   *   The constraint options as given.
+   *
+   * @return mixed
+   *   The options of a Choice object that differ from a default Choice, or
+   *   the given options unchanged.
+   */
+  private static function constraintOptions(mixed $options): mixed {
+    if (!$options instanceof Choice) {
+      return $options;
+    }
+    $defaults = get_object_vars(new Choice());
+    return array_filter(
+      get_object_vars($options),
+      static fn (mixed $value, string $name): bool => !array_key_exists($name, $defaults) || $defaults[$name] !== $value,
+      ARRAY_FILTER_USE_BOTH,
+    );
   }
 
   /**
@@ -115,9 +143,11 @@ trait ToolDataDefinitionTrait {
    * merge would change what every tool advertises. The defaults still
    * apply to validation: EffectiveDataDefinition rebuilds a definition
    * that merges them.
+   *
+   * A Choice object added after construction is returned as its options.
    */
   public function getConstraints() {
-    return $this->definition['constraints'] ?? [];
+    return array_map(self::constraintOptions(...), $this->definition['constraints'] ?? []);
   }
 
 }

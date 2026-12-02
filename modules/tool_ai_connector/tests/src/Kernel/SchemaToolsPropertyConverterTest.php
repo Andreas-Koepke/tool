@@ -6,16 +6,18 @@ namespace Drupal\Tests\tool_ai_connector\Kernel;
 
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\tool_ai_connector\SchemaToolsPropertyConverter;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests JSON schema conversion to AI tool properties.
  *
  * @group tool_ai_connector
- *
- * @covers \Drupal\tool_ai_connector\SchemaToolsPropertyConverter
  */
 #[RunTestsInSeparateProcesses]
+#[CoversClass(SchemaToolsPropertyConverter::class)]
+#[Group('tool_ai_connector')]
 final class SchemaToolsPropertyConverterTest extends KernelTestBase {
 
   /**

@@ -8,6 +8,8 @@ use Drupal\Component\Render\PlainTextOutput;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Tests\UnitTestCase;
 use Drupal\tool\Exception\InputException;
+use PHPUnit\Framework\Attributes\CoversMethod;
+use PHPUnit\Framework\Attributes\Group;
 use Symfony\Component\Validator\ConstraintViolation;
 use Symfony\Component\Validator\ConstraintViolationList;
 
@@ -16,14 +18,15 @@ use Symfony\Component\Validator\ConstraintViolationList;
  *
  * @group tool
  */
+#[CoversMethod(InputException::class, '__construct')]
+#[CoversMethod(InputException::class, 'getViolations')]
+#[CoversMethod(InputException::class, 'getInputNames')]
+#[CoversMethod(InputException::class, 'fromViolations')]
+#[Group('tool')]
 class InputExceptionTest extends UnitTestCase {
 
   /**
    * Tests a named exception carries one violation per input, same reason.
-   *
-   * @covers \Drupal\tool\Exception\InputException::__construct
-   * @covers \Drupal\tool\Exception\InputException::getViolations
-   * @covers \Drupal\tool\Exception\InputException::getInputNames
    */
   public function testNamesItsInputs(): void {
     $exception = new InputException("The 'end' must follow the start.", inputNames: ['start', 'end']);
@@ -42,8 +45,6 @@ class InputExceptionTest extends UnitTestCase {
 
   /**
    * Tests the violations validation produced travel as they are.
-   *
-   * @covers \Drupal\tool\Exception\InputException::fromViolations
    */
   public function testFromViolationsCarriesTheList(): void {
     $violations = new ConstraintViolationList([
@@ -66,8 +67,6 @@ class InputExceptionTest extends UnitTestCase {
 
   /**
    * Tests literal tags and entities in plain-text reasons are preserved.
-   *
-   * @covers \Drupal\tool\Exception\InputException::__construct
    */
   public function testPlainTextMessageIsUnchanged(): void {
     $message = 'Use "<p>" and "&lt;p&gt;", not an empty string.';
@@ -76,8 +75,6 @@ class InputExceptionTest extends UnitTestCase {
 
   /**
    * Tests explicit markup is decoded once, including escaped placeholders.
-   *
-   * @covers \Drupal\tool\Exception\InputException::__construct
    */
   public function testMarkupMessageBecomesPlainText(): void {
     $message = new TranslatableMarkup('Use <em>@value</em>.', ['@value' => '<p> &lt;p&gt;'], [], $this->getStringTranslationStub());

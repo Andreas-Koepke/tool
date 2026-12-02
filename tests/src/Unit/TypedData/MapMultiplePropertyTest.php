@@ -5,22 +5,32 @@ declare(strict_types=1);
 namespace Drupal\Tests\tool\Unit\TypedData;
 
 use Drupal\Core\DependencyInjection\ContainerBuilder;
+use Drupal\Tests\tool\Traits\ExpectTriggeredDeprecationTrait;
 use Drupal\Tests\UnitTestCase;
 use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\TypedData\ListInputDefinition;
 use Drupal\tool\TypedData\ListOutputDefinition;
+use Drupal\tool\TypedData\MapDefinitionBase;
 use Drupal\tool\TypedData\MapInputDefinition;
 use Drupal\tool\TypedData\MapOutputDefinition;
 use Drupal\tool\TypedData\OutputDefinition;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\CoversMethod;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 
 /**
  * Tests a map converts a multiple property to a list (#3583049).
  *
  * @group tool
- * @coversDefaultClass \Drupal\tool\TypedData\MapDefinitionBase
  */
+#[CoversClass(MapDefinitionBase::class)]
+#[CoversMethod(MapDefinitionBase::class, 'setPropertyDefinitions')]
+#[CoversMethod(MapDefinitionBase::class, '__clone')]
+#[Group('tool')]
 class MapMultiplePropertyTest extends UnitTestCase {
+
+  use ExpectTriggeredDeprecationTrait;
 
   /**
    * {@inheritdoc}
@@ -38,12 +48,12 @@ class MapMultiplePropertyTest extends UnitTestCase {
    * The property converts the way a multiple input does, through
    * ListInputDefinition::fromMultiple(); every other property is kept.
    *
-   * @covers ::setPropertyDefinitions
    * @group legacy
    */
   #[IgnoreDeprecations]
+  #[Group('legacy')]
   public function testInputMapConvertsMultipleProperty(): void {
-    $this->expectDeprecation("Declaring the 'tags' property with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListInputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049");
+    $this->expectTriggeredDeprecation("Declaring the 'tags' property with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListInputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049");
     $name = new InputDefinition('string', 'Name', 'N.');
     $map = new MapInputDefinition('Profile', 'P.', property_definitions: [
       'name' => $name,
@@ -76,12 +86,12 @@ class MapMultiplePropertyTest extends UnitTestCase {
    * The property converts the way a multiple output does, through
    * ListOutputDefinition::fromMultiple().
    *
-   * @covers ::setPropertyDefinitions
    * @group legacy
    */
   #[IgnoreDeprecations]
+  #[Group('legacy')]
   public function testOutputMapConvertsMultipleProperty(): void {
-    $this->expectDeprecation("Declaring the 'tags' property with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListOutputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049");
+    $this->expectTriggeredDeprecation("Declaring the 'tags' property with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListOutputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049");
     $map = new MapOutputDefinition('Stats', 'S.', property_definitions: [
       'tags' => new OutputDefinition('string', 'Tags', 'T.', required: FALSE, multiple: TRUE, constraints: [
         'Count' => ['max' => 3],
@@ -105,14 +115,15 @@ class MapMultiplePropertyTest extends UnitTestCase {
    * cloning the map, alone or inside the list a multiple map converts to,
    * converts nothing and triggers no further deprecation. A list declared
    * as a list is never converted, even when marked multiple.
-   *
-   * @covers ::setPropertyDefinitions
-   * @covers ::__clone
    */
   public function testConvertsOnce(): void {
     $deprecations = [];
     set_error_handler(static function (int $level, string $message) use (&$deprecations): bool {
-      $deprecations[] = $message;
+      // Count the conversion's own deprecation only. Drupal 12 also reports
+      // core methods that might add a return type when a class loads.
+      if (str_contains($message, 'with multiple: TRUE is deprecated')) {
+        $deprecations[] = $message;
+      }
       return TRUE;
     }, E_USER_DEPRECATED);
     try {

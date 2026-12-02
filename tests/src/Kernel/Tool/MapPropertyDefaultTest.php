@@ -5,7 +5,11 @@ declare(strict_types=1);
 namespace Drupal\Tests\tool\Kernel\Tool;
 
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\tool\TypedInputsTrait;
+use PHPUnit\Framework\Attributes\CoversMethod;
+use PHPUnit\Framework\Attributes\CoversTrait;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
@@ -16,9 +20,11 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
  * for a top-level input (#3583135).
  *
  * @group tool
- * @coversDefaultClass \Drupal\tool\TypedInputsTrait
  */
 #[RunTestsInSeparateProcesses]
+#[CoversTrait(TypedInputsTrait::class)]
+#[CoversMethod(TypedInputsTrait::class, 'getExecutableValue')]
+#[Group('tool')]
 class MapPropertyDefaultTest extends KernelTestBase {
 
   /**
@@ -40,7 +46,6 @@ class MapPropertyDefaultTest extends KernelTestBase {
    * @param array<string, mixed> $expected
    *   The executable values the tool must receive.
    *
-   * @covers ::getExecutableValue
    * @dataProvider providerReceivedValues
    */
   #[DataProvider('providerReceivedValues')]
@@ -127,8 +132,6 @@ class MapPropertyDefaultTest extends KernelTestBase {
 
   /**
    * Tests that a configured map value receives its property defaults.
-   *
-   * @covers ::getExecutableValue
    */
   public function testConfiguredValueGetsPropertyDefaults(): void {
     $tool = $this->container->get('plugin.manager.tool')->createInstance('map_property_default_tool');
@@ -148,8 +151,6 @@ class MapPropertyDefaultTest extends KernelTestBase {
    *
    * The default of a required property is left out: filling it would hide
    * a value the caller had to send.
-   *
-   * @covers ::getExecutableValue
    */
   public function testAbsentRequiredPropertyIsReported(): void {
     $tool = $this->container->get('plugin.manager.tool')->createInstance('map_property_default_tool');

@@ -8,6 +8,7 @@ use Drupal\Core\DependencyInjection\ContainerBuilder;
 use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\Plugin\Context\EntityContextDefinition;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\Tests\tool\Traits\ExpectTriggeredDeprecationTrait;
 use Drupal\Tests\UnitTestCase;
 use Drupal\tool\Tool\ToolDefinition;
 use Drupal\tool\TypedData\EntityInputDefinition;
@@ -15,10 +16,13 @@ use Drupal\tool\TypedData\EntityOutputDefinition;
 use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\TypedData\ListInputDefinition;
 use Drupal\tool\TypedData\ListOutputDefinition;
+use Drupal\tool\TypedData\MapDefinitionBase;
 use Drupal\tool\TypedData\MapInputDefinition;
 use Drupal\tool\TypedData\MapOutputDefinition;
 use Drupal\tool\TypedData\OutputDefinition;
 use Drupal\tool\TypedData\OutputDefinitionInterface;
+use PHPUnit\Framework\Attributes\CoversMethod;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 
 /**
@@ -26,7 +30,22 @@ use PHPUnit\Framework\Attributes\IgnoreDeprecations;
  *
  * @group tool
  */
+#[CoversMethod(OutputDefinition::class, 'create')]
+#[CoversMethod(EntityOutputDefinition::class, 'create')]
+#[CoversMethod(MapOutputDefinition::class, 'create')]
+#[CoversMethod(ListOutputDefinition::class, 'create')]
+#[CoversMethod(OutputDefinition::class, '__construct')]
+#[CoversMethod(MapOutputDefinition::class, '__construct')]
+#[CoversMethod(MapOutputDefinition::class, 'setPropertyDefinitions')]
+#[CoversMethod(MapDefinitionBase::class, 'setPropertyDefinition')]
+#[CoversMethod(ListOutputDefinition::class, 'setItemDefinition')]
+#[CoversMethod(ListOutputDefinition::class, 'getItemDefinition')]
+#[CoversMethod(ToolDefinition::class, '__construct')]
+#[CoversMethod(OutputDefinition::class, 'fromContextDefinition')]
+#[Group('tool')]
 class OutputDefinitionCreateTest extends UnitTestCase {
+
+  use ExpectTriggeredDeprecationTrait;
 
   /**
    * {@inheritdoc}
@@ -40,8 +59,6 @@ class OutputDefinitionCreateTest extends UnitTestCase {
 
   /**
    * Tests creating a scalar output definition.
-   *
-   * @covers \Drupal\tool\TypedData\OutputDefinition::create
    */
   public function testCreateScalar(): void {
     $definition = OutputDefinition::create('string');
@@ -51,8 +68,6 @@ class OutputDefinitionCreateTest extends UnitTestCase {
 
   /**
    * Tests the entity branch returns an output definition.
-   *
-   * @covers \Drupal\tool\TypedData\OutputDefinition::create
    */
   public function testCreateEntityReturnsOutputDefinition(): void {
     $definition = OutputDefinition::create('entity:node');
@@ -63,8 +78,6 @@ class OutputDefinitionCreateTest extends UnitTestCase {
 
   /**
    * Tests the entity factory accepts both prefixed and bare forms.
-   *
-   * @covers \Drupal\tool\TypedData\EntityOutputDefinition::create
    */
   public function testEntityCreateNormalizesPrefix(): void {
     $this->assertSame('entity:node', EntityOutputDefinition::create('node')->getDataType());
@@ -73,9 +86,6 @@ class OutputDefinitionCreateTest extends UnitTestCase {
 
   /**
    * Tests the structured definition factories construct their own class.
-   *
-   * @covers \Drupal\tool\TypedData\MapOutputDefinition::create
-   * @covers \Drupal\tool\TypedData\ListOutputDefinition::create
    */
   public function testStructuredCreateFactories(): void {
     $map = MapOutputDefinition::create();
@@ -89,8 +99,6 @@ class OutputDefinitionCreateTest extends UnitTestCase {
 
   /**
    * Tests the constructor argument order matches InputDefinition.
-   *
-   * @covers \Drupal\tool\TypedData\OutputDefinition::__construct
    */
   public function testConstructorMirrorsInputDefinition(): void {
     $definition = new OutputDefinition('integer', 'Count', 'How many.', FALSE, TRUE, 3, ['Range' => ['min' => 0]]);
@@ -105,8 +113,6 @@ class OutputDefinitionCreateTest extends UnitTestCase {
 
   /**
    * Tests map properties must be output definitions.
-   *
-   * @covers \Drupal\tool\TypedData\MapOutputDefinition::__construct
    */
   public function testMapRejectsCoreProperty(): void {
     $this->expectException(\InvalidArgumentException::class);
@@ -117,8 +123,6 @@ class OutputDefinitionCreateTest extends UnitTestCase {
 
   /**
    * Tests the map setter enforces the same boundary as its constructor.
-   *
-   * @covers \Drupal\tool\TypedData\MapOutputDefinition::setPropertyDefinitions
    */
   public function testMapSetterRejectsCoreProperty(): void {
     $this->expectException(\InvalidArgumentException::class);
@@ -129,8 +133,6 @@ class OutputDefinitionCreateTest extends UnitTestCase {
 
   /**
    * Tests the single-property setter enforces the same boundary.
-   *
-   * @covers \Drupal\tool\TypedData\MapDefinitionBase::setPropertyDefinition
    */
   public function testMapPropertySetterRejectsInputProperty(): void {
     $this->expectException(\InvalidArgumentException::class);
@@ -140,8 +142,6 @@ class OutputDefinitionCreateTest extends UnitTestCase {
 
   /**
    * Tests the list setter enforces the same boundary as its constructor.
-   *
-   * @covers \Drupal\tool\TypedData\ListOutputDefinition::setItemDefinition
    */
   public function testListSetterRejectsCoreItem(): void {
     $this->expectException(\TypeError::class);
@@ -150,8 +150,6 @@ class OutputDefinitionCreateTest extends UnitTestCase {
 
   /**
    * Tests a list without an item definition still yields an output item.
-   *
-   * @covers \Drupal\tool\TypedData\ListOutputDefinition::getItemDefinition
    */
   public function testListDefaultItemIsOutputDefinition(): void {
     $item = (new ListOutputDefinition('Tags', 'Tags.'))->getItemDefinition();
@@ -165,13 +163,12 @@ class OutputDefinitionCreateTest extends UnitTestCase {
    * A multiple core output becomes a list output of its data type
    * (#3583049).
    *
-   * @covers \Drupal\tool\Tool\ToolDefinition::__construct
-   * @covers \Drupal\tool\TypedData\OutputDefinition::fromContextDefinition
    * @group legacy
    */
   #[IgnoreDeprecations]
+  #[Group('legacy')]
   public function testToolDefinitionBridgesCoreOutput(): void {
-    $this->expectDeprecation("Declaring the 'message' output with Drupal\\Core\\Plugin\\Context\\ContextDefinition is deprecated in tool:1.0.0-beta9 and is removed from tool:1.0.0-rc1. Use an OutputDefinitionInterface class instead. See https://git.drupalcode.org/project/tool/-/work_items/3583050");
+    $this->expectTriggeredDeprecation("Declaring the 'message' output with Drupal\\Core\\Plugin\\Context\\ContextDefinition is deprecated in tool:1.0.0-beta9 and is removed from tool:1.0.0-rc1. Use an OutputDefinitionInterface class instead. See https://git.drupalcode.org/project/tool/-/work_items/3583050");
     $definition = new ToolDefinition([
       'id' => 'test',
       'output_definitions' => [
@@ -199,8 +196,6 @@ class OutputDefinitionCreateTest extends UnitTestCase {
    * own, as the normalizer describes the item of a multiple definition. The
    * bridge converts the way a tool definition converts a multiple output,
    * so the list is marked as converted.
-   *
-   * @covers \Drupal\tool\TypedData\OutputDefinition::fromContextDefinition
    */
   public function testBridgeConvertsMultipleToList(): void {
     $core = new ContextDefinition('string', 'Tags', required: FALSE, multiple: TRUE, description: 'The tags.', default_value: ['north'], constraints: [
@@ -247,8 +242,6 @@ class OutputDefinitionCreateTest extends UnitTestCase {
 
   /**
    * Tests the bridge keeps an existing description and constraints.
-   *
-   * @covers \Drupal\tool\TypedData\OutputDefinition::fromContextDefinition
    */
   public function testBridgeKeepsDescriptionAndConstraints(): void {
     $core = new ContextDefinition('integer', 'Count', description: 'How many.', default_value: 3, constraints: ['Range' => ['min' => 0]]);
@@ -260,8 +253,6 @@ class OutputDefinitionCreateTest extends UnitTestCase {
 
   /**
    * Tests the bridge falls back to the output name when the label is empty.
-   *
-   * @covers \Drupal\tool\TypedData\OutputDefinition::fromContextDefinition
    */
   public function testBridgeUsesNameWithoutLabel(): void {
     $output = OutputDefinition::fromContextDefinition(new ContextDefinition('string'), 'result');
@@ -271,8 +262,6 @@ class OutputDefinitionCreateTest extends UnitTestCase {
 
   /**
    * Tests the synthesized description does not HTML-escape the label.
-   *
-   * @covers \Drupal\tool\TypedData\OutputDefinition::fromContextDefinition
    */
   public function testBridgeSynthesizedDescriptionIsNotEscaped(): void {
     $output = OutputDefinition::fromContextDefinition(new ContextDefinition('string', "Node's title & summary"), 'summary');
@@ -284,8 +273,6 @@ class OutputDefinitionCreateTest extends UnitTestCase {
 
   /**
    * Tests the bridge returns an output definition unchanged.
-   *
-   * @covers \Drupal\tool\TypedData\OutputDefinition::fromContextDefinition
    */
   public function testBridgePassesOutputDefinitionThrough(): void {
     $output = new OutputDefinition('string', 'Message', 'The message.');
@@ -294,8 +281,6 @@ class OutputDefinitionCreateTest extends UnitTestCase {
 
   /**
    * Tests the bridge converts entity definitions to the entity output class.
-   *
-   * @covers \Drupal\tool\TypedData\OutputDefinition::fromContextDefinition
    */
   public function testBridgeConvertsEntity(): void {
     $core = new EntityContextDefinition('node', new TranslatableMarkup('Node'), constraints: ['Bundle' => ['article']]);
@@ -311,8 +296,6 @@ class OutputDefinitionCreateTest extends UnitTestCase {
    *
    * The bridge matches definitions by their typed-data parents, so a map
    * output declared with MapInputDefinition keeps its properties.
-   *
-   * @covers \Drupal\tool\TypedData\OutputDefinition::fromContextDefinition
    */
   public function testBridgeConvertsInputFamily(): void {
     $map = new MapInputDefinition('Report', 'R.', property_definitions: [

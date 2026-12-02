@@ -6,20 +6,23 @@ namespace Drupal\Tests\tool\Unit\Plugin\Validation\Constraint;
 
 use Drupal\Tests\UnitTestCase;
 use Drupal\tool\Plugin\Validation\Constraint\MediaTypeConstraint;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\CoversMethod;
+use PHPUnit\Framework\Attributes\Group;
 use Symfony\Component\Validator\Exception\MissingOptionsException;
 
 /**
  * Tests constructing the MediaType constraint.
  *
  * @group tool
- * @coversDefaultClass \Drupal\tool\Plugin\Validation\Constraint\MediaTypeConstraint
  */
+#[CoversClass(MediaTypeConstraint::class)]
+#[CoversMethod(MediaTypeConstraint::class, '__construct')]
+#[Group('tool')]
 class MediaTypeConstraintTest extends UnitTestCase {
 
   /**
    * Tests the named argument that Drupal 11 passes.
-   *
-   * @covers ::__construct
    */
   public function testNamedArgument(): void {
     $this->assertSame('text/html', (new MediaTypeConstraint(type: 'text/html'))->type);
@@ -27,8 +30,6 @@ class MediaTypeConstraintTest extends UnitTestCase {
 
   /**
    * Tests the options array that Drupal 10 passes positionally.
-   *
-   * @covers ::__construct
    */
   public function testOptionsArray(): void {
     $this->assertSame('text/html', (new MediaTypeConstraint(['type' => 'text/html']))->type);
@@ -36,8 +37,6 @@ class MediaTypeConstraintTest extends UnitTestCase {
 
   /**
    * Tests that a missing type is rejected.
-   *
-   * @covers ::__construct
    */
   public function testMissingTypeIsRejected(): void {
     $this->expectException(MissingOptionsException::class);

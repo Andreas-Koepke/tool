@@ -6,20 +6,24 @@ namespace Drupal\Tests\tool\Kernel\Tool;
 
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\tool\Event\ToolInputTransformEvent;
+use Drupal\tool\FailureCategory;
+use Drupal\tool\Tool\ToolInterface;
 use Drupal\tool\TypedData\InputDefinition;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Symfony\Component\Validator\Constraints\Choice;
 
 /**
  * Tests a Choice constraint object whose choices come from a callback.
  *
- * Code that adds constraints in hook_tool_info_alter() can pass a Choice
- * object instead of an options array.
+ * A definition constructor takes a Choice object in place of an options
+ * array. On Drupal 12, addConstraint() takes options arrays only.
  *
  * @group tool
  */
 #[RunTestsInSeparateProcesses]
+#[Group('tool')]
 class ChoiceConstraintObjectTest extends KernelTestBase {
 
   /**
@@ -66,6 +70,55 @@ class ChoiceConstraintObjectTest extends KernelTestBase {
   }
 
   /**
+   * A single input, and a multiple one whose item carries the constraint.
+   */
+  public static function declarationProvider(): \Generator {
+    yield 'Choice, single' => ['Choice', FALSE];
+    yield 'AllowedValues, multiple' => ['AllowedValues', TRUE];
+  }
+
+  /**
+   * Tests that validation and execution apply the callback's choices.
+   *
+   * @dataProvider declarationProvider
+   */
+  #[DataProvider('declarationProvider')]
+  public function testValidationAndExecutionUseCallbackChoices(string $constraint_name, bool $multiple): void {
+    $tool = $this->createToolWithGenre($constraint_name, $multiple);
+    $tool->setInputValue('genre', $multiple ? ['Jazz', 'Rock'] : 'Jazz');
+    $violations = $tool->validateInputs();
+    $this->assertCount(0, $violations, (string) $violations);
+    $tool->execute();
+    $this->assertTrue($tool->getResult()->isSuccess(), (string) $tool->getResultMessage());
+
+    $tool = $this->createToolWithGenre($constraint_name, $multiple);
+    $tool->setInputValue('genre', $multiple ? ['Jazz', 'Polka'] : 'Polka');
+    $violations = $tool->validateInputs();
+    $this->assertCount(1, $violations, (string) $violations);
+    $this->assertSame($multiple ? 'genre.1' : 'genre', $violations->get(0)->getPropertyPath());
+    $this->assertInstanceOf(Choice::class, $violations->get(0)->getConstraint());
+    $tool->execute();
+    $this->assertSame(FailureCategory::Input, $tool->getResult()->getFailureCategory());
+  }
+
+  /**
+   * Creates a tool that also takes a genre input.
+   *
+   * @param string $constraint_name
+   *   The name the Choice object is declared under.
+   * @param bool $multiple
+   *   Whether the genre input takes several values.
+   */
+  private function createToolWithGenre(string $constraint_name, bool $multiple): ToolInterface {
+    $tool = $this->container->get('plugin.manager.tool')->createInstance('plain_structure_tool');
+    $this->assertInstanceOf(ToolInterface::class, $tool);
+    $tool->setInputDefinitions($tool->getInputDefinitions() + [
+      'genre' => $this->genreDefinition($constraint_name, $multiple),
+    ]);
+    return $tool;
+  }
+
+  /**
    * The genres an album can be tagged with.
    *
    * @return list<string>
@@ -78,8 +131,8 @@ class ChoiceConstraintObjectTest extends KernelTestBase {
   /**
    * Builds a genre input with a Choice object under the given name.
    */
-  private function genreDefinition(string $constraint_name): InputDefinition {
-    return new InputDefinition('string', 'Genre', 'The album genre.', TRUE, FALSE, NULL, [
+  private function genreDefinition(string $constraint_name, bool $multiple = FALSE): InputDefinition {
+    return new InputDefinition('string', 'Genre', 'The album genre.', TRUE, $multiple, NULL, [
       $constraint_name => new Choice(callback: [self::class, 'genres']),
     ]);
   }

@@ -8,15 +8,26 @@ use Drupal\KernelTests\KernelTestBase;
 use Drupal\tool\Handle\HandleNotFoundException;
 use Drupal\tool\Handle\InvalidHandleException;
 use Drupal\tool\Handle\ToolHandleStore;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\CoversMethod;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests the ToolHandleStore service.
  *
  * @group tool
- * @coversDefaultClass \Drupal\tool\Handle\ToolHandleStore
  */
 #[RunTestsInSeparateProcesses]
+#[CoversClass(ToolHandleStore::class)]
+#[CoversMethod(ToolHandleStore::class, 'store')]
+#[CoversMethod(ToolHandleStore::class, 'resolve')]
+#[CoversMethod(ToolHandleStore::class, 'delete')]
+#[CoversMethod(ToolHandleStore::class, 'has')]
+#[CoversMethod(ToolHandleStore::class, 'isHandle')]
+#[CoversMethod(ToolHandleStore::class, 'hasHandlePrefix')]
+#[CoversMethod(ToolHandleStore::class, 'handleToKey')]
+#[Group('tool')]
 class ToolHandleStoreTest extends KernelTestBase {
 
   /**
@@ -49,9 +60,6 @@ class ToolHandleStoreTest extends KernelTestBase {
 
   /**
    * Tests storing and resolving a value.
-   *
-   * @covers ::store
-   * @covers ::resolve
    */
   public function testStoreAndResolve(): void {
     $value = ['foo' => 'bar', 'nested' => [1, 2, 3]];
@@ -66,8 +74,6 @@ class ToolHandleStoreTest extends KernelTestBase {
 
   /**
    * Tests that handles have the correct prefix.
-   *
-   * @covers ::store
    */
   public function testHandlePrefix(): void {
     $handle = $this->handleStore->store('test');
@@ -76,9 +82,6 @@ class ToolHandleStoreTest extends KernelTestBase {
 
   /**
    * Tests updating a value at an existing handle.
-   *
-   * @covers ::store
-   * @covers ::resolve
    */
   public function testUpdateExistingHandle(): void {
     $handle = $this->handleStore->store('original');
@@ -92,9 +95,6 @@ class ToolHandleStoreTest extends KernelTestBase {
 
   /**
    * Tests the same object keeps its handle during the request.
-   *
-   * @covers ::store
-   * @covers ::resolve
    */
   public function testStoreReusesHandleForSameObject(): void {
     $object = new \stdClass();
@@ -111,9 +111,6 @@ class ToolHandleStoreTest extends KernelTestBase {
 
   /**
    * Tests resolved objects keep their original handle.
-   *
-   * @covers ::store
-   * @covers ::resolve
    */
   public function testResolveAssociatesObjectWithHandle(): void {
     $object = new \stdClass();
@@ -131,9 +128,6 @@ class ToolHandleStoreTest extends KernelTestBase {
 
   /**
    * Tests deleted handles are no longer reused for associated objects.
-   *
-   * @covers ::store
-   * @covers ::delete
    */
   public function testDeleteRemovesObjectHandleAssociation(): void {
     $object = new \stdClass();
@@ -147,8 +141,6 @@ class ToolHandleStoreTest extends KernelTestBase {
 
   /**
    * Tests has() method.
-   *
-   * @covers ::has
    */
   public function testHas(): void {
     $handle = $this->handleStore->store('value');
@@ -158,8 +150,6 @@ class ToolHandleStoreTest extends KernelTestBase {
 
   /**
    * Tests delete() method.
-   *
-   * @covers ::delete
    */
   public function testDelete(): void {
     $handle = $this->handleStore->store('value');
@@ -173,9 +163,6 @@ class ToolHandleStoreTest extends KernelTestBase {
 
   /**
    * Tests isHandle() method.
-   *
-   * @covers ::isHandle
-   * @covers ::hasHandlePrefix
    */
   public function testIsHandle(): void {
     $handle = $this->handleStore->store('value');
@@ -192,9 +179,6 @@ class ToolHandleStoreTest extends KernelTestBase {
 
   /**
    * Tests storing different value types.
-   *
-   * @covers ::store
-   * @covers ::resolve
    */
   public function testStoreVariousTypes(): void {
     // String.
@@ -218,8 +202,6 @@ class ToolHandleStoreTest extends KernelTestBase {
 
   /**
    * Tests that each store call generates a unique handle.
-   *
-   * @covers ::store
    */
   public function testUniqueHandles(): void {
     $handle1 = $this->handleStore->store('a');
@@ -233,8 +215,6 @@ class ToolHandleStoreTest extends KernelTestBase {
 
   /**
    * Tests storing NULL is prohibited.
-   *
-   * @covers ::store
    */
   public function testStoreRejectsNull(): void {
     $this->expectException(\InvalidArgumentException::class);
@@ -244,8 +224,6 @@ class ToolHandleStoreTest extends KernelTestBase {
 
   /**
    * Tests caller-supplied handles must be valid handles.
-   *
-   * @covers ::store
    */
   public function testStoreRejectsInvalidCallerSuppliedHandle(): void {
     $this->expectException(InvalidHandleException::class);
@@ -254,9 +232,6 @@ class ToolHandleStoreTest extends KernelTestBase {
 
   /**
    * Tests handles with malformed IDs are rejected.
-   *
-   * @covers ::store
-   * @covers ::isHandle
    */
   public function testStoreRejectsMalformedCallerSuppliedHandle(): void {
     $this->expectException(InvalidHandleException::class);
@@ -265,9 +240,6 @@ class ToolHandleStoreTest extends KernelTestBase {
 
   /**
    * Tests only the leading handle prefix is treated as the storage prefix.
-   *
-   * @covers ::store
-   * @covers ::handleToKey
    */
   public function testStoreRejectsHandleContainingAdditionalPrefix(): void {
     $this->expectException(InvalidHandleException::class);
@@ -276,8 +248,6 @@ class ToolHandleStoreTest extends KernelTestBase {
 
   /**
    * Tests resolving a nonexistent handle throws.
-   *
-   * @covers ::resolve
    */
   public function testResolveNonexistent(): void {
     $this->expectException(HandleNotFoundException::class);
@@ -286,9 +256,6 @@ class ToolHandleStoreTest extends KernelTestBase {
 
   /**
    * Tests malformed handles are rejected by public APIs.
-   *
-   * @covers ::resolve
-   * @covers ::handleToKey
    */
   public function testResolveMalformedHandle(): void {
     $this->expectException(InvalidHandleException::class);

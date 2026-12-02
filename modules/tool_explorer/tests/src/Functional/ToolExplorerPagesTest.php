@@ -5,12 +5,16 @@ declare(strict_types=1);
 namespace Drupal\Tests\tool_explorer\Functional;
 
 use Drupal\Tests\BrowserTestBase;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests the tool explorer list and view pages over HTTP.
  *
  * @group tool_explorer
  */
+#[Group('tool_explorer')]
+#[RunTestsInSeparateProcesses]
 class ToolExplorerPagesTest extends BrowserTestBase {
 
   /**

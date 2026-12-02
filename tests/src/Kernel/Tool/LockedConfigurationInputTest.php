@@ -9,15 +9,27 @@ use Drupal\KernelTests\KernelTestBase;
 use Drupal\tool\Exception\InputException;
 use Drupal\tool\Tool\ToolManager;
 use Drupal\tool\TypedData\InputDefinition;
+use Drupal\tool\TypedInputsTrait;
+use PHPUnit\Framework\Attributes\CoversMethod;
+use PHPUnit\Framework\Attributes\CoversTrait;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests the locked-input and configuration half of TypedInputsTrait.
  *
  * @group tool
- * @coversDefaultClass \Drupal\tool\TypedInputsTrait
  */
 #[RunTestsInSeparateProcesses]
+#[CoversTrait(TypedInputsTrait::class)]
+#[CoversMethod(TypedInputsTrait::class, 'setInputValue')]
+#[CoversMethod(TypedInputsTrait::class, 'getExecutableValue')]
+#[CoversMethod(TypedInputsTrait::class, 'setConfigurationValue')]
+#[CoversMethod(TypedInputsTrait::class, 'getConfigurationValue')]
+#[CoversMethod(TypedInputsTrait::class, 'defaultConfiguration')]
+#[CoversMethod(TypedInputsTrait::class, 'setInputDefinitions')]
+#[CoversMethod(TypedInputsTrait::class, 'getInputDefinition')]
+#[Group('tool')]
 class LockedConfigurationInputTest extends KernelTestBase {
 
   /**
@@ -46,8 +58,6 @@ class LockedConfigurationInputTest extends KernelTestBase {
 
   /**
    * Tests that setting a locked input throws an InputException.
-   *
-   * @covers ::setInputValue
    */
   public function testSetLockedInputThrows(): void {
     $tool = $this->toolManager->createInstance('locked_input_tool');
@@ -68,8 +78,6 @@ class LockedConfigurationInputTest extends KernelTestBase {
    *
    * Even an explicitly set configuration value must not override a locked
    * input during execution — locked wins the whole resolution chain.
-   *
-   * @covers ::getExecutableValue
    */
   public function testLockedValueWinsResolutionChain(): void {
     $tool = $this->toolManager->createInstance('locked_input_tool');
@@ -85,8 +93,6 @@ class LockedConfigurationInputTest extends KernelTestBase {
 
   /**
    * Tests that an invalid configuration value throws on set.
-   *
-   * @covers ::setConfigurationValue
    */
   public function testSetConfigurationValueValidates(): void {
     $tool = $this->toolManager->createInstance('coercion_test_tool');
@@ -97,9 +103,6 @@ class LockedConfigurationInputTest extends KernelTestBase {
 
   /**
    * Tests that skip_validation bypasses constraint checking on set.
-   *
-   * @covers ::setConfigurationValue
-   * @covers ::getConfigurationValue
    */
   public function testSetConfigurationValueSkipValidation(): void {
     $tool = $this->toolManager->createInstance('coercion_test_tool');
@@ -114,8 +117,6 @@ class LockedConfigurationInputTest extends KernelTestBase {
    * definition's default value (NULL when none is declared). Locked inputs
    * are excluded: they cannot be configured, so they have no place in the
    * configuration surface.
-   *
-   * @covers ::defaultConfiguration
    */
   public function testDefaultConfigurationShape(): void {
     $tool = $this->toolManager->createInstance('locked_input_tool');
@@ -130,8 +131,6 @@ class LockedConfigurationInputTest extends KernelTestBase {
    *
    * SetInputDefinitions() migrates existing input values onto the replaced
    * definitions so a swap mid-lifecycle does not drop caller-provided state.
-   *
-   * @covers ::setInputDefinitions
    */
   public function testSetInputDefinitionsMigratesValues(): void {
     $tool = $this->toolManager->createInstance('locked_input_tool');
@@ -152,8 +151,6 @@ class LockedConfigurationInputTest extends KernelTestBase {
 
   /**
    * Tests that an unknown input name throws from getInputDefinition().
-   *
-   * @covers ::getInputDefinition
    */
   public function testUnknownInputDefinitionThrows(): void {
     $tool = $this->toolManager->createInstance('locked_input_tool');

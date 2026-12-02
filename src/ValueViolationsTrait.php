@@ -99,8 +99,9 @@ trait ValueViolationsTrait {
     }
     $typed_data_manager = \Drupal::service('typed_data_manager');
     $ref = new \ReflectionProperty($typed_data_manager, 'prototypes');
-    $ref->setAccessible(TRUE);
-    $ref->setValue($typed_data_manager, []);
+    // Core 11.6 deprecates any value but a WeakMap or NULL. Older cores turn
+    // NULL into an array on the first write.
+    $ref->setValue($typed_data_manager, NULL);
   }
 
   /**

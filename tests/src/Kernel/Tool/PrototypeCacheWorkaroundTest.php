@@ -10,6 +10,11 @@ use Drupal\Core\TypedData\MapDataDefinition;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\TypedData\Plugin\DataType\Map;
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\tool\TypedInputsTrait;
+use Drupal\tool\TypedOutputsTrait;
+use PHPUnit\Framework\Attributes\CoversMethod;
+use PHPUnit\Framework\Attributes\CoversTrait;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Drupal\tool\Tool\ToolDefinition;
 use Drupal\tool\Tool\ToolManager;
@@ -31,11 +36,15 @@ use Drupal\tool\TypedData\OutputDefinition;
  * validation.
  *
  * @group tool
- * @coversDefaultClass \Drupal\tool\TypedInputsTrait
  *
  * @see https://www.drupal.org/project/drupal/issues/3616328
  */
 #[RunTestsInSeparateProcesses]
+#[CoversTrait(TypedInputsTrait::class)]
+#[CoversMethod(TypedInputsTrait::class, 'validateInputValue')]
+#[CoversMethod(TypedInputsTrait::class, 'validateDeclaredConstraints')]
+#[CoversMethod(TypedOutputsTrait::class, 'validateOutputs')]
+#[Group('tool')]
 class PrototypeCacheWorkaroundTest extends KernelTestBase {
 
   /**
@@ -85,8 +94,6 @@ class PrototypeCacheWorkaroundTest extends KernelTestBase {
    * Simulates the scenario where entity field items cache a Map prototype
    * for a property name (e.g., "title" => Map), and then a tool's
    * MapInputDefinition defines the same property as a string.
-   *
-   * @covers ::validateInputValue
    */
   public function testMapPropertyTypeCollisionDoesNotBreakValidation(): void {
     // Cache "map::title" as a Map prototype.
@@ -127,8 +134,6 @@ class PrototypeCacheWorkaroundTest extends KernelTestBase {
    *
    * When 'count' is cached as StringData, a later Map defining 'count' as
    * integer should still validate correctly.
-   *
-   * @covers ::validateInputValue
    */
   public function testScalarTypeCollisionDoesNotBreakValidation(): void {
     // Cache "map::count" as a StringData prototype.
@@ -159,8 +164,6 @@ class PrototypeCacheWorkaroundTest extends KernelTestBase {
    *
    * When a property is cached without constraints, a later Map with
    * constraints on the same property should still enforce them.
-   *
-   * @covers ::validateInputValue
    */
   public function testConstraintsNotDroppedByCache(): void {
     // Cache "map::email" as StringData without constraints.
@@ -192,8 +195,6 @@ class PrototypeCacheWorkaroundTest extends KernelTestBase {
    *
    * When a property is cached WITH constraints, a later Map without
    * constraints on the same property should not inherit them.
-   *
-   * @covers ::validateInputValue
    */
   public function testConstraintsNotLeakedByCache(): void {
     // Cache "map::name" as StringData WITH a Length(max: 5) constraint.
@@ -226,8 +227,6 @@ class PrototypeCacheWorkaroundTest extends KernelTestBase {
 
   /**
    * Tests list item constraints are not dropped by cache collision.
-   *
-   * @covers ::validateInputValue
    */
   public function testListItemConstraintsNotDroppedByCache(): void {
     $typed_data_manager = \Drupal::typedDataManager();
@@ -263,9 +262,6 @@ class PrototypeCacheWorkaroundTest extends KernelTestBase {
    * whose rebuilt list holds 'any' items. An earlier list of 'any' items in
    * the same request caches a prototype for them, so list constraint
    * validation must not read a polluted item prototype (core #3616328).
-   *
-   * @covers ::validateInputValue
-   * @covers ::validateDeclaredConstraints
    */
   public function testListConstraintsNotPollutedByItemPrototype(): void {
     $typed_data_manager = \Drupal::typedDataManager();
@@ -304,9 +300,6 @@ class PrototypeCacheWorkaroundTest extends KernelTestBase {
    * same-named property of another type must not stand in for the declared
    * one: a nested map read as a string cannot hold its own ComplexData
    * (core #3616328).
-   *
-   * @covers ::validateInputValue
-   * @covers ::validateDeclaredConstraints
    */
   public function testMapConstraintsNotPollutedByPropertyPrototype(): void {
     // Cache "map::settings" as a StringData prototype.
@@ -348,8 +341,6 @@ class PrototypeCacheWorkaroundTest extends KernelTestBase {
    * properties are instantiated through the prototype cache. Two outputs
    * declaring a same-named property with different types and constraints
    * must each validate against their own declaration.
-   *
-   * @covers \Drupal\tool\TypedOutputsTrait::validateOutputs
    */
   public function testOutputMapPropertyCollision(): void {
     $tool = $this->toolManager->createInstance('no_requirements_tool');

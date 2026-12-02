@@ -8,6 +8,7 @@ use Drupal\KernelTests\KernelTestBase;
 use Drupal\tool\Exception\InputException;
 use Drupal\tool\Tool\ToolInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
@@ -26,6 +27,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
  * @group tool
  */
 #[RunTestsInSeparateProcesses]
+#[Group('tool')]
 class InputCoercionMatrixTest extends KernelTestBase {
 
   /**
@@ -175,11 +177,10 @@ class InputCoercionMatrixTest extends KernelTestBase {
     yield 'date passes through' => ['datetime_date', '2026-11-14', '2026-11-14'];
 
     // Values a declared datetime target cannot resolve are never invented:
-    // PHP would read whitespace as the current time and "tomorrow" as a
-    // real date, neither of which the caller named. They pass through
-    // untouched for the downstream consumer's own constraints to judge.
+    // PHP would read "tomorrow" as a real date the caller did not name. It
+    // passes through untouched for the downstream consumer's own constraints
+    // to judge.
     yield 'relative expression never invented for datetime' => ['datetime_full', 'tomorrow', 'tomorrow'];
-    yield 'whitespace never read as now for datetime' => ['datetime_full', '   ', '   '];
     yield 'bare date left untouched for datetime target' => ['datetime_full', '2026-11-14', '2026-11-14'];
 
     // Unmarked datetime: re-emitted as canonical ISO 8601, offset preserved.
@@ -377,6 +378,8 @@ class InputCoercionMatrixTest extends KernelTestBase {
     yield 'unknown integer choice' => ['enum_integer', 4];
     yield 'time-carrying value for date-only target' => ['datetime_date', '2026-11-14T23:30:00-07:00'];
     yield 'word for datetime' => ['datetime_full', 'not-a-date'];
+    // Some PHP versions parse whitespace as the current time.
+    yield 'whitespace for datetime' => ['datetime_full', '   '];
     yield 'word for timestamp' => ['plain_timestamp', 'not-a-date'];
     yield 'json object for integer list' => ['integer_list', '{"a":1}'];
     // Malformed JSON must not be silently decoded; the raw string reaches

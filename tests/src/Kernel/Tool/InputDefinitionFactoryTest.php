@@ -19,6 +19,9 @@ use Drupal\tool\TypedData\MapInputDefinition;
 use Drupal\tool\TypedData\MapOutputDefinition;
 use Drupal\tool\TypedData\OutputDefinition;
 use JsonSchema\Validator;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\CoversMethod;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
@@ -28,9 +31,12 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
  * and fromDataDefinition() (typed-data maps, lists, scalars).
  *
  * @group tool
- * @coversDefaultClass \Drupal\tool\TypedData\InputDefinition
  */
 #[RunTestsInSeparateProcesses]
+#[CoversClass(InputDefinition::class)]
+#[CoversMethod(InputDefinition::class, 'fromConfigSchema')]
+#[CoversMethod(InputDefinition::class, 'fromDataDefinition')]
+#[Group('tool')]
 class InputDefinitionFactoryTest extends KernelTestBase {
 
   /**
@@ -46,8 +52,6 @@ class InputDefinitionFactoryTest extends KernelTestBase {
 
   /**
    * Tests a config-schema mapping becomes a MapInputDefinition.
-   *
-   * @covers ::fromConfigSchema
    */
   public function testFromConfigSchemaMapping(): void {
     $definition = InputDefinition::fromConfigSchema([
@@ -65,8 +69,6 @@ class InputDefinitionFactoryTest extends KernelTestBase {
 
   /**
    * Tests a mapping with numeric keys, which PHP stores as integers.
-   *
-   * @covers ::fromConfigSchema
    */
   public function testFromConfigSchemaNumericKeys(): void {
     $definition = InputDefinition::fromConfigSchema([
@@ -117,8 +119,6 @@ class InputDefinitionFactoryTest extends KernelTestBase {
 
   /**
    * Tests a config-schema sequence becomes a ListInputDefinition with items.
-   *
-   * @covers ::fromConfigSchema
    */
   public function testFromConfigSchemaSequence(): void {
     $definition = InputDefinition::fromConfigSchema([
@@ -140,8 +140,6 @@ class InputDefinitionFactoryTest extends KernelTestBase {
    * A sequence sorted by key is keyed; the caller names any other, with "*"
    * for the items of a sequence and the empty string for the definition
    * itself. A sequence neither marked nor named stays a list (#3583070).
-   *
-   * @covers ::fromConfigSchema
    */
   public function testFromConfigSchemaKeyedSequences(): void {
     $definition = InputDefinition::fromConfigSchema([
@@ -191,8 +189,6 @@ class InputDefinitionFactoryTest extends KernelTestBase {
    *
    * Core's selection handler settings key target_bundles by bundle ID
    * without saying so, so the caller names it (#3583070).
-   *
-   * @covers ::fromConfigSchema
    */
   public function testTargetBundlesDerivedAsKeyedMap(): void {
     $settings = InputDefinition::fromConfigSchema([
@@ -248,8 +244,6 @@ class InputDefinitionFactoryTest extends KernelTestBase {
    *
    * Config schema scalar types are wrapped classes that must unwrap to the
    * canonical typed-data type for the input definition.
-   *
-   * @covers ::fromConfigSchema
    */
   public function testFromConfigSchemaScalars(): void {
     $string = InputDefinition::fromConfigSchema(['type' => 'string', 'label' => 'Title']);
@@ -268,8 +262,6 @@ class InputDefinitionFactoryTest extends KernelTestBase {
    * Regression test for #3582984: plain typed-data list item definitions
    * previously crashed the factory (missing label) and lost their data type
    * (missing 'type' key in toArray()).
-   *
-   * @covers ::fromDataDefinition
    */
   public function testFromDataDefinitionList(): void {
     $list = ListDataDefinition::create('string')
@@ -286,8 +278,6 @@ class InputDefinitionFactoryTest extends KernelTestBase {
    *
    * Typed-data labels are optional; the factory must not crash and must
    * produce a usable placeholder (#3582984).
-   *
-   * @covers ::fromDataDefinition
    */
   public function testFromDataDefinitionWithoutLabel(): void {
     $definition = InputDefinition::fromDataDefinition(DataDefinition::create('integer'));
@@ -298,8 +288,6 @@ class InputDefinitionFactoryTest extends KernelTestBase {
 
   /**
    * Tests a typed-data scalar definition converts with its metadata.
-   *
-   * @covers ::fromDataDefinition
    */
   public function testFromDataDefinitionScalar(): void {
     $data_definition = DataDefinition::create('string')
@@ -317,8 +305,6 @@ class InputDefinitionFactoryTest extends KernelTestBase {
 
   /**
    * Tests a typed-data map definition converts its properties.
-   *
-   * @covers ::fromDataDefinition
    */
   public function testFromDataDefinitionMap(): void {
     $map = MapDataDefinition::create()
@@ -340,8 +326,6 @@ class InputDefinitionFactoryTest extends KernelTestBase {
    * The factory output must be usable as a live input definition: creating
    * typed data from it and validating a value must behave like a directly
    * declared definition.
-   *
-   * @covers ::fromConfigSchema
    */
   public function testConvertedDefinitionIsUsable(): void {
     $definition = InputDefinition::fromConfigSchema([

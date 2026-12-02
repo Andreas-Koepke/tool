@@ -5,10 +5,15 @@ declare(strict_types=1);
 namespace Drupal\Tests\tool\Kernel\Tool;
 
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\Tests\tool\Traits\ExpectTriggeredDeprecationTrait;
 use Drupal\tool\Tool\ToolManager;
 use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\TypedData\ListInputDefinition;
 use Drupal\tool\TypedData\MapInputDefinition;
+use Drupal\tool\TypedInputsTrait;
+use PHPUnit\Framework\Attributes\CoversMethod;
+use PHPUnit\Framework\Attributes\CoversTrait;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
@@ -16,10 +21,19 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
  * Tests the input-definition refiner flow in TypedInputsTrait.
  *
  * @group tool
- * @coversDefaultClass \Drupal\tool\TypedInputsTrait
  */
 #[RunTestsInSeparateProcesses]
+#[CoversTrait(TypedInputsTrait::class)]
+#[CoversMethod(TypedInputsTrait::class, 'setInputValue')]
+#[CoversMethod(TypedInputsTrait::class, 'validateInputValues')]
+#[CoversMethod(TypedInputsTrait::class, 'setInputDefinitions')]
+#[CoversMethod(TypedInputsTrait::class, 'getInputDefinitions')]
+#[CoversMethod(TypedInputsTrait::class, 'refinerDependenciesResolved')]
+#[CoversMethod(TypedInputsTrait::class, 'splitRefinedMultipleConstraints')]
+#[Group('tool')]
 class InputDefinitionRefinerTest extends KernelTestBase {
+
+  use ExpectTriggeredDeprecationTrait;
 
   /**
    * {@inheritdoc}
@@ -48,8 +62,6 @@ class InputDefinitionRefinerTest extends KernelTestBase {
 
   /**
    * Tests that setting a dependency refines the target definition.
-   *
-   * @covers ::setInputValue
    */
   public function testDependencyValueTriggersRefinement(): void {
     $tool = $this->toolManager->createInstance('refining_tool');
@@ -70,8 +82,6 @@ class InputDefinitionRefinerTest extends KernelTestBase {
 
   /**
    * Tests each in-place refinement starts from the original definition.
-   *
-   * @covers ::setInputValue
    */
   public function testInPlaceRefinementStartsFromOriginalDefinition(): void {
     $tool = $this->toolManager->createInstance('refining_tool');
@@ -87,9 +97,6 @@ class InputDefinitionRefinerTest extends KernelTestBase {
 
   /**
    * Tests the refined constraint is enforced for the target input.
-   *
-   * @covers ::setInputValue
-   * @covers ::validateInputValues
    */
   public function testRefinedConstraintValidates(): void {
     $tool = $this->toolManager->createInstance('refining_tool');
@@ -105,8 +112,6 @@ class InputDefinitionRefinerTest extends KernelTestBase {
    * When the dependency value fails validation, the target reverts to its
    * original plugin-definition state rather than keeping a refinement based
    * on stale data.
-   *
-   * @covers ::setInputValue
    */
   public function testInvalidDependencyRevertsRefinement(): void {
     $tool = $this->toolManager->createInstance('refining_tool');
@@ -125,9 +130,6 @@ class InputDefinitionRefinerTest extends KernelTestBase {
    *
    * SetInputDefinitions() migrates existing values onto swapped definitions,
    * so a bundle chosen before the entity type arrives is preserved.
-   *
-   * @covers ::setInputValue
-   * @covers ::setInputDefinitions
    */
   public function testValueSetBeforeRefinementSurvives(): void {
     $tool = $this->toolManager->createInstance('refining_tool');
@@ -141,9 +143,6 @@ class InputDefinitionRefinerTest extends KernelTestBase {
 
   /**
    * Tests that refinement is isolated to the active tool instance.
-   *
-   * @covers ::getInputDefinitions
-   * @covers ::setInputValue
    */
   public function testRefinementIsIsolatedAcrossInstances(): void {
     $first = $this->toolManager->createInstance('refining_tool');
@@ -162,8 +161,6 @@ class InputDefinitionRefinerTest extends KernelTestBase {
 
   /**
    * Tests that nested input definitions are isolated across instances.
-   *
-   * @covers ::getInputDefinitions
    */
   public function testNestedDefinitionsAreIsolatedAcrossInstances(): void {
     $first = $this->toolManager->createInstance('comprehensive_types_tool');
@@ -203,9 +200,6 @@ class InputDefinitionRefinerTest extends KernelTestBase {
    * declaring several fires as soon as the first arrives. An optional
    * dependency validates while NULL, so nothing else stops the refiner being
    * handed values it was promised.
-   *
-   * @covers ::setInputValue
-   * @covers ::refinerDependenciesResolved
    */
   public function testPartiallyResolvedDependenciesDeferRefinement(): void {
     $tool = $this->toolManager->createInstance('multi_dependency_refining_tool');
@@ -223,9 +217,6 @@ class InputDefinitionRefinerTest extends KernelTestBase {
 
   /**
    * Tests that the refiner runs whichever order its dependencies arrive in.
-   *
-   * @covers ::setInputValue
-   * @covers ::refinerDependenciesResolved
    */
   public function testRefinementRunsRegardlessOfDependencyOrder(): void {
     $tool = $this->toolManager->createInstance('multi_dependency_refining_tool');
@@ -243,9 +234,6 @@ class InputDefinitionRefinerTest extends KernelTestBase {
    *
    * A refinement outlasting the value it was derived from would constrain
    * 'field' to a bundle that is no longer selected.
-   *
-   * @covers ::setInputValue
-   * @covers ::refinerDependenciesResolved
    */
   public function testClearingOneDependencyRevertsRefinement(): void {
     $tool = $this->toolManager->createInstance('multi_dependency_refining_tool');
@@ -269,13 +257,12 @@ class InputDefinitionRefinerTest extends KernelTestBase {
    * bind the whole value. The refinement moves it to the item, where the
    * multiple definition put it.
    *
-   * @covers ::setInputValue
-   * @covers ::splitRefinedMultipleConstraints
    * @group legacy
    */
   #[IgnoreDeprecations]
+  #[Group('legacy')]
   public function testRefinedChoiceBindsItemsOfConvertedMultiple(): void {
-    $this->expectDeprecation("Declaring the 'field' input with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListInputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049");
+    $this->expectTriggeredDeprecation("Declaring the 'field' input with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListInputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049");
     $plugin_definition = $this->toolManager->getDefinition('multi_dependency_refining_tool');
     $plugin_definition->addInputDefinition('field', new InputDefinition(
       data_type: 'string',
@@ -331,9 +318,6 @@ class InputDefinitionRefinerTest extends KernelTestBase {
    * The converted list of a multiple declared with NotNull carries no
    * list-level constraint, so a refiner's NotBlank is an addition and binds
    * each item (#3583069).
-   *
-   * @covers ::setInputValue
-   * @covers ::splitRefinedMultipleConstraints
    */
   public function testRefinerNotBlankBindsItemsOfNotNullMultiple(): void {
     $this->toolManager->getDefinition('multi_dependency_refining_tool')->addInputDefinition('field', ListInputDefinition::fromMultiple(new InputDefinition(
@@ -370,8 +354,6 @@ class InputDefinitionRefinerTest extends KernelTestBase {
    * skill taught. The declared input is the list multiple: TRUE converts to
    * (#3583049), so the refined definition is converted the same way, with a
    * deprecation, before the narrowing check, and its Choice binds each item.
-   *
-   * @covers ::setInputValue
    */
   public function testRefinedMultipleDefinitionConvertsToList(): void {
     $tool = $this->toolManager->createInstance('refiner_contract_tool');
@@ -412,9 +394,6 @@ class InputDefinitionRefinerTest extends KernelTestBase {
    *
    * Only a list converted from a multiple input has its refined constraints
    * moved to the item: a list declared as a list means its own constraints.
-   *
-   * @covers ::setInputValue
-   * @covers ::splitRefinedMultipleConstraints
    */
   public function testRefinedConstraintStaysOnDeclaredList(): void {
     $this->toolManager->getDefinition('multi_dependency_refining_tool')->addInputDefinition('field', new ListInputDefinition(

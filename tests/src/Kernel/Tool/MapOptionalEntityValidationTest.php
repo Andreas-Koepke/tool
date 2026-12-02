@@ -7,6 +7,10 @@ namespace Drupal\Tests\tool\Kernel\Tool;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\node\Entity\NodeType;
 use Drupal\tool\Tool\ToolManager;
+use Drupal\tool\TypedInputsTrait;
+use PHPUnit\Framework\Attributes\CoversMethod;
+use PHPUnit\Framework\Attributes\CoversTrait;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
@@ -19,9 +23,11 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
  * declared property — including absent optional ones.
  *
  * @group tool
- * @coversDefaultClass \Drupal\tool\TypedInputsTrait
  */
 #[RunTestsInSeparateProcesses]
+#[CoversTrait(TypedInputsTrait::class)]
+#[CoversMethod(TypedInputsTrait::class, 'validateInputValue')]
+#[Group('tool')]
 class MapOptionalEntityValidationTest extends KernelTestBase {
 
   /**
@@ -65,8 +71,6 @@ class MapOptionalEntityValidationTest extends KernelTestBase {
    * an optional 'related_entity' property (EntityInputDefinition).
    * Passing only {'label': 'sample'} — a schema-valid value — must not
    * crash.
-   *
-   * @covers ::validateInputValue
    */
   public function testOmittedOptionalEntityPropertyDoesNotFatal(): void {
     $tool = $this->toolManager->createInstance('comprehensive_types_tool');
@@ -90,8 +94,6 @@ class MapOptionalEntityValidationTest extends KernelTestBase {
    * If a map declared a *required* entity property and it was absent,
    * that should still be caught by validation (not crash, not silently
    * pass).
-   *
-   * @covers ::validateInputValue
    */
   public function testRequiredEntityPropertyStillValidated(): void {
     $tool = $this->toolManager->createInstance('comprehensive_types_tool');

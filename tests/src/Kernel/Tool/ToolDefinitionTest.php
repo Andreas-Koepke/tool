@@ -8,15 +8,20 @@ use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\tool\Tool\ToolDefinition;
 use Drupal\tool\Tool\ToolOperation;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\CoversMethod;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests ToolDefinition behavior.
  *
  * @group tool
- * @coversDefaultClass \Drupal\tool\Tool\ToolDefinition
  */
 #[RunTestsInSeparateProcesses]
+#[CoversClass(ToolDefinition::class)]
+#[CoversMethod(ToolDefinition::class, 'get')]
+#[Group('tool')]
 class ToolDefinitionTest extends KernelTestBase {
 
   /**
@@ -35,8 +40,6 @@ class ToolDefinitionTest extends KernelTestBase {
    * uninitialized typed properties (e.g. a definition without a 'deriver')
    * return NULL as documented instead of throwing "Typed property must not
    * be accessed before initialization".
-   *
-   * @covers ::get
    */
   public function testGetReturnsNullForUninitializedProperties(): void {
     $definition = $this->container->get('plugin.manager.tool')->getDefinition('greeting_tool');

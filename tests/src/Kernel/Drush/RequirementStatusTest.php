@@ -6,6 +6,7 @@ namespace Drupal\Tests\tool\Kernel\Drush;
 
 use Drupal\tool\Drush\RequirementStatus;
 use Drupal\tool\Drush\UnmetFilter;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
@@ -14,6 +15,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
  * @group tool
  */
 #[RunTestsInSeparateProcesses]
+#[Group('tool')]
 class RequirementStatusTest extends DrushCommandTestBase {
 
   /**

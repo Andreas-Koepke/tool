@@ -196,10 +196,16 @@ final class ToolPluginBase extends FunctionCallBase implements StructuredExecuta
       // resolution), validation, access(), execute(), with the formatted
       // result materialized at execute time so handles downcast now and
       // later calls in the same batch can resolve them.
+      // The function call's ID lets call event subscribers link the call to
+      // what asked for it: usually the model's tool call ID, though a caller
+      // may set its own (ai_agents does for default information tools).
+      // Empty when none was set.
+      $tool_call_id = $this->getToolsId();
       $invocation = $this->toolRunner->run(
         $this->getDerivativeId(),
         $values,
         invoker: ToolAiConnectorInvoker::create(),
+        context: $tool_call_id !== '' ? ['tool_ai_connector' => ['tool_call_id' => $tool_call_id]] : [],
       );
     }
     catch (\Throwable $e) {

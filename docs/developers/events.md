@@ -59,6 +59,48 @@ messages that travel with the formatted result.
 The base class applies these only through `getFormattedResult()`. Call `getResult()`
 instead when you want the raw, untransformed values.
 
+## Call events
+
+These fire from `ToolRunner::run()`, so one subscriber sees the calls of every
+invoker that uses the runner. They report a call and cannot change it: an exception
+thrown by a subscriber is logged and the call goes on.
+
+### ToolCallStartedEvent
+
+Dispatched at the start of `run()`, before the permission check, so denied calls are
+seen too. The event exposes `getCallId()`, `getToolId()`, `getValues()` (as the caller
+passed them), `getInvoker()`, `getAccount()` (the account access is checked for), and
+`getContext()`.
+
+### ToolCallFinishedEvent
+
+Dispatched on every exit from `run()`, after the account switch-back. It has the
+same `getCallId()` as its started event, and either `getInvocation()` or, when
+`run()` threw, `getThrowable()`. A call denied before the tool was instantiated has an
+invocation without a tool or resolved inputs. `getContext()` returns the same context
+as the started event.
+
+### Caller context
+
+A caller can pass data about the call, such as its own ID for it, as the last
+argument of `run()`. The runner passes it unchanged to both events and does not read
+it, so it changes no input, access check or result. Pass plain values: an object or
+a PHP reference in the context is shared with every subscriber and the caller. Key it
+by your module name:
+
+```php
+$runner->run($tool_id, $values, invoker: $invoker, context: [
+  'my_module' => ['request_id' => $request_id],
+]);
+```
+
+The AI connector sets `['tool_ai_connector' => ['tool_call_id' => $id]]` when the
+function call has an ID. This is usually the model's tool call ID, which a subscriber
+can record as the OpenTelemetry attribute `gen_ai.tool.call.id`. ai_agents sets a
+generated ID on the default information tools it runs itself, and that ID can repeat
+within a run, so use `getCallId()` when you need a unique one. Without a context,
+`getContext()` returns an empty array.
+
 ## Definition normalize events
 
 These change how a tool's definitions are serialized, rather than the runtime values.

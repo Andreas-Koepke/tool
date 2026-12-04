@@ -96,7 +96,10 @@ abstract class ListDefinitionBase extends ListDataDefinition {
     if ($definition instanceof InputDefinitionInterface) {
       assert($item instanceof InputDefinitionInterface);
       $item->setLocked(FALSE);
-      return new ListInputDefinition($label, $description, $definition->isRequired(), $definition->getDefaultValue(), $list_constraints, $item, $definition->isLocked());
+      // The nullable flag belongs to the whole value, as on the output side
+      // below (#3583106).
+      $item->setNullable(FALSE);
+      return new ListInputDefinition($label, $description, $definition->isRequired(), $definition->getDefaultValue(), $list_constraints, $item, $definition->isLocked(), $definition->isNullable());
     }
     assert($item instanceof OutputDefinitionInterface);
     // The nullable flag belongs to the whole value, so the list carries it

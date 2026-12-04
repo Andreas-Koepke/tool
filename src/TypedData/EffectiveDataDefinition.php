@@ -117,10 +117,12 @@ final class EffectiveDataDefinition {
     assert($effective instanceof DataDefinition);
     // A required list or map is not marked required here, so typed data
     // adds no NotNull to it; see the class documentation. Neither is an
-    // output that says a present value may be null (#3583043).
+    // output that says a present value may be null (#3583043), nor an input
+    // that accepts null as a value (#3583106).
     $may_be_empty = $effective instanceof ListDataDefinitionInterface
       || $effective instanceof MapDataDefinition;
-    $nullable = $definition instanceof OutputDefinitionInterface && $definition->isNullable();
+    $nullable = ($definition instanceof OutputDefinitionInterface || $definition instanceof InputDefinitionInterface)
+      && $definition->isNullable();
     $effective->setLabel($definition->getLabel())
       ->setDescription($definition->getDescription())
       ->setRequired($definition->isRequired() && !$may_be_empty && !$nullable);

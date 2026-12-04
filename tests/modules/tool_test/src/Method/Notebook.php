@@ -200,6 +200,22 @@ final class Notebook implements NotebookInterface {
   }
 
   /**
+   * Captions a note, keeping the caption unless the caller clears it.
+   *
+   * @param string $title
+   *   The note title.
+   * @param string|null $caption
+   *   The caption, or NULL to clear it.
+   *
+   * @return string
+   *   The captioned title.
+   */
+  #[ToolMethod(id: 'tool_test.notebook.caption', operation: ToolOperation::Transform, permission: 'access content')]
+  public function caption(string $title, ?string $caption = 'kept'): string {
+    return $caption === NULL ? "$title (cleared)" : "$title ($caption)";
+  }
+
+  /**
    * Records that the notebook was touched.
    *
    * @param int $times

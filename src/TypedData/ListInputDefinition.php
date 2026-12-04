@@ -32,13 +32,17 @@ class ListInputDefinition extends ListDefinitionBase implements InputDefinitionI
    * @param bool $locked
    *   Whether the input is locked, meaning it cannot be changed by context or
    *   configuration.
+   * @param bool $nullable
+   *   Whether null is a value this input accepts, rather than meaning the
+   *   input was not given.
    */
-  public function __construct(string|TranslatableMarkup $label, string|TranslatableMarkup $description, $required = TRUE, $default_value = NULL, array $constraints = [], ?InputDefinitionInterface $item_definition = NULL, bool $locked = FALSE) {
+  public function __construct(string|TranslatableMarkup $label, string|TranslatableMarkup $description, $required = TRUE, $default_value = NULL, array $constraints = [], ?InputDefinitionInterface $item_definition = NULL, bool $locked = FALSE, bool $nullable = FALSE) {
     parent::__construct(['type' => 'list']);
     // @phpstan-ignore assign.propertyType
     $this->itemDefinition = $item_definition;
     $this->initializeDefinition($label, $description, $required, $default_value, $constraints);
     $this->isLocked = $locked;
+    $this->setNullable($nullable);
   }
 
   /**

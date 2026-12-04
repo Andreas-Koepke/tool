@@ -306,8 +306,8 @@ class InputOutputDefinitionNormalizer extends ComplexDataNormalizer {
     }
     // An output says on its own whether null is a value it carries; an
     // input may be sent as null when it is optional, meaning the default
-    // (#3583043).
-    $nullable = $object instanceof OutputDefinitionInterface ? $object->isNullable() : !$object->isRequired();
+    // (#3583043), or when it is nullable, meaning NULL (#3583106).
+    $nullable = $object instanceof OutputDefinitionInterface ? $object->isNullable() : (!$object->isRequired() || $object->isNullable());
     if ($nullable) {
       // A nullable value may usually also be null, but NotNull (and
       // NotBlank without allowNull, which also rejects null) means the value

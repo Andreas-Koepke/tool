@@ -95,6 +95,15 @@ class ExecuteToolPluginForm extends ToolPluginFormBase implements ContainerInjec
         // element's own #required validation; nothing more to add here.
         continue;
       }
+      // A required nullable input is not marked #required on its element,
+      // since null is one of its values, yet an empty field sets nothing, so
+      // the form cannot send that null. Report the miss on the element
+      // rather than as a failure after submit (#3583106).
+      if ($value === NULL && $definition->isRequired() && $definition->isNullable() && !$this->plugin->hasInputValue($name)) {
+        $element = $form[$name]['value'] ?? $form[$name];
+        $form_state->setError($element, $this->t('This input is required.'));
+        continue;
+      }
       $violations = $this->plugin->validateInputValue($definition, $value);
       if ($violations->count() === 0) {
         continue;

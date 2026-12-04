@@ -386,6 +386,34 @@ final class TypedMethodDescriber {
    *   Collects converter classes for enum and DateTime parameters.
    */
   private function buildInput(\ReflectionParameter $parameter, ToolInput $input, MethodDocBlock $doc, string $tool_id, array &$converters): InputDefinitionInterface {
+    $definition = $this->describeInput($parameter, $input, $doc, $tool_id, $converters);
+    // A nullable parameter with a non-NULL default tells "not given" (the
+    // default) from an explicit NULL, so its input is nullable: leaving it
+    // out gives the default, and sending null gives NULL (#3583106). Only a
+    // native type says so; an untyped parameter also allows NULL in PHP, but
+    // its docblock type may not.
+    if (($parameter->getType()?->allowsNull() ?? FALSE) && $parameter->isDefaultValueAvailable()
+      && is_scalar($parameter->getDefaultValue())) {
+      $definition->setNullable();
+    }
+    return $definition;
+  }
+
+  /**
+   * Describes one parameter as an input definition.
+   *
+   * @param \ReflectionParameter $parameter
+   *   The parameter.
+   * @param \Drupal\tool\Attribute\ToolInput $input
+   *   The parameter's attribute, or an empty one.
+   * @param \Drupal\tool\Tool\Method\MethodDocBlock $doc
+   *   The method docblock.
+   * @param string $tool_id
+   *   The tool ID, for error messages.
+   * @param array<string, class-string> $converters
+   *   Collects converter classes for enum and DateTime parameters.
+   */
+  private function describeInput(\ReflectionParameter $parameter, ToolInput $input, MethodDocBlock $doc, string $tool_id, array &$converters): InputDefinitionInterface {
     $name = $parameter->getName();
     $where = sprintf('parameter $%s of %s::%s()', $name, $parameter->getDeclaringClass()?->getName() ?? '', $parameter->getDeclaringFunction()->getName());
 
@@ -405,10 +433,11 @@ final class TypedMethodDescriber {
       $default = $parameter->getDefaultValue();
     }
     $constraints = ($input->constraints ?? []) + self::mediaTypeConstraint($input->media_type);
-    // An explicit NULL from a caller resolves to the default, so a nullable
-    // parameter with a non-NULL default can never receive NULL. Advertising
-    // null there would promise a value the method cannot get.
-    if ($default !== NULL && $parameter->allowsNull()) {
+    // An untyped parameter with a non-NULL default is not nullable, so an
+    // explicit NULL from a caller resolves to the default and the method can
+    // never receive it. Advertising null there would promise a value the
+    // method cannot get.
+    if ($default !== NULL && $parameter->getType() === NULL) {
       $constraints += ['NotNull' => []];
     }
 
@@ -535,6 +564,12 @@ final class TypedMethodDescriber {
           // A shape key has no description of its own, so the schema
           // advertises it with its label as the title and no description.
           $properties[$key] = $this->inputFromDocType($property['type'], self::humanize($key), '', !$property['optional'] && !$property['type']->nullable, NULL, [], $where, $tool_id, $converters, NULL);
+          // A key whose type is nullable takes null as a value, so a null
+          // sent for it reaches the method instead of reading as left out
+          // (#3583106).
+          if ($property['type']->nullable) {
+            $properties[$key]->setNullable();
+          }
         }
         return new MapInputDefinition($label, $description, $required, NULL, $constraints, $properties);
 

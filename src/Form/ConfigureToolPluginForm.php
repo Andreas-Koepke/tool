@@ -45,6 +45,12 @@ class ConfigureToolPluginForm extends ToolPluginFormBase implements ContainerInj
       $effective = EffectiveDataDefinition::createFrom($definition);
       $value = $this->getAdapterInstance($effective, $name)
         ->extractValue($effective, $form[$name], $this->getSubmittedValue($name, $form[$name], $form_state));
+      // An empty field on a nullable input that was never set leaves it
+      // unset, so it keeps reading as its default: storing the NULL would
+      // clear it, since null is a value there (#3583106).
+      if ($value === NULL && $definition->isNullable() && !$this->plugin->hasInputValue($name)) {
+        continue;
+      }
       $this->plugin->setInputValue($name, $value);
     }
   }

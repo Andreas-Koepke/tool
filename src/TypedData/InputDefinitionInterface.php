@@ -89,4 +89,32 @@ interface InputDefinitionInterface extends DataDefinitionInterface {
    */
   public function setExamples(array $examples): static;
 
+  /**
+   * Whether null is a value this input accepts.
+   *
+   * JSON Schema keeps key presence (the parent's required list) apart from
+   * nullability (null in the property's type). required covers the first;
+   * this flag covers the second. It defaults to FALSE: null means the input
+   * was not given, so an optional input sent as null reads as its default
+   * and a required one is missing. Declaring TRUE makes null a value the
+   * tool receives as NULL, for example to tell "clear this field" from
+   * "leave it unchanged" (#3583106).
+   *
+   * @return bool
+   *   TRUE when null is a value; FALSE, the default, when null means the
+   *   input was not given.
+   */
+  public function isNullable(): bool;
+
+  /**
+   * Sets whether null is a value this input accepts.
+   *
+   * @param bool $nullable
+   *   TRUE to make null a value.
+   *
+   * @return static
+   *   The definition.
+   */
+  public function setNullable(bool $nullable = TRUE): static;
+
 }

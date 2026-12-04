@@ -8,6 +8,7 @@ use Drupal\KernelTests\KernelTestBase;
 use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
 use Drupal\Tests\tool\Traits\SchemaSampleGeneratorTrait;
+use Drupal\tool\Exception\InputException;
 use Drupal\user\Entity\Role;
 use Drupal\user\Entity\User;
 use JsonSchema\Validator;
@@ -207,8 +208,10 @@ class AdvertisedSchemaAcceptanceTest extends KernelTestBase {
    * set, and a schema that lists null in its type must then accept it as a
    * whole: an enum or const beside the type binds the value too (#3583072).
    * The sampled round trip above never picks the null branch, so this
-   * checks it for every optional input whose schema allows the null type,
-   * both against the schema itself and against Tool API's validation.
+   * checks it for every input whose schema allows the null type, both
+   * against the schema itself and against Tool API's validation. A required
+   * input offers null only when it is nullable, so null is its value and
+   * must be accepted as one (#3583106).
    */
   public function testNullIsAcceptedWhereTheSchemaOffersIt(): void {
     $manager = $this->container->get('plugin.manager.tool');
@@ -216,6 +219,7 @@ class AdvertisedSchemaAcceptanceTest extends KernelTestBase {
     $skipped = $this->skippedTools();
     $failures = [];
     $covered = 0;
+    $covered_required = 0;
 
     foreach (array_keys($manager->getDefinitions()) as $tool_id) {
       if (isset($skipped[$tool_id])) {
@@ -229,10 +233,14 @@ class AdvertisedSchemaAcceptanceTest extends KernelTestBase {
       }
       foreach ($properties as $name => $property_schema) {
         $property_schema = (array) $property_schema;
-        if (in_array($name, $schema['required'] ?? [], TRUE) || !$this->typeAllowsNull($property_schema)) {
+        if (!$this->typeAllowsNull($property_schema)) {
           continue;
         }
+        $required = in_array($name, $schema['required'] ?? [], TRUE);
         $covered++;
+        if ($required) {
+          $covered_required++;
+        }
         // The validator takes the value by reference.
         $value = NULL;
         $validator = new Validator();
@@ -240,8 +248,23 @@ class AdvertisedSchemaAcceptanceTest extends KernelTestBase {
         foreach ($validator->getErrors() as $error) {
           $failures[] = sprintf('%s.%s: its schema rejects null: %s', $tool_id, $name, $error['message']);
         }
-        foreach ($tool->validateInputValue($tool->getInputDefinition($name), NULL) as $violation) {
-          $failures[] = sprintf('%s.%s: Tool API rejects null: %s', $tool_id, $name, $violation->getMessage());
+        if (!$required) {
+          foreach ($tool->validateInputValue($tool->getInputDefinition($name), NULL) as $violation) {
+            $failures[] = sprintf('%s.%s: Tool API rejects null: %s', $tool_id, $name, $violation->getMessage());
+          }
+          continue;
+        }
+        // A required input is checked the way a caller sends it: stored as
+        // null first, since the required check reads the stored null to
+        // tell a value from a missing input.
+        try {
+          $tool->setInputValue($name, NULL);
+          foreach ($tool->validateInputValues([$name => NULL]) as $violation) {
+            $failures[] = sprintf('%s.%s: Tool API rejects null: %s', $tool_id, $name, $violation->getMessage());
+          }
+        }
+        catch (InputException $e) {
+          $failures[] = sprintf('%s.%s: Tool API rejects null: %s', $tool_id, $name, $e->getMessage());
         }
       }
     }
@@ -249,6 +272,7 @@ class AdvertisedSchemaAcceptanceTest extends KernelTestBase {
     $this->assertSame([], $failures, implode("\n", $failures));
     // Guard against silently covering nothing if discovery changes.
     $this->assertGreaterThan(10, $covered);
+    $this->assertGreaterThan(0, $covered_required, 'No required input offers null; the nullable test tool is no longer discovered.');
   }
 
   /**

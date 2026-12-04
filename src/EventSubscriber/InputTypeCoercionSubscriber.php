@@ -131,9 +131,11 @@ final class InputTypeCoercionSubscriber implements EventSubscriberInterface {
 
     // An empty string sent to an optional input that cannot hold one means
     // "no value"; required inputs keep it so validation reports the miss.
+    // On a nullable input null is a value of its own, so "no value" is the
+    // default there instead (#3583106).
     if ($value === '' && !$definition->isRequired()
       && ($is_list || \in_array($data_type, self::NON_STRING_TYPES, TRUE))) {
-      $event->setValue(NULL);
+      $event->setValue($definition->isNullable() ? $definition->getDefaultValue() : NULL);
       return;
     }
 

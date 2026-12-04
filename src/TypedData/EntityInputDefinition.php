@@ -34,12 +34,16 @@ class EntityInputDefinition extends EntityDefinitionBase implements InputDefinit
    * @param array $examples
    *   Illustrative example values emitted as the JSON Schema examples
    *   keyword.
+   * @param bool $nullable
+   *   Whether null is a value this input accepts, rather than meaning the
+   *   input was not given.
    */
-  public function __construct($data_type, string|TranslatableMarkup $label, string|TranslatableMarkup $description, $required = TRUE, $default_value = NULL, array $constraints = [], bool $locked = FALSE, array $examples = []) {
+  public function __construct($data_type, string|TranslatableMarkup $label, string|TranslatableMarkup $description, $required = TRUE, $default_value = NULL, array $constraints = [], bool $locked = FALSE, array $examples = [], bool $nullable = FALSE) {
     parent::__construct(['type' => static::normalizeEntityDataType($data_type)]);
     $this->initializeDefinition($label, $description, $required, $default_value, $constraints);
     $this->isLocked = $locked;
     $this->examples = $examples;
+    $this->setNullable($nullable);
   }
 
   /**

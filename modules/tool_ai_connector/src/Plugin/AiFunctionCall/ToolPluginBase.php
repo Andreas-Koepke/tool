@@ -9,6 +9,8 @@ use Drupal\Core\Logger\LoggerChannelInterface;
 use Drupal\Core\Plugin\Context\ContextDefinitionInterface;
 use Drupal\Core\Session\AccountProxyInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\Core\TypedData\DataDefinition;
+use Drupal\Core\TypedData\TypedDataManagerInterface;
 use Drupal\Core\Utility\Error;
 use Drupal\ai\Attribute\FunctionCall;
 use Drupal\ai\Base\FunctionCallBase;
@@ -29,6 +31,7 @@ use Drupal\tool_ai_connector\Plugin\AiFunctionCall\Derivative\ToolPluginDeriver;
 use Drupal\tool_ai_connector\SchemaToolsPropertyConverter;
 use Drupal\tool_ai_connector\ToolAiConnectorInvoker;
 use Symfony\Component\DependencyInjection\ContainerInterface;
+use Symfony\Component\Validator\ConstraintViolation;
 use Symfony\Component\Validator\ConstraintViolationList;
 
 /**
@@ -42,7 +45,9 @@ use Symfony\Component\Validator\ConstraintViolationList;
  * Lifecycle:
  * 1. The AI module sets context values via setContextValue() (LLM arguments).
  * 2. execute() passes those values to the wrapped Tool plugin as typed inputs,
- *    checks access, and triggers Tool::execute().
+ *    checks access, and triggers Tool::execute(). A context definition
+ *    override (an AI Agents tool usage limit) is applied first: the value it
+ *    forces is passed too, and a value it does not allow refuses the call.
  * 3. getStructuredOutput() retrieves the formatted result (which has already
  *    passed through the invoker-aware output transform pipeline) and returns
  *    a normalized array the AI module can serialize as a tool response.
@@ -148,6 +153,13 @@ final class ToolPluginBase extends FunctionCallBase implements StructuredExecuta
   protected LoggerChannelInterface $toolLogger;
 
   /**
+   * The typed data manager.
+   *
+   * @var \Drupal\Core\TypedData\TypedDataManagerInterface
+   */
+  protected TypedDataManagerInterface $typedDataManager;
+
+  /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition): FunctionCallInterface|static {
@@ -163,6 +175,7 @@ final class ToolPluginBase extends FunctionCallBase implements StructuredExecuta
     $instance->currentUser = $container->get('current_user');
     $instance->toolRunner = $container->get('tool.runner');
     $instance->toolLogger = $container->get('logger.channel.tool');
+    $instance->typedDataManager = $container->get('typed_data_manager');
     return $instance;
   }
 
@@ -175,6 +188,11 @@ final class ToolPluginBase extends FunctionCallBase implements StructuredExecuta
    * exception is caught and recorded as a failure rather than propagating,
    * because the AI module expects a result, not an exception.
    *
+   * Context definition overrides are applied before the runner is called: a
+   * value an override does not allow refuses the call, and the default value
+   * an override sets is passed for an input the caller left out
+   * (#3583127).
+   *
    * A failure reached here, before the wrapped Tool plugin's own execute()
    * runs, gets a \Drupal\tool\FailureCategory assigned directly by this
    * method, since there is no ExecutableResult yet to read one from. A
@@ -186,8 +204,38 @@ final class ToolPluginBase extends FunctionCallBase implements StructuredExecuta
     $this->structuredOutputOverride = NULL;
     $this->stringOutput = '';
 
+    // AI Agents validates the contexts itself before it executes and turns a
+    // violation into the tool's answer. Any other caller of execute() gets
+    // the same refusal here, so a tool never runs past a usage limit.
+    $limit_violations = $this->getOverrideViolations();
+    if ($limit_violations !== []) {
+      // The failure message names an input by the path of its violation
+      // (#3583085); these were found on unnamed data.
+      $named = new ConstraintViolationList();
+      foreach ($limit_violations as $path => $violations) {
+        foreach ($violations as $violation) {
+          $named->add(new ConstraintViolation(
+            $violation->getMessage(),
+            $violation->getMessageTemplate(),
+            $violation->getParameters(),
+            $violation->getRoot(),
+            (string) $path,
+            $violation->getInvalidValue(),
+            $violation->getPlural(),
+            $violation->getCode(),
+            $violation->getConstraint(),
+            $violation->getCause(),
+          ));
+        }
+      }
+      $this->recordFailure(ToolMessages::invalidInput($named), FailureCategory::Input);
+      return;
+    }
+
     // Every name is forwarded; the runner rejects undeclared and locked ones.
-    $values = array_map($this->unescapePropertyKeys(...), $this->values);
+    // A forced value joins them: the model never sends a hidden one, and the
+    // tool reads its own definition, which does not know the override.
+    $values = array_map($this->unescapePropertyKeys(...), $this->getOverriddenDefaultValues() + $this->values);
 
     try {
       // The runner owns the sequence (#3583078): the declared permission
@@ -529,9 +577,115 @@ final class ToolPluginBase extends FunctionCallBase implements StructuredExecuta
 
   /**
    * {@inheritdoc}
+   *
+   * Checks the values against the constraints the context definition
+   * overrides add, which is how AI Agents enforces a tool usage limit:
+   * FixedValue for a forced value, Choice for a list of allowed values
+   * (#3583127). The tool's own constraints are not checked here. The runner
+   * validates them in execute(), on the values the input transforms
+   * produced; the values held here are still the caller's, for example an
+   * entity handle where the definition names an entity.
    */
   public function validateContexts() {
-    return new ConstraintViolationList();
+    $violations = new ConstraintViolationList();
+    foreach ($this->getOverrideViolations() as $input_violations) {
+      $violations->addAll($input_violations);
+    }
+    return $violations;
+  }
+
+  /**
+   * Gets the default values the context definition overrides set.
+   *
+   * AI Agents forces a value by setting it as the default value of the
+   * overridden definition. A function call that holds its values in contexts
+   * reads that default when the caller sent no value. The wrapped tool
+   * resolves a missing value from its own definition, so the default has to
+   * be passed to it as a value.
+   *
+   * Only a default the override changed is returned, for an input the tool
+   * declares and the caller left out or set to NULL. An override cloned from
+   * the tool's definition carries the tool's own default, which the tool
+   * resolves by itself.
+   *
+   * @return array<string, mixed>
+   *   The default values to pass to the tool, keyed by input name.
+   */
+  protected function getOverriddenDefaultValues(): array {
+    $defaults = [];
+    $input_definitions = $this->getPluginInstance()->getInputDefinitions();
+    foreach ($this->contextDefinitionOverrides as $name => $override) {
+      if (!isset($input_definitions[$name]) || isset($this->values[$name])) {
+        continue;
+      }
+      $default = $override->getDefaultValue();
+      if ($default !== NULL && $default !== $input_definitions[$name]->getDefaultValue()) {
+        $defaults[$name] = $default;
+      }
+    }
+    return $defaults;
+  }
+
+  /**
+   * Validates the values against what the context definition overrides add.
+   *
+   * Each overridden input is checked against the constraints its override
+   * adds to, or changes on, the tool's own definition. The value checked is
+   * the one execute() passes on: the caller's, or the override's default.
+   * No value means nothing to check, as for any optional input.
+   *
+   * A constraint on a multiple input is read the way the advertised schema
+   * reads it (ToolContextDefinitionTrait::toListDefinition()): Count binds
+   * the list and every other constraint each item.
+   *
+   * @return array<string, \Symfony\Component\Validator\ConstraintViolationListInterface>
+   *   The violations, keyed by the path of the value they were found on: the
+   *   input name, followed by the position for an item of a multiple input.
+   *   The root of each violation is typed data labelled as the override is,
+   *   which is where AI Agents reads the name it reports.
+   */
+  protected function getOverrideViolations(): array {
+    $found = [];
+    $input_definitions = $this->getPluginInstance()->getInputDefinitions();
+    foreach ($this->contextDefinitionOverrides as $name => $override) {
+      if (!isset($input_definitions[$name])) {
+        continue;
+      }
+      $own_constraints = ToolContextDefinition::fromToolDefinition($input_definitions[$name])->getConstraints();
+      // Compared strictly: options may hold objects, which a loose
+      // comparison would walk into.
+      $constraints = array_filter(
+        $override->getConstraints(),
+        static fn ($options, $constraint_name): bool => !array_key_exists($constraint_name, $own_constraints) || $own_constraints[$constraint_name] !== $options,
+        ARRAY_FILTER_USE_BOTH,
+      );
+      $value = $this->values[$name] ?? $override->getDefaultValue();
+      if ($constraints === [] || $value === NULL) {
+        continue;
+      }
+      $checks = [[$name, $value, $constraints]];
+      if ($override->isMultiple() && is_array($value)) {
+        $checks = [[$name, $value, array_intersect_key($constraints, ['Count' => TRUE])]];
+        foreach ($value as $delta => $item) {
+          $checks[] = ["$name.$delta", $item, array_diff_key($constraints, ['Count' => TRUE])];
+        }
+      }
+      foreach ($checks as [$path, $checked_value, $checked_constraints]) {
+        if ($checked_constraints === []) {
+          continue;
+        }
+        // The 'any' data type adds no check of its own, so only the
+        // constraints of the override decide.
+        $data_definition = DataDefinition::create('any')
+          ->setLabel($override->getLabel())
+          ->setConstraints($checked_constraints);
+        $violations = $this->typedDataManager->create($data_definition, $checked_value)->validate();
+        if ($violations->count() > 0) {
+          $found[$path] = $violations;
+        }
+      }
+    }
+    return $found;
   }
 
   /**

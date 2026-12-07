@@ -84,6 +84,17 @@ final class InvokerCapabilityTest extends KernelTestBase {
   }
 
   /**
+   * Tests an informational capability reaches the tool and changes no value.
+   */
+  public function testPersonApprovedOnlyInformsTheTool(): void {
+    $invoker = new Invoker('tool_test', InvokerCapability::PersonApproved);
+    $tool = $this->toolManager->createInstance('greeting_tool', [], $invoker);
+    $this->assertTrue($tool->getInvoker()?->has(InvokerCapability::PersonApproved));
+    $this->assertFalse($tool->getInvoker()?->has(InvokerCapability::EntitiesAsHandles));
+    $this->assertSame('Hello, Ada!', $this->greet($invoker));
+  }
+
+  /**
    * Runs greeting_tool for an invoker and returns its transformed message.
    */
   private function greet(string|Invoker $invoker): string {

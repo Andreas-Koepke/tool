@@ -8,9 +8,12 @@ namespace Drupal\tool\Tool;
  * Identifies the context calling a tool and what that context needs.
  *
  * A connector passes an Invoker to ToolManager::createInstance() instead of a
- * bare ID string when it needs Tool API to adapt values for its boundary.
- * Each capability enables one subscriber, so a connector opts in at the call
- * site without registering services of its own.
+ * bare ID string when it needs Tool API to adapt values for its boundary, or
+ * when it can tell the tool something about the call. A behavior capability
+ * enables one subscriber, so a connector opts in at the call site without
+ * registering services of its own. An informational capability, such as
+ * InvokerCapability::PersonApproved, enables nothing; the tool reads it with
+ * has().
  */
 final class Invoker implements \Stringable {
 
@@ -28,7 +31,8 @@ final class Invoker implements \Stringable {
    *   The invoker identifier, for example "mcp_server".
    * @param \UnitEnum ...$capabilities
    *   Behaviors to apply at this boundary, such as
-   *   InvokerCapability::EntitiesAsHandles. Any enum case is accepted so other
+   *   InvokerCapability::EntitiesAsHandles, and facts about the call, such as
+   *   InvokerCapability::PersonApproved. Any enum case is accepted so other
    *   modules can define capabilities of their own.
    */
   public function __construct(
@@ -46,7 +50,7 @@ final class Invoker implements \Stringable {
   }
 
   /**
-   * Checks whether this invoker asked for a capability.
+   * Checks whether this invoker carries a capability.
    */
   public function has(\UnitEnum $capability): bool {
     return \in_array($capability, $this->capabilities, TRUE);

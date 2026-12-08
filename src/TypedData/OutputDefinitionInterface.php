@@ -16,6 +16,8 @@ use Drupal\Core\TypedData\DataDefinitionInterface;
  * definition its value is stored and validated against first.
  *
  * @see \Drupal\tool\TypedData\EffectiveDataDefinition::createFrom()
+ *
+ * @api
  */
 interface OutputDefinitionInterface extends DataDefinitionInterface {
 

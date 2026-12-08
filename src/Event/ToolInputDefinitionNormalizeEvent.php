@@ -20,6 +20,8 @@ use Drupal\tool\TypedData\InputDefinitionInterface;
  * string/email definition when the invoker is an AI agent, because the
  * corresponding ToolInputTransformEvent subscriber will upcast the email
  * to an entity at runtime.
+ *
+ * @api
  */
 final class ToolInputDefinitionNormalizeEvent extends Event {
 

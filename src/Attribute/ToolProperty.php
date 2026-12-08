@@ -38,6 +38,7 @@ use Drupal\Core\StringTranslation\TranslatableMarkup;
  * @endcode
  *
  * @see \Drupal\tool\Tool\Method\ValueObject
+ * @api
  */
 #[\Attribute(\Attribute::TARGET_PROPERTY | \Attribute::TARGET_METHOD)]
 final class ToolProperty {

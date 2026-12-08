@@ -11,6 +11,10 @@ namespace Drupal\tool\Drush;
  * script or an agent driving tool:run can branch on it instead of parsing
  * the message. Only failures the command itself reports carry one: a tool
  * that runs and reports its own failure is a result, not an error.
+ *
+ * @internal
+ *   Values of the error_type key in drush tool:run output, documented in
+ *   docs/usage/drush.md; the enum is not a PHP API.
  */
 enum RunErrorType: string {
 

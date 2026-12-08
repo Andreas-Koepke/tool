@@ -10,6 +10,8 @@ use Drupal\Core\TypedData\MapDataDefinition;
 
 /**
  * Defines an output definition.
+ *
+ * @api
  */
 class OutputDefinition extends DataDefinition implements OutputDefinitionInterface {
   use ToolDataDefinitionTrait;

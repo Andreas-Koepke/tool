@@ -12,6 +12,7 @@ use Drupal\Core\TypedData\ListDataDefinitionInterface;
  * A core context definition adapted from a tool input definition.
  *
  * @see \Drupal\tool_ai_connector\Context\ToolEntityContextDefinition
+ * @api
  */
 final class ToolContextDefinition extends ContextDefinition {
 

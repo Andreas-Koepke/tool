@@ -8,6 +8,9 @@ namespace Drupal\tool\Handle;
  * Result of an output handle transformation.
  *
  * Carries the transformed value and an optional hint for the invoker.
+ *
+ * @internal
+ *   Returned by EntityHandleTransformer to its subscriber; not a public API.
  */
 final readonly class HandleTransformResult {
 

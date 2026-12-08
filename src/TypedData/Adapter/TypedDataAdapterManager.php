@@ -13,6 +13,8 @@ use Drupal\tool\Attribute\TypedDataAdapter;
 
 /**
  * TypedDataAdapter plugin manager.
+ *
+ * @api
  */
 final class TypedDataAdapterManager extends DefaultPluginManager {
 

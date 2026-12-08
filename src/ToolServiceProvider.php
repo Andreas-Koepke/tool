@@ -10,6 +10,9 @@ use Drupal\tool\DependencyInjection\ToolMethodPass;
 
 /**
  * Registers the compiler pass that finds #[ToolMethod] attributed services.
+ *
+ * @internal
+ *   Service provider wiring; not a public API.
  */
 final class ToolServiceProvider extends ServiceProviderBase {
 

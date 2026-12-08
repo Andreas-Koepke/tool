@@ -14,6 +14,7 @@ use Drupal\Core\Plugin\Context\EntityContextDefinition;
  * rejects them.
  *
  * @see \Drupal\tool_ai_connector\Context\ToolContextDefinition
+ * @api
  */
 final class ToolEntityContextDefinition extends EntityContextDefinition {
 

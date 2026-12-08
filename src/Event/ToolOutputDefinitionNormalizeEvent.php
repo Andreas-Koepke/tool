@@ -19,6 +19,8 @@ use Drupal\tool\TypedData\OutputDefinitionInterface;
  * string/token definition when the invoker is an AI agent, because the
  * corresponding ToolOutputTransformEvent subscriber will downcast the entity
  * to a token at runtime.
+ *
+ * @api
  */
 final class ToolOutputDefinitionNormalizeEvent extends Event {
 

@@ -7,6 +7,10 @@ use Drupal\Core\TypedData\TypedDataTrait;
 
 /**
  * Trait for typed data adapters.
+ *
+ * @internal
+ *   Resolves adapter instances for the forms and the adapters; not a public
+ *   API.
  */
 trait TypedDataAdapterTrait {
   use TypedDataTrait;

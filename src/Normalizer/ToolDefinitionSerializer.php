@@ -17,6 +17,8 @@ use Symfony\Component\Serializer\Normalizer\NormalizerInterface;
  * This service wraps the serializer and builds the correct context bag
  * (invoker, tool_id, direction, definition_name) for each definition,
  * so callers don't need to assemble it manually.
+ *
+ * @api
  */
 class ToolDefinitionSerializer {
 

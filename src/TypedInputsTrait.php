@@ -34,6 +34,10 @@ use Symfony\Component\Validator\Exception\UnexpectedTypeException;
 
 /**
  * Provides typed inputs functionality for plugins.
+ *
+ * @internal
+ *   Implementation of TypedInputsInterface for ToolBase; a tool extends
+ *   ToolBase rather than using the trait.
  */
 trait TypedInputsTrait {
 

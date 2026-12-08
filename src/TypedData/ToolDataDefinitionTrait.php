@@ -14,6 +14,8 @@ namespace Drupal\tool\TypedData;
  * rebuilds.
  *
  * @see \Drupal\tool\TypedData\EffectiveDataDefinition
+ * @internal
+ *   Shared implementation of the definition classes; not a public API.
  */
 trait ToolDataDefinitionTrait {
 

@@ -17,6 +17,10 @@ use Drupal\serialization\Normalizer\ComplexDataNormalizer;
 
 /**
  * Normalizes Map data definitions to JSON Schema.
+ *
+ * @internal
+ *   Serializer plumbing; the json_schema format it produces and the normalize
+ *   events are the API.
  */
 class LegacyTypedDataNormalizer extends ComplexDataNormalizer {
 

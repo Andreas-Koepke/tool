@@ -36,6 +36,9 @@ use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
  * delivers them in place of input definitions.
  *
  * @property-read \Symfony\Component\Serializer\Normalizer\NormalizerInterface $serializer
+ * @internal
+ *   Serializer plumbing; the json_schema format it produces and the normalize
+ *   events are the API.
  */
 class InputOutputDefinitionNormalizer extends ComplexDataNormalizer {
   use TypedDataTrait;

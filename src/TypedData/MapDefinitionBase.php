@@ -18,6 +18,8 @@ use Drupal\Core\TypedData\MapDataDefinition;
  * additionalProperties keyword, and each such value is validated and
  * transformed against it (#3583070). Without one, a key the map does not
  * declare is neither described nor validated.
+ *
+ * @api
  */
 abstract class MapDefinitionBase extends MapDataDefinition {
   use ToolDataDefinitionTrait;

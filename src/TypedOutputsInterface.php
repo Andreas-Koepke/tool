@@ -8,6 +8,8 @@ use Symfony\Component\Validator\ConstraintViolationList;
 
 /**
  * Defines an interface for plugins with typed outputs.
+ *
+ * @api
  */
 interface TypedOutputsInterface {
 

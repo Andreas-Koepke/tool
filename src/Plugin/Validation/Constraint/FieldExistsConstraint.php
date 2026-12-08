@@ -10,6 +10,10 @@ use Symfony\Component\Validator\Constraint as SymfonyConstraint;
 
 /**
  * Constraint to validate that a field exists on an entity type and bundle.
+ *
+ * @internal
+ *   Constraint plugin; its plugin ID in a definition's constraints is the API,
+ *   the class is not.
  */
 #[Constraint(
   id: 'FieldExists',

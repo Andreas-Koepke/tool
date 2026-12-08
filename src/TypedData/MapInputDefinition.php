@@ -7,6 +7,8 @@ use Drupal\Core\TypedData\DataDefinitionInterface;
 
 /**
  * Defines a map input definition.
+ *
+ * @api
  */
 class MapInputDefinition extends MapDefinitionBase implements InputDefinitionInterface {
   use InputDefinitionTrait;

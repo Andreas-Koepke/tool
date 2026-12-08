@@ -10,6 +10,8 @@ use Drupal\Core\TypedData\TypedDataInterface;
 
 /**
  * Interface for data_type_adapter plugins.
+ *
+ * @api
  */
 interface TypedDataAdapterInterface {
 

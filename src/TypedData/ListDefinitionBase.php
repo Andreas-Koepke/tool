@@ -13,6 +13,8 @@ use Drupal\Core\TypedData\ListDataDefinition;
  * Extended by ListInputDefinition and ListOutputDefinition. Carries an
  * item definition that survives cloning; each family falls back to an
  * "any" item of its own kind when none was declared.
+ *
+ * @api
  */
 abstract class ListDefinitionBase extends ListDataDefinition {
   use ToolDataDefinitionTrait;

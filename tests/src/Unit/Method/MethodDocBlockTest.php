@@ -109,6 +109,12 @@ DOC);
     $this->assertSame('The ids.', $doc->paramDescriptions['ids']);
     $this->assertSame('\Drupal\tool\ExecutableResult<array{count: int}>', $doc->returnType);
 
+    $doc = MethodDocBlock::fromComment("/**\n * Counts.\n *\n * @return \\Drupal\\tool\\ExecutableResult\n * @phpstan-return \\Drupal\\tool\\ExecutableResult<array{count: positive-int}>\n */");
+    $this->assertSame('\Drupal\tool\ExecutableResult<array{count: positive-int}>', $doc->returnType, 'A T discovery cannot read stays, for the method describer to report.');
+
+    $doc = MethodDocBlock::fromComment("/**\n * Counts.\n *\n * @return ExecutableResult\n * @phpstan-return ExecutableResult<array{count: int}>\n */");
+    $this->assertSame('ExecutableResult<array{count: int}>', $doc->returnType, 'A short ExecutableResult name keeps the refinement.');
+
     $doc = MethodDocBlock::fromComment("/**\n * Labels.\n *\n * @return iterable<string>\n * @phpstan-return \\ArrayIterator<int, string>\n */");
     $this->assertSame('iterable<string>', $doc->returnType);
 

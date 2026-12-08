@@ -198,15 +198,14 @@ final class MethodDocBlock {
     if ($is_return && in_array(strtolower($refined), ['void', 'never'], TRUE)) {
       return $refined;
     }
-    $type = $refined;
-    // The method describer reads the payload of an ExecutableResult<T> return.
-    $prefix = ExecutableResult::class . '<';
-    $trimmed = ltrim($type, '\\');
-    if ($is_return && str_starts_with($trimmed, $prefix) && str_ends_with($trimmed, '>')) {
-      $type = substr($trimmed, strlen($prefix), -1);
+    // The method describer reads the T of an ExecutableResult<T> return and
+    // reports a T it cannot read, so the refinement stays.
+    $class = ltrim($refined, '\\');
+    if ($is_return && (str_starts_with($class, ExecutableResult::class . '<') || str_starts_with($class, 'ExecutableResult<'))) {
+      return $refined;
     }
     try {
-      DocType::parse($type, TRUE);
+      DocType::parse($refined, TRUE);
       return $refined;
     }
     catch (\InvalidArgumentException) {

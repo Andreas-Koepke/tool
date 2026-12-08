@@ -5,8 +5,7 @@ declare(strict_types=1);
 namespace Drupal\tool\TypedData\Adapter;
 
 use Drupal\Component\Plugin\PluginBase;
-use Drupal\Core\Form\FormStateInterface;
-use Drupal\Core\Form\SubformStateInterface;
+use Drupal\Core\DependencyInjection\DependencySerializationTrait;
 use Drupal\Core\StringTranslation\StringTranslationTrait;
 use Drupal\Core\TypedData\DataDefinitionInterface;
 use Drupal\Core\TypedData\TypedDataInterface;
@@ -19,6 +18,7 @@ use Symfony\Component\Validator\ConstraintViolationInterface;
  */
 abstract class TypedDataAdapterBase extends PluginBase implements TypedDataAdapterInterface {
 
+  use DependencySerializationTrait;
   use StringTranslationTrait;
 
   /**
@@ -32,35 +32,80 @@ abstract class TypedDataAdapterBase extends PluginBase implements TypedDataAdapt
   /**
    * {@inheritdoc}
    */
-  public function validateElement(array $element, TypedDataInterface $data, SubformStateInterface $form_state) {
-    // @todo come back to clone part.
-    //   $data = clone $data;
-    $this->extractFormValues($data, $element, $form_state);
-    $violations = $data->validate();
-    foreach ($violations as $violation) {
-      $error_element = $this->errorElement($element, $violation, $form_state);
-      $form_state->setError($error_element, $violation->getMessage());
-    }
-
+  public function extractValue(DataDefinitionInterface $definition, array $element, mixed $submitted): mixed {
+    // An empty string is how a single input spells "nothing". Casts between
+    // types are the host's, done once where it hands the values on
+    // (#3583054).
+    return $submitted === '' ? NULL : $submitted;
   }
 
   /**
    * {@inheritdoc}
    */
-  public function errorElement(array $element, ConstraintViolationInterface $violation, FormStateInterface $form_state) {
-    return $element['value'];
+  public function errorElement(array $element, ConstraintViolationInterface $violation): array {
+    return $element;
   }
 
   /**
-   * {@inheritdoc}
+   * Carries a definition's label, description and flags onto an element.
+   *
+   * Properties the host already set on the element win.
+   *
+   * @param \Drupal\Core\TypedData\DataDefinitionInterface $definition
+   *   The definition.
+   * @param array $element
+   *   The element so far.
+   *
+   * @return array
+   *   The element, described.
    */
-  public function extractFormValues(TypedDataInterface $data, array &$form, FormStateInterface $form_state): void {
-    // Ensure empty values correctly end up as NULL value.
-    $value = $form_state->getValue('value');
-    if ($value === '') {
-      $value = NULL;
+  protected function describeElement(DataDefinitionInterface $definition, array $element): array {
+    return $element + [
+      '#title' => $definition->getLabel(),
+      '#description' => $definition->getDescription(),
+      '#description_display' => 'after',
+      '#required' => $definition->isRequired(),
+      '#disabled' => $definition->isReadOnly(),
+    ];
+  }
+
+  /**
+   * Returns the #maxlength a Length constraint on the definition calls for.
+   *
+   * @param \Drupal\Core\TypedData\DataDefinitionInterface $definition
+   *   The definition.
+   *
+   * @return array
+   *   The property to add to a text input, or nothing.
+   */
+  protected function lengthProperties(DataDefinitionInterface $definition): array {
+    $length = $definition->getConstraints()['Length'] ?? NULL;
+    // The constraint's default option is its maximum.
+    $max = is_array($length) ? ($length['max'] ?? NULL) : $length;
+    return is_numeric($max) ? ['#maxlength' => (int) $max] : [];
+  }
+
+  /**
+   * Returns the #min and #max a Range constraint on the definition calls for.
+   *
+   * @param \Drupal\Core\TypedData\DataDefinitionInterface $definition
+   *   The definition.
+   *
+   * @return array
+   *   The properties to add to a number input, or nothing.
+   */
+  protected function rangeProperties(DataDefinitionInterface $definition): array {
+    $range = $definition->getConstraints()['Range'] ?? NULL;
+    if (!is_array($range)) {
+      return [];
     }
-    $data->setValue($value);
+    $properties = [];
+    foreach (['min', 'max'] as $bound) {
+      if (is_numeric($range[$bound] ?? NULL)) {
+        $properties['#' . $bound] = $range[$bound];
+      }
+    }
+    return $properties;
   }
 
   /**

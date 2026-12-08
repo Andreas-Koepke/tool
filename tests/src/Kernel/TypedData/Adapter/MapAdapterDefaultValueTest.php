@@ -2,10 +2,8 @@
 
 declare(strict_types=1);
 
-namespace Drupal\Tests\tool\Kernel\TypedData;
+namespace Drupal\Tests\tool\Kernel\TypedData\Adapter;
 
-use Drupal\Core\Form\FormState;
-use Drupal\Core\Form\SubformState;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\tool\TypedData\EffectiveDataDefinition;
 use Drupal\tool\TypedData\InputDefinition;
@@ -23,10 +21,12 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 #[RunTestsInSeparateProcesses]
 final class MapAdapterDefaultValueTest extends KernelTestBase {
 
+  use AdapterTestTrait;
+
   /**
    * {@inheritdoc}
    */
-  protected static $modules = ['system', 'user', 'serialization', 'tool'];
+  protected static $modules = ['system', 'user', 'serialization', 'tool', 'tool_test'];
 
   /**
    * Builds an optional map whose properties declare defaults.
@@ -44,22 +44,16 @@ final class MapAdapterDefaultValueTest extends KernelTestBase {
   }
 
   /**
-   * Builds the form element for a map value the way the tool forms do.
+   * Builds the map's element through the host form, as the tool forms do.
    *
    * @param mixed $value
    *   The map value the element is built for.
    *
    * @return array
-   *   The map's form element.
+   *   The map's processed element.
    */
   private function buildElement(mixed $value): array {
-    $definition = EffectiveDataDefinition::createFrom($this->createMapDefinition());
-    $data = $this->container->get('typed_data_manager')->create($definition, $value, 'settings');
-    $adapter_manager = $this->container->get('plugin.manager.tool.typed_data_adapter');
-    $adapter = $adapter_manager->createInstance($adapter_manager->getDefinitionFromDataDefinition($definition)['id']);
-    $form = ['settings' => []];
-    $subform_state = SubformState::createForSubform($form['settings'], $form, new FormState());
-    return $adapter->formElement($data, $form['settings'], $subform_state);
+    return $this->buildHosted(EffectiveDataDefinition::createFrom($this->createMapDefinition()), $value);
   }
 
   /**
@@ -68,11 +62,11 @@ final class MapAdapterDefaultValueTest extends KernelTestBase {
   public function testEmptyMapShowsDeclaredDefaults(): void {
     $element = $this->buildElement(NULL);
 
-    $this->assertSame('red', $element['value']['color']['value']['#default_value']);
-    $this->assertTrue($element['value']['enabled']['value']['#default_value']);
-    $this->assertNull($element['value']['note']['value']['#default_value']);
-    $this->assertSame(7, $element['value']['inner']['value']['size']['value']['#default_value']);
-    $this->assertSame(json_encode(['a' => 1], JSON_PRETTY_PRINT), $element['value']['extra']['value']['#default_value']);
+    $this->assertSame('red', $element['color']['#default_value']);
+    $this->assertTrue($element['enabled']['#default_value']);
+    $this->assertNull($element['note']['#default_value']);
+    $this->assertSame(7, $element['inner']['size']['#default_value']);
+    $this->assertSame(json_encode(['a' => 1], JSON_PRETTY_PRINT), $element['extra']['#default_value']);
   }
 
   /**
@@ -87,11 +81,11 @@ final class MapAdapterDefaultValueTest extends KernelTestBase {
       'extra' => ['b' => 2],
     ]);
 
-    $this->assertSame('blue', $element['value']['color']['value']['#default_value']);
-    $this->assertFalse($element['value']['enabled']['value']['#default_value']);
-    $this->assertSame('Hello', $element['value']['note']['value']['#default_value']);
-    $this->assertSame(3, $element['value']['inner']['value']['size']['value']['#default_value']);
-    $this->assertSame(json_encode(['b' => 2], JSON_PRETTY_PRINT), $element['value']['extra']['value']['#default_value']);
+    $this->assertSame('blue', $element['color']['#default_value']);
+    $this->assertFalse($element['enabled']['#default_value']);
+    $this->assertSame('Hello', $element['note']['#default_value']);
+    $this->assertSame(3, $element['inner']['size']['#default_value']);
+    $this->assertSame(json_encode(['b' => 2], JSON_PRETTY_PRINT), $element['extra']['#default_value']);
   }
 
   /**
@@ -100,9 +94,9 @@ final class MapAdapterDefaultValueTest extends KernelTestBase {
   public function testMissingPropertiesFallBackToDefaults(): void {
     $element = $this->buildElement(['color' => 'blue', 'inner' => []]);
 
-    $this->assertSame('blue', $element['value']['color']['value']['#default_value']);
-    $this->assertTrue($element['value']['enabled']['value']['#default_value']);
-    $this->assertSame(7, $element['value']['inner']['value']['size']['value']['#default_value']);
+    $this->assertSame('blue', $element['color']['#default_value']);
+    $this->assertTrue($element['enabled']['#default_value']);
+    $this->assertSame(7, $element['inner']['size']['#default_value']);
   }
 
   /**
@@ -111,9 +105,9 @@ final class MapAdapterDefaultValueTest extends KernelTestBase {
   public function testStoredNullStaysEmpty(): void {
     $element = $this->buildElement(['color' => NULL, 'enabled' => NULL, 'extra' => NULL]);
 
-    $this->assertNull($element['value']['color']['value']['#default_value']);
-    $this->assertNull($element['value']['enabled']['value']['#default_value']);
-    $this->assertSame('', $element['value']['extra']['value']['#default_value']);
+    $this->assertNull($element['color']['#default_value']);
+    $this->assertNull($element['enabled']['#default_value']);
+    $this->assertSame('', $element['extra']['#default_value']);
   }
 
   /**
@@ -122,7 +116,7 @@ final class MapAdapterDefaultValueTest extends KernelTestBase {
   public function testStoredNullNestedMapShowsPropertyDefaults(): void {
     $element = $this->buildElement(['inner' => NULL]);
 
-    $this->assertSame(7, $element['value']['inner']['value']['size']['value']['#default_value']);
+    $this->assertSame(7, $element['inner']['size']['#default_value']);
   }
 
   /**
@@ -131,8 +125,8 @@ final class MapAdapterDefaultValueTest extends KernelTestBase {
   public function testNonArrayNestedMapValueIsDropped(): void {
     $element = $this->buildElement(['extra' => 'foo', 'inner' => 'bar']);
 
-    $this->assertSame('', $element['value']['extra']['value']['#default_value']);
-    $this->assertSame(7, $element['value']['inner']['value']['size']['value']['#default_value']);
+    $this->assertSame('', $element['extra']['#default_value']);
+    $this->assertSame(7, $element['inner']['size']['#default_value']);
   }
 
 }

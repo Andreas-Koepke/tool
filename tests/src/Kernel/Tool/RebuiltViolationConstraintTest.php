@@ -123,6 +123,15 @@ final class RebuiltViolationConstraintTest extends KernelTestBase {
       'subject.status',
       NotNull::class,
     ];
+    yield 'required map property that is absent' => [
+      new MapInputDefinition(label: 'Document', description: 'A document.', required: TRUE, default_value: NULL, constraints: [], property_definitions: [
+        'title' => new InputDefinition(data_type: 'string', label: 'Title', description: 'The title.', required: FALSE),
+        'status' => new InputDefinition(data_type: 'string', label: 'Status', description: 'The status.', required: TRUE),
+      ]),
+      ['title' => 'About us'],
+      'subject.status',
+      NotNull::class,
+    ];
     yield 'list item of a map property failing Choice' => [
       new MapInputDefinition(label: 'Document', description: 'A document.', required: TRUE, default_value: NULL, constraints: [], property_definitions: [
         'rows' => new ListInputDefinition(label: 'Rows', description: 'The rows.', required: TRUE, item_definition: new MapInputDefinition(label: 'Row', description: 'A row.', required: TRUE, default_value: NULL, constraints: [], property_definitions: [

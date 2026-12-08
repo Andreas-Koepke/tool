@@ -20,6 +20,10 @@ use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 /**
  * Dispatches value transform events for nested values in known definitions.
+ *
+ * @internal
+ *   Built-in subscriber; the events it handles and the priority convention in
+ *   docs/developers/events.md are the API.
  */
 final class RecursiveToolValueTransformSubscriber implements EventSubscriberInterface {
 
@@ -122,15 +126,6 @@ final class RecursiveToolValueTransformSubscriber implements EventSubscriberInte
       return $value;
     }
 
-    if ($definition->isMultiple()) {
-      $item_definition = clone $definition;
-      $item_definition->setMultiple(FALSE);
-      foreach ($value as $delta => $item) {
-        $value[$delta] = $this->dispatchInputValue($tool, $name, $item_definition, $item, $invoker);
-      }
-      return $value;
-    }
-
     if ($definition instanceof ListDataDefinition) {
       $item_definition = $definition->getItemDefinition();
       foreach ($value as $delta => $item) {
@@ -205,15 +200,6 @@ final class RecursiveToolValueTransformSubscriber implements EventSubscriberInte
    */
   protected function transformOutputChildren(ToolOutputTransformEvent $parent_event, string $name, OutputDefinitionInterface $definition, mixed $value): mixed {
     if (!is_array($value)) {
-      return $value;
-    }
-
-    if ($definition->isMultiple()) {
-      $item_definition = clone $definition;
-      $item_definition->setMultiple(FALSE);
-      foreach ($value as $delta => $item) {
-        $value[$delta] = $this->dispatchOutputValue($parent_event, $name, $item_definition, $item);
-      }
       return $value;
     }
 

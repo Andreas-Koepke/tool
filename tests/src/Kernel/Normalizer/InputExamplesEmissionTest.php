@@ -8,6 +8,7 @@ use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\TypedData\InputDefinitionInterface;
+use Drupal\tool\TypedData\ListOutputDefinition;
 use Drupal\tool\TypedData\OutputDefinition;
 use Drupal\tool\TypedData\OutputDefinitionInterface;
 use JsonSchema\Validator;
@@ -133,8 +134,8 @@ class InputExamplesEmissionTest extends KernelTestBase {
     $this->assertSame(['draft', 'completed'], $schema['examples']);
     $this->assertExamplesValid($schema);
 
-    $definition->setMultiple();
-    $schema = $this->normalize($definition);
+    $list = new ListOutputDefinition(new TranslatableMarkup('Statuses'), new TranslatableMarkup('The order statuses.'), item_definition: $definition);
+    $schema = $this->normalize($list);
     $this->assertSame(['draft', 'completed'], $schema['items']['examples']);
     $this->assertArrayNotHasKey('examples', $schema);
   }

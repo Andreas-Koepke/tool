@@ -20,6 +20,10 @@ use Symfony\Component\Validator\ConstraintViolationListInterface;
  * root prefix, two joined the lines differently (#3583082) - so the shape
  * is decided here: plain text per the #3583042 convention, no typed-data
  * root prefix, one message per violation.
+ *
+ * @internal
+ *   Message helpers shared by the runner and the invokers in this repository;
+ *   not a public API.
  */
 final class ToolMessages {
 

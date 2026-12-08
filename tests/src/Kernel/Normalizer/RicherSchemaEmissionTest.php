@@ -206,7 +206,7 @@ class RicherSchemaEmissionTest extends KernelTestBase {
     $this->assertCount(0, $tool->validateInputValue($definition, 'Not HTML at all'));
 
     $schema = $this->container->get('serializer')->normalize(
-      new InputDefinition('integer', 'Count', 'The count.', TRUE, FALSE, NULL, ['MediaType' => ['type' => 'text/html']]),
+      new InputDefinition('integer', 'Count', 'The count.', TRUE, NULL, ['MediaType' => ['type' => 'text/html']]),
       'json_schema',
     );
     $this->assertArrayNotHasKey('contentMediaType', $schema);
@@ -261,7 +261,7 @@ class RicherSchemaEmissionTest extends KernelTestBase {
     ]), $this->normalized['mode']);
 
     $schema = $this->container->get('serializer')->normalize(
-      new InputDefinition('string', 'Mode', 'The mode.', TRUE, FALSE, NULL, ['IdenticalTo' => ['value' => 'live']]),
+      new InputDefinition('string', 'Mode', 'The mode.', TRUE, NULL, ['IdenticalTo' => ['value' => 'live']]),
       'json_schema',
     );
     $this->assertSame('live', $schema['const']);

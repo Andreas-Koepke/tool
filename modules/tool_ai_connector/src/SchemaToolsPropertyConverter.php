@@ -8,6 +8,9 @@ use Drupal\ai\OperationType\Chat\Tools\ToolsPropertyInput;
 
 /**
  * Converts JSON schema properties to AI module tool properties.
+ *
+ * @internal
+ *   Schema conversion for the AI module; not a public API.
  */
 final class SchemaToolsPropertyConverter {
 

@@ -7,6 +7,8 @@ use Drupal\Core\TypedData\DataDefinitionInterface;
 
 /**
  * Defines a map input definition.
+ *
+ * @api
  */
 class MapInputDefinition extends MapDefinitionBase implements InputDefinitionInterface {
   use InputDefinitionTrait;
@@ -20,8 +22,6 @@ class MapInputDefinition extends MapDefinitionBase implements InputDefinitionInt
    *   The description of this input definition for the UI.
    * @param bool $required
    *   Whether the input definition is required.
-   * @param bool $multiple
-   *   Whether the input definition is multivalue.
    * @param mixed $default_value
    *   The default value of this definition.
    * @param array<string, mixed> $constraints
@@ -36,9 +36,9 @@ class MapInputDefinition extends MapDefinitionBase implements InputDefinitionInt
    *   The definition of each value whose key the map does not declare, such
    *   as each bundle of target_bundles, or NULL for none.
    */
-  public function __construct(string|TranslatableMarkup $label, string|TranslatableMarkup $description, $required = TRUE, $multiple = FALSE, $default_value = NULL, array $constraints = [], array $property_definitions = [], bool $locked = FALSE, ?InputDefinitionInterface $item_definition = NULL) {
+  public function __construct(string|TranslatableMarkup $label, string|TranslatableMarkup $description, $required = TRUE, $default_value = NULL, array $constraints = [], array $property_definitions = [], bool $locked = FALSE, ?InputDefinitionInterface $item_definition = NULL) {
     parent::__construct(['type' => 'map']);
-    $this->initializeDefinition($label, $description, $required, $multiple, $default_value, $constraints);
+    $this->initializeDefinition($label, $description, $required, $default_value, $constraints);
     $this->setPropertyDefinitions($property_definitions);
     $this->setItemDefinition($item_definition);
     $this->isLocked = $locked;

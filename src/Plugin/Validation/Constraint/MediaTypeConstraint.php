@@ -33,6 +33,9 @@ use Symfony\Component\Validator\Exception\MissingOptionsException;
  * @code
  * 'constraints' => ['MediaType' => ['type' => 'text/html']]
  * @endcode
+ * @internal
+ *   Constraint plugin; its plugin ID in a definition's constraints is the API,
+ *   the class is not.
  */
 #[Constraint(
   id: 'MediaType',

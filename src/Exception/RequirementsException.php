@@ -16,5 +16,7 @@ namespace Drupal\tool\Exception;
  * unmet-requirements indicator text; it never blocks execution, because
  * execute() and access() deliberately do not call checkRequirements()
  * (#3582975).
+ *
+ * @api
  */
 class RequirementsException extends \RuntimeException {}

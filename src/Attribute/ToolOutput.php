@@ -35,6 +35,7 @@ use Drupal\tool\TypedData\OutputDefinitionInterface;
  *
  * @see \Drupal\tool\Attribute\ToolMethod
  * @see \Drupal\tool\Attribute\ToolInput
+ * @api
  */
 #[\Attribute(\Attribute::TARGET_METHOD | \Attribute::TARGET_CLASS | \Attribute::IS_REPEATABLE)]
 final class ToolOutput {

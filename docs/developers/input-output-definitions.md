@@ -10,12 +10,11 @@ Inputs are declared with `InputDefinition`, a typed-data definition (it extends
 core's `DataDefinition`). Its constructor takes:
 
 | Argument | Default | Purpose |
-|---|---|---|
+| --- | --- | --- |
 | `data_type` | required | The typed data type, for example `string`, `integer`, `boolean`, `email`, `entity`. |
 | `label` | required | Human readable label. |
 | `description` | required | What the input is for. |
 | `required` | `TRUE` | Whether the input must be provided. |
-| `multiple` | `FALSE` | Deprecated: declare a `ListInputDefinition` instead (see below). |
 | `default_value` | `NULL` | Default when none is provided. |
 | `constraints` | `[]` | Typed Data validation constraints. |
 | `locked` | `FALSE` | Whether the value is fixed and not user editable. |
@@ -27,18 +26,22 @@ For structured and list inputs the module provides specialized definitions:
 - `ListInputDefinition` for a repeated value.
 - `EntityInputDefinition` for an entity reference.
 
+When a caller sends a map without an optional property, the tool receives that
+property's `default_value`. The same applies inside a nested map, a map that
+falls back to its own `default_value`, each map in a list, and each item of a
+map keyed by name. A required property is not filled: a caller that sends the
+map must send it. A property sent as `null` stays `null` until
+[#3583106](https://git.drupalcode.org/project/tool/-/work_items/3583106) lands.
+
+A map the caller leaves out reads as its own `default_value`. Without one, an
+optional map reads as `NULL`, and a required map is built from its properties'
+defaults.
+
 A list is declared with `ListInputDefinition`: its own constraints, such as
 `Count`, bind the list, and its item definition carries the constraints of each
-item. Declaring an input with `multiple: TRUE` still loads, with a deprecation
-notice: the plugin definition converts it to the list it means, and a map does
-the same for a property declared that way. `Count` moves to the list and every
-other constraint stays on the item, so the advertised schema does not change,
-apart from two things: a default value is no longer advertised on each item,
-and for an invoker taking entities as handles, the handle note of an entity list
-moves from the array description to the item.
-`multiple` is removed before rc1
-([#3583049](https://git.drupalcode.org/project/tool/-/work_items/3583049)).
-Convert your declarations now.
+item. The definition classes have no `multiple` flag
+([#3583050](https://git.drupalcode.org/project/tool/-/work_items/3583050)): a
+repeated value is a list.
 
 ### Maps keyed by name
 
@@ -107,9 +110,9 @@ When an input must not be empty, declare that:
 Think about the empty value especially where it would replace stored data: a
 tool that writes the settings a caller sends should either declare `NotBlank`
 or treat an empty value as "nothing to do", so a caller's `{}` cannot wipe a
-configuration by accident. A multiple declaration's constraints bind each
-item, as they always did, and imply nothing for the list itself: to require
-a non-empty list, declare `NotBlank` or `Count` on the list
+configuration by accident. An item definition's constraints bind each item
+and imply nothing for the list itself: to require a non-empty list, declare
+`NotBlank` or `Count` on the list
 ([#3583069](https://git.drupalcode.org/project/tool/-/work_items/3583069)).
 
 ### Example values
@@ -169,10 +172,8 @@ format or `Xss::filterAdmin()`.
 
 Outputs are declared with `OutputDefinition`. It mirrors `InputDefinition`: the
 constructor takes the same arguments in the same order, minus `locked`, and
-`description` is required. `multiple` is deprecated here as well: an output or
-map property declared with `multiple: TRUE` converts to a `ListOutputDefinition`
-with the same deprecation notice, so declare the list instead. An output can
-carry a [media type](#media-types) too; `text/html` on an output is still not
+`description` is required. A repeated output is a `ListOutputDefinition`. An
+output can carry a [media type](#media-types) too; `text/html` on an output is still not
 safe to render unfiltered.
 
 `required` on an output is key presence: the tool must set it. `nullable`
@@ -197,14 +198,10 @@ the UTC storage format, such as `2026-08-01T12:35:07`, is sent as RFC 3339
 (`2026-08-01T12:35:07+00:00`) unless the output is `DateOnly`. A bare date, or
 a value that already carries an offset, is sent as the tool returned it.
 
-Declaring an output with a core `ContextDefinition` or
-`EntityContextDefinition` - or with an input definition class - still loads,
-with a deprecation notice. The plugin definition converts it to the matching
-`*OutputDefinition` class, a `multiple: TRUE` one to a `ListOutputDefinition` of
-its data type, and synthesizes a description from the label when none is set.
-This acceptance shim is temporary
-([#3583050](https://git.drupalcode.org/project/tool/-/work_items/3583050)
-removes it before rc1). Convert your declarations now.
+An output is declared with an `*OutputDefinition` class. A core
+`ContextDefinition` or `EntityContextDefinition`, or an input definition class,
+declared as an output fails by parameter type
+([#3583050](https://git.drupalcode.org/project/tool/-/work_items/3583050)).
 
 For structured and list outputs the module provides matching definitions:
 
@@ -227,7 +224,7 @@ the type, how to extract a submitted value, and how to build a config schema
 definition for it. The module ships adapters for:
 
 | Adapter | Types it handles |
-|---|---|
+| --- | --- |
 | `StringAdapter` | Strings. |
 | `TextAdapter` | Long text. |
 | `NumberAdapter` | Integers and floats. |
@@ -242,6 +239,47 @@ definition for it. The module ships adapters for:
 To support a new data type, add an adapter plugin with the `#[TypedDataAdapter]`
 attribute. The `plugin.manager.tool.typed_data_adapter` manager resolves the adapter
 for a given data definition.
+
+### Which data definition to pass
+
+An input or output definition is a data definition in its own right, but it
+reports only what the tool author declared. `TypedDataManager::create()` needs
+the *effective* definition — the one a value is actually stored and validated
+against, rebuilt from the typed data registry with the author's constraints
+merged in. Build it with
+`EffectiveDataDefinition::createFrom()`, which returns a fresh core definition and
+never modifies the declared one:
+
+```php
+$definition = $this->plugin->getInputDefinitions()['nodes'];
+$effective = EffectiveDataDefinition::createFrom($definition);
+
+$adapter_manager = \Drupal::service('plugin.manager.tool.typed_data_adapter');
+$adapter_definition = $adapter_manager->getDefinitionFromDataDefinition($effective);
+$adapter = $adapter_manager->createInstance($adapter_definition['id']);
+
+$typed_data = \Drupal::typedDataManager()->create($effective, $value, 'nodes');
+$element = $adapter->formElement($typed_data, $element, $subform_state);
+```
+
+Adapters match on data type, so the declared and effective definitions resolve
+to the same adapter. The effective definition matters when creating typed data:
+a plain `'map'`- or `'list'`-typed `InputDefinition` is not a `MapDataDefinition`
+or `ListDataDefinition`, and the declared definition carries none of the
+typed-data defaults (`PrimitiveType`, `NotNull`, entity type and bundle) that
+validation of the widget's value relies on.
+
+Use the effective definition to build the widget and the typed data object. To
+validate an input value, call `$tool->validateInputValue($definition, $value)`
+with the declared definition. Calling `validate()` on the typed data skips list
+items and the required check on lists and maps, and it runs entity field
+validation that tool inputs don't apply.
+
+`EffectiveDataDefinition::createFrom()` replaces the `getDataDefinition()` method
+removed from the input and output definition interfaces in
+[#3583019](https://git.drupalcode.org/project/tool/-/work_items/3583019). The
+module's own `ConfigureToolPluginForm` and `ExecuteToolPluginForm` use it exactly
+this way.
 
 ## Config schema
 
@@ -260,9 +298,7 @@ method receives the input being refined and the current values, and returns the
 refined definition. The attribute enforces the interface: declaring refiners on a
 class that does not implement it throws at definition build time.
 
-To replace the definition of a list input, return a `ListInputDefinition`. A
-refined definition declaring `multiple: TRUE` still converts to the list it means,
-with a deprecation notice, the same way a declaration does.
+To replace the definition of a list input, return a `ListInputDefinition`.
 
 A refiner must preserve or narrow the item data type of a list or keyed map.
 Changing string items to integer items throws a `LogicException`, since the

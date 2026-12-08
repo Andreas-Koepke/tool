@@ -118,6 +118,9 @@ class InputSchemaMatrixTest extends KernelTestBase {
     yield 'multiple map items may nest lists' => ['deep_variants'];
     yield 'any emits an untyped schema on the core path' => ['any_value'];
     yield 'default value is advertised' => ['default_string'];
+    yield 'FALSE default is advertised' => ['default_false'];
+    yield 'zero default is advertised' => ['default_zero'];
+    yield 'empty string default is advertised' => ['default_empty_string'];
   }
 
   /**
@@ -408,6 +411,21 @@ class InputSchemaMatrixTest extends KernelTestBase {
         'description' => 'A string input with a default value.',
         'title' => 'Default string',
       ],
+      'default_false' => static::nullableScalar('boolean') + [
+        'default' => FALSE,
+        'description' => 'A boolean input that defaults to FALSE.',
+        'title' => 'Default false',
+      ],
+      'default_zero' => static::nullableScalar('integer') + [
+        'default' => 0,
+        'description' => 'An integer input that defaults to 0.',
+        'title' => 'Default zero',
+      ],
+      'default_empty_string' => static::nullableScalar('string') + [
+        'default' => '',
+        'description' => 'A string input that defaults to an empty string.',
+        'title' => 'Default empty string',
+      ],
     };
   }
 
@@ -422,6 +440,19 @@ class InputSchemaMatrixTest extends KernelTestBase {
   #[DataProvider('schemaProvider')]
   public function testInputSchema(string $name): void {
     $this->assertEquals($this->expectedSchema($name), $this->schema['properties'][$name]);
+  }
+
+  /**
+   * Tests that a falsy default is advertised with its own type.
+   *
+   * The loose comparison in testInputSchema() would let FALSE and 0 stand in
+   * for each other. The tool receives these defaults, so the schema must say
+   * so exactly (#3583135).
+   */
+  public function testFalsyDefaultsKeepTheirType(): void {
+    $this->assertFalse($this->schema['properties']['default_false']['default']);
+    $this->assertSame(0, $this->schema['properties']['default_zero']['default']);
+    $this->assertSame('', $this->schema['properties']['default_empty_string']['default']);
   }
 
   /**

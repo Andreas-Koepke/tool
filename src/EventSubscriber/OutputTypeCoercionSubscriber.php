@@ -33,6 +33,10 @@ use Symfony\Component\EventDispatcher\EventSubscriberInterface;
  * Runs at priority 50, after invoker-specific subscribers (100) and before
  * the recursive subscriber (-100), which dispatches an event per item of a
  * list or map so nested members are converted through this same method.
+ *
+ * @internal
+ *   Built-in subscriber; the events it handles and the priority convention in
+ *   docs/developers/events.md are the API.
  */
 final class OutputTypeCoercionSubscriber implements EventSubscriberInterface {
 
@@ -74,10 +78,9 @@ final class OutputTypeCoercionSubscriber implements EventSubscriberInterface {
     // Every list-keyed map is wrapped, empty or not: such a map is
     // free-form in practice (declared properties have string keys), so it
     // has no property definitions for the recursive subscriber to walk. A
-    // multiple map is a list, which a JSON array spells correctly. A map
-    // with an item definition has items to walk, so the recursive
+    // map with an item definition has items to walk, so the recursive
     // subscriber wraps it once they are transformed (#3583070).
-    if (\is_array($value) && \array_is_list($value) && $definition->getDataType() === 'map' && !$definition->isMultiple()
+    if (\is_array($value) && \array_is_list($value) && $definition->getDataType() === 'map'
       && !($definition instanceof MapOutputDefinition && $definition->getItemDefinition())) {
       $event->setValue(new \ArrayObject($value));
       return;

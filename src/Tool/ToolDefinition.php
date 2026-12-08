@@ -4,19 +4,16 @@ namespace Drupal\tool\Tool;
 
 use Drupal\Component\Plugin\Definition\DerivablePluginDefinitionInterface;
 use Drupal\Component\Plugin\Definition\PluginDefinition;
-use Drupal\Core\Plugin\Context\ContextDefinitionInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
-use Drupal\Core\TypedData\ListDataDefinition;
 use Drupal\tool\Tool\Method\MethodSignature;
 use Drupal\tool\TypedData\InputDefinitionInterface;
-use Drupal\tool\TypedData\ListInputDefinition;
-use Drupal\tool\TypedData\ListOutputDefinition;
-use Drupal\tool\TypedData\OutputDefinition;
 use Drupal\tool\TypedData\OutputDefinitionInterface;
 use Drupal\Component\Plugin\Exception\ContextException;
 
 /**
  * Defines a tool plugin definition.
+ *
+ * @api
  */
 class ToolDefinition extends PluginDefinition implements DerivablePluginDefinitionInterface {
 
@@ -133,10 +130,6 @@ class ToolDefinition extends PluginDefinition implements DerivablePluginDefiniti
 
     if (isset($definition['output_definitions'])) {
       foreach ($definition['output_definitions'] as $name => $output_definition) {
-        if (($output_definition instanceof ContextDefinitionInterface || $output_definition instanceof InputDefinitionInterface) && !$output_definition instanceof OutputDefinitionInterface) {
-          @trigger_error(sprintf("Declaring the '%s' output with %s is deprecated in tool:1.0.0-beta9 and is removed from tool:1.0.0-rc1. Use an OutputDefinitionInterface class instead. See https://git.drupalcode.org/project/tool/-/work_items/3583050", $name, $output_definition::class), E_USER_DEPRECATED);
-          $output_definition = OutputDefinition::fromContextDefinition($output_definition, $name);
-        }
         $this->addOutputDefinition($name, $output_definition);
       }
       unset($definition['output_definitions']);
@@ -238,9 +231,6 @@ class ToolDefinition extends PluginDefinition implements DerivablePluginDefiniti
   /**
    * Adds a new input definition.
    *
-   * A definition declared with multiple: TRUE is converted to the list it
-   * means, with a deprecation (#3583049).
-   *
    * @param string $name
    *   The name of the input definition.
    * @param \Drupal\tool\TypedData\InputDefinitionInterface $definition
@@ -250,10 +240,6 @@ class ToolDefinition extends PluginDefinition implements DerivablePluginDefiniti
    *   The current instance for chaining.
    */
   public function addInputDefinition(string $name, InputDefinitionInterface $definition): static {
-    if ($definition->isMultiple() && !$definition instanceof ListDataDefinition) {
-      @trigger_error(sprintf("Declaring the '%s' input with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListInputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049", $name), E_USER_DEPRECATED);
-      $definition = ListInputDefinition::fromMultiple($definition);
-    }
     $this->inputDefinitions[$name] = $definition;
     return $this;
   }
@@ -317,9 +303,6 @@ class ToolDefinition extends PluginDefinition implements DerivablePluginDefiniti
   /**
    * Adds a new output context definition.
    *
-   * A definition declared with multiple: TRUE is converted to the list it
-   * means, with a deprecation (#3583049).
-   *
    * @param string $name
    *   The name of the output context.
    * @param \Drupal\tool\TypedData\OutputDefinitionInterface $definition
@@ -329,10 +312,6 @@ class ToolDefinition extends PluginDefinition implements DerivablePluginDefiniti
    *   The current instance for chaining.
    */
   public function addOutputDefinition(string $name, OutputDefinitionInterface $definition): static {
-    if ($definition->isMultiple() && !$definition instanceof ListDataDefinition) {
-      @trigger_error(sprintf("Declaring the '%s' output with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListOutputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049", $name), E_USER_DEPRECATED);
-      $definition = ListOutputDefinition::fromMultiple($definition);
-    }
     $this->outputDefinitions[$name] = $definition;
     return $this;
   }
@@ -353,6 +332,10 @@ class ToolDefinition extends PluginDefinition implements DerivablePluginDefiniti
 
   /**
    * Gets the signature of the typed method behind this tool, if any.
+   *
+   * @internal
+   *   Set by discovery and read at execution; MethodSignature is not a
+   *   public API.
    */
   public function getSignature(): ?MethodSignature {
     return $this->signature;
@@ -362,6 +345,10 @@ class ToolDefinition extends PluginDefinition implements DerivablePluginDefiniti
    * Sets the signature of the typed method behind this tool.
    *
    * @return $this
+   *
+   * @internal
+   *   Set by discovery and read at execution; MethodSignature is not a
+   *   public API.
    */
   public function setSignature(?MethodSignature $signature): static {
     $this->signature = $signature;

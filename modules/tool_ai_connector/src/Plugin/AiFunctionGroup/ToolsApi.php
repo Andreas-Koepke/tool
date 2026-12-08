@@ -10,6 +10,9 @@ use Drupal\ai\Service\FunctionCalling\FunctionGroupInterface;
 
 /**
  * The Drupal actions.
+ *
+ * @internal
+ *   Function group plugin; not a public API.
  */
 #[FunctionGroup(
   id: 'tool',

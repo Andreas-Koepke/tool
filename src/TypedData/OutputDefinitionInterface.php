@@ -10,30 +10,16 @@ use Drupal\Core\TypedData\DataDefinitionInterface;
  * Outputs must implement this interface rather than passing a core context
  * definition directly. The interface owns the type boundary so output-only
  * metadata can be added later without narrowing a frozen parameter type.
+ *
+ * An output definition reports what the tool author declared. To build a
+ * form element or a typed data object for an output, rebuild the effective
+ * definition its value is stored and validated against first.
+ *
+ * @see \Drupal\tool\TypedData\EffectiveDataDefinition::createFrom()
+ *
+ * @api
  */
 interface OutputDefinitionInterface extends DataDefinitionInterface {
-
-  /**
-   * Determines whether the data is multi-valued.
-   *
-   * Multiplicity is part of this definition family's own contract, not
-   * typed data's.
-   *
-   * @return bool
-   *   Whether the definition represents multiple values.
-   */
-  public function isMultiple();
-
-  /**
-   * Sets whether the data is multi-valued.
-   *
-   * @param bool $multiple
-   *   Whether the definition represents multiple values.
-   *
-   * @return $this
-   *   The current instance.
-   */
-  public function setMultiple($multiple = TRUE);
 
   /**
    * Sets whether a value is required.

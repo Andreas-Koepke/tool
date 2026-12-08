@@ -14,7 +14,9 @@ use Drupal\tool\TypedData\EntityInputDefinition;
 use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool\TypedData\InputDefinitionInterface;
 use Drupal\tool\TypedData\ListInputDefinition;
+use Drupal\tool\TypedData\ListOutputDefinition;
 use Drupal\tool\TypedData\MapInputDefinition;
+use Drupal\tool\TypedData\OutputDefinition;
 use Drupal\tool_ai_connector\Context\ToolContextDefinition;
 use Drupal\tool_ai_connector\Context\ToolEntityContextDefinition;
 use PHPUnit\Framework\Attributes\Group;
@@ -56,7 +58,6 @@ final class ContextDefinitionAdapterTest extends KernelTestBase {
       label: new TranslatableMarkup('Count'),
       description: new TranslatableMarkup('How many.'),
       required: FALSE,
-      multiple: TRUE,
       default_value: 3,
       constraints: ['Range' => ['min' => 0]],
     );
@@ -67,7 +68,7 @@ final class ContextDefinitionAdapterTest extends KernelTestBase {
     $this->assertSame('Count', (string) $adapted->getLabel());
     $this->assertSame('How many.', (string) $adapted->getDescription());
     $this->assertFalse($adapted->isRequired());
-    $this->assertTrue($adapted->isMultiple());
+    $this->assertFalse($adapted->isMultiple());
     $this->assertSame(3, $adapted->getDefaultValue());
     $this->assertArrayHasKey('Range', $adapted->getConstraints());
     $this->assertSame($definition, $adapted->getToolDefinition());
@@ -100,22 +101,42 @@ final class ContextDefinitionAdapterTest extends KernelTestBase {
   }
 
   /**
-   * Tests a converted multiple input adapts as core's multiple.
+   * Tests an adapter made multiple builds the list the method describer does.
    *
-   * A multiple input is converted to a list when it is declared (#3583049),
-   * and the ai module boundary is the one place core's multiple flag still
-   * exists: the adapter presents the list as the multiple definition it
-   * was, with its item's data type, and maps its state back onto the list.
+   * The list carries the nullable or locked flag of the single value, and
+   * its item carries neither: an item slot never holds null (#3583043).
    */
-  public function testConvertedMultipleAdaptsAsCoreMultiple(): void {
-    $list = ListInputDefinition::fromMultiple(new InputDefinition(
-      data_type: 'string',
+  public function testMultipleOverSingleValueClearsItemFlags(): void {
+    $adapted = ToolContextDefinition::fromToolDefinition(new OutputDefinition('string', new TranslatableMarkup('Title'), new TranslatableMarkup('A title.'), nullable: TRUE));
+    $adapted->setMultiple(TRUE);
+    $list = $adapted->toToolDefinition();
+    $this->assertInstanceOf(ListOutputDefinition::class, $list);
+    $this->assertTrue($list->isNullable());
+    $this->assertFalse($list->getItemDefinition()->isNullable());
+
+    $adapted = ToolContextDefinition::fromToolDefinition(new InputDefinition('string', new TranslatableMarkup('Title'), new TranslatableMarkup('A title.'), locked: TRUE));
+    $adapted->setMultiple(TRUE);
+    $list = $adapted->toToolDefinition();
+    $this->assertInstanceOf(ListInputDefinition::class, $list);
+    $this->assertTrue($list->isLocked());
+    $this->assertFalse($list->getItemDefinition()->isLocked());
+  }
+
+  /**
+   * Tests a list input adapts as core's multiple.
+   *
+   * The ai module boundary is the one place core's multiple flag exists:
+   * the adapter presents a list as a multiple definition of its item's data
+   * type, and maps its state back onto the list.
+   */
+  public function testListAdaptsAsCoreMultiple(): void {
+    $list = new ListInputDefinition(
       label: new TranslatableMarkup('Tags'),
       description: new TranslatableMarkup('Some tags.'),
       required: FALSE,
-      multiple: TRUE,
-      constraints: ['Count' => ['max' => 3], 'Length' => ['min' => 2]],
-    ));
+      constraints: ['Count' => ['max' => 3]],
+      item_definition: new InputDefinition('string', '', '', TRUE, NULL, ['Length' => ['min' => 2]]),
+    );
     $adapted = ToolContextDefinition::fromToolDefinition($list);
 
     $this->assertInstanceOf(ToolContextDefinition::class, $adapted);
@@ -134,7 +155,7 @@ final class ContextDefinitionAdapterTest extends KernelTestBase {
     $this->assertSame($list->getItemDefinition()->getConstraints(), $converted->getItemDefinition()->getConstraints());
 
     // A constraint added to a clone binds each item, while Count stays on
-    // the list, as they did on a multiple definition.
+    // the list, as core's multiple definitions mean them.
     $override = clone $adapted;
     $override->addConstraint('Choice', ['ab', 'cd']);
     $override->setRequired(TRUE);
@@ -147,18 +168,17 @@ final class ContextDefinitionAdapterTest extends KernelTestBase {
     $this->assertInstanceOf(ListDataDefinitionInterface::class, $override->getDataDefinition(), 'The runtime definition is the list.');
 
     // A NotBlank added to a clone binds each item, exactly as a NotBlank
-    // declared on the multiple input does; the list itself gains nothing.
+    // declared on the item does; the list itself gains nothing.
     $override = clone $adapted;
     $override->addConstraint('NotBlank', []);
     $converted = $override->toToolDefinition();
-    $not_blank = ListInputDefinition::fromMultiple(new InputDefinition(
-      data_type: 'string',
+    $not_blank = new ListInputDefinition(
       label: new TranslatableMarkup('Tags'),
       description: new TranslatableMarkup('Some tags.'),
       required: FALSE,
-      multiple: TRUE,
-      constraints: ['Count' => ['max' => 3], 'Length' => ['min' => 2], 'NotBlank' => []],
-    ));
+      constraints: ['Count' => ['max' => 3]],
+      item_definition: new InputDefinition('string', '', '', TRUE, NULL, ['Length' => ['min' => 2], 'NotBlank' => []]),
+    );
     $this->assertSame(['Count' => ['max' => 3]], $not_blank->getConstraints());
     $this->assertInstanceOf(ListInputDefinition::class, $converted);
     $this->assertSame($not_blank->getConstraints(), $converted->getConstraints());
@@ -178,23 +198,21 @@ final class ContextDefinitionAdapterTest extends KernelTestBase {
     $this->assertSame($list->getItemDefinition()->getConstraints(), $converted->getItemDefinition()->getConstraints());
 
     // Entity items route as a single entity definition does.
-    $entities = ToolContextDefinition::fromToolDefinition(ListInputDefinition::fromMultiple(new EntityInputDefinition(
-      data_type: 'entity:user',
+    $entities = ToolContextDefinition::fromToolDefinition(new ListInputDefinition(
       label: new TranslatableMarkup('Accounts'),
       description: new TranslatableMarkup('Some accounts.'),
-      multiple: TRUE,
-    )));
+      item_definition: new EntityInputDefinition('entity:user', '', ''),
+    ));
     $this->assertInstanceOf(ToolEntityContextDefinition::class, $entities);
     $this->assertSame('entity:user', $entities->getDataType());
     $this->assertTrue($entities->isMultiple());
     $this->assertInstanceOf(ListInputDefinition::class, $entities->toToolDefinition());
 
-    $bare = ToolContextDefinition::fromToolDefinition(ListInputDefinition::fromMultiple(new InputDefinition(
-      data_type: 'entity',
+    $bare = ToolContextDefinition::fromToolDefinition(new ListInputDefinition(
       label: new TranslatableMarkup('Any entities'),
       description: new TranslatableMarkup('Any entity inputs.'),
-      multiple: TRUE,
-    )));
+      item_definition: new InputDefinition('entity', '', ''),
+    ));
     $this->assertInstanceOf(ToolContextDefinition::class, $bare);
     $this->assertSame('entity', $bare->getDataType());
     $this->assertTrue($bare->isMultiple());

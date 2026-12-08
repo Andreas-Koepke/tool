@@ -13,6 +13,8 @@ use Drupal\tool\Tool\InvokerCapability;
  * The ID is shared between the function call plugin (ToolPluginBase) and
  * any subscriber that gates on AI connector invocations. The factory is the
  * single place that declares what the connector needs from Tool API.
+ *
+ * @api
  */
 final class ToolAiConnectorInvoker {
 

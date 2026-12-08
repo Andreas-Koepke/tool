@@ -79,7 +79,7 @@ class ChoiceConstraintObjectTest extends KernelTestBase {
    * Builds a genre input with a Choice object under the given name.
    */
   private function genreDefinition(string $constraint_name): InputDefinition {
-    return new InputDefinition('string', 'Genre', 'The album genre.', TRUE, FALSE, NULL, [
+    return new InputDefinition('string', 'Genre', 'The album genre.', TRUE, NULL, [
       $constraint_name => new Choice(callback: [self::class, 'genres']),
     ]);
   }

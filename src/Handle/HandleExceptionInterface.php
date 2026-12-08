@@ -16,6 +16,8 @@ namespace Drupal\tool\Handle;
  * Extends \Throwable, not just a plain marker: PHP refuses to compile a
  * `catch` clause typed to an interface unless that interface is (or
  * extends) \Throwable.
+ *
+ * @api
  */
 interface HandleExceptionInterface extends \Throwable {
 }

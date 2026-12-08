@@ -9,6 +9,8 @@ namespace Drupal\tool\Tool;
  *
  * Other modules define their own enums for behaviors they subscribe to;
  * Invoker::has() accepts any enum case.
+ *
+ * @api
  */
 enum InvokerCapability {
 

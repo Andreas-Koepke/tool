@@ -282,12 +282,12 @@ element under `value`, are removed. A custom adapter must implement
 ### Which data definition to pass
 
 An input or output definition is a data definition in its own right, but it
-reports only what the tool author declared. `TypedDataManager::create()` needs
-the *effective* definition — the one a value is actually stored and validated
-against, rebuilt from the typed data registry with the author's constraints
-merged in. Build it with
-`EffectiveDataDefinition::createFrom()`, which returns a fresh core definition and
-never modifies the declared one:
+reports only what the tool author declared. An adapter and
+`TypedDataManager::create()` need the *effective* definition — the one a value
+is actually stored and validated against, rebuilt from the typed data registry
+with the author's constraints merged in. Build it with
+`EffectiveDataDefinition::createFrom()`, which returns a fresh core definition
+and never modifies the declared one:
 
 ```php
 $definition = $this->plugin->getInputDefinitions()['nodes'];
@@ -297,16 +297,16 @@ $adapter_manager = \Drupal::service('plugin.manager.tool.typed_data_adapter');
 $adapter_definition = $adapter_manager->getDefinitionFromDataDefinition($effective);
 $adapter = $adapter_manager->createInstance($adapter_definition['id']);
 
-$typed_data = \Drupal::typedDataManager()->create($effective, $value, 'nodes');
-$element = $adapter->formElement($typed_data, $element, $subform_state);
+$element = $adapter->buildElement($effective, $value);
 ```
 
 Adapters match on data type, so the declared and effective definitions resolve
-to the same adapter. The effective definition matters when creating typed data:
-a plain `'map'`- or `'list'`-typed `InputDefinition` is not a `MapDataDefinition`
-or `ListDataDefinition`, and the declared definition carries none of the
-typed-data defaults (`PrimitiveType`, `NotNull`, entity type and bundle) that
-validation of the widget's value relies on.
+to the same adapter. The effective definition matters for what the adapter and
+the typed data read from it: a plain `'map'`- or `'list'`-typed
+`InputDefinition` is not a `MapDataDefinition` or `ListDataDefinition`, and the
+declared definition carries none of the typed-data defaults (`PrimitiveType`,
+`NotNull`, entity type and bundle) that validation of the widget's value relies
+on.
 
 Use the effective definition to build the widget and the typed data object. To
 validate an input value, call `$tool->validateInputValue($definition, $value)`

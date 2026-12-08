@@ -195,7 +195,6 @@ class EntityHandleTransformer {
       // LLM-facing schemas), and the fragments are already translated.
       $description,
       $definition->isRequired(),
-      $definition->isMultiple(),
     );
   }
 
@@ -233,7 +232,6 @@ class EntityHandleTransformer {
       // LLM-facing schemas), and the fragments are already translated.
       $description,
       $definition->isRequired(),
-      $definition->isMultiple(),
     );
   }
 

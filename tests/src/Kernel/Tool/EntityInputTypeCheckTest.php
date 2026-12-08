@@ -134,17 +134,17 @@ final class EntityInputTypeCheckTest extends KernelTestBase {
   }
 
   /**
-   * Count on a multiple entity input binds the list, never an entity in it.
+   * Count on an entity list input binds the list, never an entity in it.
    *
    * Each item is validated against the item definition, which must not
    * carry the list's Count: an entity is not countable. A wrong-typed entity
    * among the items still fails the type check, at its position.
    */
-  public function testCountOnMultipleInputSkipsItems(): void {
+  public function testCountOnListInputSkipsItems(): void {
     $tool = $this->tool();
-    $articles = new EntityInputDefinition('entity:node', 'Articles', 'Some articles.', multiple: TRUE, constraints: [
+    $articles = new ListInputDefinition('Articles', 'Some articles.', constraints: [
       'Count' => ['min' => 1, 'max' => 5],
-    ]);
+    ], item_definition: new EntityInputDefinition('entity:node', '', ''));
     $first = Node::create(['type' => 'article', 'title' => 'First']);
     $second = Node::create(['type' => 'article', 'title' => 'Second']);
 

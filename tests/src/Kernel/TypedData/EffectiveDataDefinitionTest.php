@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\tool\Kernel\TypedData;
 
-use Drupal\Core\TypedData\ListDataDefinitionInterface;
 use Drupal\Core\TypedData\MapDataDefinition;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\tool\TypedData\EffectiveDataDefinition;
@@ -52,16 +51,6 @@ class EffectiveDataDefinitionTest extends KernelTestBase {
   }
 
   /**
-   * A multiple definition rebuilds as a list of its type.
-   */
-  public function testMultipleWrapsInList(): void {
-    $definition = new OutputDefinition('string', 'Tags', 'Tags.', multiple: TRUE);
-    $data_definition = EffectiveDataDefinition::createFrom($definition);
-    $this->assertInstanceOf(ListDataDefinitionInterface::class, $data_definition);
-    $this->assertSame('string', $data_definition->getItemDefinition()->getDataType());
-  }
-
-  /**
    * Map properties reach the rebuilt map, each rebuilt in turn.
    */
   public function testMapPropertiesAreCopied(): void {
@@ -73,15 +62,6 @@ class EffectiveDataDefinitionTest extends KernelTestBase {
     $count = $data_definition->getPropertyDefinition('count');
     $this->assertSame('integer', $count->getDataType());
     $this->assertArrayHasKey('NotNull', $count->getConstraints());
-
-    $multiple = new MapInputDefinition('Maps', 'Maps.', multiple: TRUE, property_definitions: [
-      'count' => new InputDefinition('integer', 'Count', 'Count.'),
-    ]);
-    $data_definition = EffectiveDataDefinition::createFrom($multiple);
-    $this->assertInstanceOf(ListDataDefinitionInterface::class, $data_definition);
-    $item = $data_definition->getItemDefinition();
-    $this->assertInstanceOf(MapDataDefinition::class, $item);
-    $this->assertSame('integer', $item->getPropertyDefinition('count')->getDataType());
   }
 
   /**

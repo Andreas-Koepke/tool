@@ -4,14 +4,13 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\tool\Kernel\Tool;
 
-use Drupal\Core\Plugin\Context\EntityContextDefinition;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
 use Drupal\tool\FailureCategory;
 use Drupal\tool\Tool\ToolInterface;
+use Drupal\tool\TypedData\EntityOutputDefinition;
 use Drupal\tool\TypedData\ListOutputDefinition;
-use Drupal\tool\TypedData\OutputDefinition;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
@@ -140,20 +139,14 @@ final class OutputValidationTest extends KernelTestBase {
   }
 
   /**
-   * A bad item in a list converted from a multiple output names the output.
+   * A bad item in a list whose item has no label names the output.
    *
-   * A multiple core output converts to a list whose item carries no label
-   * (#3583049); the path names the list and the position whatever the item
-   * is called (#3583065).
+   * An item declared without a label, as method tools declare them, has no
+   * name of its own; the path names the list and the position whatever the
+   * item is called (#3583065).
    */
-  public function testNonEntityConvertedListItemIsNamed(): void {
-    $entities = OutputDefinition::fromContextDefinition(new EntityContextDefinition(
-      data_type: 'node',
-      label: 'Entities',
-      required: FALSE,
-      multiple: TRUE,
-      description: 'The node that was passed in, as a list.',
-    ), 'entities');
+  public function testNonEntityUnlabeledListItemIsNamed(): void {
+    $entities = new ListOutputDefinition('Entities', 'The node that was passed in, as a list.', FALSE, item_definition: new EntityOutputDefinition('node', '', ''));
     $this->assertInstanceOf(ListOutputDefinition::class, $entities);
     $this->assertSame('', (string) $entities->getItemDefinition()->getLabel());
     $this->container->get('plugin.manager.tool')->getDefinition('entity_output_tool')->addOutputDefinition('entities', $entities);

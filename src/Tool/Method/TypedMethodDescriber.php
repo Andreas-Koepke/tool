@@ -484,8 +484,8 @@ final class TypedMethodDescriber {
    */
   private function inputDefinition(string $data_type, TranslatableMarkup|string $label, TranslatableMarkup|string $description, bool $required, bool $multiple, mixed $default, array $constraints): InputDefinitionInterface {
     $definition = str_starts_with($data_type, 'entity:')
-      ? new EntityInputDefinition($data_type, $label, $description, $required, FALSE, NULL, $constraints)
-      : new InputDefinition($data_type, $label, $description, $required, FALSE, $default, $constraints);
+      ? new EntityInputDefinition($data_type, $label, $description, $required, NULL, $constraints)
+      : new InputDefinition($data_type, $label, $description, $required, $default, $constraints);
     return self::withMultiple($definition, $multiple);
   }
 
@@ -536,10 +536,10 @@ final class TypedMethodDescriber {
           // advertises it with its label as the title and no description.
           $properties[$key] = $this->inputFromDocType($property['type'], self::humanize($key), '', !$property['optional'] && !$property['type']->nullable, NULL, [], $where, $tool_id, $converters, NULL);
         }
-        return new MapInputDefinition($label, $description, $required, FALSE, NULL, $constraints, $properties);
+        return new MapInputDefinition($label, $description, $required, NULL, $constraints, $properties);
 
       case DocType::MAP:
-        return new MapInputDefinition($label, $description, $required, FALSE, NULL, $constraints);
+        return new MapInputDefinition($label, $description, $required, NULL, $constraints);
 
       case DocType::LIST:
         assert($type->item !== NULL);
@@ -1038,10 +1038,10 @@ final class TypedMethodDescriber {
         foreach ($type->properties as $key => $property) {
           $properties[$key] = self::nullable($this->outputFromDocType($property['type'], self::humanize($key), '', !$property['optional'], $where, $tool_id, [], $ancestors, $selecting_tool_id), $property['type']->nullable);
         }
-        return new MapOutputDefinition($label, $description, $required, FALSE, NULL, [], $properties);
+        return new MapOutputDefinition($label, $description, $required, NULL, [], $properties);
 
       case DocType::MAP:
-        return new MapOutputDefinition($label, $description, $required, FALSE);
+        return new MapOutputDefinition($label, $description, $required);
 
       case DocType::LIST:
         assert($type->item !== NULL);
@@ -1108,7 +1108,7 @@ final class TypedMethodDescriber {
   private function configOutput(ToolOutput $attribute, string $where, string $tool_id): OutputDefinitionInterface {
     assert($attribute->config !== NULL);
     $input = $this->configDefinition($attribute->config, $attribute->label, $attribute->description, TRUE, "output \"{$attribute->name}\" of $where", $tool_id);
-    return OutputDefinition::fromContextDefinition($input, $attribute->name);
+    return OutputDefinition::fromInputDefinition($input, $attribute->name);
   }
 
   /**
@@ -1164,7 +1164,7 @@ final class TypedMethodDescriber {
       $nested = $members[$name] ?? [];
       $properties[$name] = $this->memberOutput($member, $name, $class, $ancestors, $member_overrides[$name] ?? NULL, is_array($nested) ? $nested : [], $tool_id);
     }
-    return self::withMultiple(new MapOutputDefinition($label, $description, $required, FALSE, NULL, [], $properties), $multiple);
+    return self::withMultiple(new MapOutputDefinition($label, $description, $required, NULL, [], $properties), $multiple);
   }
 
   /**
@@ -1413,17 +1413,17 @@ final class TypedMethodDescriber {
    */
   private function outputDefinition(string $data_type, TranslatableMarkup|string $label, TranslatableMarkup|string $description, bool $required, bool $multiple, array $constraints = []): OutputDefinitionInterface {
     $definition = str_starts_with($data_type, 'entity:')
-      ? new EntityOutputDefinition($data_type, $label, $description, $required, FALSE, NULL, $constraints)
-      : new OutputDefinition($data_type, $label, $description, $required, FALSE, NULL, $constraints);
+      ? new EntityOutputDefinition($data_type, $label, $description, $required, NULL, $constraints)
+      : new OutputDefinition($data_type, $label, $description, $required, NULL, $constraints);
     return self::withMultiple($definition, $multiple);
   }
 
   /**
    * Turns a definition into a list of it, or a list back into its item.
    *
-   * A list built here comes from ListInputDefinition::fromMultiple() or
-   * ListOutputDefinition::fromMultiple(), so it splits constraints between
-   * list and item the way a multiple definition always meant them.
+   * A list built here splits the constraints declared for the value
+   * between list and item: Count binds the list and every other constraint
+   * each item, the way an attribute declares them.
    *
    * @param T $definition
    *   The definition as described so far.
@@ -1441,9 +1441,9 @@ final class TypedMethodDescriber {
       return $definition;
     }
     if ($multiple) {
-      return $definition instanceof InputDefinitionInterface
-        ? ListInputDefinition::fromMultiple($definition)
-        : ListOutputDefinition::fromMultiple($definition);
+      // A list keeps its item in the same family, so the list is a T too.
+      // @phpstan-ignore return.type
+      return ListDefinitionBase::listOf($definition);
     }
     assert($definition instanceof ListDefinitionBase);
     $item = clone $definition->getItemDefinition();
@@ -1465,7 +1465,7 @@ final class TypedMethodDescriber {
    *   The constraints, keyed by name.
    */
   private static function addConstraints(InputDefinitionInterface|OutputDefinitionInterface $definition, array $constraints): void {
-    if ($definition instanceof ListDefinitionBase && $definition->isConvertedFromMultiple()) {
+    if ($definition instanceof ListDefinitionBase) {
       [$constraints, $item_constraints] = ListDefinitionBase::splitMultipleConstraints($constraints);
       foreach ($item_constraints as $constraint => $options) {
         $definition->getItemDefinition()->addConstraint($constraint, $options);
@@ -1480,7 +1480,7 @@ final class TypedMethodDescriber {
    * The definition an example describes: the item of a list of values.
    */
   private static function exampleTarget(InputDefinitionInterface|OutputDefinitionInterface $definition): InputDefinitionInterface|OutputDefinitionInterface {
-    if (!$definition instanceof ListDefinitionBase || !$definition->isConvertedFromMultiple()) {
+    if (!$definition instanceof ListDefinitionBase) {
       return $definition;
     }
     $item = $definition->getItemDefinition();

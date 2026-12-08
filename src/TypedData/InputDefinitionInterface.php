@@ -16,28 +16,6 @@ use Drupal\Core\TypedData\DataDefinitionInterface;
 interface InputDefinitionInterface extends DataDefinitionInterface {
 
   /**
-   * Determines whether the data is multi-valued.
-   *
-   * Multiplicity is part of this definition family's own contract, not
-   * typed data's.
-   *
-   * @return bool
-   *   Whether the definition represents multiple values.
-   */
-  public function isMultiple();
-
-  /**
-   * Sets whether the data is multi-valued.
-   *
-   * @param bool $multiple
-   *   Whether the definition represents multiple values.
-   *
-   * @return $this
-   *   The current instance.
-   */
-  public function setMultiple($multiple = TRUE);
-
-  /**
    * Sets whether a value is required.
    *
    * @param bool $required

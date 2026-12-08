@@ -21,8 +21,6 @@ class MapOutputDefinition extends MapDefinitionBase implements OutputDefinitionI
    *   The description of this output definition for the UI.
    * @param bool $required
    *   Whether the tool must set this output.
-   * @param bool $multiple
-   *   Whether the output is multivalue.
    * @param mixed $default_value
    *   The default value of this definition.
    * @param array<string, mixed> $constraints
@@ -37,9 +35,9 @@ class MapOutputDefinition extends MapDefinitionBase implements OutputDefinitionI
    *   The definition of each value whose key the map does not declare, such
    *   as each bundle of target_bundles, or NULL for none.
    */
-  public function __construct(string|TranslatableMarkup $label, string|TranslatableMarkup $description, $required = TRUE, $multiple = FALSE, $default_value = NULL, array $constraints = [], array $property_definitions = [], bool $nullable = FALSE, ?OutputDefinitionInterface $item_definition = NULL) {
+  public function __construct(string|TranslatableMarkup $label, string|TranslatableMarkup $description, $required = TRUE, $default_value = NULL, array $constraints = [], array $property_definitions = [], bool $nullable = FALSE, ?OutputDefinitionInterface $item_definition = NULL) {
     parent::__construct(['type' => 'map']);
-    $this->initializeDefinition($label, $description, $required, $multiple, $default_value, $constraints);
+    $this->initializeDefinition($label, $description, $required, $default_value, $constraints);
     $this->setPropertyDefinitions($property_definitions);
     $this->setItemDefinition($item_definition);
     $this->setNullable($nullable);

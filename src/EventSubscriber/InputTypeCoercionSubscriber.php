@@ -311,7 +311,7 @@ final class InputTypeCoercionSubscriber implements EventSubscriberInterface {
     // ListInputDefinition and ListOutputDefinition (list data definitions)
     // hardcode the 'list' data type, so the data type check covers those
     // classes too.
-    return $definition->isMultiple() || $definition->getDataType() === 'list';
+    return $definition->getDataType() === 'list';
   }
 
   /**

@@ -11,6 +11,12 @@ use Drupal\Core\TypedData\DataDefinitionInterface;
  * definition directly. The interface owns the type boundary so output-only
  * metadata can be added later without narrowing a frozen parameter type.
  *
+ * An output definition reports what the tool author declared. To build a
+ * form element or a typed data object for an output, rebuild the effective
+ * definition its value is stored and validated against first.
+ *
+ * @see \Drupal\tool\TypedData\EffectiveDataDefinition::createFrom()
+ *
  * @api
  */
 interface OutputDefinitionInterface extends DataDefinitionInterface {

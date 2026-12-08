@@ -134,22 +134,36 @@ class MultipleListSchemaTest extends KernelTestBase {
   }
 
   /**
-   * Tests a default value leaves the items of the schema.
+   * Tests a default value stays off the items of the schema.
    *
-   * The normalizer advertised the default of a multiple definition on each
-   * item, where a whole list does not fit. The list keeps the default and,
-   * like any list definition, does not advertise it, so this is the one
-   * difference between the two schemas.
+   * The default of a multiple definition is the whole list, which does not
+   * fit an item. The list keeps the default and, like any list definition,
+   * does not advertise it, so both schemas leave it out. An empty list
+   * default must stay off too, now that falsy defaults are advertised
+   * (#3583135).
+   *
+   * @param list<string> $default_value
+   *   The default value of the multiple definition.
+   *
+   * @dataProvider listDefaultProvider
    */
-  public function testDefaultValueLeavesItems(): void {
-    $multiple = new InputDefinition('string', 'Aliases', 'Some aliases.', required: FALSE, multiple: TRUE, default_value: ['alpha']);
+  #[DataProvider('listDefaultProvider')]
+  public function testDefaultValueStaysOffItems(array $default_value): void {
+    $multiple = new InputDefinition('string', 'Aliases', 'Some aliases.', required: FALSE, multiple: TRUE, default_value: $default_value);
     $list = ListInputDefinition::fromMultiple($multiple);
-    $this->assertSame(['alpha'], $list->getDefaultValue());
+    $this->assertSame($default_value, $list->getDefaultValue());
 
-    $expected = $this->normalize($multiple);
-    $this->assertSame(['alpha'], $expected['items']['default']);
-    unset($expected['items']['default']);
-    $this->assertSameSchema($expected, $this->normalize($list));
+    $schema = $this->normalize($multiple);
+    $this->assertArrayNotHasKey('default', $schema['items']);
+    $this->assertSameSchema($schema, $this->normalize($list));
+  }
+
+  /**
+   * Provides list default values.
+   */
+  public static function listDefaultProvider(): \Generator {
+    yield 'a list with an item' => [['alpha']];
+    yield 'an empty list' => [[]];
   }
 
   /**

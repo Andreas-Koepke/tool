@@ -350,6 +350,27 @@ use Drupal\tool\TypedData\OutputDefinition;
       required: FALSE,
       default_value: 'fallback',
     ),
+    'default_false' => new InputDefinition(
+      data_type: 'boolean',
+      label: new TranslatableMarkup('Default false'),
+      description: new TranslatableMarkup('A boolean input that defaults to FALSE.'),
+      required: FALSE,
+      default_value: FALSE,
+    ),
+    'default_zero' => new InputDefinition(
+      data_type: 'integer',
+      label: new TranslatableMarkup('Default zero'),
+      description: new TranslatableMarkup('An integer input that defaults to 0.'),
+      required: FALSE,
+      default_value: 0,
+    ),
+    'default_empty_string' => new InputDefinition(
+      data_type: 'string',
+      label: new TranslatableMarkup('Default empty string'),
+      description: new TranslatableMarkup('A string input that defaults to an empty string.'),
+      required: FALSE,
+      default_value: '',
+    ),
   ],
   output_definitions: [
     'received' => new OutputDefinition(

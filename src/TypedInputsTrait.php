@@ -142,7 +142,8 @@ trait TypedInputsTrait {
   public function getExecutableValue(string $name, bool $skip_validation = FALSE): mixed {
     $definition = $this->getInputDefinition($name);
     if ($definition->isLocked()) {
-      $value = $this->prepareExecutableValue($name, $definition, $definition->getDefaultValue(), self::INPUT_SOURCE_LOCKED);
+      $value = $definition->getDefaultValue();
+      $source = self::INPUT_SOURCE_LOCKED;
     }
     // Next, check if an input value has been set. An explicit NULL keeps
     // the input as the executable source but resolves through the
@@ -152,16 +153,19 @@ trait TypedInputsTrait {
       $value = $stored instanceof TypedDataInterface
         ? $this->getTypedDataManager()->getCanonicalRepresentation($stored)
         : $this->resolveDefaultValue($definition);
-      $value = $this->prepareExecutableValue($name, $definition, $value, self::INPUT_SOURCE_INPUT);
+      $source = self::INPUT_SOURCE_INPUT;
     }
     // Next, check if a configuration value has been set.
     elseif ($this->hasConfigurationValue($name)) {
-      $value = $this->prepareExecutableValue($name, $definition, $this->getConfigurationValue($name), self::INPUT_SOURCE_CONFIG);
+      $value = $this->getConfigurationValue($name);
+      $source = self::INPUT_SOURCE_CONFIG;
     }
     // Finally, use the default value.
     else {
-      $value = $this->prepareExecutableValue($name, $definition, $definition->getDefaultValue(), self::INPUT_SOURCE_DEFAULT);
+      $value = $definition->getDefaultValue();
+      $source = self::INPUT_SOURCE_DEFAULT;
     }
+    $value = $this->prepareExecutableValue($name, $definition, self::withPropertyDefaults($definition, $value), $source);
     if (!$skip_validation) {
       // Validated as a named set, so the violations carry the input's name
       // on their paths the way getExecutableValues() reports them.
@@ -201,6 +205,51 @@ trait TypedInputsTrait {
     ];
     if (!in_array($source, $allowed_sources, TRUE)) {
       throw new \InvalidArgumentException('Source must be one of: input, config, locked, default.');
+    }
+    return $value;
+  }
+
+  /**
+   * Fills each absent optional map property with its default value.
+   *
+   * The input schema advertises a property's default, so a caller may leave
+   * the property out, the way it leaves out a top-level input. Nested maps,
+   * list items and map items are filled the same way (#3583135). A required
+   * property is not filled: a required map assembles its default from its
+   * properties, which would hide a value the caller had to send.
+   */
+  private static function withPropertyDefaults(InputDefinitionInterface $definition, mixed $value): mixed {
+    if (!is_array($value)) {
+      return $value;
+    }
+    if ($definition instanceof ListDataDefinition) {
+      $item_definition = $definition->getItemDefinition();
+      if (!$item_definition instanceof InputDefinitionInterface) {
+        return $value;
+      }
+      foreach ($value as $delta => $item) {
+        $value[$delta] = self::withPropertyDefaults($item_definition, $item);
+      }
+      return $value;
+    }
+    if (!$definition instanceof MapDataDefinition) {
+      return $value;
+    }
+    foreach ($definition->getPropertyDefinitions() as $property_name => $property_definition) {
+      if (!$property_definition instanceof InputDefinitionInterface) {
+        continue;
+      }
+      if (array_key_exists($property_name, $value)) {
+        $value[$property_name] = self::withPropertyDefaults($property_definition, $value[$property_name]);
+      }
+      elseif (!$property_definition->isRequired() && $property_definition->getDefaultValue() !== NULL) {
+        $value[$property_name] = self::withPropertyDefaults($property_definition, $property_definition->getDefaultValue());
+      }
+    }
+    if ($definition instanceof MapInputDefinition && ($item_definition = $definition->getItemDefinition())) {
+      foreach ($definition->getItemValues($value) as $key => $item) {
+        $value[$key] = self::withPropertyDefaults($item_definition, $item);
+      }
     }
     return $value;
   }
@@ -705,7 +754,10 @@ trait TypedInputsTrait {
         foreach ($definition->getPropertyDefinitions() as $property_name => $property_definition) {
           if (!array_key_exists($property_name, $value)) {
             // Not provided — PATCH semantics: absence means "not touched".
-            // Required-but-absent properties produce a violation.
+            // Required-but-absent properties produce a violation. It carries
+            // a NotNull constraint, the same as a property set to NULL, so a
+            // caller reading getConstraint() gets one answer for both ways
+            // of leaving a required property out (#3583132).
             if ($property_definition->isRequired()) {
               $violations->add(new ConstraintViolation(
                 new TranslatableMarkup('This property is required.'),
@@ -713,7 +765,10 @@ trait TypedInputsTrait {
                 [],
                 NULL,
                 $property_name,
-                NULL
+                NULL,
+                NULL,
+                NULL,
+                new NotNull(),
               ));
             }
             continue;

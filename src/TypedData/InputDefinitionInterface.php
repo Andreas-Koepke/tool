@@ -7,6 +7,12 @@ use Drupal\Core\TypedData\DataDefinitionInterface;
 /**
  * Defines an interface for input definitions.
  *
+ * An input definition reports what the tool author declared. To build a
+ * form element or a typed data object for an input, rebuild the effective
+ * definition its value is stored and validated against first.
+ *
+ * @see \Drupal\tool\TypedData\EffectiveDataDefinition::createFrom()
+ *
  * @api
  */
 interface InputDefinitionInterface extends DataDefinitionInterface {

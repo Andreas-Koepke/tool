@@ -25,10 +25,9 @@ use Drupal\Core\TypedData\MapDataDefinition;
  * type from the type registry - so the definition class always matches
  * what the data type's typed-data class expects - copies the label,
  * description and required flag across, and merges the author constraints
- * into the rebuilt definition's own. A multiple definition rebuilds as a
- * list of its data type. Map property definitions are copied across,
- * rebuilt recursively; list item definitions are not - the rebuilt list
- * keeps its data type's untyped item, matching the previous behavior,
+ * into the rebuilt definition's own. Map property definitions are copied
+ * across, rebuilt recursively; list item definitions are not - the rebuilt
+ * list keeps its data type's untyped item, matching the previous behavior,
  * with list items validated against the declared item definition by
  * TypedInputsTrait::validateInputValue() instead.
  *
@@ -95,9 +94,8 @@ final class EffectiveDataDefinition {
    *   supplies them - answers through its own getDataDefinition() rebuild.
    *
    * @return \Drupal\Core\TypedData\DataDefinitionInterface
-   *   A fresh core definition carrying the merged constraint set; a list
-   *   definition wrapping the data type when the declared definition is
-   *   multiple. The declared definition is never modified.
+   *   A fresh core definition carrying the merged constraint set. The
+   *   declared definition is never modified.
    *
    * @throws \Exception
    *   When the declared data type is not a known typed-data type.
@@ -108,14 +106,7 @@ final class EffectiveDataDefinition {
     }
 
     $manager = \Drupal::typedDataManager();
-    $is_multiple = ($definition instanceof InputDefinitionInterface || $definition instanceof OutputDefinitionInterface)
-      && $definition->isMultiple();
-    if ($is_multiple) {
-      $effective = $manager->createListDataDefinition($definition->getDataType());
-    }
-    else {
-      $effective = $manager->createDataDefinition($definition->getDataType());
-    }
+    $effective = $manager->createDataDefinition($definition->getDataType());
     if (!$effective) {
       throw new \Exception("The data type '{$definition->getDataType()}' is invalid");
     }
@@ -133,22 +124,7 @@ final class EffectiveDataDefinition {
       ->setRequired($definition->isRequired() && !$may_be_empty && !$nullable);
     $effective->setConstraints($effective->getConstraints() + $definition->getConstraints());
 
-    if ($is_multiple) {
-      assert($effective instanceof ListDataDefinitionInterface);
-      $item = $effective->getItemDefinition();
-      assert($item instanceof DataDefinition);
-      // Scalar input definitions applied their declared constraints to each
-      // item of a multiple value; keep that scope unchanged.
-      if ($definition instanceof InputDefinition) {
-        foreach ($definition->getConstraints() as $constraint_name => $options) {
-          $item->addConstraint($constraint_name, $options);
-        }
-      }
-      self::copyPropertyDefinitions($definition, $item);
-    }
-    else {
-      self::copyPropertyDefinitions($definition, $effective);
-    }
+    self::copyPropertyDefinitions($definition, $effective);
     return $effective;
   }
 
@@ -158,8 +134,7 @@ final class EffectiveDataDefinition {
    * @param \Drupal\Core\TypedData\DataDefinitionInterface $declared
    *   The declared definition.
    * @param \Drupal\Core\TypedData\DataDefinitionInterface $effective
-   *   The freshly rebuilt definition, or the item definition of the list
-   *   wrapping a multiple declared definition.
+   *   The freshly rebuilt definition.
    */
   private static function copyPropertyDefinitions(DataDefinitionInterface $declared, DataDefinitionInterface $effective): void {
     if ($declared instanceof MapDataDefinition && $effective instanceof MapDataDefinition) {

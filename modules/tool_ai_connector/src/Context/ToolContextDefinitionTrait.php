@@ -105,8 +105,13 @@ trait ToolContextDefinitionTrait {
     // is removed from the result.
     $definition->setConstraints($this->getConstraints());
     if ($definition instanceof InputDefinitionInterface || $definition instanceof OutputDefinitionInterface) {
-      $definition->setMultiple($this->isMultiple());
       $definition->setDefaultValue($this->getDefaultValue());
+      // An adapter made multiple over a single value means a list of it.
+      // The definition already carries the adapter's label, description,
+      // required flag, default value and constraints.
+      if ($this->isMultiple()) {
+        return ListDefinitionBase::listOf($definition);
+      }
     }
     return $definition;
   }
@@ -219,7 +224,6 @@ trait ToolContextDefinitionTrait {
       ->setRequired($this->isRequired());
     $definition->setConstraints($this->getConstraints());
     if ($definition instanceof InputDefinitionInterface || $definition instanceof OutputDefinitionInterface) {
-      $definition->setMultiple(FALSE);
       $definition->setDefaultValue($this->getDefaultValue());
     }
     if ($definition instanceof InputDefinitionInterface && $list instanceof InputDefinitionInterface) {

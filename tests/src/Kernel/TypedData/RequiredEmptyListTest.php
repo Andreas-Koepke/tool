@@ -85,18 +85,14 @@ final class RequiredEmptyListTest extends KernelTestBase {
    *   The definition and its empty value.
    */
   public static function emptyOutputs(): iterable {
-    yield 'multiple output, converted' => [
-      ListOutputDefinition::fromMultiple(new OutputDefinition('string', 'Tags', 'The tags.', TRUE, TRUE)),
-      [],
-    ];
     yield 'list output' => [
       new ListOutputDefinition(label: 'Tags', description: 'The tags.', required: TRUE, item_definition: new OutputDefinition('string', 'Tag', 'A tag.')),
       [],
     ];
     yield 'list declared on the plain output class' => [new OutputDefinition('list', 'Rows', 'The rows.'), []];
     yield 'required list property of a map' => [
-      new MapOutputDefinition('Document', 'A document.', TRUE, FALSE, NULL, [], [
-        'problems' => new OutputDefinition('string', 'Problems', 'What the check found.', TRUE, TRUE),
+      new MapOutputDefinition('Document', 'A document.', TRUE, NULL, [], [
+        'problems' => new ListOutputDefinition('Problems', 'What the check found.', TRUE, item_definition: new OutputDefinition('string', 'Problem', 'A problem.')),
       ]),
       ['problems' => []],
     ];
@@ -107,20 +103,16 @@ final class RequiredEmptyListTest extends KernelTestBase {
       ['theme' => NULL],
     ];
     yield 'map output with optional properties' => [
-      new MapOutputDefinition('Settings', 'The settings.', TRUE, FALSE, NULL, [], [
+      new MapOutputDefinition('Settings', 'The settings.', TRUE, NULL, [], [
         'name' => new OutputDefinition('string', 'Name', 'The name.', FALSE),
       ]),
       [],
     ];
     yield 'required map property of a map' => [
-      new MapOutputDefinition('Document', 'A document.', TRUE, FALSE, NULL, [], [
+      new MapOutputDefinition('Document', 'A document.', TRUE, NULL, [], [
         'settings' => new OutputDefinition('map', 'Settings', 'The settings.'),
       ]),
       ['settings' => []],
-    ];
-    yield 'multiple map output, converted' => [
-      ListOutputDefinition::fromMultiple(new OutputDefinition('map', 'Rows', 'The rows.', TRUE, TRUE)),
-      [[]],
     ];
     yield 'list of maps' => [
       new ListOutputDefinition(label: 'Rows', description: 'The rows.', required: TRUE, item_definition: new MapOutputDefinition('Row', 'A row.', TRUE)),
@@ -157,9 +149,6 @@ final class RequiredEmptyListTest extends KernelTestBase {
    *   The definition.
    */
   public static function requiredCollectionOutputs(): iterable {
-    yield 'multiple output, converted' => [
-      ListOutputDefinition::fromMultiple(new OutputDefinition('string', 'Tags', 'The tags.', TRUE, TRUE)),
-    ];
     yield 'list output' => [new ListOutputDefinition(label: 'Tags', description: 'The tags.', required: TRUE, item_definition: new OutputDefinition('string', 'Tag', 'A tag.'))];
     yield 'map output without properties' => [new MapOutputDefinition('Settings', 'The settings.', TRUE)];
     yield 'map declared on the plain output class' => [new OutputDefinition('map', 'Settings', 'The settings.')];
@@ -195,30 +184,18 @@ final class RequiredEmptyListTest extends KernelTestBase {
    */
   public static function nestedNullOutputs(): iterable {
     yield 'map property' => [
-      new MapOutputDefinition('Document', 'A document.', TRUE, FALSE, NULL, [], [
+      new MapOutputDefinition('Document', 'A document.', TRUE, NULL, [], [
         'settings' => new OutputDefinition('map', 'Settings', 'The settings.'),
       ]),
       ['settings' => NULL],
       'subject.settings: This value should not be null.',
     ];
-    yield 'multiple property' => [
-      new MapOutputDefinition('Document', 'A document.', TRUE, FALSE, NULL, [], [
-        'problems' => new OutputDefinition('string', 'Problems', 'What the check found.', TRUE, TRUE),
-      ]),
-      ['problems' => NULL],
-      'subject.problems: This value should not be null.',
-    ];
     yield 'list property' => [
-      new MapOutputDefinition('Document', 'A document.', TRUE, FALSE, NULL, [], [
+      new MapOutputDefinition('Document', 'A document.', TRUE, NULL, [], [
         'rows' => new ListOutputDefinition(label: 'Rows', description: 'The rows.', required: TRUE, item_definition: new OutputDefinition('string', 'Row', 'A row.')),
       ]),
       ['rows' => NULL],
       'subject.rows: This value should not be null.',
-    ];
-    yield 'multiple map item' => [
-      new OutputDefinition('map', 'Rows', 'The rows.', TRUE, TRUE),
-      [NULL],
-      'subject.0: This value should not be null.',
     ];
     yield 'list item' => [
       new ListOutputDefinition(label: 'Rows', description: 'The rows.', required: TRUE, item_definition: new MapOutputDefinition('Row', 'A row.', TRUE)),
@@ -253,13 +230,12 @@ final class RequiredEmptyListTest extends KernelTestBase {
    *   The definition.
    */
   public static function requiredListInputs(): iterable {
-    yield 'multiple input' => [new InputDefinition('string', 'Tags', 'The tags.', TRUE, TRUE)];
     yield 'list input' => [new ListInputDefinition(label: 'Tags', description: 'The tags.', required: TRUE, item_definition: new InputDefinition('string', 'Tag', 'A tag.'))];
     yield 'list declared on the plain input class' => [new InputDefinition('list', 'Rows', 'The rows.')];
-    // A multiple's NotNull binds its items; the converted list accepts []
-    // as every list does (#3583069).
-    yield 'converted multiple declaring NotNull' => [
-      ListInputDefinition::fromMultiple(new InputDefinition('string', 'Tags', 'The tags.', TRUE, TRUE, NULL, ['NotNull' => []])),
+    // NotNull on the item binds each item; the list accepts [] as every
+    // list does (#3583069).
+    yield 'list whose items declare NotNull' => [
+      new ListInputDefinition('Tags', 'The tags.', TRUE, item_definition: new InputDefinition('string', 'Tag', 'A tag.', TRUE, NULL, ['NotNull' => []])),
     ];
   }
 
@@ -290,14 +266,14 @@ final class RequiredEmptyListTest extends KernelTestBase {
    */
   public static function nestedNullInputs(): iterable {
     yield 'map property' => [
-      new MapInputDefinition('Document', 'A document.', TRUE, FALSE, NULL, [], [
+      new MapInputDefinition('Document', 'A document.', TRUE, NULL, [], [
         'settings' => new InputDefinition('map', 'Settings', 'The settings.'),
       ]),
       ['settings' => NULL],
       'settings: This value should not be null.',
     ];
     yield 'list property' => [
-      new MapInputDefinition('Document', 'A document.', TRUE, FALSE, NULL, [], [
+      new MapInputDefinition('Document', 'A document.', TRUE, NULL, [], [
         'rows' => new ListInputDefinition(label: 'Rows', description: 'The rows.', required: TRUE, item_definition: new InputDefinition('string', 'Row', 'A row.')),
       ]),
       ['rows' => NULL],
@@ -305,11 +281,6 @@ final class RequiredEmptyListTest extends KernelTestBase {
     ];
     yield 'list item' => [
       new ListInputDefinition(label: 'Rows', description: 'The rows.', required: TRUE, item_definition: new MapInputDefinition('Row', 'A row.', TRUE)),
-      [NULL],
-      '0: This value should not be null.',
-    ];
-    yield 'multiple item' => [
-      new InputDefinition('map', 'Rows', 'The rows.', TRUE, TRUE),
       [NULL],
       '0: This value should not be null.',
     ];
@@ -425,7 +396,7 @@ final class RequiredEmptyListTest extends KernelTestBase {
    * checks them before typed data sees the value.
    */
   public function testExecuteWithEmptyMapMissingRequiredProperty(): void {
-    $tool = $this->createPlainStructureTool('summary', new MapOutputDefinition('Summary', 'The summary.', TRUE, FALSE, NULL, [], [
+    $tool = $this->createPlainStructureTool('summary', new MapOutputDefinition('Summary', 'The summary.', TRUE, NULL, [], [
       'name' => new OutputDefinition('string', 'Name', 'The name.'),
     ]));
     $tool->setInputValue('options', []);
@@ -469,7 +440,7 @@ final class RequiredEmptyListTest extends KernelTestBase {
     yield 'map input without properties' => [new MapInputDefinition('Settings', 'The settings.', TRUE)];
     yield 'map declared on the plain input class' => [new InputDefinition('map', 'Settings', 'The settings.')];
     yield 'map input with optional properties' => [
-      new MapInputDefinition('Settings', 'The settings.', TRUE, FALSE, NULL, [], [
+      new MapInputDefinition('Settings', 'The settings.', TRUE, NULL, [], [
         'name' => new InputDefinition('string', 'Name', 'The name.', FALSE),
       ]),
     ];
@@ -485,7 +456,7 @@ final class RequiredEmptyListTest extends KernelTestBase {
   public function testEmptyMapInputMissingRequiredPropertyIsInvalid(): void {
     $tool = $this->container->get('plugin.manager.tool')->createInstance('comprehensive_types_tool');
     $this->assertInstanceOf(TypedInputsInterface::class, $tool);
-    $definition = new MapInputDefinition('Settings', 'The settings.', TRUE, FALSE, NULL, [], [
+    $definition = new MapInputDefinition('Settings', 'The settings.', TRUE, NULL, [], [
       'name' => new InputDefinition('string', 'Name', 'The name.'),
     ]);
     $this->assertMessages(['name: This property is required.'], $tool->validateInputValue($definition, []));
@@ -532,11 +503,11 @@ final class RequiredEmptyListTest extends KernelTestBase {
       'minItems',
     ];
     yield 'free-form map' => [
-      new MapInputDefinition('Settings', 'The settings.', TRUE, FALSE, NULL, ['NotBlank' => []]),
+      new MapInputDefinition('Settings', 'The settings.', TRUE, NULL, ['NotBlank' => []]),
       'minProperties',
     ];
     yield 'map with declared properties' => [
-      new MapInputDefinition('Settings', 'The settings.', TRUE, FALSE, NULL, ['NotBlank' => []], [
+      new MapInputDefinition('Settings', 'The settings.', TRUE, NULL, ['NotBlank' => []], [
         'name' => new InputDefinition('string', 'Name', 'The name.', FALSE),
       ]),
       'minProperties',
@@ -573,7 +544,7 @@ final class RequiredEmptyListTest extends KernelTestBase {
     $this->assertSame(3, $schema['maxItems']);
 
     $schema = $serializer->normalize(
-      new MapInputDefinition('Settings', 'The settings.', TRUE, FALSE, NULL, ['NotBlank' => [], 'Count' => ['min' => 2]]),
+      new MapInputDefinition('Settings', 'The settings.', TRUE, NULL, ['NotBlank' => [], 'Count' => ['min' => 2]]),
       'json_schema',
     );
     $this->assertSame(2, $schema['minProperties']);
@@ -584,7 +555,7 @@ final class RequiredEmptyListTest extends KernelTestBase {
    */
   public function testSchemaIsUnchanged(): void {
     $serializer = $this->container->get('serializer');
-    $schema = $serializer->normalize(new OutputDefinition('string', 'Tags', 'The tags.', TRUE, TRUE), 'json_schema');
+    $schema = $serializer->normalize(new ListOutputDefinition('Tags', 'The tags.', TRUE, item_definition: new OutputDefinition('string', 'Tag', 'A tag.')), 'json_schema');
     $this->assertSame('array', $schema['type']);
     $this->assertArrayNotHasKey('minItems', $schema);
 

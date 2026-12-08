@@ -96,33 +96,27 @@ final class RebuiltViolationConstraintTest extends KernelTestBase {
       NotNull::class,
     ];
     yield 'top-level input failing Choice' => [
-      new InputDefinition(data_type: 'string', label: 'Status', description: 'The status.', required: TRUE, multiple: FALSE, default_value: NULL, constraints: $choice),
+      new InputDefinition(data_type: 'string', label: 'Status', description: 'The status.', required: TRUE, default_value: NULL, constraints: $choice),
       'archived',
       'subject',
       Choice::class,
     ];
     yield 'list item failing Choice' => [
-      new ListInputDefinition(label: 'Statuses', description: 'The statuses.', required: TRUE, item_definition: new InputDefinition(data_type: 'string', label: 'Status', description: 'A status.', required: TRUE, multiple: FALSE, default_value: NULL, constraints: $choice)),
+      new ListInputDefinition(label: 'Statuses', description: 'The statuses.', required: TRUE, item_definition: new InputDefinition(data_type: 'string', label: 'Status', description: 'A status.', required: TRUE, default_value: NULL, constraints: $choice)),
       ['draft', 'archived'],
       'subject.1',
       Choice::class,
     ];
-    yield 'multiple input item failing Choice' => [
-      new InputDefinition(data_type: 'string', label: 'Statuses', description: 'The statuses.', required: TRUE, multiple: TRUE, default_value: NULL, constraints: $choice),
-      ['published', 'archived'],
-      'subject.1',
-      Choice::class,
-    ];
     yield 'map property failing Choice' => [
-      new MapInputDefinition(label: 'Document', description: 'A document.', required: TRUE, multiple: FALSE, default_value: NULL, constraints: [], property_definitions: [
-        'status' => new InputDefinition(data_type: 'string', label: 'Status', description: 'The status.', required: TRUE, multiple: FALSE, default_value: NULL, constraints: $choice),
+      new MapInputDefinition(label: 'Document', description: 'A document.', required: TRUE, default_value: NULL, constraints: [], property_definitions: [
+        'status' => new InputDefinition(data_type: 'string', label: 'Status', description: 'The status.', required: TRUE, default_value: NULL, constraints: $choice),
       ]),
       ['status' => 'archived'],
       'subject.status',
       Choice::class,
     ];
     yield 'map property failing NotNull' => [
-      new MapInputDefinition(label: 'Document', description: 'A document.', required: TRUE, multiple: FALSE, default_value: NULL, constraints: [], property_definitions: [
+      new MapInputDefinition(label: 'Document', description: 'A document.', required: TRUE, default_value: NULL, constraints: [], property_definitions: [
         'status' => new InputDefinition(data_type: 'string', label: 'Status', description: 'The status.', required: TRUE),
       ]),
       ['status' => NULL],
@@ -130,7 +124,7 @@ final class RebuiltViolationConstraintTest extends KernelTestBase {
       NotNull::class,
     ];
     yield 'required map property that is absent' => [
-      new MapInputDefinition(label: 'Document', description: 'A document.', required: TRUE, multiple: FALSE, default_value: NULL, constraints: [], property_definitions: [
+      new MapInputDefinition(label: 'Document', description: 'A document.', required: TRUE, default_value: NULL, constraints: [], property_definitions: [
         'title' => new InputDefinition(data_type: 'string', label: 'Title', description: 'The title.', required: FALSE),
         'status' => new InputDefinition(data_type: 'string', label: 'Status', description: 'The status.', required: TRUE),
       ]),
@@ -139,9 +133,9 @@ final class RebuiltViolationConstraintTest extends KernelTestBase {
       NotNull::class,
     ];
     yield 'list item of a map property failing Choice' => [
-      new MapInputDefinition(label: 'Document', description: 'A document.', required: TRUE, multiple: FALSE, default_value: NULL, constraints: [], property_definitions: [
-        'rows' => new ListInputDefinition(label: 'Rows', description: 'The rows.', required: TRUE, item_definition: new MapInputDefinition(label: 'Row', description: 'A row.', required: TRUE, multiple: FALSE, default_value: NULL, constraints: [], property_definitions: [
-          'status' => new InputDefinition(data_type: 'string', label: 'Status', description: 'The status.', required: TRUE, multiple: FALSE, default_value: NULL, constraints: $choice),
+      new MapInputDefinition(label: 'Document', description: 'A document.', required: TRUE, default_value: NULL, constraints: [], property_definitions: [
+        'rows' => new ListInputDefinition(label: 'Rows', description: 'The rows.', required: TRUE, item_definition: new MapInputDefinition(label: 'Row', description: 'A row.', required: TRUE, default_value: NULL, constraints: [], property_definitions: [
+          'status' => new InputDefinition(data_type: 'string', label: 'Status', description: 'The status.', required: TRUE, default_value: NULL, constraints: $choice),
         ])),
       ]),
       ['rows' => [['status' => 'draft'], ['status' => 'archived']]],
@@ -163,7 +157,7 @@ final class RebuiltViolationConstraintTest extends KernelTestBase {
     $choice = ['Choice' => ['choices' => ['draft', 'published']]];
     $tool->setInputDefinitions([
       'title' => new InputDefinition(data_type: 'string', label: 'Title', description: 'The title.', required: TRUE),
-      'status' => new InputDefinition(data_type: 'string', label: 'Status', description: 'The status.', required: TRUE, multiple: FALSE, default_value: NULL, constraints: $choice),
+      'status' => new InputDefinition(data_type: 'string', label: 'Status', description: 'The status.', required: TRUE, default_value: NULL, constraints: $choice),
     ]);
     $tool->setInputValue('title', NULL);
     $tool->setInputValue('status', 'archived');

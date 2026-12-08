@@ -180,16 +180,15 @@ class TransformSubscriberInteractionTest extends KernelTestBase {
     $this->listen('multi_string', 200, function (ToolInputTransformEvent $event) use (&$seen): void {
       $seen[] = [
         'data_type' => $event->getDefinition()->getDataType(),
-        'multiple' => $event->getDefinition()->isMultiple(),
       ];
     });
 
     $this->executeWith('multi_string', ['one', 'two']);
 
     $this->assertSame([
-      ['data_type' => 'list', 'multiple' => FALSE],
-      ['data_type' => 'string', 'multiple' => FALSE],
-      ['data_type' => 'string', 'multiple' => FALSE],
+      ['data_type' => 'list'],
+      ['data_type' => 'string'],
+      ['data_type' => 'string'],
     ], $seen);
   }
 

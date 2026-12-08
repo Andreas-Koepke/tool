@@ -1006,7 +1006,6 @@ final class MethodToolTest extends KernelTestBase {
     $original_inputs = $original->getInputDefinitions();
     foreach ($twin->getInputDefinitions() as $name => $definition) {
       $this->assertSame($original_inputs[$name]->isRequired(), $definition->isRequired(), "$name required");
-      $this->assertSame($original_inputs[$name]->isMultiple(), $definition->isMultiple(), "$name multiple");
       $this->assertSame((string) $original_inputs[$name]->getLabel(), (string) $definition->getLabel(), "$name label");
       $this->assertSame((string) $original_inputs[$name]->getDescription(), (string) $definition->getDescription(), "$name description");
     }

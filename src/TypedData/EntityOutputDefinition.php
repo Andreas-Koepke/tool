@@ -22,8 +22,6 @@ class EntityOutputDefinition extends EntityDefinitionBase implements OutputDefin
    *   The description of this output definition for the UI.
    * @param bool $required
    *   Whether the tool must set this output.
-   * @param bool $multiple
-   *   Whether the output is multivalue.
    * @param mixed $default_value
    *   The default value of this definition.
    * @param array<string, mixed> $constraints
@@ -36,9 +34,9 @@ class EntityOutputDefinition extends EntityDefinitionBase implements OutputDefin
    *   Whether a present value may be null. Defaults to FALSE: null means
    *   the output is absent.
    */
-  public function __construct($data_type, string|TranslatableMarkup $label, string|TranslatableMarkup $description, $required = TRUE, $multiple = FALSE, $default_value = NULL, array $constraints = [], array $examples = [], bool $nullable = FALSE) {
+  public function __construct($data_type, string|TranslatableMarkup $label, string|TranslatableMarkup $description, $required = TRUE, $default_value = NULL, array $constraints = [], array $examples = [], bool $nullable = FALSE) {
     parent::__construct(['type' => static::normalizeEntityDataType($data_type)]);
-    $this->initializeDefinition($label, $description, $required, $multiple, $default_value, $constraints);
+    $this->initializeDefinition($label, $description, $required, $default_value, $constraints);
     $this->examples = $examples;
     $this->setNullable($nullable);
   }

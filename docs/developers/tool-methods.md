@@ -123,17 +123,17 @@ final class AlbumLister {
 | A class implementing `EntityInterface` | `entity:TYPE` when one entity type uses that class, `entity` when several do |
 | A backed enum                          | `string` or `integer` with a `Choice` constraint on the cases; the method receives the case |
 | `\DateTimeInterface`, `\DateTimeImmutable`, `\DateTime` | `datetime_iso8601`; the method receives the object in UTC |
-| `string[]`, `list<int>`, `array<T>`, `array<int, T>` in `@param` | A multiple input of that item type |
+| `string[]`, `list<int>`, `array<T>`, `array<int, T>` in `@param` | A list input of that item type |
 | `array{verbose?: bool, limit: int}` in `@param` | A map input with typed properties; `?` marks an optional key. An enum, DateTime, or entity inside the shape fails discovery, since the method would get a plain value |
-| `array{...}[]` in `@param`             | A multiple map input                                 |
+| `array{...}[]` in `@param`             | A list of maps input                                 |
 | `array<string, int>`, or any `array<K, V>` whose key is not an integer | A map with no declared properties, so any keys |
 | Default value or nullable type         | Optional input, with the default value. A caller's NULL means the default, so `?int $limit = 10` is advertised as an optional integer that cannot be null |
 | `@param` type on an untyped or `array` parameter | The input type, so interface-style docblocks work. Docblock class names are not resolved against `use` statements, so write them fully qualified |
 | `@param` description                   | Input description                                    |
 | Return type, or `@return` type         | One output, named `result` unless `#[ToolOutput]` names it |
-| `@return string[]`                     | A multiple output                                    |
+| `@return string[]`                     | A list output                                        |
 | `@return array{title: string, year: int}` | One typed output per key, returned as a keyed array; a `#[ToolOutput]` refines the key it names. The shape must not be nullable |
-| `@return array{...}[]` with one `#[ToolOutput]` | A single multiple map output with typed properties |
+| `@return array{...}[]` with one `#[ToolOutput]` | A single list output of maps with typed properties |
 | `@return` description                  | Output description                                   |
 | `void`, or no return at all            | No output                                            |
 | `static`, `self`, or the declaring class | No output, since a fluent return tells the caller nothing |
@@ -245,7 +245,7 @@ and a full `definition`.
 
 One `#[ToolOutput]` refines the single output. The return value is still
 published as is, whatever its PHP type, so a method returning a list stays
-one multiple output.
+one list output.
 
 ```php
 #[ToolMethod(id: 'album.add_track', operation: ToolOperation::Write, permission: 'edit albums')]

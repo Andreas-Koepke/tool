@@ -11,10 +11,10 @@ use Drupal\KernelTests\KernelTestBase;
 use Drupal\ai\Service\FunctionCalling\OverridableFunctionCallInterface;
 use Drupal\tool\TypedData\EntityInputDefinition;
 use Drupal\tool\TypedData\InputDefinition;
+use Drupal\tool\TypedData\ListInputDefinition;
 use Drupal\tool\TypedData\MapInputDefinition;
 use Drupal\tool_ai_connector\Context\ToolContextDefinition;
 use Drupal\tool_ai_connector\Plugin\AiFunctionCall\ToolPluginBase;
-use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
@@ -27,11 +27,6 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
  */
 #[RunTestsInSeparateProcesses]
 final class ToolPluginBaseOverrideTest extends KernelTestBase {
-
-  /**
-   * The deprecation that declaring the multiple input these tests use raises.
-   */
-  protected const MULTIPLE_DEPRECATION = "Declaring the 'tags' input with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListInputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049";
 
   /**
    * {@inheritdoc}
@@ -184,17 +179,13 @@ final class ToolPluginBaseOverrideTest extends KernelTestBase {
   }
 
   /**
-   * Tests a converted multiple input crosses as core's multiple.
+   * Tests a list input crosses as core's multiple.
    *
-   * The ai module reads the list a multiple input converts to (#3583049) as
-   * the multiple definition it was: the item's data type, multiple TRUE.
-   *
-   * @group legacy
+   * The ai module reads a list as a multiple definition of its item's data
+   * type.
    */
-  #[IgnoreDeprecations]
-  public function testConvertedMultipleInputAdaptsAsCoreMultiple(): void {
-    $this->expectDeprecation(self::MULTIPLE_DEPRECATION);
-    $this->declareMultipleInput();
+  public function testListInputAdaptsAsCoreMultiple(): void {
+    $this->declareListInput();
     $instance = $this->functionCallManager->createInstance('tool:greeting_tool');
 
     $definition = $instance->getContextDefinition('tags');
@@ -209,15 +200,11 @@ final class ToolPluginBaseOverrideTest extends KernelTestBase {
    * Tests an only_allow override advertises the allowed item values.
    *
    * The only_allow restriction of ai_agents adds Choice to a clone of the
-   * adapter. On a multiple definition Choice bound each item and reached the
-   * schema as items.enum, and so it must on a converted multiple input.
-   *
-   * @group legacy
+   * adapter. On a core multiple definition Choice binds each item and
+   * reaches the schema as items.enum, and so it must on a list input.
    */
-  #[IgnoreDeprecations]
   public function testOnlyAllowOverrideAdvertisesItemEnum(): void {
-    $this->expectDeprecation(self::MULTIPLE_DEPRECATION);
-    $this->declareMultipleInput();
+    $this->declareListInput();
     $instance = $this->functionCallManager->createInstance('tool:greeting_tool');
     $this->assertInstanceOf(ToolPluginBase::class, $instance);
 
@@ -232,14 +219,10 @@ final class ToolPluginBaseOverrideTest extends KernelTestBase {
   }
 
   /**
-   * Tests execute() mirrors a converted multiple input into its context.
-   *
-   * @group legacy
+   * Tests execute() mirrors a list input into its context.
    */
-  #[IgnoreDeprecations]
-  public function testExecuteMirrorsConvertedMultipleInput(): void {
-    $this->expectDeprecation(self::MULTIPLE_DEPRECATION);
-    $this->declareMultipleInput();
+  public function testExecuteMirrorsListInput(): void {
+    $this->declareListInput();
     $instance = $this->functionCallManager->createInstance('tool:greeting_tool');
     $this->assertInstanceOf(ToolPluginBase::class, $instance);
     $instance->setContextValue('name', 'Ada');
@@ -254,19 +237,17 @@ final class ToolPluginBaseOverrideTest extends KernelTestBase {
   }
 
   /**
-   * Declares a multiple input on the greeting tool.
+   * Declares a list of strings input on the greeting tool.
    *
-   * The tool definition converts it to a list, with the deprecation in
-   * self::MULTIPLE_DEPRECATION (#3583049). Declared before any function call
-   * is created, so the derived function call definitions carry it as well.
+   * Declared before any function call is created, so the derived function
+   * call definitions carry it as well.
    */
-  protected function declareMultipleInput(): void {
-    $this->container->get('plugin.manager.tool')->getDefinition('greeting_tool')->addInputDefinition('tags', new InputDefinition(
-      data_type: 'string',
+  protected function declareListInput(): void {
+    $this->container->get('plugin.manager.tool')->getDefinition('greeting_tool')->addInputDefinition('tags', new ListInputDefinition(
       label: new TranslatableMarkup('Tags'),
       description: new TranslatableMarkup('Some tags.'),
       required: FALSE,
-      multiple: TRUE,
+      item_definition: new InputDefinition('string', '', ''),
     ));
   }
 

@@ -26,7 +26,6 @@ use Drupal\tool\TypedData\MapOutputDefinition;
 use Drupal\tool\TypedData\OutputDefinition;
 use Drupal\tool\TypedData\OutputDefinitionInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 
 /**
  * Tests the typed-data parentage of the definition families.
@@ -84,7 +83,6 @@ class DefinitionParentageTest extends UnitTestCase {
       'Count',
       'How many.',
       required: FALSE,
-      multiple: TRUE,
       default_value: [3],
       constraints: ['Range' => ['min' => 0]],
       locked: TRUE,
@@ -94,7 +92,6 @@ class DefinitionParentageTest extends UnitTestCase {
     $this->assertSame('Count', $definition->getLabel());
     $this->assertSame('How many.', $definition->getDescription());
     $this->assertFalse($definition->isRequired());
-    $this->assertTrue($definition->isMultiple());
     $this->assertSame([3], $definition->getDefaultValue());
     $this->assertSame(['Range' => ['min' => 0]], $definition->getConstraints());
     $this->assertTrue($definition->isLocked());
@@ -288,28 +285,6 @@ class DefinitionParentageTest extends UnitTestCase {
     $this->assertSame(['c'], array_keys($map->getPropertyDefinitions()));
     $this->expectException(\InvalidArgumentException::class);
     $map->setPropertyDefinitions(['d' => DataDefinition::create('string')]);
-  }
-
-  /**
-   * Tests the singular property setter converts a multiple property.
-   *
-   * The singular setter routes through setPropertyDefinitions(), so a
-   * multiple property added on its own gets the same #3583049 conversion
-   * and deprecation as a full set of properties.
-   *
-   * @group legacy
-   */
-  #[IgnoreDeprecations]
-  public function testMapSinglePropertySetterConvertsMultiple(): void {
-    $this->expectDeprecation("Declaring the 'tags' property with multiple: TRUE is deprecated in tool:1.0.0-beta10 and is removed from tool:1.0.0-rc1. Declare a ListInputDefinition instead. See https://git.drupalcode.org/project/tool/-/work_items/3583049");
-    $map = new MapInputDefinition(label: 'Settings', description: 'The settings.');
-    $map->setPropertyDefinition('tags', new InputDefinition(
-      data_type: 'string',
-      label: 'Tags',
-      description: 'The tags.',
-      multiple: TRUE,
-    ));
-    $this->assertInstanceOf(ListInputDefinition::class, $map->getPropertyDefinitions()['tags']);
   }
 
   /**

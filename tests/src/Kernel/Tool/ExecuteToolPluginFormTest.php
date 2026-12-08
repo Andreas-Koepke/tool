@@ -139,7 +139,7 @@ final class ExecuteToolPluginFormTest extends KernelTestBase {
     $form_state = new FormState();
     $form = $form_object->buildConfigurationForm([], $form_state);
     $this->assertArrayHasKey('subject', $form);
-    $form_state->setValues(['subject' => ['value' => 'probe']]);
+    $form_state->setValues(['subject' => 'probe']);
     // The form is not run through the form builder, so give the subform
     // extraction the #parents it would have been processed with.
     $form['#parents'] = [];
@@ -204,7 +204,7 @@ final class ExecuteToolPluginFormTest extends KernelTestBase {
     $this->setCurrentUser($this->createUser(['operate test tools', 'audit test tools']));
 
     $form_state = new FormState();
-    $form_state->setValues(['subject' => ['value' => 'probe']]);
+    $form_state->setValues(['subject' => 'probe']);
     $this->container->get('form_builder')
       ->submitForm(ToolExecuteForm::class, $form_state, 'declared_permission_tool');
 

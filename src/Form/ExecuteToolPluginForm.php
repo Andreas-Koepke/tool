@@ -8,12 +8,10 @@ use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Access\AccessResultReasonInterface;
 use Drupal\Core\DependencyInjection\ContainerInjectionInterface;
 use Drupal\Core\Form\FormStateInterface;
-use Drupal\Core\Form\SubformState;
 use Drupal\Core\Messenger\MessengerInterface;
 use Drupal\Core\Render\Markup;
 use Drupal\Core\Session\AccountProxyInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
-use Drupal\Core\TypedData\TypedDataTrait;
 use Drupal\tool\FailureCategory;
 use Drupal\tool\Tool\ToolManager;
 use Drupal\tool\TypedData\Adapter\TypedDataAdapterTrait;
@@ -26,7 +24,6 @@ use Drupal\tool\TypedData\EffectiveDataDefinition;
  *   Plugin form the Tool Explorer embeds; not a public API.
  */
 class ExecuteToolPluginForm extends ToolPluginFormBase implements ContainerInjectionInterface {
-  use TypedDataTrait;
   use TypedDataAdapterTrait;
 
   /**
@@ -70,11 +67,8 @@ class ExecuteToolPluginForm extends ToolPluginFormBase implements ContainerInjec
     $form['#tree'] = TRUE;
     $values = $this->plugin->getInputValues();
     foreach ($this->plugin->getInputDefinitions() as $name => $definition) {
-      $typed_data = $this->getTypedDataManager()->create(EffectiveDataDefinition::createFrom($definition), $values[$name], $name);
-      $form[$name] = [];
-      $adapter = $this->getAdapterInstance(EffectiveDataDefinition::createFrom($definition), $name);
-      $subform_state = SubformState::createForSubform($form[$name], $form, $form_state);
-      $form[$name] = $adapter->formElement($typed_data, $form[$name], $subform_state);
+      $effective = EffectiveDataDefinition::createFrom($definition);
+      $form[$name] = $this->getAdapterInstance($effective, $name)->buildElement($effective, $values[$name] ?? NULL);
     }
     return $form;
   }
@@ -105,10 +99,10 @@ class ExecuteToolPluginForm extends ToolPluginFormBase implements ContainerInjec
       if ($violations->count() === 0) {
         continue;
       }
-      // Single-control adapters (String, Text, Number, Boolean, Email,
-      // Select) nest the actual input under 'value'; adapters that render
-      // their own subform (Entity, List) attach errors to the wrapper.
-      $element = $form[$name]['value'] ?? $form[$name];
+      // The adapter names the element a violation is flagged on: the input
+      // itself, or the autocomplete inside the entity adapter's fieldset.
+      $element = $this->getAdapterInstance(EffectiveDataDefinition::createFrom($definition), $name)
+        ->errorElement($form[$name], $violations->get(0));
       // FormState::setError() keeps the first message set on an element, so
       // join the violations into the single error the element can carry. The
       // messages are already escaped by their own translation.
@@ -171,13 +165,10 @@ class ExecuteToolPluginForm extends ToolPluginFormBase implements ContainerInjec
    *   The current state of the (parent) form.
    */
   protected function extractInputValues(array &$form, FormStateInterface $form_state): void {
-    $values = $this->plugin->getInputValues();
     foreach ($this->plugin->getInputDefinitions() as $name => $definition) {
-      $adapter = $this->getAdapterInstance(EffectiveDataDefinition::createFrom($definition), $name);
-      $typed_data = $this->getTypedDataManager()->create(EffectiveDataDefinition::createFrom($definition), $values[$name], $name);
-      $subform_state = SubformState::createForSubform($form[$name], $form, $form_state);
-      $adapter->extractFormValues($typed_data, $form[$name], $subform_state);
-      $value = $typed_data->getValue();
+      $effective = EffectiveDataDefinition::createFrom($definition);
+      $value = $this->getAdapterInstance($effective, $name)
+        ->extractValue($effective, $form[$name], $this->getSubmittedValue($name, $form[$name], $form_state));
       if ($value !== NULL) {
         $this->plugin->setInputValue($name, $value);
       }

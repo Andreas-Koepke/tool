@@ -119,10 +119,10 @@ final class ToolPluginFormValuesTest extends KernelTestBase {
     $plugin_form->setPlugin($tool);
 
     $this->submit($plugin_form, [
-      'count' => ['value' => '5'],
-      'ratio' => ['value' => '2.5'],
-      'enabled' => ['value' => 1],
-      'limit' => ['value' => '10'],
+      'count' => '5',
+      'ratio' => '2.5',
+      'enabled' => 1,
+      'limit' => '10',
     ]);
 
     $this->assertTrue($tool->getResult()->isSuccess(), (string) $tool->getResult()->getMessage());
@@ -147,8 +147,8 @@ final class ToolPluginFormValuesTest extends KernelTestBase {
     // A browser leaves an unchecked box out of the submission; a
     // programmatic one reads any value given, even 0, as checked.
     $this->submit($plugin_form, [
-      'count' => ['value' => '5'],
-      'enabled' => ['value' => NULL],
+      'count' => '5',
+      'enabled' => NULL,
     ]);
 
     $this->assertFalse($tool->getResult()->getContextValues()['received']['enabled']);
@@ -163,9 +163,9 @@ final class ToolPluginFormValuesTest extends KernelTestBase {
     $plugin_form->setPlugin($tool);
 
     $this->submit($plugin_form, [
-      'count' => ['value' => '5'],
-      'ratio' => ['value' => ''],
-      'limit' => ['value' => ''],
+      'count' => '5',
+      'ratio' => '',
+      'limit' => '',
     ]);
 
     $received = $tool->getResult()->getContextValues()['received'];
@@ -185,8 +185,8 @@ final class ToolPluginFormValuesTest extends KernelTestBase {
     $plugin_form->setPlugin($tool);
 
     $this->submit($plugin_form, [
-      'count' => ['value' => '5'],
-      'limit' => ['value' => ''],
+      'count' => '5',
+      'limit' => '',
     ]);
 
     $this->assertSame(3, $tool->getExecutableValue('limit'));

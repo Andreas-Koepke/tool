@@ -4,10 +4,9 @@ declare(strict_types=1);
 
 namespace Drupal\tool\Plugin\tool\TypedData\Adapter;
 
-use Drupal\Core\Form\SubformStateInterface;
+use Drupal\Core\Form\OptGroup;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\TypedData\DataDefinitionInterface;
-use Drupal\Core\TypedData\TypedDataInterface;
 use Drupal\tool\TypedData\Adapter\TypedDataAdapterBase;
 use Drupal\tool\Attribute\TypedDataAdapter;
 
@@ -40,27 +39,44 @@ final class SelectAdapter extends TypedDataAdapterBase {
 
   /**
    * {@inheritdoc}
+   *
+   * The empty option rule: a value the list does not offer is never put back
+   * into it, and the select is never left without a selection, which a
+   * browser answers by picking the first real option and submitting it
+   * unasked. While nothing valid is held the empty option is selected:
+   * "- None -" on an optional select, where it is an answer, and
+   * "- Select -" on a required one, where it is the choice still to make. A
+   * required select holding a valid choice has no empty option.
    */
-  public function formElement(TypedDataInterface $data, array $element, SubformStateInterface $form_state): array {
-    $form['value'] = [
+  public function buildElement(DataDefinitionInterface $definition, mixed $value, array $element = []): array {
+    $options = $this->getOptions($definition);
+    $element = $this->describeElement($definition, $element) + [
       '#type' => 'select',
-      '#title' => $data->getDataDefinition()->getLabel(),
-      '#default_value' => $data->getValue(),
-      '#description' => $data->getDataDefinition()->getDescription(),
-      '#required' => $data->getDataDefinition()->isRequired(),
-      '#description_display' => 'after',
-      '#disabled' => $data->getDataDefinition()->isReadOnly(),
-      '#options' => $this->getOptions($data),
+      '#options' => $options,
     ];
-    return $form;
+    $chosen = is_scalar($value) && $value !== '' && isset(OptGroup::flattenOptions($options)[$value]);
+    if ($chosen && $definition->isRequired()) {
+      $element['#default_value'] = $value;
+      return $element;
+    }
+    $element['#default_value'] = $chosen ? $value : '';
+    $element['#empty_value'] = '';
+    $element['#empty_option'] = $definition->isRequired() ? $this->t('- Select -') : $this->t('- None -');
+    return $element;
   }
 
   /**
    * Gets the options for the select element based on the data constraints.
+   *
+   * @param \Drupal\Core\TypedData\DataDefinitionInterface $definition
+   *   The definition, carrying a Choice or PluginExists constraint.
+   *
+   * @return array
+   *   The options, keyed by value.
    */
-  public function getOptions(TypedDataInterface $data): array {
+  public function getOptions(DataDefinitionInterface $definition): array {
     $options = [];
-    $constraints = $data->getDataDefinition()->getConstraints();
+    $constraints = $definition->getConstraints();
     if (isset($constraints['Choice'])) {
       if (isset($constraints['Choice']['choices']) && is_array($constraints['Choice']['choices'])) {
         $options = array_combine($constraints['Choice']['choices'], $constraints['Choice']['choices']);
@@ -94,18 +110,18 @@ final class SelectAdapter extends TypedDataAdapterBase {
         // @phpstan-ignore globalDrupalDependencyInjection.useDependencyInjection
         $plugin_manager = \Drupal::service($manager);
         $definitions = $plugin_manager->getDefinitions();
-        foreach ($definitions as $id => $definition) {
-          if (is_object($definition)) {
-            if ($interface && !is_subclass_of($definition->getClass(), $interface)) {
+        foreach ($definitions as $id => $plugin_definition) {
+          if (is_object($plugin_definition)) {
+            if ($interface && !is_subclass_of($plugin_definition->getClass(), $interface)) {
               continue;
             }
-            $options[$id] = $definition->getLabel() ?? $id;
+            $options[$id] = $plugin_definition->getLabel() ?? $id;
           }
           else {
-            if ($interface && !is_subclass_of($definition['class']::class, $interface)) {
+            if ($interface && !is_subclass_of($plugin_definition['class'], $interface)) {
               continue;
             }
-            $options[$id] = $definition['label'] ?? $id;
+            $options[$id] = $plugin_definition['label'] ?? $id;
           }
         }
       }

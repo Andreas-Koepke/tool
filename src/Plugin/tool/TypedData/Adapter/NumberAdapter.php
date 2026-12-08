@@ -4,10 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\tool\Plugin\tool\TypedData\Adapter;
 
-use Drupal\Core\Form\SubformStateInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\TypedData\DataDefinitionInterface;
-use Drupal\Core\TypedData\TypedDataInterface;
 use Drupal\tool\TypedData\Adapter\TypedDataAdapterBase;
 use Drupal\tool\Attribute\TypedDataAdapter;
 
@@ -35,27 +33,22 @@ final class NumberAdapter extends TypedDataAdapterBase {
   /**
    * {@inheritdoc}
    */
-  public function formElement(TypedDataInterface $data, array $element, SubformStateInterface $form_state): array {
-    $form['value'] = [
+  public function buildElement(DataDefinitionInterface $definition, mixed $value, array $element = []): array {
+    $element = $this->describeElement($definition, $element) + $this->rangeProperties($definition) + [
       '#type' => 'number',
-      '#title' => $data->getDataDefinition()->getLabel(),
-      '#default_value' => $data->getValue(),
-      '#description' => $data->getDataDefinition()->getDescription(),
-      '#required' => $data->getDataDefinition()->isRequired(),
-      '#description_display' => 'after',
-      '#disabled' => $data->getDataDefinition()->isReadOnly(),
     ];
     // Set the step for floating point and decimal numbers.
-    switch ($data->getDataDefinition()->getDataType()) {
+    switch ($definition->getDataType()) {
       case 'decimal':
-        $form['value']['#step'] = 0.1;
+        $element += ['#step' => 0.1];
         break;
 
       case 'float':
-        $form['value']['#step'] = 'any';
+        $element += ['#step' => 'any'];
         break;
     }
-    return $form;
+    $element['#default_value'] = $value;
+    return $element;
   }
 
 }

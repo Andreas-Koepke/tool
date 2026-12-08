@@ -69,13 +69,13 @@ class ToolExecuteFormTest extends BrowserTestBase {
   public function testInvalidInputValidation(): void {
     $this->drupalGet('admin/config/development/tool-explorer/regex_constrained_tool/execute');
     $this->assertSession()->statusCodeEquals(200);
-    $this->submitForm(['code[value]' => 'INVALID'], 'Execute');
+    $this->submitForm(['code' => 'INVALID'], 'Execute');
 
     // The form was redisplayed (validation failure), not redirected away.
     $this->assertSession()->addressEquals('admin/config/development/tool-explorer/regex_constrained_tool/execute');
     $this->assertSession()->pageTextContains('This value is not valid.');
     // The error is attached to the field, not reported as a generic failure.
-    $this->assertSession()->elementExists('css', 'input[name="code[value]"].error');
+    $this->assertSession()->elementExists('css', 'input[name="code"].error');
     $this->assertSession()->pageTextNotContains('Executed with code');
     $this->assertSession()->pageTextNotContains('Tool execution failed');
   }
@@ -86,7 +86,7 @@ class ToolExecuteFormTest extends BrowserTestBase {
   public function testSuccessResult(): void {
     $this->drupalGet('admin/config/development/tool-explorer/greeting_tool/execute');
     $this->assertSession()->statusCodeEquals(200);
-    $this->submitForm(['name[value]' => 'World'], 'Execute');
+    $this->submitForm(['name' => 'World'], 'Execute');
 
     $this->assertSession()->elementsCount('css', 'div[data-drupal-messages] div[aria-label="Status message"]', 1);
     $this->assertSession()->elementsCount('css', 'div[data-drupal-messages] div[aria-label="Error message"]', 0);
@@ -99,13 +99,13 @@ class ToolExecuteFormTest extends BrowserTestBase {
   public function testAllViolationsShown(): void {
     $this->drupalGet('admin/config/development/tool-explorer/multi_constraint_tool/execute');
     $this->assertSession()->statusCodeEquals(200);
-    $this->submitForm(['code[value]' => 'BAD'], 'Execute');
+    $this->submitForm(['code' => 'BAD'], 'Execute');
 
     // The form was redisplayed (validation failure), not redirected away.
     $this->assertSession()->addressEquals('admin/config/development/tool-explorer/multi_constraint_tool/execute');
     $this->assertSession()->pageTextContains('This value is not valid.');
     $this->assertSession()->pageTextContains('This value is too short. It should have 4 characters or more.');
-    $this->assertSession()->elementExists('css', 'input[name="code[value]"].error');
+    $this->assertSession()->elementExists('css', 'input[name="code"].error');
     $this->assertSession()->pageTextNotContains('Executed with code');
     $this->assertSession()->pageTextNotContains('Tool execution failed');
   }
@@ -116,10 +116,10 @@ class ToolExecuteFormTest extends BrowserTestBase {
   public function testLockedInputSkipped(): void {
     $this->drupalGet('admin/config/development/tool-explorer/locked_input_tool/execute');
     $this->assertSession()->statusCodeEquals(200);
-    $this->assertSession()->elementNotExists('css', 'input[name="api_mode[value]"]');
-    $this->assertSession()->elementExists('css', 'input[name="name[value]"]');
+    $this->assertSession()->elementNotExists('css', 'input[name="api_mode"]');
+    $this->assertSession()->elementExists('css', 'input[name="name"]');
 
-    $this->submitForm(['name[value]' => 'World'], 'Execute');
+    $this->submitForm(['name' => 'World'], 'Execute');
 
     $this->assertSession()->elementsCount('css', 'div[data-drupal-messages] div[aria-label="Status message"]', 1);
     $this->assertSession()->elementsCount('css', 'div[data-drupal-messages] div[aria-label="Error message"]', 0);

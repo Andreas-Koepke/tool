@@ -2,15 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Drupal\Tests\tool\Kernel\TypedData;
+namespace Drupal\Tests\tool\Kernel\TypedData\Adapter;
 
-use Drupal\Core\Form\FormInterface;
-use Drupal\Core\Form\FormStateInterface;
-use Drupal\Core\Form\SubformState;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\tool\TypedData\EffectiveDataDefinition;
 use Drupal\tool\TypedData\InputDefinition;
-use Drupal\tool\TypedData\InputDefinitionInterface;
 use Drupal\tool\TypedData\MapInputDefinition;
 use Drupal\user\Entity\Role;
 use Drupal\user\Entity\User;
@@ -27,22 +23,14 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
  * @group tool
  */
 #[RunTestsInSeparateProcesses]
-final class EntityAdapterEntityIdTest extends KernelTestBase implements FormInterface {
+final class EntityAdapterEntityIdTest extends KernelTestBase {
+
+  use AdapterTestTrait;
 
   /**
    * {@inheritdoc}
    */
-  protected static $modules = ['system', 'user', 'node', 'serialization', 'tool'];
-
-  /**
-   * The input definition the form is built for.
-   */
-  private InputDefinitionInterface $definition;
-
-  /**
-   * The value the form is built for.
-   */
-  private mixed $value = NULL;
+  protected static $modules = ['system', 'user', 'node', 'serialization', 'tool', 'tool_test'];
 
   /**
    * The user the IDs point to.
@@ -60,37 +48,6 @@ final class EntityAdapterEntityIdTest extends KernelTestBase implements FormInte
   }
 
   /**
-   * {@inheritdoc}
-   */
-  public function getFormId(): string {
-    return 'tool_entity_adapter_entity_id_test';
-  }
-
-  /**
-   * {@inheritdoc}
-   */
-  public function buildForm(array $form, FormStateInterface $form_state): array {
-    $definition = EffectiveDataDefinition::createFrom($this->definition);
-    $data = $this->container->get('typed_data_manager')->create($definition, $this->value, 'input');
-    $adapter_manager = $this->container->get('plugin.manager.tool.typed_data_adapter');
-    $adapter = $adapter_manager->createInstance($adapter_manager->getDefinitionFromDataDefinition($definition)['id']);
-    $form['input'] = ['#tree' => TRUE];
-    $subform_state = SubformState::createForSubform($form['input'], $form, $form_state);
-    $form['input'] = $adapter->formElement($data, $form['input'], $subform_state);
-    return $form;
-  }
-
-  /**
-   * {@inheritdoc}
-   */
-  public function validateForm(array &$form, FormStateInterface $form_state): void {}
-
-  /**
-   * {@inheritdoc}
-   */
-  public function submitForm(array &$form, FormStateInterface $form_state): void {}
-
-  /**
    * Builds the form for a map with an owner property and returns its element.
    *
    * @param mixed $value
@@ -102,11 +59,10 @@ final class EntityAdapterEntityIdTest extends KernelTestBase implements FormInte
    *   The owner property's processed element.
    */
   private function buildOwnerPropertyElement(mixed $value, mixed $default_value = NULL): array {
-    $this->definition = new MapInputDefinition('Settings', 'Settings.', required: FALSE, property_definitions: [
+    $definition = new MapInputDefinition('Settings', 'Settings.', required: FALSE, property_definitions: [
       'owner' => new InputDefinition('entity:user', 'Owner', 'Owner.', required: FALSE, default_value: $default_value),
     ]);
-    $this->value = $value;
-    return $this->container->get('form_builder')->getForm($this)['input']['value']['owner'];
+    return $this->buildHosted(EffectiveDataDefinition::createFrom($definition), $value)['owner'];
   }
 
   /**
@@ -162,10 +118,10 @@ final class EntityAdapterEntityIdTest extends KernelTestBase implements FormInte
    */
   public function testConfigEntityIdRendersEmpty(): void {
     Role::create(['id' => 'editor', 'label' => 'Editor'])->save();
-    $this->definition = new MapInputDefinition('Settings', 'Settings.', required: FALSE, property_definitions: [
+    $definition = new MapInputDefinition('Settings', 'Settings.', required: FALSE, property_definitions: [
       'role' => new InputDefinition('entity:user_role', 'Role', 'Role.', required: FALSE, default_value: 'editor'),
     ]);
-    $element = $this->container->get('form_builder')->getForm($this)['input']['value']['role'];
+    $element = $this->buildHosted(EffectiveDataDefinition::createFrom($definition))['role'];
 
     $this->assertNull($element['entity_id']['#default_value']);
   }
@@ -174,9 +130,8 @@ final class EntityAdapterEntityIdTest extends KernelTestBase implements FormInte
    * An ID for an entity input of no fixed entity type leaves it empty.
    */
   public function testIdWithoutEntityTypeRendersEmpty(): void {
-    $this->definition = new InputDefinition('entity', 'Owner', 'Owner.', required: FALSE);
-    $this->value = (int) $this->user->id();
-    $element = $this->container->get('form_builder')->getForm($this)['input'];
+    $definition = new InputDefinition('entity', 'Owner', 'Owner.', required: FALSE);
+    $element = $this->buildHosted(EffectiveDataDefinition::createFrom($definition), (int) $this->user->id());
 
     $this->assertNull($element['entity_id']['#default_value']);
   }
@@ -185,9 +140,8 @@ final class EntityAdapterEntityIdTest extends KernelTestBase implements FormInte
    * A top-level entity input stored as an ID shows that entity.
    */
   public function testTopLevelStoredIdShowsTheEntity(): void {
-    $this->definition = new InputDefinition('entity:user', 'Owner', 'Owner.', required: FALSE);
-    $this->value = (int) $this->user->id();
-    $element = $this->container->get('form_builder')->getForm($this)['input'];
+    $definition = new InputDefinition('entity:user', 'Owner', 'Owner.', required: FALSE);
+    $element = $this->buildHosted(EffectiveDataDefinition::createFrom($definition), (int) $this->user->id());
 
     $this->assertSame('user', $element['entity_type_id']['#default_value']);
     $this->assertSame([(int) $this->user->id()], array_map(fn ($entity) => (int) $entity->id(), $element['entity_id']['#default_value']));

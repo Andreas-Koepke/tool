@@ -24,3 +24,18 @@ function tool_test_entity_field_access(string $operation, FieldDefinitionInterfa
     && \Drupal::state()->get('tool_test.deny_node_title', FALSE);
   return $denied ? AccessResult::forbidden() : AccessResult::neutral();
 }
+
+/**
+ * Implements hook_tool_info_alter().
+ *
+ * Swaps a tool's class for the one in the tool_test.tool_class state, keyed
+ * by tool ID, so a test can give the runner a class that does not extend
+ * ToolBase.
+ */
+function tool_test_tool_info_alter(array &$definitions): void {
+  foreach (\Drupal::state()->get('tool_test.tool_class', []) as $id => $class) {
+    if (isset($definitions[$id])) {
+      $definitions[$id]->setClass($class);
+    }
+  }
+}

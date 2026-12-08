@@ -23,6 +23,11 @@ use Symfony\Component\Validator\ConstraintViolationListInterface;
  * caching becomes a feature, cacheability should return as a designed
  * contract rather than the former always-empty stubs.
  *
+ * A tool extends \Drupal\tool\Tool\ToolBase. ToolRunner::run() drives the
+ * per-call sequence through \Drupal\tool\Tool\ToolCallInterface, which only
+ * ToolBase implements, so a class that implements this interface alone
+ * cannot run.
+ *
  * @api
  */
 interface ToolInterface extends TypedInputsInterface, TypedOutputsInterface, PluginWithFormsInterface {

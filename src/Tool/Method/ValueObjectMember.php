@@ -50,7 +50,9 @@ final class ValueObjectMember {
     $description = '';
     $comment = $property->getDocComment();
     if ($comment !== FALSE) {
-      [$doc_type, $description] = self::parseVar($comment);
+      $doc = MethodDocBlock::fromComment($comment);
+      $doc_type = $doc->varType;
+      $description = $doc->varDescription !== '' ? $doc->varDescription : $doc->summary;
     }
     elseif ($property->isPromoted()) {
       $constructor = $property->getDeclaringClass()->getConstructor();
@@ -80,35 +82,6 @@ final class ValueObjectMember {
       return $this->reflector->isInitialized($object) ? $this->reflector->getValue($object) : NULL;
     }
     return $this->reflector->invoke($object);
-  }
-
-  /**
-   * Splits a property docblock into its @var type and text.
-   *
-   * @return array{string|null, string}
-   *   The type, or NULL without an @var tag, and the description: the @var
-   *   text when present, otherwise the docblock summary.
-   */
-  private static function parseVar(string $comment): array {
-    $summary = [];
-    $type = NULL;
-    $text = '';
-    foreach (preg_split('/\R/', $comment) ?: [] as $line) {
-      $line = preg_replace('~^\s*(/\*\*|\*/|\*)\s?~', '', $line) ?? '';
-      $line = trim(preg_replace('~\s*\*/\s*$~', '', $line) ?? '');
-      if (str_starts_with($line, '@var ')) {
-        [$type, $text] = DocType::takeFromLine(trim(substr($line, 5)));
-        continue;
-      }
-      if ($type !== NULL && $line !== '' && !str_starts_with($line, '@')) {
-        $text = trim($text . ' ' . $line);
-        continue;
-      }
-      if ($type === NULL && $line !== '' && !str_starts_with($line, '@')) {
-        $summary[] = $line;
-      }
-    }
-    return [$type, $text !== '' ? $text : implode(' ', $summary)];
   }
 
 }

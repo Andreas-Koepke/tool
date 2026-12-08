@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\tool\Tool\Method;
 
+use Drupal\tool\ExecutableResult;
+
 /**
  * Reads the parts of a method docblock that describe a tool.
  *
@@ -12,11 +14,17 @@ namespace Drupal\tool\Tool\Method;
  * parent class. That keeps the description on the contract, where Drupal
  * code already puts it.
  *
- * Types on @param and @return tags may contain spaces and span several
+ * Types on @param, @return and @var tags may contain spaces and span several
  * lines, as an "array{title: string, year: int}" shape wrapped to 80 columns
  * does. A tag whose type is still open at the end of its line continues onto
  * the following lines until the type closes. Text under any other tag, such
  * as @throws, belongs to that tag and never reaches the summary.
+ *
+ * A @phpstan-param, @phpstan-return or @phpstan-var tag replaces the type of
+ * the plain tag it refines when discovery can read the refined type, and
+ * keeps the plain tag's description. A scalar refinement such as
+ * positive-int or int<1, 100> has no tool data type, so the plain tag's type
+ * stays (#3583100).
  *
  * @internal
  *   Docblock parsing for tool discovery.
@@ -36,6 +44,10 @@ final class MethodDocBlock {
    *   The @return type, or NULL when the docblock has no @return.
    * @param string $returnDescription
    *   The @return description.
+   * @param string|null $varType
+   *   The @var type of a property docblock, or NULL without an @var tag.
+   * @param string $varDescription
+   *   The @var text.
    */
   private function __construct(
     public readonly string $summary,
@@ -43,6 +55,8 @@ final class MethodDocBlock {
     public readonly array $paramDescriptions,
     public readonly ?string $returnType,
     public readonly string $returnDescription,
+    public readonly ?string $varType = NULL,
+    public readonly string $varDescription = '',
   ) {}
 
   /**
@@ -58,7 +72,7 @@ final class MethodDocBlock {
         }
       }
     }
-    return self::parse($comment === FALSE ? '' : $comment);
+    return self::fromComment($comment === FALSE ? '' : $comment);
   }
 
   /**
@@ -81,107 +95,146 @@ final class MethodDocBlock {
   }
 
   /**
-   * Parses a raw docblock string.
+   * Parses a raw docblock string, from a method or a property.
    */
-  private static function parse(string $comment): self {
+  public static function fromComment(string $comment): self {
     $lines = self::lines($comment);
 
     $summary = [];
     $params = [];
+    $refined_params = [];
     $returnType = NULL;
+    $refinedReturnType = NULL;
     $returnDescription = '';
-    $current = NULL;
+    $varType = NULL;
+    $refinedVarType = NULL;
+    $varDescription = '';
+    $reading_summary = TRUE;
     foreach ($lines as $line) {
-      if (str_starts_with($line, '@param ')) {
-        $text = trim(substr($line, 7));
-        [$type, $rest] = str_starts_with($text, '$') || str_starts_with($text, '...$') ? [NULL, $text] : DocType::takeFromLine($text);
-        if (preg_match('/^(?:\.\.\.)?\$(\w+)\s*(.*)$/s', $rest, $matches)) {
-          $params[$matches[1]] = ['type' => $type, 'description' => trim($matches[2])];
-          $current = ['param', $matches[1]];
-        }
-        else {
-          $current = ['other'];
-        }
-        continue;
-      }
-      if (str_starts_with($line, '@return ')) {
-        [$returnType, $returnDescription] = DocType::takeFromLine(trim(substr($line, 8)));
-        $current = ['return'];
-        continue;
-      }
       if (str_starts_with($line, '@')) {
-        $current = ['other'];
-        continue;
+        $reading_summary = FALSE;
       }
-      if ($current === NULL) {
-        if ($line === '' && $summary !== []) {
-          $current = ['done'];
+      if (preg_match('/^@(phpstan-)?(param|return|var)\s+(.*)$/s', $line, $tag)) {
+        $refined = $tag[1] !== '';
+        $text = trim($tag[3]);
+        if ($tag[2] === 'param') {
+          [$type, $rest] = str_starts_with($text, '$') || str_starts_with($text, '...$') ? [NULL, $text] : DocType::takeFromLine($text);
+          if (!preg_match('/^(?:\.\.\.)?\$(\w+)\s*(.*)$/s', $rest, $matches)) {
+            continue;
+          }
+          $name = $matches[1];
+          if ($refined) {
+            $refined_params[$name] = $type;
+            $params[$name] ??= ['type' => NULL, 'description' => ''];
+            // A refining tag rarely carries text; when it does and the
+            // plain tag has none, the text is kept.
+            $params[$name]['description'] = $params[$name]['description'] !== '' ? $params[$name]['description'] : trim($matches[2]);
+          }
+          else {
+            $description = trim($matches[2]);
+            $params[$name] = [
+              'type' => $type,
+              'description' => $description !== '' ? $description : ($params[$name]['description'] ?? ''),
+            ];
+          }
           continue;
         }
-        if ($line !== '') {
-          $summary[] = trim($line);
+        [$type, $rest] = DocType::takeFromLine($text);
+        if ($tag[2] === 'return') {
+          if ($refined) {
+            $refinedReturnType = $type;
+            $returnDescription = $returnDescription !== '' ? $returnDescription : $rest;
+          }
+          else {
+            $returnType = $type;
+            $returnDescription = $rest !== '' ? $rest : $returnDescription;
+          }
+          continue;
+        }
+        if ($refined) {
+          $refinedVarType = $type;
+          $varDescription = $varDescription !== '' ? $varDescription : $rest;
+        }
+        else {
+          $varType = $type;
+          $varDescription = $rest !== '' ? $rest : $varDescription;
         }
         continue;
       }
-      if ($current[0] === 'param') {
-        $params[$current[1]]['description'] = trim($params[$current[1]]['description'] . ' ' . trim($line));
-      }
-      elseif ($current[0] === 'return') {
-        $returnDescription = trim($returnDescription . ' ' . trim($line));
+      if ($reading_summary) {
+        if ($line === '' && $summary !== []) {
+          $reading_summary = FALSE;
+        }
+        elseif ($line !== '') {
+          $summary[] = trim($line);
+        }
       }
     }
 
+    foreach ($refined_params as $name => $type) {
+      $params[$name]['type'] = self::refinedType($type, $params[$name]['type']);
+    }
     return new self(
       implode(' ', $summary),
       array_map(static fn(array $param): string => $param['type'], array_filter($params, static fn(array $param): bool => $param['type'] !== NULL)),
       array_map(static fn(array $param): string => $param['description'], $params),
-      $returnType,
+      self::refinedType($refinedReturnType, $returnType, TRUE),
       $returnDescription,
+      self::refinedType($refinedVarType, $varType),
+      $varDescription,
     );
   }
 
   /**
-   * Strips comment decoration and joins tag lines whose type wraps.
+   * Picks a @phpstan-* type over the plain one when discovery can read it.
+   *
+   * PHPStan refinements such as positive-int or int<1, 100> have no tool
+   * data type, so a method that also has a plain tag keeps it.
+   */
+  private static function refinedType(?string $refined, ?string $plain, bool $is_return = FALSE): ?string {
+    if ($refined === NULL) {
+      return $plain;
+    }
+    if ($is_return && in_array(strtolower($refined), ['void', 'never'], TRUE)) {
+      return $refined;
+    }
+    // The method describer reads the T of an ExecutableResult<T> return and
+    // reports a T it cannot read, so the refinement stays.
+    $class = ltrim($refined, '\\');
+    if ($is_return && (str_starts_with($class, ExecutableResult::class . '<') || str_starts_with($class, 'ExecutableResult<'))) {
+      return $refined;
+    }
+    try {
+      DocType::parse($refined, TRUE);
+      return $refined;
+    }
+    catch (\InvalidArgumentException) {
+      return $plain;
+    }
+  }
+
+  /**
+   * Strips comment decoration and joins each tag with its continuation.
    *
    * @return string[]
    *   The cleaned lines.
    */
   private static function lines(string $comment): array {
     $lines = [];
+    $tag = NULL;
     foreach (preg_split('/\R/', $comment) ?: [] as $line) {
       $line = preg_replace('~^\s*(/\*\*|\*/|\*)\s?~', '', $line) ?? '';
       $line = preg_replace('~\s*\*/\s*$~', '', $line) ?? '';
+      if (str_starts_with($line, '@')) {
+        $tag = count($lines);
+      }
+      elseif ($tag !== NULL) {
+        $lines[$tag] = rtrim($lines[$tag] . ' ' . trim($line));
+        continue;
+      }
       $lines[] = rtrim($line);
     }
-
-    $joined = [];
-    $pending = NULL;
-    foreach ($lines as $line) {
-      if ($pending !== NULL) {
-        $pending .= ' ' . trim($line);
-        if (!DocType::continuesPastLine(self::tagText($pending))) {
-          $joined[] = $pending;
-          $pending = NULL;
-        }
-        continue;
-      }
-      if ((str_starts_with($line, '@param ') || str_starts_with($line, '@return ')) && DocType::continuesPastLine(self::tagText($line))) {
-        $pending = $line;
-        continue;
-      }
-      $joined[] = $line;
-    }
-    if ($pending !== NULL) {
-      $joined[] = $pending;
-    }
-    return $joined;
-  }
-
-  /**
-   * Removes the tag name from a @param or @return line.
-   */
-  private static function tagText(string $line): string {
-    return preg_replace('/^@(param|return)\s+/', '', $line) ?? $line;
+    return $lines;
   }
 
 }

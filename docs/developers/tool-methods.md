@@ -319,8 +319,16 @@ list and name the output:
 public function list(?int $year = NULL): array {}
 ```
 
-Shapes nest, and a `@param` or `@return` type may wrap across docblock lines
-as long as its brackets balance.
+Shapes nest, and a `@param`, `@return` or `@var` type may wrap across
+docblock lines as long as its brackets balance. A `@phpstan-param`,
+`@phpstan-return` or `@phpstan-var` tag replaces the type of the plain tag it
+refines when discovery can read the refined type, so a method typed for
+PHPStan publishes the refined shape. Scalar refinements such as
+`positive-int`, `non-empty-string`, `class-string` or `int<0, 10>` have no
+tool data type. In a `@phpstan-*` tag they are skipped and the plain tag's
+type is used. In a plain tag they are not supported: discovery fails naming
+the supported spellings. Use the plain type and declare a constraint on the
+attribute.
 
 ### Returning an ExecutableResult
 

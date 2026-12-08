@@ -22,6 +22,8 @@ use Symfony\Component\Validator\ConstraintViolationListInterface;
  * must follow a start date, and gets one violation per name with the same
  * reason (`inputNames: ['end_date']`). It is an \InvalidArgumentException,
  * so a caller catching that still catches this.
+ *
+ * @api
  */
 class InputException extends \InvalidArgumentException implements ExceptionInterface {
 

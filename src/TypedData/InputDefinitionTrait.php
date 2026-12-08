@@ -4,6 +4,9 @@ namespace Drupal\tool\TypedData;
 
 /**
  * Trait for input definitions.
+ *
+ * @internal
+ *   Shared implementation of the definition classes; not a public API.
  */
 trait InputDefinitionTrait {
   use ExamplesTrait;

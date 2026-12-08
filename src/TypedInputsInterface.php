@@ -9,6 +9,8 @@ use Symfony\Component\Validator\ConstraintViolationListInterface;
 
 /**
  * Defines an interface for plugins with typed inputs.
+ *
+ * @api
  */
 interface TypedInputsInterface extends ConfigurableInterface {
 

@@ -6,6 +6,8 @@ namespace Drupal\tool\Handle;
 
 /**
  * Stores values and provides handles for referencing them across tool calls.
+ *
+ * @api
  */
 interface ToolHandleStoreInterface {
 

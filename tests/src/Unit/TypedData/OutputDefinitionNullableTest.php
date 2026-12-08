@@ -73,22 +73,6 @@ final class OutputDefinitionNullableTest extends UnitTestCase {
   }
 
   /**
-   * Tests the deprecated multiple conversion keeps the flag on the list.
-   *
-   * The flag describes the whole value, so the list may be null while an
-   * item slot never is, whatever the source definition said.
-   */
-  public function testFromMultipleKeepsTheFlagOnTheList(): void {
-    $list = ListOutputDefinition::fromMultiple(new OutputDefinition('string', 'Tags', 'The tags.', multiple: TRUE, nullable: TRUE));
-    $this->assertTrue($list->isNullable());
-    $this->assertFalse($list->getItemDefinition()->isNullable());
-
-    $list = ListOutputDefinition::fromMultiple(new OutputDefinition('string', 'Tags', 'The tags.', required: FALSE, multiple: TRUE));
-    $this->assertFalse($list->isNullable());
-    $this->assertFalse($list->getItemDefinition()->isNullable());
-  }
-
-  /**
    * Provides a required and an optional definition of each family.
    *
    * @return iterable<string, array{\Drupal\tool\TypedData\OutputDefinitionInterface, \Drupal\tool\TypedData\OutputDefinitionInterface}>

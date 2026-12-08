@@ -3,11 +3,12 @@
 namespace Drupal\tool\TypedData;
 
 use Drupal\Core\StringTranslation\TranslatableMarkup;
-use Drupal\Core\TypedData\DataDefinition;
 use Drupal\Core\TypedData\DataDefinitionInterface;
 
 /**
  * Defines a list output definition.
+ *
+ * @api
  */
 class ListOutputDefinition extends ListDefinitionBase implements OutputDefinitionInterface {
   use ExamplesTrait;
@@ -37,7 +38,7 @@ class ListOutputDefinition extends ListDefinitionBase implements OutputDefinitio
     parent::__construct(['type' => 'list']);
     // @phpstan-ignore assign.propertyType
     $this->itemDefinition = $item_definition;
-    $this->initializeDefinition($label, $description, $required, FALSE, $default_value, $constraints);
+    $this->initializeDefinition($label, $description, $required, $default_value, $constraints);
     $this->setNullable($nullable);
   }
 
@@ -53,62 +54,6 @@ class ListOutputDefinition extends ListDefinitionBase implements OutputDefinitio
       new TranslatableMarkup('List output'),
       new TranslatableMarkup('A list output.'),
     );
-  }
-
-  /**
-   * Converts a multiple output definition into a list output definition.
-   *
-   * The output twin of ListInputDefinition::fromMultiple(). The list takes
-   * the label, description, required flag and default value of the multiple
-   * definition, and the constraints that describe the list, such as Count
-   * (see ListDefinitionBase::splitMultipleConstraints()). The item is a copy
-   * of the multiple definition that keeps its data type, structure,
-   * examples and every other constraint the author declared. It is required
-   * and carries no label, description or default value of its own, the way
-   * the normalizer describes the item of a multiple definition, so the
-   * advertised JSON Schema does not change. An output has no lock to carry
-   * over. The list is marked as converted, see isConvertedFromMultiple().
-   *
-   * @param \Drupal\tool\TypedData\OutputDefinitionInterface $definition
-   *   The multiple output definition. It is not modified.
-   *
-   * @return static
-   *   The list output definition.
-   *
-   * @internal
-   *   Removed together with multiple in
-   *   https://git.drupalcode.org/project/tool/-/work_items/3583049.
-   */
-  public static function fromMultiple(OutputDefinitionInterface $definition): static {
-    [$list_constraints, $item_constraints] = static::splitMultipleConstraints($definition->getConstraints());
-
-    $item = clone $definition;
-    // Every definition class is a DataDefinition; the interface has no
-    // label, description or constraint setters.
-    assert($item instanceof DataDefinition);
-    $item->setLabel('')
-      ->setDescription('')
-      ->setConstraints($item_constraints);
-    // The nullable flag belongs to the whole value, so the list carries it
-    // and an item slot never holds null (#3583043).
-    $item->setMultiple(FALSE)
-      ->setRequired(TRUE)
-      ->setDefaultValue(NULL)
-      ->setNullable(FALSE);
-
-    $label = $definition->getLabel();
-    $description = $definition->getDescription();
-    $list = new static(
-      label: $label instanceof TranslatableMarkup ? $label : (string) $label,
-      description: $description instanceof TranslatableMarkup ? $description : (string) $description,
-      required: $definition->isRequired(),
-      default_value: $definition->getDefaultValue(),
-      constraints: $list_constraints,
-      item_definition: $item,
-      nullable: $definition->isNullable(),
-    );
-    $list->convertedFromMultiple = TRUE;
-    return $list;
   }
 
   /**

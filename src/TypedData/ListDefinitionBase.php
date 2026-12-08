@@ -2,6 +2,8 @@
 
 namespace Drupal\tool\TypedData;
 
+use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\Core\TypedData\DataDefinition;
 use Drupal\Core\TypedData\DataDefinitionInterface;
 use Drupal\Core\TypedData\ListDataDefinition;
 
@@ -11,20 +13,11 @@ use Drupal\Core\TypedData\ListDataDefinition;
  * Extended by ListInputDefinition and ListOutputDefinition. Carries an
  * item definition that survives cloning; each family falls back to an
  * "any" item of its own kind when none was declared.
+ *
+ * @api
  */
 abstract class ListDefinitionBase extends ListDataDefinition {
   use ToolDataDefinitionTrait;
-
-  /**
-   * Whether a fromMultiple() conversion produced this list.
-   *
-   * A plain property, so clones keep it.
-   *
-   * @internal
-   *   Removed together with multiple in
-   *   https://git.drupalcode.org/project/tool/-/work_items/3583049.
-   */
-  protected bool $convertedFromMultiple = FALSE;
 
   /**
    * Ensures the item definition is not shared by cloned definitions.
@@ -39,26 +32,25 @@ abstract class ListDefinitionBase extends ListDataDefinition {
   }
 
   /**
-   * Splits the constraints of a multiple definition between list and item.
+   * Splits constraints declared for a single value between list and item.
    *
-   * A multiple definition means a list of its data type. Count describes the
-   * list and moves to it; every other constraint stays on the item, and
-   * nothing is implied for the list: a multiple's constraints always bound
-   * its items, a required list is present and not NULL, and may be empty,
-   * and "must not be empty" is a NotBlank or Count the author declares on
-   * the list itself (#3583069).
+   * A method tool attribute with multiple: TRUE, and the ai module's core
+   * multiple context definitions, declare constraints the way a single
+   * value does. Count describes the list and goes to it; every other
+   * constraint binds each item. Nothing else is implied for the list: a
+   * required list is present and not NULL, and may be empty, and "must not
+   * be empty" is a NotBlank or Count the author declares on the list itself
+   * (#3583069).
    *
    * @param array<string, mixed> $constraints
-   *   The constraints of the multiple definition, keyed by name.
+   *   The constraints declared for the single value, keyed by name.
    *
    * @return array{0: array<string, mixed>, 1: array<string, mixed>}
    *   The constraints of the list, then those of its item.
    *
    * @internal
-   *   Removed together with multiple in
-   *   https://git.drupalcode.org/project/tool/-/work_items/3583049. The ai
-   *   module boundary in tool_ai_connector still reads core's multiple
-   *   through it, so it moves there rather than going away.
+   *   Shared by the method describer and tool_ai_connector; not a public
+   *   API.
    */
   public static function splitMultipleConstraints(array $constraints): array {
     return [
@@ -68,28 +60,49 @@ abstract class ListDefinitionBase extends ListDataDefinition {
   }
 
   /**
-   * Checks whether a fromMultiple() conversion produced this list.
+   * Builds a list of a definition described as a single value.
    *
-   * Both families convert through fromMultiple(), and so does the output
-   * bridge. A refiner written against a multiple input definition adds the
-   * constraints of each item to the list it now receives. The refinement
-   * path moves them to the item of a converted list, and only of a
-   * converted list: a list declared as a list means its own constraints.
+   * The list takes the label, description, required flag, default value
+   * and lock or nullable flag. The item is a copy that keeps the data type,
+   * structure and examples, is required, and carries no label, description
+   * or default of its own. Count binds the list and every other declared
+   * constraint each item, see splitMultipleConstraints().
    *
-   * @return bool
-   *   TRUE for a list converted from a multiple definition, or a clone of
-   *   one.
+   * @param \Drupal\tool\TypedData\InputDefinitionInterface|\Drupal\tool\TypedData\OutputDefinitionInterface $definition
+   *   The definition of one value.
    *
-   * @see \Drupal\tool\TypedData\ListInputDefinition::fromMultiple()
-   * @see \Drupal\tool\TypedData\ListOutputDefinition::fromMultiple()
-   * @see \Drupal\tool\TypedInputsTrait::splitRefinedMultipleConstraints()
+   * @return \Drupal\tool\TypedData\ListInputDefinition|\Drupal\tool\TypedData\ListOutputDefinition
+   *   The list definition, in the same family.
    *
    * @internal
-   *   Removed together with multiple in
-   *   https://git.drupalcode.org/project/tool/-/work_items/3583049.
+   *   Shared by the method describer and tool_ai_connector; not a public
+   *   API.
    */
-  public function isConvertedFromMultiple(): bool {
-    return $this->convertedFromMultiple;
+  public static function listOf(InputDefinitionInterface|OutputDefinitionInterface $definition): ListInputDefinition|ListOutputDefinition {
+    [$list_constraints, $item_constraints] = self::splitMultipleConstraints($definition->getConstraints());
+    $item = clone $definition;
+    // Every definition class is a DataDefinition; the interface has no
+    // label, description or constraint setters.
+    assert($item instanceof DataDefinition);
+    $item->setLabel('')
+      ->setDescription('')
+      ->setConstraints($item_constraints);
+    $item->setRequired(TRUE)
+      ->setDefaultValue(NULL);
+    $label = $definition->getLabel();
+    $label = $label instanceof TranslatableMarkup ? $label : (string) $label;
+    $description = $definition->getDescription();
+    $description = $description instanceof TranslatableMarkup ? $description : (string) $description;
+    if ($definition instanceof InputDefinitionInterface) {
+      assert($item instanceof InputDefinitionInterface);
+      $item->setLocked(FALSE);
+      return new ListInputDefinition($label, $description, $definition->isRequired(), $definition->getDefaultValue(), $list_constraints, $item, $definition->isLocked());
+    }
+    assert($item instanceof OutputDefinitionInterface);
+    // The nullable flag belongs to the whole value, so the list carries it
+    // and an item slot never holds null (#3583043).
+    $item->setNullable(FALSE);
+    return new ListOutputDefinition($label, $description, $definition->isRequired(), $definition->getDefaultValue(), $list_constraints, $item, $definition->isNullable());
   }
 
   /**

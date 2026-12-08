@@ -9,6 +9,9 @@ use Drupal\Core\StringTranslation\StringTranslationTrait;
 
 /**
  * Base class for tool plugin forms.
+ *
+ * @internal
+ *   Plugin form the Tool Explorer embeds; not a public API.
  */
 abstract class ToolPluginFormBase extends PluginFormBase {
   use StringTranslationTrait;

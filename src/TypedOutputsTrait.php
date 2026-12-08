@@ -20,6 +20,10 @@ use Symfony\Component\Validator\ConstraintViolationList;
 
 /**
  * Provides typed outputs functionality for plugins.
+ *
+ * @internal
+ *   Implementation of TypedOutputsInterface for ToolBase; a tool extends
+ *   ToolBase rather than using the trait.
  */
 trait TypedOutputsTrait {
 
@@ -198,17 +202,6 @@ trait TypedOutputsTrait {
     // reaches typed data's NotNull; an item slot is always required, so a
     // null item fails unless the item definition is nullable (#3583043).
     if ($value === NULL && ($definition->isNullable() || !$definition->isRequired())) {
-      return $violations;
-    }
-    if ($definition->isMultiple() && is_array($value)) {
-      $item_definition = clone $definition;
-      $item_definition->setMultiple(FALSE);
-      // An item slot cannot be omitted: it either holds a value or should
-      // not exist.
-      $item_definition->setRequired(TRUE);
-      foreach ($value as $delta => $item) {
-        $this->addItemViolations($violations, $this->validateOutputValue($item_definition, $item), $delta);
-      }
       return $violations;
     }
     if ($definition instanceof ListOutputDefinition && is_array($value)) {

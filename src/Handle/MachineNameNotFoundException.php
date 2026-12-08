@@ -11,6 +11,8 @@ namespace Drupal\tool\Handle;
  * handle, so this is kept apart from HandleNotFoundException: a missing
  * machine name is a wrong value, not a handle that expired or belongs to
  * another account.
+ *
+ * @api
  */
 final class MachineNameNotFoundException extends \RuntimeException implements HandleExceptionInterface {
 }

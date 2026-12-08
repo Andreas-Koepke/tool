@@ -12,6 +12,8 @@ use Drupal\tool\TypedData\InputDefinitionRefinerInterface;
 
 /**
  * The tool attribute.
+ *
+ * @api
  */
 #[\Attribute(\Attribute::TARGET_CLASS)]
 final class Tool extends Plugin {

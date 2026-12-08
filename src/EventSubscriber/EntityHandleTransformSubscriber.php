@@ -43,6 +43,10 @@ use Symfony\Component\EventDispatcher\EventSubscriberInterface;
  * Handlers run at priority 100 and never stop propagation. Stopping would
  * block InputTypeCoercionSubscriber at 50, which is what wraps a bare handle
  * into a list for multiple inputs, and any third-party subscriber below 100.
+ *
+ * @internal
+ *   Built-in subscriber; the events it handles and the priority convention in
+ *   docs/developers/events.md are the API.
  */
 final class EntityHandleTransformSubscriber implements EventSubscriberInterface {
 
@@ -230,14 +234,9 @@ final class EntityHandleTransformSubscriber implements EventSubscriberInterface 
    *   The output definition.
    *
    * @return bool
-   *   TRUE for a multiple entity definition or a ListOutputDefinition whose
-   *   item definition is an entity.
+   *   TRUE for a ListOutputDefinition whose item definition is an entity.
    */
   protected function isEntityListDefinition(OutputDefinitionInterface $definition): bool {
-    if ($definition->isMultiple() && ($this->entityHandleTransformer->isContentEntityDefinition($definition) || $this->entityHandleTransformer->isConfigEntityDefinition($definition))) {
-      return TRUE;
-    }
-
     if ($definition instanceof ListOutputDefinition) {
       $item = $definition->getItemDefinition();
       return $this->entityHandleTransformer->isContentEntityDefinition($item) || $this->entityHandleTransformer->isConfigEntityDefinition($item);

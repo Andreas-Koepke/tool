@@ -11,6 +11,8 @@ namespace Drupal\tool\Tool;
  * bare ID string when it needs Tool API to adapt values for its boundary.
  * Each capability enables one subscriber, so a connector opts in at the call
  * site without registering services of its own.
+ *
+ * @api
  */
 final class Invoker implements \Stringable {
 

@@ -224,7 +224,12 @@ trait SchemaSampleGeneratorTrait {
       $properties = $properties->getArrayCopy();
     }
     if (!$properties) {
-      // A free-form map accepts any members.
+      // A keyed map's members follow its item schema; a free-form map
+      // accepts any members.
+      $item_schema = $schema['additionalProperties'] ?? NULL;
+      if (is_array($item_schema) || $item_schema instanceof \ArrayObject) {
+        return ['sample_key' => $this->sampleFromSchema((array) $item_schema, $path . '.sample_key')];
+      }
       return ['sample_key' => 'sample'];
     }
     $value = [];

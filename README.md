@@ -28,6 +28,16 @@ scaffolding a new plugin. See [`docs/usage/agent-skills.md`](docs/usage/agent-sk
 - Drupal 10.5 or 11.
 - PHP 8.2 or newer.
 
+## API stability
+
+Every class in `src/` and the submodules carries `@api` or `@internal` in its
+docblock. `@api` classes follow the Drupal backwards compatibility policy from
+1.0.0: their public methods change only with a deprecation. `@internal` classes
+can change in any release; depend on the interface, service, event or plugin
+ID the docblock names instead. The hooks are documented in `tool.api.php`, and
+the subscriber priorities in [`docs/developers/events.md`](docs/developers/events.md)
+are part of the API.
+
 ## Documentation
 
 Full documentation is under [`docs/`](docs/) and published at

@@ -19,6 +19,9 @@ use Drupal\tool\TypedData\EffectiveDataDefinition;
 
 /**
  * Form for executing tool plugins.
+ *
+ * @internal
+ *   Plugin form the Tool Explorer embeds; not a public API.
  */
 class ExecuteToolPluginForm extends ToolPluginFormBase implements ContainerInjectionInterface {
   use TypedDataAdapterTrait;

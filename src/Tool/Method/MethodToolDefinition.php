@@ -13,6 +13,8 @@ use Drupal\tool\Tool\ToolDefinition;
  * definition: which service to call, which method, and how to decide access.
  * The method signature itself lives on the parent, shared with plugins that
  * declare __invoke().
+ *
+ * @api
  */
 final class MethodToolDefinition extends ToolDefinition {
 
@@ -56,6 +58,10 @@ final class MethodToolDefinition extends ToolDefinition {
    * {@inheritdoc}
    *
    * A method tool always has a signature.
+   *
+   * @internal
+   *   Set by discovery and read at execution; MethodSignature is not a
+   *   public API.
    */
   public function getSignature(): MethodSignature {
     assert($this->signature !== NULL);

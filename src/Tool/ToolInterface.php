@@ -22,6 +22,8 @@ use Symfony\Component\Validator\ConstraintViolationListInterface;
  * with per-call arguments, and no consumer caches tool results. If result
  * caching becomes a feature, cacheability should return as a designed
  * contract rather than the former always-empty stubs.
+ *
+ * @api
  */
 interface ToolInterface extends TypedInputsInterface, TypedOutputsInterface, PluginWithFormsInterface {
 

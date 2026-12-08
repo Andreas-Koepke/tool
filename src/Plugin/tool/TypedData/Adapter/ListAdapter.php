@@ -21,6 +21,10 @@ use Drupal\tool\TypedData\Adapter\TypedDataAdapterTrait;
 
 /**
  * Plugin implementation for handling multiple values (lists).
+ *
+ * @internal
+ *   Adapter plugin; the adapter manager resolves it from a definition, and its
+ *   element is reached through the adapter interface.
  */
 #[TypedDataAdapter(
   id: 'list',

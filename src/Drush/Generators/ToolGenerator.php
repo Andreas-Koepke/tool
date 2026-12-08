@@ -18,6 +18,9 @@ use DrupalCodeGenerator\Validator\Required;
  * `drush generate`, next to plugin:action, plugin:block, etc.
  *
  * Run with `drush generate plugin:tool` (alias `drush generate tool`).
+ *
+ * @internal
+ *   Drush generator; not a public API.
  */
 #[Generator(
   name: 'plugin:tool',

@@ -39,6 +39,8 @@ use Symfony\Component\Validator\ConstraintViolationList;
  * service can call the account switcher directly, so the runner verifies
  * the tool's declared permission against the target account and the caller
  * stays responsible for only passing an account it is entitled to act as.
+ *
+ * @api
  */
 final class ToolRunner {
 

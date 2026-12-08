@@ -22,6 +22,15 @@ the tool manager.
   on the invoker, and to normalize events to change how definitions are serialized.
   See [Events](events.md).
 
+## What is API
+
+A class marked `@api` keeps its public methods compatible across 1.x releases.
+A class marked `@internal` may change in any release, and its docblock names
+what to depend on instead: usually an interface, a service ID, an event or a
+plugin ID. The alter hooks are documented in `tool.api.php` at the module
+root, and the subscriber priorities in [Events](events.md) are part of the
+API.
+
 ## Core services
 
 | Service | Purpose |

@@ -16,6 +16,8 @@ use Symfony\Component\Validator\ConstraintViolationInterface;
  * adapter builds is the input itself, or the container of a composite
  * value, so the submitted tree already has the shape of the value and no
  * typed data object or subform state is threaded through (#3583052).
+ *
+ * @api
  */
 interface TypedDataAdapterInterface {
 

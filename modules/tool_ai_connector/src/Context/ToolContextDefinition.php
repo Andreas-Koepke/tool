@@ -12,6 +12,7 @@ use Drupal\Core\TypedData\ListDataDefinitionInterface;
  * A core context definition adapted from a tool input definition.
  *
  * @see \Drupal\tool_ai_connector\Context\ToolEntityContextDefinition
+ * @api
  */
 final class ToolContextDefinition extends ContextDefinition {
 
@@ -41,7 +42,7 @@ final class ToolContextDefinition extends ContextDefinition {
    */
   public static function fromToolDefinition(DataDefinitionInterface $definition): ToolContextDefinition|ToolEntityContextDefinition {
     $data_type = $definition->getDataType();
-    $multiple = method_exists($definition, 'isMultiple') && $definition->isMultiple();
+    $multiple = FALSE;
     $constraints = $definition->getConstraints();
     if ($definition instanceof ListDataDefinitionInterface) {
       $data_type = $definition->getItemDefinition()->getDataType();

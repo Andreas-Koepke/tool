@@ -49,6 +49,9 @@ final class MethodSignature {
    *   The native scalar type of each parameter that has one. Validation
    *   accepts values PHP would juggle, such as TRUE for a string, and the
    *   call is made under strict types, so values are cast to these first.
+   * @param bool $normalizesResult
+   *   Whether a returned ExecutableResult's outputs are normalized, because
+   *   "@return ExecutableResult<T>" documents them.
    */
   public function __construct(
     public readonly array $parameters,
@@ -60,6 +63,7 @@ final class MethodSignature {
     public readonly array $omittedWhenNull = [],
     public readonly array $nullableWithoutDefault = [],
     public readonly array $scalarTypes = [],
+    public readonly bool $normalizesResult = FALSE,
   ) {}
 
 }

@@ -13,6 +13,8 @@ use Symfony\Component\Validator\ConstraintViolationInterface;
 
 /**
  * Base class for data_type_adapter plugins.
+ *
+ * @api
  */
 abstract class TypedDataAdapterBase extends PluginBase implements TypedDataAdapterInterface {
 

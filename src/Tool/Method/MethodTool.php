@@ -22,6 +22,8 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  * value as the output.
  *
  * @see \Drupal\tool\Attribute\ToolMethod
+ * @internal
+ *   The plugin class of every method tool; callers hold a ToolInterface.
  */
 final class MethodTool extends ToolBase {
 

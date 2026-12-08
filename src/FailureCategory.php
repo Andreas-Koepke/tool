@@ -10,6 +10,8 @@ namespace Drupal\tool;
  * A caller such as an LLM function-calling invoker needs to know whether a
  * retry with different arguments could fix the failure. Input problems can
  * be fixed that way. Access denials and runtime errors cannot (#3582993).
+ *
+ * @api
  */
 enum FailureCategory {
 

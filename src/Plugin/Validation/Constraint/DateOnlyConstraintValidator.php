@@ -11,6 +11,10 @@ use Symfony\Component\Validator\ConstraintValidator;
  * Validates the DateOnly constraint.
  *
  * Ensures the value is a valid date in Y-m-d format.
+ *
+ * @internal
+ *   Constraint plugin; its plugin ID in a definition's constraints is the API,
+ *   the class is not.
  */
 class DateOnlyConstraintValidator extends ConstraintValidator {
 

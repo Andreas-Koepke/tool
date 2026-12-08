@@ -8,6 +8,10 @@ use Symfony\Component\Serializer\Normalizer\NormalizerInterface;
 
 /**
  * Normalizes Map data definitions to JSON Schema.
+ *
+ * @internal
+ *   Serializer plumbing; the json_schema format it produces and the normalize
+ *   events are the API.
  */
 class MapDefinitionNormalizer extends ComplexDataNormalizer {
 

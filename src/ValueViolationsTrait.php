@@ -19,6 +19,10 @@ use Symfony\Component\Validator\Util\PropertyPath;
 
 /**
  * Helpers shared by input and output value validation.
+ *
+ * @internal
+ *   Violation helpers shared by the typed inputs and outputs traits; not a
+ *   public API.
  */
 trait ValueViolationsTrait {
 

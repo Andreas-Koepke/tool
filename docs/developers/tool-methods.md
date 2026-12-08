@@ -123,17 +123,17 @@ final class AlbumLister {
 | A class implementing `EntityInterface` | `entity:TYPE` when one entity type uses that class, `entity` when several do |
 | A backed enum                          | `string` or `integer` with a `Choice` constraint on the cases; the method receives the case |
 | `\DateTimeInterface`, `\DateTimeImmutable`, `\DateTime` | `datetime_iso8601`; the method receives the object in UTC |
-| `string[]`, `list<int>`, `array<T>`, `array<int, T>` in `@param` | A multiple input of that item type |
+| `string[]`, `list<int>`, `array<T>`, `array<int, T>` in `@param` | A list input of that item type |
 | `array{verbose?: bool, limit: int}` in `@param` | A map input with typed properties; `?` marks an optional key. An enum, DateTime, or entity inside the shape fails discovery, since the method would get a plain value |
-| `array{...}[]` in `@param`             | A multiple map input                                 |
+| `array{...}[]` in `@param`             | A list of maps input                                 |
 | `array<string, int>`, or any `array<K, V>` whose key is not an integer | A map with no declared properties, so any keys |
 | Default value or nullable type         | Optional input, with the default value. A caller's NULL means the default, so `?int $limit = 10` is advertised as an optional integer that cannot be null |
 | `@param` type on an untyped or `array` parameter | The input type, so interface-style docblocks work. Docblock class names are not resolved against `use` statements, so write them fully qualified |
 | `@param` description                   | Input description                                    |
 | Return type, or `@return` type         | One output, named `result` unless `#[ToolOutput]` names it |
-| `@return string[]`                     | A multiple output                                    |
+| `@return string[]`                     | A list output                                        |
 | `@return array{title: string, year: int}` | One typed output per key, returned as a keyed array; a `#[ToolOutput]` refines the key it names. The shape must not be nullable |
-| `@return array{...}[]` with one `#[ToolOutput]` | A single multiple map output with typed properties |
+| `@return array{...}[]` with one `#[ToolOutput]` | A single list output of maps with typed properties |
 | `@return` description                  | Output description                                   |
 | `void`, or no return at all            | No output                                            |
 | `static`, `self`, or the declaring class | No output, since a fluent return tells the caller nothing |
@@ -245,7 +245,7 @@ and a full `definition`.
 
 One `#[ToolOutput]` refines the single output. The return value is still
 published as is, whatever its PHP type, so a method returning a list stays
-one multiple output.
+one list output.
 
 ```php
 #[ToolMethod(id: 'album.add_track', operation: ToolOperation::Write, permission: 'edit albums')]
@@ -363,6 +363,36 @@ The return type says nothing about the outputs, so each one is declared with
 `#[ToolOutput]` and a `data_type`, `definition`, or `config`, as with several
 outputs. Values are published as returned, so normalize value objects
 yourself; a `members` list on such an output fails discovery.
+
+Or document what the result publishes as the type argument of `@return`, and
+the outputs are inferred from it the way they are from a plain return type:
+an array shape is one output per key, any other type is the single output.
+`#[ToolOutput]` refines them as usual, `members` included, and value objects,
+enums, and dates in the result are normalized, on a failure too:
+
+```php
+/**
+ * Lists the albums of a year.
+ *
+ * @return \Drupal\tool\ExecutableResult<array{year: int, albums: list<\Drupal\album\Album>}>
+ *   The year and its albums.
+ */
+#[ToolMethod(id: 'album.year', operation: ToolOperation::Read, permission: 'access content')]
+public function albumsOfYear(int $year): ExecutableResult {
+  if ($year < 2000) {
+    return ExecutableResult::failure(new TranslatableMarkup('There are no albums before 2000.'));
+  }
+  return ExecutableResult::success(new TranslatableMarkup('Listed @year.', ['@year' => $year]), [
+    'year' => $year,
+    'albums' => $this->albums->ofYear($year),
+  ]);
+}
+```
+
+The values are still keyed by output name. A single output is named `result`
+unless `#[ToolOutput]` names it, so a method documented as
+`ExecutableResult<int>` publishes `['result' => $count]`. Any other key only
+fails output validation when the tool runs.
 
 To make a method's result cacheable, return an `ExecutableResult` and call
 `withCacheableDependency()` on it (see

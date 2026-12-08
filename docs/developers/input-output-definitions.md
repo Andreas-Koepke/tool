@@ -10,7 +10,7 @@ Inputs are declared with `InputDefinition`, a typed-data definition (it extends
 core's `DataDefinition`). Its constructor takes:
 
 | Argument | Default | Purpose |
-|---|---|---|
+| --- | --- | --- |
 | `data_type` | required | The typed data type, for example `string`, `integer`, `boolean`, `email`, `entity`. |
 | `label` | required | Human readable label. |
 | `description` | required | What the input is for. |
@@ -237,7 +237,7 @@ the type, how to extract a submitted value, and how to build a config schema
 definition for it. The module ships adapters for:
 
 | Adapter | Types it handles |
-|---|---|
+| --- | --- |
 | `StringAdapter` | Strings. |
 | `TextAdapter` | Long text. |
 | `NumberAdapter` | Integers and floats. |
@@ -252,6 +252,47 @@ definition for it. The module ships adapters for:
 To support a new data type, add an adapter plugin with the `#[TypedDataAdapter]`
 attribute. The `plugin.manager.tool.typed_data_adapter` manager resolves the adapter
 for a given data definition.
+
+### Which data definition to pass
+
+An input or output definition is a data definition in its own right, but it
+reports only what the tool author declared. `TypedDataManager::create()` needs
+the *effective* definition — the one a value is actually stored and validated
+against, rebuilt from the typed data registry with the author's constraints
+merged in. Build it with
+`EffectiveDataDefinition::createFrom()`, which returns a fresh core definition and
+never modifies the declared one:
+
+```php
+$definition = $this->plugin->getInputDefinitions()['nodes'];
+$effective = EffectiveDataDefinition::createFrom($definition);
+
+$adapter_manager = \Drupal::service('plugin.manager.tool.typed_data_adapter');
+$adapter_definition = $adapter_manager->getDefinitionFromDataDefinition($effective);
+$adapter = $adapter_manager->createInstance($adapter_definition['id']);
+
+$typed_data = \Drupal::typedDataManager()->create($effective, $value, 'nodes');
+$element = $adapter->formElement($typed_data, $element, $subform_state);
+```
+
+Adapters match on data type, so the declared and effective definitions resolve
+to the same adapter. The effective definition matters when creating typed data:
+a plain `'map'`- or `'list'`-typed `InputDefinition` is not a `MapDataDefinition`
+or `ListDataDefinition`, and the declared definition carries none of the
+typed-data defaults (`PrimitiveType`, `NotNull`, entity type and bundle) that
+validation of the widget's value relies on.
+
+Use the effective definition to build the widget and the typed data object. To
+validate an input value, call `$tool->validateInputValue($definition, $value)`
+with the declared definition. Calling `validate()` on the typed data skips list
+items and the required check on lists and maps, and it runs entity field
+validation that tool inputs don't apply.
+
+`EffectiveDataDefinition::createFrom()` replaces the `getDataDefinition()` method
+removed from the input and output definition interfaces in
+[#3583019](https://git.drupalcode.org/project/tool/-/work_items/3583019). The
+module's own `ConfigureToolPluginForm` and `ExecuteToolPluginForm` use it exactly
+this way.
 
 ## Config schema
 

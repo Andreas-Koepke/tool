@@ -56,14 +56,33 @@ use Drupal\Core\TypedData\MapDataDefinition;
  * (https://www.drupal.org/project/drupal/issues/3256536). "Must not be
  * empty" is an explicit NotBlank or Count the author declares.
  *
- * @internal
- *   Value-storage plumbing for TypedInputsTrait, TypedOutputsTrait,
- *   InputOutputDefinitionNormalizer and MapAdapter; not a public API.
+ * createFrom() is supported API for consumers. It returns a fresh core
+ * definition and never modifies the declared one, so a caller may call it
+ * as often as it needs to. Hand that returned definition to
+ * plugin.manager.tool.typed_data_adapter and to TypedDataManager::create()
+ * when building a form element, extracting a submitted value or building a
+ * typed data object for a tool input or output: those two want the
+ * definition the value is stored and validated against, not the author's
+ * declaration. It replaces the InputDefinitionInterface::getDataDefinition()
+ * removed in #3583019.
+ *
+ * To validate an input value, call
+ * TypedInputsInterface::validateInputValue() with the declared definition.
+ * Calling validate() on typed data built from the returned definition skips
+ * list items and the required check on lists and maps, and it runs entity
+ * field validation that tool inputs do not apply.
+ *
+ * @see \Drupal\tool\Form\ConfigureToolPluginForm::buildConfigurationForm()
+ * @see \Drupal\tool\Form\ExecuteToolPluginForm::buildConfigurationForm()
  */
 final class EffectiveDataDefinition {
 
   /**
    * The setting that carries a map property's declared default value.
+   *
+   * @internal
+   *   Value-storage plumbing between createFrom() and MapAdapter; not a
+   *   public API.
    */
   public const DEFAULT_VALUE_SETTING = 'tool_default_value';
 

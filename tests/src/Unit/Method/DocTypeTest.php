@@ -136,9 +136,6 @@ final class DocTypeTest extends TestCase {
     [$type, $rest] = DocType::takeFromLine('array{title: string, year: int} The albums.');
     $this->assertSame('array{title: string, year: int}', $type);
     $this->assertSame('The albums.', $rest);
-    $this->assertTrue(DocType::continuesPastLine('array{title: string,'));
-    $this->assertFalse(DocType::continuesPastLine('array{title: string}'));
-    $this->assertFalse(DocType::continuesPastLine('int $max Must be < 10.'), 'A bracket in the description does not continue the type.');
   }
 
 }

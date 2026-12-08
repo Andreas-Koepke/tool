@@ -238,24 +238,4 @@ final class DocType {
     return [$line, ''];
   }
 
-  /**
-   * Whether the type at the start of a tag's text is still open at its end.
-   *
-   * Only the type is counted, so a bracket in the description that follows,
-   * as in "int $max Must be < 10.", does not continue the line.
-   */
-  public static function continuesPastLine(string $text): bool {
-    $depth = 0;
-    $text = ltrim($text);
-    $length = strlen($text);
-    for ($i = 0; $i < $length; $i++) {
-      $char = $text[$i];
-      $depth += self::depthChange($char);
-      if (ctype_space($char) && $depth <= 0) {
-        return FALSE;
-      }
-    }
-    return $depth > 0;
-  }
-
 }

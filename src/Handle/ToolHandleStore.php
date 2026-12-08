@@ -15,6 +15,10 @@ use Drupal\Core\TempStore\PrivateTempStoreFactory;
  * This service allows tools to pass non-NULL complex values (entities, arrays,
  * objects) between tool calls without serializing them to the invoker. The
  * invoker receives a handle string for use in subsequent tool calls.
+ *
+ * @internal
+ *   Default implementation of the tool.handle_store service; depend on
+ *   ToolHandleStoreInterface.
  */
 class ToolHandleStore implements ToolHandleStoreInterface {
 

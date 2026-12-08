@@ -6,6 +6,8 @@ use Drupal\Core\StringTranslation\TranslatableMarkup;
 
 /**
  * Defines an entity input definition.
+ *
+ * @api
  */
 class EntityInputDefinition extends EntityDefinitionBase implements InputDefinitionInterface {
   use InputDefinitionTrait;

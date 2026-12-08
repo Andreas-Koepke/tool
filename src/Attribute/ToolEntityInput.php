@@ -23,6 +23,7 @@ use Drupal\tool\TypedData\InputDefinitionInterface;
  *   NodeInterface $album,
  * ): void {}
  * @endcode
+ * @api
  */
 #[\Attribute(\Attribute::TARGET_PARAMETER)]
 final class ToolEntityInput extends ToolInput {

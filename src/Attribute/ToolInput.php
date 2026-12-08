@@ -19,6 +19,7 @@ use Drupal\tool\TypedData\InputDefinitionInterface;
  *
  * @see \Drupal\tool\Attribute\ToolMethod
  * @see \Drupal\tool\Attribute\ToolEntityInput
+ * @api
  */
 #[\Attribute(\Attribute::TARGET_PARAMETER)]
 class ToolInput {

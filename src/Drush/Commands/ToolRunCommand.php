@@ -36,6 +36,10 @@ use Symfony\Component\Validator\ConstraintViolationListInterface;
 
 /**
  * Run a tool with the specified inputs.
+ *
+ * @internal
+ *   Drush command; the command line and its JSON output, documented in
+ *   docs/usage/drush.md, are the contract.
  */
 final class ToolRunCommand extends DrushCommands {
 

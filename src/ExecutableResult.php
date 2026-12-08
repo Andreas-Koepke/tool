@@ -20,6 +20,8 @@ use Symfony\Component\Validator\ConstraintViolationListInterface;
  *
  * @template-covariant T = mixed
  *   What a #[ToolMethod] returning this publishes, such as array{count: int}.
+ *
+ * @api
  */
 final readonly class ExecutableResult implements CacheableDependencyInterface {
 

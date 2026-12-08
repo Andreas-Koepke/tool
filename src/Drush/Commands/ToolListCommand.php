@@ -17,6 +17,10 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
  * List all available tools with their descriptions.
+ *
+ * @internal
+ *   Drush command; the command line and its JSON output, documented in
+ *   docs/usage/drush.md, are the contract.
  */
 final class ToolListCommand extends DrushCommands {
 

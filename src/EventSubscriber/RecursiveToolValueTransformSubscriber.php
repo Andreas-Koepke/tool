@@ -20,6 +20,10 @@ use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 /**
  * Dispatches value transform events for nested values in known definitions.
+ *
+ * @internal
+ *   Built-in subscriber; the events it handles and the priority convention in
+ *   docs/developers/events.md are the API.
  */
 final class RecursiveToolValueTransformSubscriber implements EventSubscriberInterface {
 

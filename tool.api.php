@@ -6,6 +6,30 @@
  */
 
 /**
+ * Alters the discovered tool plugin definitions.
+ *
+ * Runs once per discovery, before the definitions are cached. Each
+ * definition is a \Drupal\tool\Tool\ToolDefinition; change it through its
+ * setters so the invariants it enforces still hold. Removing a definition
+ * from the array removes the tool from every invoker.
+ *
+ * @param \Drupal\tool\Tool\ToolDefinition[] $definitions
+ *   The tool plugin definitions, keyed by plugin ID.
+ *
+ * @see \Drupal\tool\Tool\ToolManager
+ * @see \Drupal\tool\Tool\ToolDefinition
+ */
+function hook_tool_info_alter(array &$definitions): void {
+  // Narrow an input of another module's tool to a fixed set of values.
+  if (isset($definitions['my_module:send_email'])) {
+    $input = $definitions['my_module:send_email']->getInputDefinition('priority');
+    $input->addConstraint('Choice', ['choices' => ['low', 'normal']]);
+  }
+  // Hide a tool from every invoker on this site.
+  unset($definitions['other_module:dangerous_tool']);
+}
+
+/**
  * Alters the discovered typed data adapter plugin definitions.
  *
  * Typed data adapters map typed data definitions to form elements when tool

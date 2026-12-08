@@ -35,6 +35,10 @@ use Symfony\Component\Validator\Constraints\Choice;
  * transform values (e.g., handle resolution), but before the recursive
  * subscriber (-100) that walks nested structures, so decoded or wrapped
  * structures still get per-item coercion via child dispatch.
+ *
+ * @internal
+ *   Built-in subscriber; the events it handles and the priority convention in
+ *   docs/developers/events.md are the API.
  */
 final class InputTypeCoercionSubscriber implements EventSubscriberInterface {
 

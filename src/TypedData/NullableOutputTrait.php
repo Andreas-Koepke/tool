@@ -13,6 +13,9 @@ namespace Drupal\tool\TypedData;
  * optional output holding null is left out of the result and a required one
  * is missing. Declaring TRUE makes null a value the output carries
  * (#3583043).
+ *
+ * @internal
+ *   Shared implementation of the definition classes; not a public API.
  */
 trait NullableOutputTrait {
 

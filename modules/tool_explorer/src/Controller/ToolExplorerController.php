@@ -20,6 +20,9 @@ use Drupal\tool\TypedData\EffectiveDataDefinition;
 
 /**
  * Controller for Tool Explorer pages.
+ *
+ * @internal
+ *   Tool Explorer UI; not a public API.
  */
 class ToolExplorerController extends ControllerBase {
 

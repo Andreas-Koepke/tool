@@ -18,6 +18,10 @@ use Symfony\Component\Validator\Constraints\IdenticalToValidator;
  * violation; registering it here makes it available on every supported
  * core. Where core also registers it, the two are interchangeable — both
  * wrap the same Symfony constraint and validator.
+ *
+ * @internal
+ *   Constraint plugin; its plugin ID in a definition's constraints is the API,
+ *   the class is not.
  */
 #[Constraint(
   id: 'IdenticalTo',

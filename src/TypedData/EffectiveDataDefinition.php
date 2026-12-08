@@ -74,6 +74,8 @@ use Drupal\Core\TypedData\MapDataDefinition;
  *
  * @see \Drupal\tool\Form\ConfigureToolPluginForm::buildConfigurationForm()
  * @see \Drupal\tool\Form\ExecuteToolPluginForm::buildConfigurationForm()
+ *
+ * @api
  */
 final class EffectiveDataDefinition {
 

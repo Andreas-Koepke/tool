@@ -22,6 +22,8 @@ namespace Drupal\tool\TypedData;
  * any concrete type (an untyped schema accepts every value), and an entity
  * type may refine to one of its sub-types ('entity' to 'entity:node'). The
  * contract is enforced when refiners are applied.
+ *
+ * @api
  */
 interface InputDefinitionRefinerInterface {
 

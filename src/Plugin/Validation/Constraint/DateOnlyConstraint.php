@@ -22,6 +22,10 @@ use Symfony\Component\Validator\Constraint as SymfonyConstraint;
  *
  * This constraint does not perform validation itself — the underlying field
  * type handles format validation.
+ *
+ * @internal
+ *   Constraint plugin; its plugin ID in a definition's constraints is the API,
+ *   the class is not.
  */
 #[Constraint(
   id: 'DateOnly',

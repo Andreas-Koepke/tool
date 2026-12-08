@@ -7,6 +7,8 @@ use Drupal\Core\TypedData\DataDefinitionInterface;
 
 /**
  * Defines a map output definition.
+ *
+ * @api
  */
 class MapOutputDefinition extends MapDefinitionBase implements OutputDefinitionInterface {
   use ExamplesTrait;

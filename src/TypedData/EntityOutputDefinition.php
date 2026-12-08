@@ -6,6 +6,8 @@ use Drupal\Core\StringTranslation\TranslatableMarkup;
 
 /**
  * Defines an entity output definition.
+ *
+ * @api
  */
 class EntityOutputDefinition extends EntityDefinitionBase implements OutputDefinitionInterface {
   use ExamplesTrait;

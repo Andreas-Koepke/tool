@@ -17,6 +17,8 @@ use Drupal\Component\Plugin\Exception\ContextException;
 
 /**
  * Defines a tool plugin definition.
+ *
+ * @api
  */
 class ToolDefinition extends PluginDefinition implements DerivablePluginDefinitionInterface {
 
@@ -353,6 +355,10 @@ class ToolDefinition extends PluginDefinition implements DerivablePluginDefiniti
 
   /**
    * Gets the signature of the typed method behind this tool, if any.
+   *
+   * @internal
+   *   Set by discovery and read at execution; MethodSignature is not a
+   *   public API.
    */
   public function getSignature(): ?MethodSignature {
     return $this->signature;
@@ -362,6 +368,10 @@ class ToolDefinition extends PluginDefinition implements DerivablePluginDefiniti
    * Sets the signature of the typed method behind this tool.
    *
    * @return $this
+   *
+   * @internal
+   *   Set by discovery and read at execution; MethodSignature is not a
+   *   public API.
    */
   public function setSignature(?MethodSignature $signature): static {
     $this->signature = $signature;

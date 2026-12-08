@@ -51,6 +51,8 @@ use Symfony\Component\Validator\ConstraintViolationList;
  *
  * The invoker identity (INVOKER_ID) is set on the Tool plugin so that event
  * subscribers (e.g., entity handle transforms) know to activate for AI calls.
+ *
+ * @api
  */
 #[FunctionCall(
   id: 'tool',

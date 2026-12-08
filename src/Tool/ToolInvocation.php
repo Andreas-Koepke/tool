@@ -19,6 +19,8 @@ use Drupal\tool\FormattedExecutableResult;
  * drove (https://git.drupalcode.org/project/tool/-/work_items/3583078,
  * phase 1). The per-call state it exposes is intended to move into it, so
  * code written against this class does not change when that happens.
+ *
+ * @api
  */
 final class ToolInvocation {
 

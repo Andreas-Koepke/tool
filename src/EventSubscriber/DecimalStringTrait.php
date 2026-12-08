@@ -6,6 +6,9 @@ namespace Drupal\tool\EventSubscriber;
 
 /**
  * Spells a float as the decimal string the advertised schema describes.
+ *
+ * @internal
+ *   Shared by the coercion subscribers; not a public API.
  */
 trait DecimalStringTrait {
 

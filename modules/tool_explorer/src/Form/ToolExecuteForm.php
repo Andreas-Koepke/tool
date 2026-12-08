@@ -15,6 +15,9 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
  * Form for executing tools from the tool explorer.
+ *
+ * @internal
+ *   Tool Explorer UI; not a public API.
  */
 class ToolExecuteForm extends FormBase {
 

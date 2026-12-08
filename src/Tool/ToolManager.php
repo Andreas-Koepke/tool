@@ -26,6 +26,8 @@ use Psr\Log\LoggerInterface;
 
 /**
  * Tool plugin manager.
+ *
+ * @api
  */
 final class ToolManager extends DefaultPluginManager {
 

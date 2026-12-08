@@ -14,6 +14,10 @@ use Symfony\Component\Validator\ConstraintValidator;
 
 /**
  * Validator for the FieldExists constraint.
+ *
+ * @internal
+ *   Constraint plugin; its plugin ID in a definition's constraints is the API,
+ *   the class is not.
  */
 class FieldExistsConstraintValidator extends ConstraintValidator implements ContainerInjectionInterface {
 

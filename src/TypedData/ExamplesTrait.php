@@ -4,6 +4,9 @@ namespace Drupal\tool\TypedData;
 
 /**
  * Holds the example values of an input or output definition.
+ *
+ * @internal
+ *   Shared implementation of the definition classes; not a public API.
  */
 trait ExamplesTrait {
 

@@ -11,6 +11,8 @@ use Drupal\Core\Entity\TypedData\EntityDataDefinition;
  * EntityDataDefinition derives its data type from an EntityType constraint;
  * ours is declared, as it was on EntityContextDefinition, and never carries
  * that constraint because getConstraints() feeds the published schema.
+ *
+ * @api
  */
 abstract class EntityDefinitionBase extends EntityDataDefinition {
   use ToolDataDefinitionTrait;

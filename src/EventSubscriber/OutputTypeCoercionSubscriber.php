@@ -33,6 +33,10 @@ use Symfony\Component\EventDispatcher\EventSubscriberInterface;
  * Runs at priority 50, after invoker-specific subscribers (100) and before
  * the recursive subscriber (-100), which dispatches an event per item of a
  * list or map so nested members are converted through this same method.
+ *
+ * @internal
+ *   Built-in subscriber; the events it handles and the priority convention in
+ *   docs/developers/events.md are the API.
  */
 final class OutputTypeCoercionSubscriber implements EventSubscriberInterface {
 

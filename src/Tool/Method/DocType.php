@@ -11,7 +11,9 @@ namespace Drupal\tool\Tool\Method;
  * signature cannot: "string[]", "list<int>", "array<string, int>", and
  * "array{title: string, year?: int}" shapes, nested to any depth. Union
  * types other than "T|null" are not supported, because a tool input has one
- * data type.
+ * data type. Refinements of a scalar, such as "positive-int",
+ * "non-empty-string", "class-string" or "int<0, 10>", are not supported
+ * either: parse() names the supported spellings when it meets one.
  *
  * @internal
  *   Docblock parsing for tool discovery.
@@ -20,10 +22,17 @@ final class DocType {
 
 
   /**
+   * Builtin names with a corresponding tool data type.
+   */
+  private const TOOL_TYPES = [
+    'int', 'integer', 'float', 'double', 'string', 'bool', 'boolean', 'mixed',
+  ];
+
+  /**
    * Type names that are PHP types, not classes, lowercased.
    */
   private const BUILTIN_TYPES = [
-    'int', 'integer', 'float', 'double', 'string', 'bool', 'boolean', 'mixed',
+    ...self::TOOL_TYPES,
     'void', 'never', 'true', 'false', 'scalar', 'callable', 'object', 'resource',
   ];
 
@@ -75,12 +84,12 @@ final class DocType {
   ) {}
 
   /**
-   * Parses a docblock type string.
+   * Parses a docblock type, optionally checking it can refine a plain tag.
    *
    * @throws \InvalidArgumentException
    *   When the type is a union of several non-null types or is malformed.
    */
-  public static function parse(string $type): self {
+  public static function parse(string $type, bool $refinement = FALSE): self {
     $type = trim($type);
     $nullable = FALSE;
     if (str_starts_with($type, '?')) {
@@ -98,17 +107,17 @@ final class DocType {
     if (count($members) !== 1) {
       throw new \InvalidArgumentException(sprintf('The type "%s" is a union of several types and cannot be a single tool input or output.', $type));
     }
-    $parsed = self::parseSingle($members[0]);
+    $parsed = self::parseSingle($members[0], $refinement);
     return $nullable ? new self($parsed->kind, TRUE, $parsed->name, $parsed->item, $parsed->properties) : $parsed;
   }
 
   /**
    * Parses one non-union type.
    */
-  private static function parseSingle(string $type): self {
+  private static function parseSingle(string $type, bool $refinement): self {
     $type = trim($type);
     if (str_ends_with($type, '[]')) {
-      return new self(self::LIST, FALSE, item: self::parse(substr($type, 0, -2)));
+      return new self(self::LIST, FALSE, item: self::parse(substr($type, 0, -2), $refinement));
     }
     // Iterators read like iterable: a generator is published as the array of
     // what it yields. Integer keys make a list, as in array<int, string>;
@@ -116,10 +125,13 @@ final class DocType {
     if (preg_match('/^(array|list|iterable|non-empty-array|non-empty-list|\\\\?Generator|\\\\?Traversable|\\\\?Iterator|\\\\?IteratorAggregate)\s*<(.+)>$/s', $type, $matches)) {
       $arguments = self::splitTopLevel($matches[2], ',');
       if (count($arguments) === 1) {
-        return new self(self::LIST, FALSE, item: self::parse($arguments[0]));
+        return new self(self::LIST, FALSE, item: self::parse($arguments[0], $refinement));
       }
       if (count($arguments) === 2 && in_array(strtolower($arguments[0]), self::INTEGER_KEY_TYPES, TRUE)) {
-        return new self(self::LIST, FALSE, item: self::parse($arguments[1]));
+        return new self(self::LIST, FALSE, item: self::parse($arguments[1], $refinement));
+      }
+      if ($refinement && count($arguments) !== 2) {
+        throw new \InvalidArgumentException(sprintf('The type "%s" has more generic arguments than discovery supports.', $type));
       }
       return new self(self::MAP, FALSE);
     }
@@ -133,7 +145,7 @@ final class DocType {
           throw new \InvalidArgumentException(sprintf('The shape entry "%s" must look like "name: type" or "name?: type".', trim($entry)));
         }
         $properties[trim($property[1], '\'"')] = [
-          'type' => self::parse($property[3]),
+          'type' => self::parse($property[3], $refinement),
           'optional' => $property[2] === '?',
         ];
       }
@@ -143,7 +155,23 @@ final class DocType {
       return new self(self::MAP, FALSE);
     }
     $builtin = in_array(strtolower($type), self::BUILTIN_TYPES, TRUE);
-    return new self(self::NAMED, FALSE, $builtin ? strtolower($type) : ltrim($type, '\\'));
+    // What is left is a class name or nothing this parser knows. A PHPStan
+    // refinement such as positive-int or int<0, 10> cannot be a class, so
+    // it is reported as unsupported rather than as a class that does not
+    // load (#3583100).
+    if (!$builtin && !preg_match('/^\\\\?[A-Za-z_\x80-\xff][A-Za-z0-9_\x80-\xff]*(\\\\[A-Za-z_\x80-\xff][A-Za-z0-9_\x80-\xff]*)*$/', $type)) {
+      throw new \InvalidArgumentException(sprintf('The type "%s" is not supported. Supported spellings: a PHP type such as int, string or bool; a fully qualified class name; T|null; T[], list<T>, array<T>, iterable<T> and array<int, T>; array<K, V>; and array{name: T, other?: U} shapes.', $type));
+    }
+    $name = $builtin ? strtolower($type) : ltrim($type, '\\');
+    if ($refinement) {
+      $supported = $builtin
+        ? in_array($name, self::TOOL_TYPES, TRUE)
+        : str_starts_with($type, '\\') && (class_exists($name) || interface_exists($name));
+      if (!$supported) {
+        throw new \InvalidArgumentException(sprintf('The type "%s" cannot refine a tool type.', $type));
+      }
+    }
+    return new self(self::NAMED, FALSE, $name);
   }
 
   /**
@@ -208,26 +236,6 @@ final class DocType {
       }
     }
     return [$line, ''];
-  }
-
-  /**
-   * Whether the type at the start of a tag's text is still open at its end.
-   *
-   * Only the type is counted, so a bracket in the description that follows,
-   * as in "int $max Must be < 10.", does not continue the line.
-   */
-  public static function continuesPastLine(string $text): bool {
-    $depth = 0;
-    $text = ltrim($text);
-    $length = strlen($text);
-    for ($i = 0; $i < $length; $i++) {
-      $char = $text[$i];
-      $depth += self::depthChange($char);
-      if (ctype_space($char) && $depth <= 0) {
-        return FALSE;
-      }
-    }
-    return $depth > 0;
   }
 
 }

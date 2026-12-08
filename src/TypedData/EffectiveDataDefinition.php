@@ -25,10 +25,9 @@ use Drupal\Core\TypedData\MapDataDefinition;
  * type from the type registry - so the definition class always matches
  * what the data type's typed-data class expects - copies the label,
  * description and required flag across, and merges the author constraints
- * into the rebuilt definition's own. A multiple definition rebuilds as a
- * list of its data type. Map property definitions are copied across,
- * rebuilt recursively; list item definitions are not - the rebuilt list
- * keeps its data type's untyped item, matching the previous behavior,
+ * into the rebuilt definition's own. Map property definitions are copied
+ * across, rebuilt recursively; list item definitions are not - the rebuilt
+ * list keeps its data type's untyped item, matching the previous behavior,
  * with list items validated against the declared item definition by
  * TypedInputsTrait::validateInputValue() instead.
  *
@@ -135,8 +134,7 @@ final class EffectiveDataDefinition {
    * @param \Drupal\Core\TypedData\DataDefinitionInterface $declared
    *   The declared definition.
    * @param \Drupal\Core\TypedData\DataDefinitionInterface $effective
-   *   The freshly rebuilt definition, or the item definition of the list
-   *   wrapping a multiple declared definition.
+   *   The freshly rebuilt definition.
    */
   private static function copyPropertyDefinitions(DataDefinitionInterface $declared, DataDefinitionInterface $effective): void {
     if ($declared instanceof MapDataDefinition && $effective instanceof MapDataDefinition) {

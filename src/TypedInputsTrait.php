@@ -144,12 +144,13 @@ trait TypedInputsTrait {
     }
     // Next, check if an input value has been set. An explicit NULL keeps
     // the input as the executable source but resolves through the
-    // definition default, as a value-less core Context did.
+    // definition default, as a value-less core Context did, unless the
+    // input is nullable: then the NULL is the value (#3583106).
     elseif (array_key_exists($name, $this->storage[self::STORAGE_INPUT] ?? [])) {
       $stored = $this->storage[self::STORAGE_INPUT][$name];
       $value = $stored instanceof TypedDataInterface
         ? $this->getTypedDataManager()->getCanonicalRepresentation($stored)
-        : $this->resolveDefaultValue($definition);
+        : $this->resolveNullValue($definition);
       $source = self::INPUT_SOURCE_INPUT;
     }
     // Next, check if a configuration value has been set.
@@ -236,6 +237,13 @@ trait TypedInputsTrait {
       if (!$property_definition instanceof InputDefinitionInterface) {
         continue;
       }
+      // On a property that is optional and not nullable, null means "not
+      // given", the same rule as a top-level input: it reads as absent and
+      // gets the default below (#3583106).
+      if (array_key_exists($property_name, $value) && $value[$property_name] === NULL
+        && !$property_definition->isRequired() && !self::nullIsValue($property_definition)) {
+        unset($value[$property_name]);
+      }
       if (array_key_exists($property_name, $value)) {
         $value[$property_name] = self::withPropertyDefaults($property_definition, $value[$property_name]);
       }
@@ -320,9 +328,13 @@ trait TypedInputsTrait {
   public function getInputData(string $name): TypedDataInterface {
     $definition = $this->getInputDefinition($name);
     $stored = $this->storage[self::STORAGE_INPUT][$name] ?? NULL;
-    $value = $stored instanceof TypedDataInterface
-      ? $this->getTypedDataManager()->getCanonicalRepresentation($stored)
-      : $definition->getDefaultValue();
+    // An input set to NULL resolves the way getInputValue() reads it: NULL on
+    // a nullable input, otherwise the default (#3583106).
+    $value = match (TRUE) {
+      $stored instanceof TypedDataInterface => $this->getTypedDataManager()->getCanonicalRepresentation($stored),
+      array_key_exists($name, $this->storage[self::STORAGE_INPUT] ?? []) => $this->resolveNullValue($definition),
+      default => $definition->getDefaultValue(),
+    };
     return $this->getTypedDataManager()
       ->create(EffectiveDataDefinition::createFrom($definition), $value);
   }
@@ -349,6 +361,73 @@ trait TypedInputsTrait {
   }
 
   /**
+   * Resolves a value explicitly set to NULL.
+   *
+   * On a nullable input NULL is the value. Otherwise NULL means the input
+   * was not given, so it resolves through the default (#3583106).
+   *
+   * @param \Drupal\tool\TypedData\InputDefinitionInterface $definition
+   *   The input definition.
+   *
+   * @return mixed
+   *   NULL for a nullable input, otherwise the default value.
+   */
+  private function resolveNullValue(InputDefinitionInterface $definition): mixed {
+    return self::nullIsValue($definition) ? NULL : $this->resolveDefaultValue($definition);
+  }
+
+  /**
+   * Whether an input takes null as a value.
+   *
+   * A nullable input does, unless it also declares NotNull, or NotBlank
+   * without allowNull: the schema then advertises no null, so the input
+   * reads null as "not given" the way an input that is not nullable does
+   * (#3583106).
+   *
+   * @param \Drupal\tool\TypedData\InputDefinitionInterface $definition
+   *   The input definition.
+   *
+   * @return bool
+   *   TRUE when null is a value of this input.
+   */
+  private static function nullIsValue(InputDefinitionInterface $definition): bool {
+    if (!$definition->isNullable()) {
+      return FALSE;
+    }
+    $constraints = $definition->getConstraints();
+    if (array_key_exists('NotNull', $constraints)) {
+      return FALSE;
+    }
+    if (array_key_exists('NotBlank', $constraints)) {
+      $options = $constraints['NotBlank'];
+      $allow_null = is_array($options) ? ($options['allowNull'] ?? FALSE) : ($options->allowNull ?? FALSE);
+      return $allow_null === TRUE;
+    }
+    return TRUE;
+  }
+
+  /**
+   * Whether the value an input resolves from was explicitly set to NULL.
+   *
+   * The input value wins over the configuration value, the same order
+   * getExecutableValue() reads them in. A locked input reads its default.
+   *
+   * @param string $name
+   *   The input name.
+   * @param \Drupal\tool\TypedData\InputDefinitionInterface $definition
+   *   The input definition.
+   *
+   * @return bool
+   *   TRUE when the resolving value is an explicit NULL.
+   */
+  private function hasExplicitNull(string $name, InputDefinitionInterface $definition): bool {
+    return !$definition->isLocked()
+      && (array_key_exists($name, $this->storage[self::STORAGE_INPUT] ?? [])
+        ? $this->storage[self::STORAGE_INPUT][$name] === NULL
+        : ($this->hasConfigurationValue($name) && $this->storage[self::STORAGE_CONFIGURATION][$name] === NULL));
+  }
+
+  /**
    * {@inheritdoc}
    */
   public function hasInputValue(string $name): bool {
@@ -368,7 +447,7 @@ trait TypedInputsTrait {
       $stored = $this->storage[self::STORAGE_INPUT][$name];
       $values[$name] = $stored instanceof TypedDataInterface
         ? $this->getTypedDataManager()->getCanonicalRepresentation($stored)
-        : $this->resolveDefaultValue($definition);
+        : $this->resolveNullValue($definition);
     }
     return $values;
   }
@@ -383,9 +462,13 @@ trait TypedInputsTrait {
     }
     // An input that was never set, or was set to NULL, reads as its default
     // value, while a required input without one throws - the same
-    // resolution core's Context applied before #3583018. An undeclared
-    // name throws from the definition lookup.
-    return $this->resolveDefaultValue($this->getInputDefinition($name));
+    // resolution core's Context applied before #3583018. A nullable input
+    // set to NULL reads as NULL (#3583106). An undeclared name throws from
+    // the definition lookup.
+    $definition = $this->getInputDefinition($name);
+    return array_key_exists($name, $this->storage[self::STORAGE_INPUT] ?? [])
+      ? $this->resolveNullValue($definition)
+      : $this->resolveDefaultValue($definition);
   }
 
   /**
@@ -400,8 +483,10 @@ trait TypedInputsTrait {
     // An item slot in a list cannot be "omitted" — it either holds a value
     // or should not exist.
     $definition = $this->getInputDefinition($name);
+    $item_definition = $definition instanceof ListDataDefinition ? $definition->getItemDefinition() : NULL;
+    $nullable_items = $item_definition instanceof InputDefinitionInterface && self::nullIsValue($item_definition);
     if (is_array($value) && $definition->getDataType() === 'list'
-      && in_array(NULL, $value, TRUE)) {
+      && !$nullable_items && in_array(NULL, $value, TRUE)) {
       throw new InputException(new TranslatableMarkup('This input must not contain NULL items.'), 0, NULL, inputNames: [$name]);
     }
     try {
@@ -409,7 +494,8 @@ trait TypedInputsTrait {
       // core Context never stored a NULL either (it produced a value-less
       // context), and map or list typed data would read a stored NULL back
       // as an empty array. Reads then resolve through the definition
-      // default, exactly as they did for a value-less context.
+      // default, exactly as they did for a value-less context, unless the
+      // input takes null as a value (#3583106).
       $this->storage[self::STORAGE_INPUT][$name] = $value === NULL
         ? NULL
         : $this->getTypedDataManager()->create(EffectiveDataDefinition::createFrom($definition), $value);
@@ -570,11 +656,8 @@ trait TypedInputsTrait {
       // through the definition default, which throws for a required
       // definition without one. Report that state as a violation instead,
       // the way the value-less core Context guard did before #3583018.
-      $explicit_null = !$definition->isLocked()
-        && (array_key_exists($name, $this->storage[self::STORAGE_INPUT] ?? [])
-          ? $this->storage[self::STORAGE_INPUT][$name] === NULL
-          : ($this->hasConfigurationValue($name) && $this->storage[self::STORAGE_CONFIGURATION][$name] === NULL));
-      if ($explicit_null && $definition->isRequired() && $definition->getDefaultValue() === NULL) {
+      $explicit_null = $this->hasExplicitNull($name, $definition);
+      if ($explicit_null && (self::nullIsValue($definition) || ($definition->isRequired() && $definition->getDefaultValue() === NULL))) {
         $values[$name] = NULL;
       }
       else {
@@ -599,7 +682,7 @@ trait TypedInputsTrait {
       // check's code, which Drush reads to add its advice (#3583083).
       $data_type = $definition->getDataType();
       $single_entity = $data_type === 'entity' || str_starts_with($data_type, 'entity:');
-      if ($value === NULL && $definition->isRequired()) {
+      if ($value === NULL && $definition->isRequired() && !(self::nullIsValue($definition) && $this->hasExplicitNull($name, $definition))) {
         $violations->add(new ConstraintViolation(
           new TranslatableMarkup('This input is required.'),
           '',
@@ -625,8 +708,9 @@ trait TypedInputsTrait {
    */
   public function validateInputValue(InputDefinitionInterface $definition, $value): ConstraintViolationListInterface {
     $violations = new ConstraintViolationList();
-    // Skip validations for non-required NULL values.
-    if (!$definition->isRequired() && $value === NULL) {
+    // Skip validations for non-required NULL values, and for NULL on a
+    // nullable input, where it is a value (#3583106).
+    if ($value === NULL && (!$definition->isRequired() || self::nullIsValue($definition))) {
       return $violations;
     }
     // Typed-data validation recursively covers map properties, but not the
@@ -851,7 +935,7 @@ trait TypedInputsTrait {
     }
     return $stored instanceof TypedDataInterface
       ? $this->getTypedDataManager()->getCanonicalRepresentation($stored)
-      : $this->resolveDefaultValue($this->getInputDefinition($name));
+      : $this->resolveNullValue($this->getInputDefinition($name));
   }
 
   /**
@@ -871,7 +955,12 @@ trait TypedInputsTrait {
    *   If validation fails for the provided value.
    */
   public function setConfigurationValue(string $name, mixed $value, bool $skip_validation = FALSE): static {
-    if (!$skip_validation) {
+    // NULL on an input that takes null as a value is valid as it stands. The
+    // required check could not tell it from a missing value before it is
+    // stored, so it is not validated (#3583106).
+    $null_is_value = $value === NULL && $this->hasInputDefinition($name)
+      && self::nullIsValue($this->getInputDefinition($name));
+    if (!$skip_validation && !$null_is_value) {
       // Every violation travels, with the input's name on its path, rather
       // than the first one alone.
       $violations = $this->validateInputValues([$name => $value]);
@@ -881,7 +970,8 @@ trait TypedInputsTrait {
     }
     if ($this->hasInputDefinition($name)) {
       // A NULL value stores the marker, the same resolution
-      // setInputValue() applies: reads fall back to the definition default.
+      // setInputValue() applies: reads fall back to the definition default,
+      // unless the input takes null as a value (#3583106).
       $this->storage[self::STORAGE_CONFIGURATION][$name] = $value === NULL
         ? NULL
         : $this->getTypedDataManager()->create(EffectiveDataDefinition::createFrom($this->getInputDefinition($name)), $value);

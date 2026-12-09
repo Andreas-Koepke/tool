@@ -22,6 +22,7 @@ use Drupal\tool\Tool\Method\MethodTool;
 use Drupal\tool\Tool\Method\MethodToolDefinition;
 use Drupal\tool\Tool\Method\MethodToolDefinitionBuilder;
 use Drupal\tool\Tool\Method\TypedMethodDescriber;
+use Drupal\tool\TypedData\InputDefinitionInterface;
 use Drupal\tool\TypedData\ListInputDefinition;
 use Drupal\tool\TypedData\ListOutputDefinition;
 use Drupal\tool\TypedData\MapOutputDefinition;
@@ -1176,19 +1177,67 @@ final class MethodToolTest extends KernelTestBase {
   }
 
   /**
-   * A nullable parameter with a non-NULL default does not advertise null.
+   * A nullable parameter with a non-NULL default is a nullable input.
    *
-   * An explicit NULL from a caller resolves to the default, so the method
-   * could never receive it.
+   * Leaving it out gives the default, and an explicit NULL reaches the
+   * method as NULL, so the input advertises null (#3583106).
    */
-  public function testNullableParameterWithDefaultIsNotNullable(): void {
+  public function testNullableParameterWithDefaultIsNullable(): void {
     $builder = $this->createBuilder();
     $limit = $builder->build(['fixture' => NullabilityFixture::class])['fixture.filter_tags']->getInputDefinition('limit');
     $this->assertFalse($limit->isRequired());
+    $this->assertTrue($limit->isNullable());
     $this->assertSame(10, $limit->getDefaultValue());
 
     $schema = $this->container->get('serializer')->normalize($limit, 'json_schema');
+    $this->assertSame(['integer', 'null'], $schema['type']);
+
+    // A nullable parameter without a default stays optional and not nullable:
+    // its NULL is already the method's default.
+    $tags = $builder->build(['fixture' => NullabilityFixture::class])['fixture.filter_tags']->getInputDefinition('tags');
+    $this->assertFalse($tags->isRequired());
+    $this->assertFalse($tags->isNullable());
+  }
+
+  /**
+   * Only a native nullable type makes a parameter or shape key nullable.
+   *
+   * An untyped parameter allows NULL in PHP, but its docblock type does not
+   * say null is a value, so it keeps reading null as its default. A shape key
+   * with a nullable type takes null as a value, so a null sent for it is not
+   * dropped as "left out" (#3583106).
+   */
+  public function testDocblockOnlyParameterIsNotNullable(): void {
+    $page = $this->createBuilder()->build(['fixture' => NullabilityFixture::class])['fixture.page_tags'];
+
+    $limit = $page->getInputDefinition('limit');
+    $this->assertFalse($limit->isNullable());
+    $schema = $this->container->get('serializer')->normalize($limit, 'json_schema');
     $this->assertSame('integer', $schema['type']);
+
+    $filter = $page->getInputDefinition('filter');
+    $this->assertInstanceOf(MapInputDefinition::class, $filter);
+    $key = $filter->getPropertyDefinition('limit');
+    $this->assertInstanceOf(InputDefinitionInterface::class, $key);
+    $this->assertFalse($key->isRequired());
+    $this->assertTrue($key->isNullable());
+  }
+
+  /**
+   * A nullable parameter with a default tells "left out" from NULL.
+   */
+  public function testNullableParameterWithDefaultReceivesNull(): void {
+    $this->setUpCurrentUser([], ['access content']);
+    $runner = $this->container->get('tool.runner');
+
+    $invocation = $runner->run('tool_test.notebook.caption', ['title' => 'Groceries']);
+    $this->assertSame('Groceries (kept)', $invocation->getResult()->getContextValues()['result']);
+
+    $invocation = $runner->run('tool_test.notebook.caption', ['title' => 'Groceries', 'caption' => NULL]);
+    $this->assertSame('Groceries (cleared)', $invocation->getResult()->getContextValues()['result']);
+
+    $invocation = $runner->run('tool_test.notebook.caption', ['title' => 'Groceries', 'caption' => 'urgent']);
+    $this->assertSame('Groceries (urgent)', $invocation->getResult()->getContextValues()['result']);
   }
 
   /**

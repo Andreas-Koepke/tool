@@ -18,6 +18,7 @@ core's `DataDefinition`). Its constructor takes:
 | `default_value` | `NULL` | Default when none is provided. |
 | `constraints` | `[]` | Typed Data validation constraints. |
 | `locked` | `FALSE` | Whether the value is fixed and not user editable. |
+| `nullable` | `FALSE` | Whether null is a value rather than "not given" (see [Null and not given](#null-and-not-given)). |
 
 For structured and list inputs the module provides specialized definitions:
 
@@ -30,8 +31,8 @@ When a caller sends a map without an optional property, the tool receives that
 property's `default_value`. The same applies inside a nested map, a map that
 falls back to its own `default_value`, each map in a list, and each item of a
 map keyed by name. A required property is not filled: a caller that sends the
-map must send it. A property sent as `null` stays `null` until
-[#3583106](https://git.drupalcode.org/project/tool/-/work_items/3583106) lands.
+map must send it. A property sent as `null` reads as left out and gets its
+`default_value` too, unless the property is nullable.
 
 A map the caller leaves out reads as its own `default_value`. Without one, an
 optional map reads as `NULL`, and a required map is built from its properties'
@@ -115,6 +116,36 @@ and imply nothing for the list itself: to require a non-empty list, declare
 `NotBlank` or `Count` on the list
 ([#3583069](https://git.drupalcode.org/project/tool/-/work_items/3583069)).
 
+### Null and not given
+
+`nullable` says whether null is a value the input accepts. It defaults to
+`FALSE`, so null means "not given": an input sent as `null` reads as its
+`default_value`, and a required one without a default is missing. Declare
+`nullable: TRUE` when the tool must tell the two apart, for example "clear the
+summary" from "leave it unchanged":
+
+```php
+'summary' => new InputDefinition(
+  data_type: 'string',
+  label: new TranslatableMarkup('Summary'),
+  description: new TranslatableMarkup('The new summary, or null to clear it.'),
+  required: FALSE,
+  nullable: TRUE,
+),
+```
+
+Left out, `summary` reads as its default; sent as `null`, the tool receives
+`NULL`. `required: TRUE, nullable: TRUE` must be sent, and may be `null`: it
+stays in the schema's `required` keys and its type gains `null`. An optional
+input that must not be null declares `NotNull`, which removes the null branch
+from the schema. On a nullable input `NotNull`, or `NotBlank` without
+`allowNull`, turns the flag off: null reads as "not given" again.
+
+The same rule applies inside a map: a null in an optional property reads as
+left out, so it gets the property's `default_value`, unless the property is
+nullable. A null item in a list is refused unless the item definition is
+nullable.
+
 ### Example values
 
 An input definition can carry illustrative example values, emitted as the JSON
@@ -187,9 +218,8 @@ keys and its type gains `null`. `required: FALSE, nullable: TRUE` may be
 missing or null. The same rule applies inside a map: a null in an optional
 property is left out of the sent value unless the property is nullable. A
 list item cannot be left out without moving the items after it, so a null
-item is a violation unless the item definition is nullable. Inputs keep
-their own rule for now: an optional input sent as `null` reads as its
-default, and an optional input that must not be null declares `NotNull`.
+item is a violation unless the item definition is nullable. Inputs take the
+same flag (see [Null and not given](#null-and-not-given)).
 
 A `datetime_iso8601` output says what it holds with a marker constraint:
 `DateTime` is advertised as `date-time` and `DateOnly` as `date`. Without a

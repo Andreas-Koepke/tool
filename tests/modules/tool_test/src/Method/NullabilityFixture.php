@@ -30,6 +30,22 @@ final class NullabilityFixture {
   }
 
   /**
+   * Pages tags.
+   *
+   * @param array{limit: ?int, query: string} $filter
+   *   The filter, whose limit may be null for no limit.
+   * @param int $limit
+   *   The most tags on a page, typed only in this docblock.
+   *
+   * @return string
+   *   The page.
+   */
+  #[ToolMethod(id: 'fixture.page_tags', permission: 'access content')]
+  public function page(array $filter, $limit = 10): string {
+    return '';
+  }
+
+  /**
    * Reads the chosen tags.
    */
   #[ToolMethod(id: 'fixture.chosen_tags', permission: 'access content')]

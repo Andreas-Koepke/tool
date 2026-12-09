@@ -34,4 +34,19 @@ trait InputDefinitionTrait {
     return $this;
   }
 
+  /**
+   * {@inheritdoc}
+   */
+  public function isNullable(): bool {
+    return $this->definition['nullable'] ?? FALSE;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function setNullable(bool $nullable = TRUE): static {
+    $this->definition['nullable'] = $nullable;
+    return $this;
+  }
+
 }

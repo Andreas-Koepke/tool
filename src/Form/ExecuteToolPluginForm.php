@@ -100,8 +100,7 @@ class ExecuteToolPluginForm extends ToolPluginFormBase implements ContainerInjec
       // the form cannot send that null. Report the miss on the element
       // rather than as a failure after submit (#3583106).
       if ($value === NULL && $definition->isRequired() && $definition->isNullable() && !$this->plugin->hasInputValue($name)) {
-        $element = $form[$name]['value'] ?? $form[$name];
-        $form_state->setError($element, $this->t('This input is required.'));
+        $form_state->setError($form[$name], $this->t('This input is required.'));
         continue;
       }
       $violations = $this->plugin->validateInputValue($definition, $value);

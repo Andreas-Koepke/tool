@@ -54,7 +54,7 @@ final class NullableInputFormTest extends KernelTestBase {
     $plugin_form = ConfigureToolPluginForm::create($this->container);
     $plugin_form->setPlugin($tool);
 
-    $form_state = $this->submit($plugin_form, ['title' => ['value' => 'Title']]);
+    $form_state = $this->submit($plugin_form, ['title' => 'Title']);
 
     $this->assertSame([], $form_state->getErrors());
     $this->assertFalse($tool->hasInputValue('summary'));
@@ -76,7 +76,7 @@ final class NullableInputFormTest extends KernelTestBase {
     $form_state = $this->submit($plugin_form, []);
 
     $errors = array_map('strval', $form_state->getErrors());
-    $this->assertSame(['title][value' => 'This input is required.'], $errors);
+    $this->assertSame(['title' => 'This input is required.'], $errors);
     $this->assertFalse($tool->hasResult(), 'The tool does not run with an input missing.');
   }
 

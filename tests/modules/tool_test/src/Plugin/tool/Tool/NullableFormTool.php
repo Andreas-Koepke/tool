@@ -13,14 +13,15 @@ use Drupal\tool\ExecutableResult;
 use Drupal\tool\Tool\ToolBase;
 use Drupal\tool\Tool\ToolOperation;
 use Drupal\tool\TypedData\InputDefinition;
+use Drupal\tool\TypedData\MapInputDefinition;
 use Drupal\tool\TypedData\OutputDefinition;
 
 /**
  * A test tool for the plugin forms with nullable inputs (#3583106).
  *
  * The title input is required and nullable. The summary input is optional
- * and nullable, with a default. Only scalar inputs, so the forms render one
- * field per input.
+ * and nullable, with a default. The settings input is an optional map, so
+ * the forms also render a map's property fields.
  */
 #[Tool(
   id: 'nullable_form_tool',
@@ -41,6 +42,19 @@ use Drupal\tool\TypedData\OutputDefinition;
       required: FALSE,
       default_value: 'keep',
       nullable: TRUE,
+    ),
+    'settings' => new MapInputDefinition(
+      label: new TranslatableMarkup('Settings'),
+      description: new TranslatableMarkup('An optional map with one property.'),
+      required: FALSE,
+      property_definitions: [
+        'color' => new InputDefinition(
+          data_type: 'string',
+          label: new TranslatableMarkup('Color'),
+          description: new TranslatableMarkup('An optional string property.'),
+          required: FALSE,
+        ),
+      ],
     ),
   ],
   output_definitions: [

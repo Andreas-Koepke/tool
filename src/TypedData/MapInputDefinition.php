@@ -35,13 +35,17 @@ class MapInputDefinition extends MapDefinitionBase implements InputDefinitionInt
    * @param \Drupal\tool\TypedData\InputDefinitionInterface|null $item_definition
    *   The definition of each value whose key the map does not declare, such
    *   as each bundle of target_bundles, or NULL for none.
+   * @param bool $nullable
+   *   Whether null is a value this input accepts, rather than meaning the
+   *   input was not given.
    */
-  public function __construct(string|TranslatableMarkup $label, string|TranslatableMarkup $description, $required = TRUE, $default_value = NULL, array $constraints = [], array $property_definitions = [], bool $locked = FALSE, ?InputDefinitionInterface $item_definition = NULL) {
+  public function __construct(string|TranslatableMarkup $label, string|TranslatableMarkup $description, $required = TRUE, $default_value = NULL, array $constraints = [], array $property_definitions = [], bool $locked = FALSE, ?InputDefinitionInterface $item_definition = NULL, bool $nullable = FALSE) {
     parent::__construct(['type' => 'map']);
     $this->initializeDefinition($label, $description, $required, $default_value, $constraints);
     $this->setPropertyDefinitions($property_definitions);
     $this->setItemDefinition($item_definition);
     $this->isLocked = $locked;
+    $this->setNullable($nullable);
   }
 
   /**

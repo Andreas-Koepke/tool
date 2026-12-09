@@ -124,10 +124,10 @@ final class AlbumLister {
 | A backed enum                          | `string` or `integer` with a `Choice` constraint on the cases; the method receives the case |
 | `\DateTimeInterface`, `\DateTimeImmutable`, `\DateTime` | `datetime_iso8601`; the method receives the object in UTC |
 | `string[]`, `list<int>`, `array<T>`, `array<int, T>` in `@param` | A list input of that item type |
-| `array{verbose?: bool, limit: int}` in `@param` | A map input with typed properties; `?` marks an optional key. An enum, DateTime, or entity inside the shape fails discovery, since the method would get a plain value |
+| `array{verbose?: bool, limit: int}` in `@param` | A map input with typed properties; `?` marks an optional key, and a key with a nullable type such as `?int` takes null as a value. An enum, DateTime, or entity inside the shape fails discovery, since the method would get a plain value |
 | `array{...}[]` in `@param`             | A list of maps input                                 |
 | `array<string, int>`, or any `array<K, V>` whose key is not an integer | A map with no declared properties, so any keys |
-| Default value or nullable type         | Optional input, with the default value. A caller's NULL means the default, so `?int $limit = 10` is advertised as an optional integer that cannot be null |
+| Default value or nullable type         | Optional input, with the default value. A native nullable type with a scalar default, such as `?int $limit = 10`, is also nullable: leaving it out gives `10`, and sending null gives NULL |
 | `@param` type on an untyped or `array` parameter | The input type, so interface-style docblocks work. Docblock class names are not resolved against `use` statements, so write them fully qualified |
 | `@param` description                   | Input description                                    |
 | Return type, or `@return` type         | One output, named `result` unless `#[ToolOutput]` names it |

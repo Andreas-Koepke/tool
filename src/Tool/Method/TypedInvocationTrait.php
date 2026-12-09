@@ -164,6 +164,11 @@ trait TypedInvocationTrait {
       elseif (in_array($parameter, $signature->nullableWithoutDefault, TRUE)) {
         $arguments[$parameter] = NULL;
       }
+      // A nullable input set to NULL passes the NULL instead of leaving the
+      // parameter to its PHP default (#3583106).
+      elseif (array_key_exists($parameter, $values) && $this->getInputDefinition($parameter)->isNullable()) {
+        $arguments[$parameter] = NULL;
+      }
     }
     return $arguments;
   }

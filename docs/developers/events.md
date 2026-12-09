@@ -56,8 +56,8 @@ convert an outgoing value for the invoker, for example encoding an entity as a h
 or reducing a large value for a language model. A subscriber can also attach hint
 messages that travel with the formatted result.
 
-The base class applies these only through `getFormattedResult()`. Call `getResult()`
-instead when you want the raw, untransformed values.
+The base class applies these only through `getFormattedResult()`. Call
+`getOutputValue()` instead when you want the values the tool set, untransformed.
 
 ## Definition normalize events
 

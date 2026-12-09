@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\Tests\tool\Kernel\Tool;
 
 use ColinODell\PsrTestLogger\TestLogger;
+use Drupal\Component\Plugin\Exception\ContextException;
 use Drupal\Component\Plugin\Exception\PluginNotFoundException;
 use Drupal\Component\Render\PlainTextOutput;
 use Drupal\Core\Logger\RfcLogLevel;
@@ -297,6 +298,72 @@ final class ToolRunnerTest extends KernelTestBase {
     $this->assertSame('Done.', (string) $invocation->getResult()->getMessage());
     $this->assertSame('probe', $invocation->getInputValue('subject'));
     $this->assertSame([], $invocation->getFormattedResult()->getContextValues());
+  }
+
+  /**
+   * Tests the output values are read in their PHP form, not the wire form.
+   */
+  public function testOutputValuesKeepTheirPhpForm(): void {
+    $invocation = $this->container->get('tool.runner')
+      ->run('timestamp_output_tool');
+
+    $this->assertSame('19.99', $invocation->getFormattedResult()->getContextValues()['amount']);
+    $this->assertSame(19.99, $invocation->getOutputValue('amount'));
+    $this->assertSame(1785606907, $invocation->getOutputValue('occurred_at'));
+    $this->assertSame(['last_seen' => 1785606907], $invocation->getOutputValues()['summary']);
+  }
+
+  /**
+   * Tests the output readers throw for every call that did not execute.
+   *
+   * @dataProvider stoppedCalls
+   */
+  #[DataProvider('stoppedCalls')]
+  public function testOutputValuesNeedAnExecutedCall(string $tool_id, array $input, string $method, array $arguments): void {
+    $this->setCurrentUser($this->createUser());
+
+    $invocation = $this->container->get('tool.runner')
+      ->run($tool_id, $input);
+
+    $this->assertFalse($invocation->hasExecuted());
+    $this->expectException(\BadMethodCallException::class);
+    $invocation->$method(...$arguments);
+  }
+
+  /**
+   * Calls that stop before execute(), paired with each output reader.
+   *
+   * @return iterable<string, array{string, array, string, array}>
+   *   The tool ID, its input, the reader method and the reader's arguments.
+   */
+  public static function stoppedCalls(): iterable {
+    $calls = [
+      'denied before instantiation' => ['declared_permission_tool', ['subject' => 'probe']],
+      'invalid input' => ['required_output_tool', ['mode' => 'unknown']],
+      'access denied' => ['permission_gated_tool', []],
+    ];
+    $readers = [
+      'getOutputValue' => ['answer'],
+      'getOutputValues' => [],
+    ];
+    foreach ($calls as $call => [$tool_id, $input]) {
+      foreach ($readers as $method => $arguments) {
+        yield "$call, $method" => [$tool_id, $input, $method, $arguments];
+      }
+    }
+  }
+
+  /**
+   * Tests an executed failure reaches the tool's own output readers.
+   */
+  public function testOutputValuesAfterAnExecutedFailure(): void {
+    $invocation = $this->container->get('tool.runner')
+      ->run('required_output_tool', ['mode' => 'omit']);
+
+    $this->assertTrue($invocation->hasExecuted());
+    $this->assertFalse($invocation->getResult()->isSuccess());
+    $this->expectException(ContextException::class);
+    $invocation->getOutputValue('answer');
   }
 
   /**

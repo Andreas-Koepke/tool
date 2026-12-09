@@ -131,6 +131,12 @@ final class ToolRunner {
     try {
       // Attach points: an at-most-once claim on a call id, and the audit
       // record of the call opening, belong here.
+      // The runner drives the per-call sequence through ToolCallInterface,
+      // which only ToolBase implements (#3583092).
+      $class = $definition->getClass();
+      if (!is_subclass_of($class, ToolCallInterface::class)) {
+        throw new \LogicException(sprintf('The tool %s cannot run: its class %s does not extend %s.', $tool_id, $class, ToolBase::class));
+      }
       $tool = $this->toolManager->createInstance($tool_id, $configuration, $invoker ?? Invoker::from('php'));
 
       // Attach point: destructive confirmation belongs here, when the

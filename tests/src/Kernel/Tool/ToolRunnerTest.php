@@ -20,6 +20,7 @@ use Drupal\tool\FailureCategory;
 use Drupal\tool\Handle\HandleNotFoundException;
 use Drupal\tool\Tool\Invoker;
 use Drupal\tool\Tool\InvokerCapability;
+use Drupal\tool\Tool\ToolBase;
 use Drupal\tool\Tool\ToolRunner;
 use Drupal\tool\TypedData\InputDefinition;
 use Drupal\tool_test\Plugin\tool\Tool\LockedTool;
@@ -684,6 +685,35 @@ final class ToolRunnerTest extends KernelTestBase {
     $logs = $logger->cleanLogs();
     $this->assertCount(1, $logs);
     $this->assertStringContainsString('NoSuchConstraint', strtr($logs[0][1], $logs[0][2]));
+  }
+
+  /**
+   * Tests a tool whose class does not extend ToolBase fails without running.
+   *
+   * Only ToolBase implements the per-call sequence the runner drives
+   * (#3583092), so the runner refuses any other class before instantiating
+   * it, and logs which class it refused.
+   */
+  public function testClassWithoutToolBaseCannotRun(): void {
+    $logger = new BufferingLogger();
+    $this->container->get('logger.factory')->addLogger($logger);
+    $this->setCurrentUser($this->createUser(['operate test tools', 'audit test tools']));
+    $this->container->get('state')->set('tool_test.tool_class', ['declared_permission_tool' => \stdClass::class]);
+    $this->container->get('plugin.manager.tool')->clearCachedDefinitions();
+
+    $invocation = $this->container->get('tool.runner')
+      ->run('declared_permission_tool', ['subject' => 'probe']);
+
+    $this->assertFalse($invocation->hasExecuted());
+    $result = $invocation->getResult();
+    $this->assertSame(FailureCategory::Runtime, $result->getFailureCategory());
+    $this->assertSame(
+      'Tool execution failed: ' . \LogicException::class . '. The full error has been logged.',
+      (string) $result->getMessage(),
+    );
+    $logs = $logger->cleanLogs();
+    $this->assertCount(1, $logs);
+    $this->assertStringContainsString('its class stdClass does not extend ' . ToolBase::class, strtr($logs[0][1], $logs[0][2]));
   }
 
   /**

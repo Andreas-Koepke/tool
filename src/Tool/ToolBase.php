@@ -33,7 +33,7 @@ use Symfony\Component\Validator\ConstraintViolationListInterface;
  *
  * @api
  */
-abstract class ToolBase extends PluginBase implements ToolInterface, ContainerFactoryPluginInterface {
+abstract class ToolBase extends PluginBase implements ToolCallInterface, ContainerFactoryPluginInterface {
   use PluginWithFormsTrait;
   use TypedInputsTrait {
     TypedInputsTrait::setInputValue as doSetInputValue;
